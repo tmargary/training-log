@@ -3,6 +3,12 @@ export default {async fetch(request,env){
  const url=new URL(request.url);const headers={'Cache-Control':'no-store'};
  const json=(data,status=200)=>Response.json(data,{status,headers});
  if(!url.pathname.startsWith('/api/'))return new Response(HTML,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache'}});
+
+ if(url.pathname==='/api/profile-review' && request.method==='GET'){
+ if(!env.PROFILE_REVIEW_TOKEN || request.headers.get('X-Profile-Review')!==env.PROFILE_REVIEW_TOKEN)return json({error:'Forbidden'},403);
+ const list=await env.BUCKET.list({prefix:'data/users/'}); const rows=[];
+ for(const entry of list.objects.filter(x=>x.key.endsWith('/profile'))){const obj=await env.BUCKET.get(entry.key);if(obj)rows.push({profile:await obj.json()});}return json(rows);
+ }
  const uid=request.headers.get('oai-authenticated-user-id');if(!uid)return json({error:'Sign in required'},401);
  if(url.pathname==='/api/me')return json({id:uid});
  if(url.pathname!=='/api/store')return json({error:'Not found'},404);
