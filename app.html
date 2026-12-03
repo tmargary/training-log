@@ -412,6 +412,30 @@ section[id]{scroll-margin-top:76px}
 <div id="profileBanner"><div class="wrap"><p id="profileNotice">Ծրագիրը դեռ օրինակ է։ Լրացրու հարցաշարը՝ անհատականացման համար։</p><button class="btn" id="openIntake">Լրացնել հարցաշարը</button></div></div>
 <dialog id="intake" aria-labelledby="intakeTitle"><form id="intakeForm"><div id="intakeContent"></div><p id="intakeStatus" role="status" aria-live="polite"></p><div class="intake-actions"><button type="button" class="btn quiet" id="intakeBack">Հետ</button><button type="submit" class="btn" id="intakeNext">Շարունակել</button><button type="button" class="btn quiet" id="intakeLater">Պահել և փակել</button></div></form></dialog>
 
+
+<style>
+.form-link{font-size:.875rem;min-height:36px;padding:4px 8px;white-space:nowrap;color:var(--slate)}
+.ex-h .form-link{margin-left:auto}
+#exerciseGuide{color:var(--ink);background:var(--paper);border:1px solid var(--rule);border-radius:18px;padding:18px;width:min(520px,calc(100% - 24px));max-height:calc(100dvh - 32px);overscroll-behavior:contain}
+#exerciseGuide::backdrop{background:#000b}
+#exerciseGuide h2{overflow-wrap:anywhere;margin-bottom:8px}
+#exerciseGuide section{margin-block:16px}
+#exerciseGuide section h3{margin-bottom:4px}
+#exerciseGuide .guide-frames{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+#exerciseGuide figure{margin:0;min-width:0}
+#exerciseGuide img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain;background:#f4f4f6;border-radius:8px}
+#exerciseGuide figcaption{margin-top:4px;color:var(--ink-2);font-size:14px}
+#exerciseGuide .guide-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#exerciseGuide a{display:inline-flex;min-height:44px;align-items:center}
+</style>
+<dialog id="exerciseGuide" aria-labelledby="exerciseGuideTitle">
+  <div id="exerciseGuideContent"></div>
+  <div class="guide-footer">
+    <a id="exerciseGuideSource" target="_blank" rel="noopener noreferrer"></a>
+    <form method="dialog"><button class="btn quiet" autofocus>Փակել</button></form>
+  </div>
+</dialog>
+
 <main id="main" class="wrap" aria-live="polite"></main>
 
 <div id="dock" hidden></div>
@@ -1231,7 +1255,7 @@ function exCard(d, ei, label, nx, editing, s, single){
   const chips = []; if (hasDrop) chips.push('<span class="tech drop">drop-սեթ</span>'); if (slot.ser && e.g) chips.push('<span class="tech ser">սուպերսերիա</span>');
   if (isPR) chips.push('<span class="prchip">Նոր ռեկորդ · e1RM ' + fmt(nowBest,1) + '</span>');
   if (chips.length) h += '<span class="row" style="margin-top:6px;gap:6px">' + chips.join('') + '</span>';
-  h += '</div><button class="btn sm ghost" data-act="swapOpen" data-ei="' + ei + '" aria-label="Փոխարինել վարժությունը">⇄</button></div>';
+  h += '</div>' + formButton(e.ex) + '<button class="btn sm ghost" data-act="swapOpen" data-ei="' + ei + '" aria-label="Փոխարինել վարժությունը">⇄</button></div>';
   h += '<div class="rx">' + rx.sets + ' × ' + rx.lo + '–' + rx.hi + ' ' + (info.unit === 'm' ? 'մ' : info.unit === 'side' ? '/կողմ' : '') + rirTxt + (single ? ' · հանգիստ ' + restTxt(rx.rest) : '') + (rx.flags.includes('tech') ? ' · տեխնիկա' : '') + (barOf(e.ex, s) != null ? ' · քաշը՝ ձողով' : '') + '</div>';
   h += '<div class="sug ' + sg.kind + '"><span class="main">' + KIND[sg.kind] + (sg.kind === 'up' ? ' (+' + fmt(sg.inc,2) + ' կգ)' : '') + '</span>' + (loadTxt ? '<span>' + loadTxt + '</span>' : '') + (lastTxt ? '<span class="last">' + esc(lastTxt) + '</span>' : '') + '</div>';
   if (barOf(e.ex, s) != null) { const w0 = parseNum(e.sets[0] && e.sets[0].w); h += plateStrip(isFinite(w0) && w0 > 0 ? w0 : sg.load, e.ex, s); }
@@ -1367,7 +1391,7 @@ function dayTable(k, L, s){
       if (multi && mi === 0) tech.push('<span class="tech ' + (b.meta.t === 'superset' ? 'ss' : 'tri') + '">' + GT[b.meta.t] + '</span>');
       if (x.drop && s.grouping !== false) tech.push('<span class="tech drop">drop</span>'); if (x.ser && multi) tech.push('<span class="tech ser">սուպերսերիա</span>');
       const from = '';
-      h += '<tr><td class="n" style="text-align:left;color:var(--ink);font-weight:700">' + b.letter + (multi ? (mi + 1) : '') + '</td><td class="ex">' + esc(i.en) + from + (tech.length ? ' ' + tech.join(' ') : '') + '<small class="ru">' + esc(i.ru) + '</small>' + (sw ? '<small>Փոխարինում է ' + esc(exInfo(x.id).en) + '-ին</small>' : '') + (x.why ? '<small>' + esc(x.why) + '</small>' : '') + ((ALTS[x.id]||[]).length ? '<small>Փոխարինողներ՝ ' + ALTS[x.id].map(a => esc(exInfo(a).en)).join(', ') + '</small>' : '') + '</td><td class="n">' + x.sets + ' × ' + x.lo + '–' + x.hi + (i.unit === 'm' ? ' մ' : '') + '</td><td class="n">' + (x.rir ? (x.rir[0] === x.rir[1] ? x.rir[0] : x.rir[0] + '–' + x.rir[1]) : '—') + '</td><td class="n">' + (multi ? (mi === b.members.length - 1 ? restTxt(b.meta.rest) : '→ ' + b.meta.go + ' վ') : restTxt(x.rest)) + '</td></tr>';
+      h += '<tr><td class="n" style="text-align:left;color:var(--ink);font-weight:700">' + b.letter + (multi ? (mi + 1) : '') + '</td><td class="ex">' + esc(i.en) + formButton(id) + from + (tech.length ? ' ' + tech.join(' ') : '') + '<small class="ru">' + esc(i.ru) + '</small>' + (sw ? '<small>Փոխարինում է ' + esc(exInfo(x.id).en) + '-ին</small>' : '') + (x.why ? '<small>' + esc(x.why) + '</small>' : '') + ((ALTS[x.id]||[]).length ? '<small>Փոխարինողներ՝ ' + ALTS[x.id].map(a => esc(exInfo(a).en)).join(', ') + '</small>' : '') + '</td><td class="n">' + x.sets + ' × ' + x.lo + '–' + x.hi + (i.unit === 'm' ? ' մ' : '') + '</td><td class="n">' + (x.rir ? (x.rir[0] === x.rir[1] ? x.rir[0] : x.rir[0] + '–' + x.rir[1]) : '—') + '</td><td class="n">' + (multi ? (mi === b.members.length - 1 ? restTxt(b.meta.rest) : '→ ' + b.meta.go + ' վ') : restTxt(x.rest)) + '</td></tr>';
     }); });
   return h + '</tbody></table></div></div>';
 }
@@ -1398,7 +1422,7 @@ function syncSheet(){
 function swapSheet(ei){
   const d = S.draft, e = d.exercises[ei], orig = e.slot, cur = e.ex, opts = [orig].concat(ALTS[orig] || []);
   return '<h2>Փոխարինել</h2><p class="muted small">Ընթացիկը՝ ' + esc(exInfo(cur).en) + '։ Յուրաքանչյուր վարժություն ունի իր առաջընթացի պատմությունը։</p>'
-    + opts.map(id => '<div class="opt' + (id === cur ? ' cur' : '') + '"><b>' + esc(exInfo(id).en) + (id === orig ? ' · հիմնական' : '') + '</b><span>' + esc(exInfo(id).ru) + ' · ' + esc(exInfo(id).hy||'') + '</span><div class="row" style="margin-top:6px"><button class="btn sm ghost" data-act="swapPick" data-ei="' + ei + '" data-id="' + id + '" data-perm="0">Միայն այսօր</button><button class="btn sm" data-act="swapPick" data-ei="' + ei + '" data-id="' + id + '" data-perm="1">Մշտապես</button></div></div>').join('')
+    + opts.map(id => '<div class="opt' + (id === cur ? ' cur' : '') + '"><b>' + esc(exInfo(id).en) + (id === orig ? ' · հիմնական' : '') + '</b><span>' + esc(exInfo(id).ru) + ' · ' + esc(exInfo(id).hy||'') + '</span><div class="row" style="margin-top:6px">' + formButton(id) + '<button class="btn sm ghost" data-act="swapPick" data-ei="' + ei + '" data-id="' + id + '" data-perm="0">Միայն այսօր</button><button class="btn sm" data-act="swapPick" data-ei="' + ei + '" data-id="' + id + '" data-perm="1">Մշտապես</button></div></div>').join('')
     + '<label class="f" for="incIn">Քաշի քայլը ' + esc(exInfo(cur).en) + '-ի համար, կգ<input id="incIn" inputmode="decimal" value="' + esc(fmt(incOf(cur, S.settings),2)) + '"></label><button class="btn ghost" data-act="saveInc" data-id="' + esc(cur) + '">Պահել քայլը</button>'
     + (barOf(cur, S.settings) != null ? '<label class="f" for="barIn">Ձողի քաշը, կգ (Neo Gym-ում ստուգիր)<input id="barIn" inputmode="decimal" value="' + esc(fmt(barOf(cur, S.settings),2)) + '"></label><button class="btn ghost" data-act="saveBar" data-id="' + esc(cur) + '">Պահել ձողի քաշը</button>' : '')
     + '<button class="btn quiet" data-act="closeSheet">Փակել</button>';
@@ -1533,6 +1557,7 @@ function finishSession(d, at){
   return d;
 }
 const ACT = {
+  exerciseGuide(b){ showExerciseGuide(b.dataset.id); },
   tab(b){ S.tab = b.dataset.tab; lsSet(TAB_KEY, S.tab); document.body.classList.remove('tabs-on'); closeSheet(); render(); window.scrollTo(0, 0); },
   startDay(b){
     if (S.draft) { S.tab = 'workout'; lsSet(TAB_KEY, 'workout'); render(); return; }
@@ -1810,6 +1835,549 @@ function planProgram(c){
   const schedule=p.requestedDays===5?'Հինգ օրվա ցանկության դեպքում ծրագիրը սկսում է չորս ուժային օրից։':!p.requestedDays?'Օրերի թիվը չի նշվել, առաջարկվում է երկու օր։':'';
   const duration=p.weeks?p.weeks+' շաբաթ։':p.duration?'Քո նշած ժամկետը՝ '+esc(p.duration)+'։':'Ծրագրի ժամկետը չի նշվել։';
   return '<div class="page"><section class="card prose"><h2>Քո մարզման ծրագիրը</h2><p>'+esc(a.goal||'Նպատակը չի նշվել')+' · '+ORDER.length+' մարզում շաբաթական։ '+duration+'</p><p>'+dates+' '+schedule+' '+time+'</p><p>Առաջնահերթություններ՝ '+esc(a.priorities||'չեն նշվել')+'։ Ընդհատումներ՝ '+esc(a.breaks||'չեն նշվել')+'։ Ընդհատումից հետո շարունակիր հերթական օրից։</p><p>Առաջին երեք շաբաթը՝ տեխնիկա և վերահսկելի աշխատանք։ Հետո ամեն վեցերորդ շաբաթը թեթև է։ Սեթերի և հանգստի թվերը մեկնարկային ընտրություններ են։ Եթե տեխնիկան կայուն է, նախ ավելացրու կրկնությունները, հետո՝ փոքր քայլով քաշը։</p><p>Մարզման սահմանափակումները և ծանրությունների անվտանգ միջակայքը համաձայնեցրու բուժող բժշկի հետ։ Առաջին մարզմանը աշխատանքային կգ ընտրիր թեթև փորձնական սեթերից։</p></section>'+ORDER.map(d=>dayTable(d,p.layout,c.s)+'<p class="small muted">Պահուստով՝ մոտ '+Math.ceil(estMinutes(d,c.s,Math.max(1,c.wk))*1.4)+' րոպե։</p>').join('')+'<section class="card"><h2>Սեթերի շաբաթական ծավալ</h2><table><thead><tr><th>Մկանախումբ</th><th>Ուղիղ սեթ</th></tr></thead><tbody>'+Object.entries(counts).map(([group,n])=>'<tr><td>'+group+'</td><td>'+n+'</td></tr>').join('')+'</tbody></table><p>Աղյուսակը սովորական շաբաթվա համար է։ Թեթև շաբաթում ծավալը նվազում է։</p></section><section class="card prose"><h2>Աղբյուրներ</h2><p>Ստուգվել են 04.12.2026-ին։</p><ul><li><a href="https://pubmed.ncbi.nlm.nih.gov/19204579/">ACSM</a>՝ ուժային մարզման կառուցվածք և առաջընթաց։</li><li><a href="https://kdigo.org/wp-content/uploads/2025/01/KDIGO-2025-ADPKD-Guideline.pdf">KDIGO 2025, գլուխ 7</a>՝ ակտիվության և սննդի անհատական սահմաններ։</li></ul></section></div>';
+}
+
+
+const EXERCISE_GUIDES = {
+  "squat": {
+    "url": "https://workout.codingmarble.com/exercises/back-squat/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/back-squat-a.webp",
+      "https://workout.codingmarble.com/img/ex/back-squat-b.webp"
+    ],
+    "form": "Ձողը դիր մեջքի վերին մասում և ոտքերն ամուր դիր հատակին։ Նստիր կոնքով ու ծնկներով, ապա կանգնիր՝ ամբողջ թաթով հրելով հատակը։",
+    "mistakes": "Կրունկները բարձրացնելը, ծնկները դեպի ներս թողնելը, վերահսկելի խորությունից ներքև իջնելը։"
+  },
+  "rdl": {
+    "url": "https://workout.codingmarble.com/exercises/romanian-deadlift/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/romanian-deadlift-a.webp",
+      "https://workout.codingmarble.com/img/ex/romanian-deadlift-b.webp"
+    ],
+    "form": "Կանգնիր՝ ձողը ազդրերի մոտ, ծնկները թեթև ծալած։ Կոնքը տար հետ՝ ձողը պահելով ոտքերին մոտ։ Վերադարձիր կանգնած դիրքի, երբ ազդրերի հետևում ձգում զգաս։",
+    "mistakes": "Շարժումը նստվածքի վերածելը, ձողը մարմնից հեռացնելը, մեջքը կլորացնելը։"
+  },
+  "leg_press": {
+    "url": "https://workout.codingmarble.com/exercises/leg-press/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/leg-press-a.webp",
+      "https://workout.codingmarble.com/img/ex/leg-press-b.webp"
+    ],
+    "form": "Ամբողջ թաթերով հենվիր հարթակին։ Իջեցրու այնքան, որ կոնքը մնա նստատեղին։ Հրիր հարթակը՝ ծնկները պահելով թաթերի ուղղությամբ։",
+    "mistakes": "Գոտկատեղը հենակից պոկելը, ծնկները ներս թողնելը կամ ավարտին կտրուկ ուղղելը։"
+  },
+  "leg_curl": {
+    "url": "https://workout.codingmarble.com/exercises/seated-leg-curl/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/seated-leg-curl-a.webp",
+      "https://workout.codingmarble.com/img/ex/seated-leg-curl-b.webp"
+    ],
+    "form": "Ծունկը հավասարեցրու մեքենայի առանցքին, գլանը դիր կոճից վեր, ամրացրու ազդրերը։ Կրունկները տար նստատեղի տակ և դանդաղ վերադարձրու։",
+    "mistakes": "Մեքենայի առանցքը սխալ կարգավորելը, կոնքը բարձրացնելը, գլանը բաց թողնելը։"
+  },
+  "calf": {
+    "url": "https://workout.codingmarble.com/exercises/standing-calf-raise/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/standing-calf-raise-a.webp",
+      "https://workout.codingmarble.com/img/ex/standing-calf-raise-b.webp"
+    ],
+    "form": "Հենվիր թաթերի առջևի մասով։ Ծնկների դիրքը պահիր կայուն, բարձրացրու կրունկները և վերահսկված իջեցրու։",
+    "mistakes": "Ցատկերով բարձրանալը, ծնկներով շարժվելը, կոճերը կողք թեքելը։"
+  },
+  "pallof": {
+    "url": "https://workout.codingmarble.com/exercises/pallof-press/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/pallof-press-a.webp",
+      "https://workout.codingmarble.com/img/ex/pallof-press-b.webp"
+    ],
+    "form": "Կանգնիր բլոկին կողքով և բռնակը պահիր կրծքի մոտ։ Հրիր ուղիղ առաջ՝ թույլ չտալով, որ բլոկը պտտի իրանդ։ Վերադարձրու կրծքին։",
+    "mistakes": "Մարմինը դեպի բլոկ պտտելը, կողք թեքվելը, չափից ծանր բեռ ընտրելը։"
+  },
+  "carry": {
+    "url": "https://www.acefitness.org/resources/everyone/exercise-library/358/suitcase-carry/",
+    "source": "ACE Fitness",
+    "frames": [],
+    "form": "Մեկ ձեռքով բռնիր ծանրությունը և քայլիր հանգիստ, կարճ քայլերով։ Ուսերն ու կոնքը պահիր նույն մակարդակին։ Կրկնիր մյուս կողմով։",
+    "mistakes": "Դեպի ծանրությունը կամ հակառակ կողմը թեքվելը, ուսը բարձրացնելը, ծանրությունը ճոճելը։"
+  },
+  "incline_db": {
+    "url": "https://workout.codingmarble.com/exercises/incline-dumbbell-press/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/incline-dumbbell-press-a.webp",
+      "https://workout.codingmarble.com/img/ex/incline-dumbbell-press-b.webp"
+    ],
+    "form": "Թեք նստարանին ոտքերդ հենիր հատակին։ Հանտելներն իջեցրու կրծքի վերին մասի երկու կողմում, հետո հրիր վեր՝ դաստակները պահելով արմունկների վերևում։",
+    "mistakes": "Նստարանը չափից ուղղաձիգ դնելը, արմունկները լայն բացելը, չափից խոր իջնելը։"
+  },
+  "cs_row": {
+    "url": "https://workout.codingmarble.com/exercises/chest-supported-row/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/chest-supported-row-a.webp",
+      "https://workout.codingmarble.com/img/ex/chest-supported-row-b.webp"
+    ],
+    "form": "Կուրծքը հենիր թեք նստարանին։ Արմունկները տար հետ, ապա ձեռքերը վերահսկված բաց թող ներքև։",
+    "mistakes": "Կուրծքը նստարանից բարձրացնելը, ուսերը դեպի ականջները քաշելը, թափով ձգելը։"
+  },
+  "db_ohp": {
+    "url": "https://workout.codingmarble.com/exercises/dumbbell-shoulder-press/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/dumbbell-shoulder-press-a.webp",
+      "https://workout.codingmarble.com/img/ex/dumbbell-shoulder-press-b.webp"
+    ],
+    "form": "Նստիր՝ ոտքերդ հատակին։ Հանտելները պահիր ուսերի կողքին, մամլիր վեր և դանդաղ վերադարձիր նույն կետին։",
+    "mistakes": "Գոտկատեղը չափազանց կորացնելը, դաստակները հետ ծալելը, անկառավարելի իջեցնելը։"
+  },
+  "lat_pd": {
+    "url": "https://workout.codingmarble.com/exercises/lat-pulldown/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/lat-pulldown-a.webp",
+      "https://workout.codingmarble.com/img/ex/lat-pulldown-b.webp"
+    ],
+    "form": "Ազդրերը ամրացրու հենակով։ Ձողը բռնիր ուսերից փոքր-ինչ լայն և քաշիր դեպի կրծքի վերին մասը՝ արմունկներն իջեցնելով։",
+    "mistakes": "Ձողը գլխի հետև տանելը, ծայրահեղ լայն բռնումը, մարմնով հետ ճոճվելը։"
+  },
+  "lat_raise": {
+    "url": "https://workout.codingmarble.com/exercises/cable-lateral-raise/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/cable-lateral-raise-a.webp",
+      "https://workout.codingmarble.com/img/ex/cable-lateral-raise-b.webp"
+    ],
+    "form": "Բռնիր ստորին բլոկի բռնակը կողքից։ Թեթև ծալած արմունկով ձեռքը բարձրացրու կողք և փոքր-ինչ առաջ՝ մոտ ուսի բարձրության։",
+    "mistakes": "Ուսը դեպի ականջ բարձրացնելը, իրանով թափ տալը, բռնակը արագ բաց թողնելը։"
+  },
+  "cable_fly": {
+    "url": "https://workout.codingmarble.com/exercises/cable-crossover/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/cable-crossover-a.webp",
+      "https://workout.codingmarble.com/img/ex/cable-crossover-b.webp"
+    ],
+    "form": "Մի ոտքը դիր առաջ և թեթև ծալիր արմունկները։ Ձեռքերը աղեղով մոտեցրու կրծքի դիմաց, ապա բացիր մինչև հարմար ձգում։",
+    "mistakes": "Արմունկի անկյունը անընդհատ փոխելը, մալուխները շատ հետ թողնելը, մարմնով հրելը։"
+  },
+  "face_pull": {
+    "url": "https://workout.codingmarble.com/exercises/face-pull/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/face-pull-a.webp",
+      "https://workout.codingmarble.com/img/ex/face-pull-b.webp"
+    ],
+    "form": "Պարանը դիր մոտ աչքերի բարձրությանը։ Քաշիր դեպի դեմքը, պարանի ծայրերը տար քունքերի երկու կողմ և դանդաղ վերադարձրու։",
+    "mistakes": "Իրանով հետ ընկնելը, ուսերը բարձրացնելը, պարանն ուղղակի դեպի կուրծք քաշելը։"
+  },
+  "pushdown": {
+    "url": "https://workout.codingmarble.com/exercises/triceps-pushdown/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/triceps-pushdown-a.webp",
+      "https://workout.codingmarble.com/img/ex/triceps-pushdown-b.webp"
+    ],
+    "form": "Արմունկները պահիր կողքերիդ մոտ։ Ուղղիր նախաբազուկները դեպի ներքև, ապա դանդաղ ծալիր արմունկները։",
+    "mistakes": "Իրանով սեղմելը, արմունկներն առաջ ու հետ տանելն ու դաստակները կոտրելը։"
+  },
+  "trap_dl": {
+    "url": "https://workout.codingmarble.com/exercises/trap-bar-deadlift/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/trap-bar-deadlift-a.webp",
+      "https://workout.codingmarble.com/img/ex/trap-bar-deadlift-b.webp"
+    ],
+    "form": "Կանգնիր շրջանակի մեջտեղում և բռնիր երկու բռնակները։ Ոտքերով հրիր հատակը, ուղղիր կոնքն ու ծնկները և իջեցրու նույն ուղով։",
+    "mistakes": "Մեկ կողմով շուտ բարձրանալը, մեջքը կլորացնելը, ավարտին հետ թեքվելը։"
+  },
+  "flat_db": {
+    "url": "https://workout.codingmarble.com/exercises/dumbbell-bench-press/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/dumbbell-bench-press-a.webp",
+      "https://workout.codingmarble.com/img/ex/dumbbell-bench-press-b.webp"
+    ],
+    "form": "Պառկիր հարթ նստարանին, ոտքերը՝ հատակին։ Հանտելներն իջեցրու կրծքի երկու կողմում և սեղմիր վեր՝ դաստակները պահելով արմունկների վերևում։",
+    "mistakes": "Արմունկները շատ լայն բացելը, հանտելներն իրար խփելը, կոնքը նստարանից բարձրացնելը։"
+  },
+  "sa_row": {
+    "url": "https://workout.codingmarble.com/exercises/one-arm-dumbbell-row/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/one-arm-dumbbell-row-a.webp",
+      "https://workout.codingmarble.com/img/ex/one-arm-dumbbell-row-b.webp"
+    ],
+    "form": "Մի ձեռքով հենվիր նստարանին և իրանդ պահիր կայուն։ Հանտելը քաշիր դեպի կոնքը, հետո իջեցրու՝ առանց իրանը պտտելու։",
+    "mistakes": "Բարձրացնելիս իրանը բացելն ու ուսը վեր քաշելը, հանտելը թափով սկսելն ու գցելը։"
+  },
+  "lunge": {
+    "url": "https://workout.codingmarble.com/exercises/walking-lunge/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/walking-lunge-a.webp",
+      "https://workout.codingmarble.com/img/ex/walking-lunge-b.webp"
+    ],
+    "form": "Արա վերահսկվող քայլ առաջ և ծալիր երկու ծնկները։ Հրիր հատակը առջևի ոտքով և անցիր հաջորդ քայլին։",
+    "mistakes": "Ոտքերը մեկ գծի վրա դնելը, առջևի ծնկի ներս ընկնելը, հատակից հետին ոտքով թափ վերցնելը։"
+  },
+  "back_ext": {
+    "url": "https://workout.codingmarble.com/exercises/back-extension/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/back-extension-a.webp",
+      "https://workout.codingmarble.com/img/ex/back-extension-b.webp"
+    ],
+    "form": "Հենակը դիր կոնքածալից ներքև։ Կոնքից ծալվելով իջեցրու իրանը, հետո բարձրացրու մինչև ոտքերի հետ մոտ մեկ գիծ կազմելը։",
+    "mistakes": "Գոտկատեղը վերևում հետ ծռելը, շարժումը մեջքից սկսելը, թափ օգտագործելը։"
+  },
+  "ez_curl": {
+    "url": "https://workout.codingmarble.com/exercises/ez-bar-curl/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/ez-bar-curl-a.webp",
+      "https://workout.codingmarble.com/img/ex/ez-bar-curl-b.webp"
+    ],
+    "form": "Բռնիր ձողի թեք հատվածները։ Արմունկները պահիր կողքերիդ մոտ, բարձրացրու ձողն ու դանդաղ իջեցրու։",
+    "mistakes": "Կոնքով թափ տալը, դաստակները ծալելը, արմունկները զգալիորեն առաջ տանելն ու արագ իջեցնելը։"
+  },
+  "knee_raise": {
+    "url": "https://workout.codingmarble.com/exercises/hanging-knee-raise/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/hanging-knee-raise-a.webp",
+      "https://workout.codingmarble.com/img/ex/hanging-knee-raise-b.webp"
+    ],
+    "form": "Կախվիր ձողից և նախ հանդարտեցրու ճոճումը։ Ծնկները բարձրացրու դեպի իրան՝ կոնքը թեթև ներս ծալելով, հետո դանդաղ իջեցրու։",
+    "mistakes": "Ոտքերով թափ վերցնելը, գոտկատեղը չափից կորացնելը, իջնելիս շարժումը բաց թողնելը։"
+  },
+  "hack_squat": {
+    "url": "https://workout.codingmarble.com/exercises/hack-squat/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/hack-squat-a.webp",
+      "https://workout.codingmarble.com/img/ex/hack-squat-b.webp"
+    ],
+    "form": "Մեջքն ու ուսերը հենիր բարձիկներին։ Ամբողջ թաթով հրիր հարթակը և իջեցրու այնքան, որ հենումն ու ծնկների ուղղությունը պահպանվեն։",
+    "mistakes": "Կրունկները պոկելը, ծնկները ներս թողնելը, սահնակը կտրուկ կանգնեցնելը։"
+  },
+  "goblet": {
+    "url": "https://workout.codingmarble.com/exercises/goblet-squat/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/goblet-squat-a.webp",
+      "https://workout.codingmarble.com/img/ex/goblet-squat-b.webp"
+    ],
+    "form": "Հանտելը պահիր կրծքի մոտ։ Ծալիր կոնքն ու ծնկները մինչև վերահսկելի խորություն և կանգնիր ամբողջ թաթով հրելով։",
+    "mistakes": "Հանտելը մարմնից հեռացնելը, կրունկները բարձրացնելը, ծնկների ներս ընկնելը։"
+  },
+  "bss": {
+    "url": "https://workout.codingmarble.com/exercises/bulgarian-split-squat/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/bulgarian-split-squat-a.webp",
+      "https://workout.codingmarble.com/img/ex/bulgarian-split-squat-b.webp"
+    ],
+    "form": "Հետևի թաթը դիր կայուն հենակի վրա։ Առջևի ոտքի վրա իջիր ուղիղ ներքև և նույն ոտքով հրիր ու վեր կաց։",
+    "mistakes": "Հետևի ոտքով հրելը, առջևի թաթի կրունկը բարձրացնելը, շատ նեղ դիրք ընդունելը։"
+  },
+  "reverse_lunge": {
+    "url": "https://workout.codingmarble.com/exercises/reverse-lunge/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/reverse-lunge-a.webp",
+      "https://workout.codingmarble.com/img/ex/reverse-lunge-b.webp"
+    ],
+    "form": "Քայլ արա հետ։ Ծալիր երկու ծնկներն ու իրանդ պահիր կայուն։ Հիմնականում առջևի ոտքով հրիր և վերադարձիր կանգնած դիրքի։",
+    "mistakes": "Ոտքերը խաչելը, առջևի կրունկը բարձրացնելը, հետ գնալիս ընկնելը։"
+  },
+  "conv_dl": {
+    "url": "https://workout.codingmarble.com/exercises/deadlift/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/deadlift-a.webp",
+      "https://workout.codingmarble.com/img/ex/deadlift-b.webp"
+    ],
+    "form": "Ձողը դիր թաթի միջնամասի վերևում։ Կոնքից ծալվիր, բռնիր ձողը և հրիր հատակը՝ ձողը մոտ պահելով ոտքերին։ Կանգնիր ուղիղ։",
+    "mistakes": "Ձողը մարմնից հեռացնելը, հատակից կտրուկ պոկելը, վերջում մեջքով հետ թեքվելը։"
+  },
+  "db_rdl": {
+    "url": "https://workout.codingmarble.com/exercises/dumbbell-romanian-deadlift/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/dumbbell-romanian-deadlift-a.webp",
+      "https://workout.codingmarble.com/img/ex/dumbbell-romanian-deadlift-b.webp"
+    ],
+    "form": "Հանտելները պահիր ազդրերին մոտ և թեթև ծալիր ծնկները։ Կոնքը տար հետ մինչև ազդրի հետևում ձգում և վերադարձիր կանգնած դիրքի։",
+    "mistakes": "Ծնկները շարունակ ծալելը, հանտելներն առաջ տանելը, մեջքը կլորացնելը։"
+  },
+  "lying_curl": {
+    "url": "https://workout.codingmarble.com/exercises/lying-leg-curl/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/lying-leg-curl-a.webp",
+      "https://workout.codingmarble.com/img/ex/lying-leg-curl-b.webp"
+    ],
+    "form": "Փորի վրա պառկիր այնպես, որ ծնկները համընկնեն մեքենայի առանցքին։ Կրունկները քաշիր դեպի հետույքը, կոնքը պահիր բարձիկին։",
+    "mistakes": "Կոնքը բարձրացնելը, գոտկատեղը կորացնելը, քաշն արագ գցելը։"
+  },
+  "seated_calf": {
+    "url": "https://workout.codingmarble.com/exercises/seated-calf-raise/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/seated-calf-raise-a.webp",
+      "https://workout.codingmarble.com/img/ex/seated-calf-raise-b.webp"
+    ],
+    "form": "Թաթերի առջևի մասը դիր հարթակին, բարձիկը՝ ազդրերին։ Շարժիր կրունկները վեր ու վար՝ առանց ծնկներով հրելու։",
+    "mistakes": "Ներքևում զսպանակվելը, կիսատ շարժումները և կոճերի կողք թեքվելը։"
+  },
+  "lp_calf": {
+    "url": "https://www.nasm.org/resource-center/exercise-library/leg-press-calf-raise",
+    "source": "NASM",
+    "frames": [],
+    "form": "Օգտագործիր միայն սրունքների աշխատանքի համար հարմար մեքենա։ Թաթերի առջևի մասը վստահ հենիր հարթակին և շարժիր միայն կոճերը։",
+    "mistakes": "Սայթաքուն կամ փոքր հենում, ծնկներից հրելն ու ծայրամասում կրունկները թափով իջեցնելը։"
+  },
+  "dead_bug": {
+    "url": "https://workout.codingmarble.com/exercises/dead-bug/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/dead-bug-a.webp",
+      "https://workout.codingmarble.com/img/ex/dead-bug-b.webp"
+    ],
+    "form": "Մեջքի վրա պառկիր, ձեռքերը՝ վեր, ծնկները՝ ծալած։ Դանդաղ հեռացրու հակառակ ձեռքն ու ոտքը։ Վերադարձիր և փոխիր կողմը։",
+    "mistakes": "Գոտկատեղը հատակից բարձրացնելը, չափից երկար պարզվելը, արագ կողմ փոխելը։"
+  },
+  "farmer": {
+    "url": "https://workout.codingmarble.com/exercises/farmers-walk/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/farmers-walk-a.webp",
+      "https://workout.codingmarble.com/img/ex/farmers-walk-b.webp"
+    ],
+    "form": "Երկու ձեռքերում պահիր համաչափ ծանրություններ։ Քայլիր ուղիղ ու վերահսկված՝ քաշերը մարմնի կողքերին։",
+    "mistakes": "Ուսերը վեր քաշելը, ծանրությունները ճոճելը, շտապ կամ չափազանց երկար քայլերը։"
+  },
+  "incline_machine": {
+    "url": "https://fitrang.com/exercise/incline-machine-chest-press",
+    "source": "Fitrang",
+    "frames": [],
+    "form": "Բռնակները կարգավորիր կրծքի վերին մասի բարձրությանը։ Մեջքը պահիր հենակին և հրիր թեք վեր, հետո վերադարձիր վերահսկված։",
+    "mistakes": "Նստատեղի սխալ բարձրությունը, կոնքը բարձրացնելը, բռնակները կտրուկ հետ թողնելը։"
+  },
+  "machine_press": {
+    "url": "https://workout.codingmarble.com/exercises/chest-press-machine/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/chest-press-machine-a.webp",
+      "https://workout.codingmarble.com/img/ex/chest-press-machine-b.webp"
+    ],
+    "form": "Բռնակները կարգավորիր կրծքի միջնամասի բարձրությանը։ Նստիր մեջքով հենված, հրիր առաջ, հետո դանդաղ վերադարձրու։",
+    "mistakes": "Ուսերն առաջ գցելը, արմունկները կտրուկ ուղղելը, բռնակները բաց թողնելը։"
+  },
+  "bench": {
+    "url": "https://workout.codingmarble.com/exercises/barbell-bench-press/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/barbell-bench-press-a.webp",
+      "https://workout.codingmarble.com/img/ex/barbell-bench-press-b.webp"
+    ],
+    "form": "Ոտքերը դիր հատակին ու թիակները հենիր նստարանին։ Ձողը վերահսկված իջեցրու կրծքին և մամլիր վեր։ Օգտագործիր անվտանգության հենակներ կամ օգնող մարդ։",
+    "mistakes": "Ձողը կրծքից հետ ցատկեցնելը, դաստակները չափից հետ ծալելը, նստարանից կոնքը պոկելը։"
+  },
+  "seated_row": {
+    "url": "https://workout.codingmarble.com/exercises/seated-cable-row/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/seated-cable-row-a.webp",
+      "https://workout.codingmarble.com/img/ex/seated-cable-row-b.webp"
+    ],
+    "form": "Թաթերը հենիր հարթակին, ծնկները թող թեթև ծալած։ Բռնակը քաշիր դեպի ստորին կողերը՝ արմունկները հետ տանելով, ապա դանդաղ բացիր ձեռքերը։",
+    "mistakes": "Իրանով ճոճվելը, ուսերը վեր քաշելը, մալուխը կտրուկ բաց թողնելը։"
+  },
+  "machine_row": {
+    "url": "https://www.mayoclinic.org/healthy-lifestyle/fitness/multimedia/seated-row/vid-20084688",
+    "source": "Mayo Clinic",
+    "frames": [],
+    "form": "Կարգավորիր նստատեղը, որ բռնակներին հասնես առանց ուսերը վեր քաշելու։ Քաշիր՝ արմունկները հետ տանելով։ Եթե կա կրծքի հենակ, պահիր շփումը։",
+    "mistakes": "Իրանով թափ տալը, ուսերը բարձրացնելը, ծանրությանը թույլ տալը՝ արագ քեզ առաջ քաշի։"
+  },
+  "machine_ohp": {
+    "url": "https://workout.codingmarble.com/exercises/machine-shoulder-press/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/machine-shoulder-press-a.webp",
+      "https://workout.codingmarble.com/img/ex/machine-shoulder-press-b.webp"
+    ],
+    "form": "Նստատեղը կարգավորիր, որ բռնակները սկսեն ուսերի մոտ։ Մեջքը հենիր, մամլիր վեր և իջեցրու առանց կտրուկ կանգի։",
+    "mistakes": "Նստատեղը շատ ցածր դնելը, գոտկատեղը կորացնելը, քաշը արագ իջեցնելը։"
+  },
+  "neutral_pd": {
+    "url": "https://workout.codingmarble.com/exercises/close-grip-lat-pulldown/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/close-grip-lat-pulldown-a.webp",
+      "https://workout.codingmarble.com/img/ex/close-grip-lat-pulldown-b.webp"
+    ],
+    "form": "Բռնիր զուգահեռ բռնակները, ազդրերը ամրացրու։ Արմունկները տար ներքև՝ բռնակը հասցնելով վերին կրծքին, հետո ձգվիր վեր վերահսկված։",
+    "mistakes": "Իրանով հետ ճոճվելը, բռնակը որովայնին քաշելը, ձեռքերը վեր բաց թողնելը։"
+  },
+  "db_lat_raise": {
+    "url": "https://workout.codingmarble.com/exercises/lateral-raise/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/lateral-raise-a.webp",
+      "https://workout.codingmarble.com/img/ex/lateral-raise-b.webp"
+    ],
+    "form": "Հանտելները պահիր կողքերիդ մոտ։ Թեթև ծալած արմունկներով բարձրացրու կողք և փոքր-ինչ առաջ, մինչև մոտ ուսերի բարձրությունը։",
+    "mistakes": "Ծնկներով կամ իրանով թափ տալը, ուսերը դեպի ականջները քաշելը, քաշը գցելը։"
+  },
+  "pec_deck": {
+    "url": "https://workout.codingmarble.com/exercises/pec-deck/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/pec-deck-a.webp",
+      "https://workout.codingmarble.com/img/ex/pec-deck-b.webp"
+    ],
+    "form": "Նստատեղը կարգավորիր, որ արմունկներն ու բռնակները հարմար դիրքում լինեն կրծքի մոտ։ Ձեռքերն աղեղով մոտեցրու և դանդաղ բացիր։",
+    "mistakes": "Ուսերն առաջ գցելը, չափից հետ բացվելը, ծանրության սալերը իրար խփելը։"
+  },
+  "rev_pec": {
+    "url": "https://workout.codingmarble.com/exercises/reverse-pec-deck/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/reverse-pec-deck-a.webp",
+      "https://workout.codingmarble.com/img/ex/reverse-pec-deck-b.webp"
+    ],
+    "form": "Նստիր դեմքով դեպի հենակը։ Թեթև ծալած արմունկներով ձեռքերը բացիր կողքեր՝ կուրծքը հենակին պահելով։",
+    "mistakes": "Ուսերը բարձրացնելը, կուրծքը հենակից պոկելը, ձեռքերով շատ հետ գնալը։"
+  },
+  "oh_ext": {
+    "url": "https://www.fittr.com/exercise-video/cable-overhead-tricep-extension-with-rope-257/",
+    "source": "FITTR",
+    "frames": [],
+    "form": "Կանգնիր մեջքով դեպի բլոկը՝ պարանը գլխի հետևում։ Իրանդ կայուն պահելով ուղղիր արմունկները առաջ ու վեր, ապա դանդաղ ծալիր։",
+    "mistakes": "Գոտկատեղը կորացնելը, արմունկները շատ լայն բացելը, ամբողջ ձեռքով ճոճվելը։"
+  },
+  "db_oh_ext": {
+    "url": "https://workout.codingmarble.com/exercises/overhead-triceps-extension/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/overhead-triceps-extension-a.webp",
+      "https://workout.codingmarble.com/img/ex/overhead-triceps-extension-b.webp"
+    ],
+    "form": "Հանտելը երկու ձեռքով պահիր գլխավերևում։ Ծալիր արմունկները՝ իջեցնելով հանտելը գլխի հետև, ապա ուղղիր՝ բազուկները կայուն պահելով։",
+    "mistakes": "Արմունկները շատ բացելը, գոտկատեղը կորացնելը, հանտելն ավելի խոր իջեցնելը, քան կարող ես վերահսկել։"
+  },
+  "db_curl": {
+    "url": "https://workout.codingmarble.com/exercises/dumbbell-curl/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/dumbbell-curl-a.webp",
+      "https://workout.codingmarble.com/img/ex/dumbbell-curl-b.webp"
+    ],
+    "form": "Հանտելները պահիր կողքերիդ մոտ։ Ծալիր արմունկները՝ դաստակները կայուն պահելով, հետո վերահսկված իջեցրու։",
+    "mistakes": "Կոնքով թափ տալը, դաստակները ծալելը, իջնելու հատվածը շտապելը։"
+  },
+  "captain": {
+    "url": "https://seqd.app/exercises/captains-chair-knee-raise/",
+    "source": "SEQD",
+    "frames": [],
+    "form": "Նախաբազուկները հենիր բարձիկներին ու մեջքը պահիր հենակին։ Ծնկները բարձրացրու՝ կոնքը փոքր-ինչ ներս ծալելով, ապա դանդաղ իջեցրու։",
+    "mistakes": "Ուսերի մեջ կախվելը, ոտքերը ճոճելը ու գոտկատեղը կորացնելը։"
+  },
+  "hyper_bw": {
+    "url": "https://workout.codingmarble.com/exercises/bird-dog/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/bird-dog-a.webp",
+      "https://workout.codingmarble.com/img/ex/bird-dog-b.webp"
+    ],
+    "form": "Ծնկներն ու ափերը հենիր հատակին։ Պարզիր հակառակ ձեռքն ու ոտքը՝ իրանը կայուն պահելով, հետո փոխիր կողմը։",
+    "mistakes": "Կոնքը պտտելը, ոտքը չափից բարձր տանելը, գոտկատեղը կորացնելը։"
+  },
+  "wall_push": {
+    "url": "https://workout.codingmarble.com/exercises/wall-push-up/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/wall-push-up-a.webp",
+      "https://workout.codingmarble.com/img/ex/wall-push-up-b.webp"
+    ],
+    "form": "Ափերը դիր պատին՝ մոտ կրծքի բարձրությանը։ Պահիր մարմինը մեկ գծով, մոտեցիր պատին արմունկները ծալելով և հրիր հետ։",
+    "mistakes": "Կոնքն առաջ թողնելը, ուսերը վեր քաշելը, արմունկները ուղիղ կողք բացելը։"
+  },
+  "prone_w": {
+    "url": "https://workout.codingmarble.com/exercises/prone-y-t-w/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/prone-y-t-w-a.webp",
+      "https://workout.codingmarble.com/img/ex/prone-y-t-w-b.webp"
+    ],
+    "form": "Փորի վրա պառկիր և ծալիր արմունկները՝ ձեռքերով W կազմելով։ Թեթև բարձրացրու ձեռքերը և դանդաղ իջեցրու՝ վիզը հանգիստ պահելով։",
+    "mistakes": "Գլուխը կամ գոտկատեղը հետ ծռելը, ուսերը վեր քաշելը, ձեռքերով թափ տալը։"
+  },
+  "chair_squat": {
+    "url": "https://workout.codingmarble.com/exercises/sit-to-stand/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/sit-to-stand-a.webp",
+      "https://workout.codingmarble.com/img/ex/sit-to-stand-b.webp"
+    ],
+    "form": "Նստիր կայուն աթոռի եզրին, թաթերը՝ հատակին։ Թեթև առաջ թեքվիր ու կանգնիր, հետո դանդաղ նստիր։",
+    "mistakes": "Աթոռին ընկնելը, ծնկները ներս թողնելը, ոտքերը շատ առաջ դնելը։"
+  },
+  "glute_bridge": {
+    "url": "https://workout.codingmarble.com/exercises/glute-bridge/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/glute-bridge-a.webp",
+      "https://workout.codingmarble.com/img/ex/glute-bridge-b.webp"
+    ],
+    "form": "Մեջքի վրա պառկիր՝ ծնկները ծալած։ Թաթերով հրիր հատակը և բարձրացրու կոնքը մինչև ազդրերն ու իրանը մոտ մեկ գիծ կազմեն։",
+    "mistakes": "Գոտկատեղը բարձրագույն կետում ծռելը, ծնկները ներս թողնելը, թաթերը շատ հեռու դնելը։"
+  },
+  "bw_calf": {
+    "url": "https://workout.codingmarble.com/exercises/calf-raise/",
+    "source": "Forma by CodingMarble",
+    "frames": [
+      "https://workout.codingmarble.com/img/ex/calf-raise-a.webp",
+      "https://workout.codingmarble.com/img/ex/calf-raise-b.webp"
+    ],
+    "form": "Թեթև բռնվիր կայուն հենակից։ Բարձրացրու կրունկները՝ մարմնի քաշը պահելով թաթերի վրա, հետո վերահսկված իջեցրու։",
+    "mistakes": "Ձեռքերով քեզ վեր քաշելը, ծնկներով թափ տալը, կոճերը դրսի եզրին գլորելը։"
+  }
+};
+
+function formButton(id){
+  if(!Object.hasOwn(EXERCISE_GUIDES,id))return '';
+  return '<button type="button" class="btn sm ghost form-link" data-act="exerciseGuide" data-id="'+esc(id)+'" aria-label="'+esc(exInfo(id).en)+' · Կատարման ձև">Տեխնիկա</button>';
+}
+
+function showExerciseGuide(id){
+  if(!Object.hasOwn(EXERCISE_GUIDES,id))return;
+  const guide=EXERCISE_GUIDES[id], name=exInfo(id).en;
+  const dialog=$('exerciseGuide'), content=$('exerciseGuideContent'), source=$('exerciseGuideSource');
+  const positions=['Մեկնարկային դիրք','Աշխատանքային դիրք'];
+  const illustrations=guide.frames.length ? '<div class="guide-frames">'+guide.frames.map((url,index)=>
+    '<figure><img src="'+esc(url)+'" alt="'+esc(name+' · '+positions[index])+'" decoding="async" referrerpolicy="no-referrer"><figcaption>'+positions[index]+'</figcaption></figure>'
+  ).join('')+'</div>' : '';
+  content.innerHTML='<h2 id="exerciseGuideTitle">'+esc(name)+'</h2>'+illustrations
+    +'<section><h3>Ճիշտ կատարում</h3><p>'+esc(guide.form)+'</p></section>'
+    +'<section><h3>Տարածված սխալներ</h3><p>'+esc(guide.mistakes)+'</p></section>';
+  content.querySelectorAll('img').forEach(img=>{
+    const hideBrokenFrame=()=>{ img.closest('figure').hidden=true; };
+    img.addEventListener('error',hideBrokenFrame,{once:true});
+    if(img.complete && !img.naturalWidth) hideBrokenFrame();
+  });
+  source.href=guide.url;
+  source.textContent='Դիտել ցուցադրումը · '+guide.source;
+  if(!dialog.open)dialog.showModal();
+  dialog.scrollTop=0;
 }
 
 /* ---------- boot ---------- */
