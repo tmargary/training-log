@@ -446,7 +446,7 @@ window.trainingPlatform={async use(name){
      CONFIG-1  PLAN        փուլերը, deload-ները, չափումների շաբաթները
      CONFIG-2  DEFAULTS    մեկնարկի օր, պահպանման կկալ (M), հղման քաշ, հասակ
      EX / ALTS / LAYOUTS / MAIN_LIFTS   վարժություններ, փոխարինողներ, օրերի կառուցվածք (sl(...) + groups)
-     PH, CONFIG-ALERTS, CONFIG-TEXT, [[ԼՐԱՑՆԵԼ…]]   բոլոր բացատրական տեքստերը
+     PH, CONFIG-ALERTS, CONFIG-TEXT,    բոլոր բացատրական տեքստերը
      targetFor / portions / rxFor   կալորիայի, սպիտակուցի և վերաադապտացիայի կանոնները, եթե նպատակն այլ է
    ՉԻ ՓՈԽՎՈՒՄ (շարժիչ, անցել է 29 ավտոմատ թեստ).
      Store, Diag, morph/morphChildren/morphNode, render, scheduleRender, pointer/keyboard guards,
@@ -591,7 +591,7 @@ function phaseOf(w, decision){
 }
 const isCut = p => p === 'cutA' || p === 'cutB';
 function isDeload(w, s){ return PLAN.deloads.includes(w) || (s.manualDeloads||[]).includes(w) || (s.decision === 'B' && w === 18); }
-function layoutOf(s){ return LAYOUTS[s.layout] || LAYOUTS.full; }
+function layoutOf(s){ return personalPlan?.layout || LAYOUTS[s.layout] || LAYOUTS.full; }
 
 function weightList(W){ return Object.keys(W||{}).filter(d => W[d] && typeof W[d].kg === 'number' && isFinite(W[d].kg)).sort().map(d => ({date:d, kg:W[d].kg})); }
 function weeklyMeans(W, start){
@@ -685,12 +685,12 @@ function evaluate(s, W, today){
   for (let w = 1; w <= Math.min(Math.max(done, 0), 40); w++) { const c = trendCheck(W, s, w), m = means[w]; c.mean = m ? m.mean : null; c.nw = m ? m.n : 0; rows.push(c); }
   const adj = s.adjustments || [], handled = w => adj.some(a => a.week === w);
   let rec = null;
-  if (done >= 3 && !s.calibrated && !handled(3)) {
+  if (!personalPlan && done >= 3 && !s.calibrated && !handled(3)) {
     const c = trendWindow(W, s, addDays(weekStart(3, start), 6), weekStart(1, start));
     if (c.enough && c.se <= TREND.maxSe) { const raw = -c.kgWk*KCAL_PER_KGWK, delta = clamp(r50(raw), -300, 300); rec = { kind:'calibrate', week:3, slope:c.kgWk, raw: Math.round(raw), delta, newM: s.M + delta, Wref: Math.round(c.level*10)/10, n:c.n, se:c.se }; }
     else rec = { kind:'need-data', week:3, n:c.n, span:c.span, se:c.se };
   }
-  if (!rec && done >= 2 && !handled(done)) {
+  if (!personalPlan && !rec && done >= 2 && !handled(done)) {
     const a = rows[done-1], b = rows[done-2];
     const lastAdj = Math.max(0, ...adj.filter(x => x.kind === 'adjust' || x.kind === 'calibrate').map(x => x.week));
     const sameKind = a && b && ((isCut(a.phase) && isCut(b.phase)) || (a.phase === 'gain' && b.phase === 'gain'));
@@ -797,8 +797,8 @@ function liftSeries(exId, sessions){
 }
 function nextDay(sessions, s){
   const d = doneSessions(sessions), last = d[d.length-1];
-  if (!last) return s.nextDay || 'A';
-  const i = ORDER.indexOf(last.day); return i < 0 ? 'A' : ORDER[(i+1)%3];
+  if (!last) return ORDER.includes(s.nextDay) ? s.nextDay : ORDER[0];
+  const i = ORDER.indexOf(last.day); return i < 0 ? ORDER[0] : ORDER[(i+1)%ORDER.length];
 }
 function decisionHelp(s, inbody, sessions){
   const start = s.startDate;
@@ -826,7 +826,7 @@ function platesFor(total, bar){
   return { side: out, rest: side, bar };
 }
 function weekCount(sessions, start, w){ return doneSessions(sessions).filter(x => weekOf(x.date, start) === w).length; }
-function weekNeed(w, s){ return phaseOf(w, s.decision) === 'brk' ? 2 : 3; }
+function weekNeed(w, s){ if(personalPlan)return Math.max(1,ORDER.length); return phaseOf(w, s.decision) === 'brk' ? 2 : 3; }
 function streak(sessions, s, today){
   const cur = weekOf(today, s.startDate); let n = 0;
   if (cur >= 1 && weekCount(sessions, s.startDate, cur) >= weekNeed(cur, s)) n++;
@@ -1086,6 +1086,7 @@ let toastT = 0;
 function toast(msg){ const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3800); }
 
 function ctx(){
+  if(personalPlan){const s={...S.settings,startDate:personalPlan.start,grouping:false,decision:null},t=today(),wk=weekOf(t,s.startDate);return {s,t,wk,phase:phaseOf(wk,null),Wt:trendWeight(S.weights,t)};}
   const s = S.settings, t = today(), wk = weekOf(t, s.startDate), Wt = trendWeight(S.weights, t);
   return { s, t, wk, phase: phaseOf(wk, s.decision), Wt, target: targetFor(Math.max(1, wk), s, Wt) };
 }
@@ -1095,11 +1096,11 @@ function render(){
   try {
     c = ctx();
     $('mark').textContent = c.wk >= 1 ? String(c.wk) : '0';
-    $('hdrSub').textContent = c.wk >= 1 ? 'Շ. ' + c.wk + '/26 · ' + PH[c.phase].s : 'Մեկնարկը՝ ' + dShort(c.s.startDate);
+    $('hdrSub').textContent = c.wk >= 1 ? 'Շ. ' + c.wk + (personalPlan?.weeks ? '/'+personalPlan.weeks : '') + ' · ' + PH[c.phase].s : 'Մեկնարկը՝ ' + dShort(c.s.startDate);
     document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-current', b.dataset.tab === S.tab ? 'page' : 'false'));
     const key = S.tab + (S.tab === 'workout' ? (S.draft ? ':d:' + S.draft.id : ':home') : '');
-    const view = { today: viewToday, workout: viewWorkout, progress: viewProgress, food: viewFood, program: viewProgram }[S.tab] || viewToday;
-    const html = view(c);
+    const view = S.tab === 'progress' ? viewProgress : viewWorkout;
+    const html = S.tab === 'today' ? planToday(c) : S.tab === 'food' ? planFood() : S.tab === 'program' ? planProgram(c) : S.tab === 'workout' && !personalPlan && !S.draft ? profileGate() : view(c);
     if (key !== S.view) { $('main').innerHTML = html; S.view = key; } else morph($('main'), html);
   } catch (err) {
     console.error(err); Diag.log('render ' + S.tab, err); S.view = 'crash'; document.body.classList.remove('tabs-on');
@@ -1142,85 +1143,23 @@ function plateStrip(total, exId, s){
 }
 
 /* ---------- TODAY ---------- */
-function viewToday(c){
-  const s = c.s, wk = c.wk, ev = evaluate(s, S.weights, c.t), alerts = [];
-  const nd = nextDay(S.sessions, s), L = layoutOf(s), ds = doneSessions(S.sessions), last = ds[ds.length-1];
-  const means = ev.means, cm = means[wk], pm = means[wk-1];
-  // alerts
-  if (ev.rec) alerts.push(recAlert(ev.rec, s));
-  if (wk >= 1 && wk <= 3) alerts.push({ cls:'', t:'Վերաադապտացիա (շաբաթ 1–3)', p:'Ամեն վարժությունում RIR-ը +1 է, 1-ին շաբաթը՝ մեկ սեթ պակաս։ Նպատակը տեխնիկան է և քաշերի «գտնելը», ոչ ռեկորդները։' });
-  if (isDeload(wk, s)) alerts.push({ cls:'brass', t:'Deload շաբաթ', p:'Սեթերը կիսով, քաշը նույնը, RIR +1։ Հավելվածն արդեն հաշվել է սա մարզման էջում։' });
-  const sig = deloadSignal(S.sessions);
-  if (sig && !isDeload(wk, s)) alerts.push({ cls:'warn', t:'Կատարողականը 2 մարզում անընդմեջ ընկել է', p:'Միջին e1RM-ը՝ ' + sgn(sig.b) + '% և ' + sgn(sig.a) + '%։ Կանոնով՝ deload այս շաբաթ։ Եթե պատճառը վատ քունն է կամ հիվանդությունը, սկսիր դրանից։', btn:'<button class="btn sm brass" data-act="manualDeload">Այս շաբաթը դարձնել deload</button>' });
-  if (PLAN.inbody.includes(wk)) { const doneIb = Object.values(S.inbody).some(x => x && weekOf(x.date, s.startDate) === wk);
-    alerts.push({ cls: doneIb ? 'good' : '', t: doneIb ? 'InBody-ն այս շաբաթ գրանցված է' : 'InBody և չափումներ այս շաբաթ', p: doneIb ? 'Լուսանկարներն ու ժապավենային չափումը նույնպես այս շաբաթ են։' : 'Առավոտյան, սոված, զուգարանից հետո, մինչև մարզումը. նույն սարքը։ Ժապավենային լրիվ չափում և 3 լուսանկար (առջև, կողք, հետև)։', btn: doneIb ? '' : '<button class="btn sm ghost" data-act="tab" data-tab="progress">Գրանցել</button>' }); }
-  if (wk === 16 || wk === 17) alerts.push({ cls:'brass', t: wk === 17 ? 'Որոշման շաբաթ' : 'Հաջորդ շաբաթ՝ որոշում', p:'16-րդ շաբաթի InBody-ն, գոտկատեղը և ուժի միտումը որոշում են՝ շարունակե՞լ դեֆիցիտը մինչև 23-րդ շաբաթ (Ա), թե՞ 19-րդից անցնել մկանային փուլի (Բ)։', btn:'<button class="btn sm ghost" data-act="tab" data-tab="progress">Բացել որոշման օգնականը</button>' });
-  /*CONFIG-ALERTS: փուլային հիշեցումները (վերևի և ներքևի տողերը) հարմարեցնել ստացողի պլանին*/
-  if (wk >= 1 && (!cm || cm.n < 2) && daysBetween(weekStart(wk, s.startDate), c.t) >= 4) alerts.push({ cls:'warn', t:'Այս շաբաթ ' + (cm ? 'միայն ' + cm.n + ' կշռում' : 'կշռում չկա'), p:'Միտումը հաշվվում է դահլիճի կշռումներից. պետք է առնվազն 2 շաբաթական, լավ է՝ ամեն մարզումից առաջ։ Կշիռը գրիր մարզման էջի «Կշիռ դահլիճում» դաշտում։' });
-
-  const todayW = S.weights[c.t];
-  const restNote = last ? (last.date === c.t ? 'Այսօր արդեն մարզվել ես։' : daysBetween(last.date, c.t) === 1 ? 'Երեկ մարզվել ես. ամբողջ մարմնի ծրագրում մարզումների միջև 48 ժ-ը նախընտրելի է։' : 'Վերջին մարզումը՝ ' + dWd(last.date) + ' (' + last.day + ')։') : 'Գրանցված մարզում դեռ չկա։ Անցյալ մարզումը կարող ես գրանցել «Մարզում» էջից՝ ընտրելով ամսաթիվը։';
-
-  let h = '<div class="page">';
-  h += '<section class="hero"><div class="hero-top"><div class="bign">' + (wk >= 1 ? wk : 0) + '<small>/26</small></div><div class="ht"><div class="wk">' + (wk >= 1 ? 'ՇԱԲԱԹ' + (wk > 26 ? ' · ԾՐԱԳԻՐԸ ԱՎԱՐՏՎԱԾ Է' : '') : 'ՄԵԿՆԱՐԿԸ՝ ' + dShort(s.startDate)) + '</div><div class="when">' + esc(dLong(c.t)) + '</div></div></div>';
-  h += '<h1>' + PH[c.phase].t + '</h1>';
-  if (PH[c.phase].d) h += '<p class="lede">' + PH[c.phase].d + '</p>';
-  h += timeline(c, false) + '</section>';
-
-  if (alerts.length) h += '<div class="alerts">' + alerts.map(a => '<div class="alert ' + a.cls + '"><b>' + a.t + '</b><p>' + a.p + '</p>' + (a.btn ? '<div class="row">' + a.btn + '</div>' : '') + '</div>').join('') + '</div>';
-
-  h += '<div class="grid2">';
-  // workout card
-  h += '<div class="card"><div class="card-h"><h3>Մարզում</h3><span class="chip">' + 'Ամբողջ մարմին' + '</span></div>';
-  if (S.draft) h += '<p>Ընթացիկ մարզում՝ <b>' + esc(S.draft.day) + '</b> · ' + dWd(S.draft.date) + (isStale(S.draft) ? ' <span class="chip warn">բաց է ' + hoursOpen(S.draft) + ' ժ</span>' : '') + '</p><button class="btn brass block" data-act="tab" data-tab="workout">Շարունակել մարզումը</button>';
-  else { const em = estMinutes(nd, s, Math.max(1, wk));
-    h += '<p>Հաջորդը՝ <b>' + nd + ' · ' + esc(L[nd].name) + '</b><br><span class="small muted">' + esc(L[nd].sub) + (em ? ' · <span class="est">≈ ' + em + ' ր</span>' : '') + '</span></p><p class="small muted">' + restNote + '</p><button class="btn block" data-act="startDay" data-day="' + nd + '">Սկսել ' + nd + ' մարզումը</button>';
-    if (S.remoteDraft && S.sessions[S.remoteDraft]) h += '<p class="small"><span class="chip warn">Բաց մարզում այլ սարքում</span> <button class="btn sm quiet" data-act="tab" data-tab="workout">Դիտել →</button></p>'; }
-  const wc = wk >= 1 ? weekCount(S.sessions, s.startDate, wk) : 0, need = weekNeed(Math.max(1,wk), s), stk = streak(S.sessions, s, c.t);
-  h += '<div class="ringrow">' + ringSvg(wc, need) + '<div><div class="small muted">Այս շաբաթ՝ ' + wc + ' մարզում ' + need + '-ից</div><div class="streak">' + (stk ? stk + ' շաբաթ անընդմեջ' : (wc >= need ? 'Շաբաթը փակված է' : 'Շարքը սկսվում է')) + '</div><div class="small muted">' + (stk ? 'Ամեն ամբողջական շաբաթ շարքին +1 է ավելացնում։' : 'Փակիր այս շաբաթի ' + need + ' մարզումը, և շարքը կսկսվի։') + '</div></div></div>';
-  h += '</div>';
-  // countdown card
-  const ms = milestones(s, c.t);
-  if (ms.length) { const m0 = ms[0];
-    h += '<div class="card"><div class="card-h"><h3>Հաջորդ նշաձողը</h3><span class="small muted">' + dShort(m0.date) + '</span></div><div class="ms-big"><span class="d">' + m0.days + '</span><span>' + (m0.days === 0 ? 'այսօր' : m0.days === 1 ? 'օր' : 'օր') + ' մինչև<br><b>' + esc(m0.label) + '</b></span></div>'
-      + '<div class="ms-list">' + ms.slice(1, 4).map(m => '<div><span>' + esc(m.label) + '</span><span><b>' + m.days + '</b> օր</span></div>').join('') + '</div></div>'; }
-  // weight card
-  h += '<div class="card"><div class="card-h"><h3>Կշիռ</h3><span class="small muted">դահլիճում, մինչև տաքացումը</span></div>';
-  h += '<div class="inline-form"><label class="f" for="wDate">Ամսաթիվ<input type="date" id="wDate" value="' + esc(fv('wDate', c.t)) + '"></label><label class="f" for="wKg">կգ<input id="wKg" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="' + (c.Wt ? fmtF(c.Wt,1) : '77,0') + '" value="' + esc(fv('wKg', todayW ? fmtF(todayW.kg,1) : '')) + '"></label><button class="btn" data-act="saveWeight">Պահել</button></div>';
-  h += '<div class="stats"><div class="stat"><span class="k">14-օրյա միջին</span><span class="v">' + fmtF(c.Wt,1) + ' <small>կգ</small></span><span class="d">' + (cm ? 'այս շաբաթ՝ ' + cm.n + ' կշռում' : 'այս շաբաթ կշռում չկա') + '</span></div>';
-  h += '<div class="stat"><span class="k">Նախորդ շաբաթից</span><span class="v">' + (cm && pm ? sgn(cm.mean - pm.mean, 2) : '—') + ' <small>կգ</small></span><span class="d">' + (cm && pm ? sgn((cm.mean - pm.mean)/pm.mean*100, 2) + '%' : 'երկու շաբաթի միջին է պետք') + '</span></div></div></div>';
-  // nutrition card
-  const tg = c.target;
-  h += '<div class="card"><div class="card-h"><h3>Այսօրվա սնունդ</h3><span class="chip ' + (isCut(tg.phase) ? 'brass' : 'slate') + '">' + PH[tg.phase].s + '</span></div>';
-  h += '<div class="big-k"><span class="v">' + tg.kcal + '</span><span class="u">կկալ թիրախ</span></div>' + porBlock(tg);
-  h += '<button class="btn quiet" data-act="tab" data-tab="food">Ինչպես է հաշվված →</button></div>';
-  h += '</div></div>';
-  return h;
-}
-function recAlert(rec, s){
-  if (rec.kind === 'need-data') return { cls:'warn', t:'Կալիբրացիա չի լինի. դեֆիցիտը սկսվում է գնահատականից', p:'Բլոկ 0-ում (շաբաթ 1–3) կա ' + rec.n + ' կշռում. ծախսը չափելու համար պետք էր առնվազն 6՝ ≥ 14 օրվա վրա։ Դեֆիցիտ A-ն սկսվում է ' + s.M + ' կկալ պահպանման գնահատականից։ Սխալը կուղղի շաբաթական ստուգումը՝ դահլիճի կշռումների միտումով (±150 կկալ)։', btn:'<button class="btn sm brass" data-act="skipRec" data-week="3">Լավ, սկսել ' + s.M + '-ից</button>' };
-  if (rec.kind === 'calibrate') return { cls:'brass', t:'Կալիբրացիա. պահպանման ծախսը չափված է', p:'Շաբաթ 1–3՝ ' + sgn(rec.slope, 2) + ' կգ/շաբաթ (' + rec.n + ' կշռում), երբ թիրախը ' + s.M + ' կկալ էր։ Սա ≈ ' + sgn(rec.raw, 0) + ' կկալ ուղղում է (սահմանափակված ±300-ով)՝ <b>' + rec.newM + ' կկալ</b>։ Եթե Բլոկ 0-ում կրեատին ես սկսել կամ թիրախից զգալի շեղվել ես, բաց թող։', btn:'<button class="btn sm brass" data-act="applyRec">Ընդունել ' + rec.newM + '</button><button class="btn sm ghost" data-act="skipRec" data-week="3">Բաց թողնել</button>' };
-  const what = rec.cut ? (rec.status === 'slow' ? 'կորուստը 0,25%-ից դանդաղ է' : 'կորուստը 0,6%-ից արագ է') : (rec.status === 'slow' ? 'աճը 0,15%-ից դանդաղ է' : 'աճը 0,5%-ից արագ է');
-  return { cls:'brass', t:'Շաբաթական ստուգում. ' + (rec.delta > 0 ? '+' : '−') + Math.abs(rec.delta) + ' կկալ', p:'Երկու ստուգում անընդմեջ ' + what + ' (միտում՝ ' + rec.rates.map((r, i) => sgn(r, 2) + '±' + fmtF(rec.ses[i], 2) + '%').join(', ') + ' շաբաթական)։ Կանոնով՝ ' + (rec.delta > 0 ? 'ավելացնել' : 'պակասեցնել') + ' 150 կկալ (≈ 1 բուռ + ½ բութ)։', btn:'<button class="btn sm brass" data-act="applyRec">Կիրառել</button><button class="btn sm ghost" data-act="skipRec" data-week="' + rec.week + '">Բաց թողնել</button>' };
-}
-
 /* ---------- WORKOUT ---------- */
 function newDraft(day, date){
-  const s = S.settings, L = layoutOf(s), wk = weekOf(date, s.startDate);
-  const d = { id: 's' + Date.now().toString(36), date, day, week: wk, status:'active', startedAt: Date.now(), layout: s.layout, deload: isDeload(Math.max(1,wk), s), sleep:'', note:'', bw:'', ver:5, exercises: [] };
+  const s = ctx().s, L = layoutOf(s), wk = weekOf(date, s.startDate);
+  const d = { id: 's' + Date.now().toString(36), date, day, week: wk, status:'active', startedAt: Date.now(), layout: personalPlan ? 'personal' : s.layout, deload: isDeload(Math.max(1,wk), s), sleep:'', note:'', bw:'', ver:5, exercises: [] };
   for (const slot of L[day].slots) d.exercises.push(buildEx(slot, effId(slot.id, s), d));
   return d;
 }
 function buildEx(slot, exId, d){
-  const s = S.settings, rx = rxFor(slot, d.week, s), sg = suggest(exId, rx, history(exId, S.sessions, d), s);
+  const s = d.layout === 'personal' ? {...S.settings,grouping:false} : S.settings, rx = rxFor(slot, d.week, s), sg = suggest(exId, rx, history(exId, S.sessions, d), s);
   const sets = []; for (let i = 0; i < rx.sets; i++) sets.push({ w: sg.load != null ? String(sg.load) : '', r: String(sg.reps[i] != null ? sg.reps[i] : rx.lo), rir: null, done: false });
   if (rx.drop) sets.push({ w: sg.load != null ? String(dropLoad(sg.load, incOf(exId, s))) : '', r: String(Math.max(6, rx.lo - 2)), rir: null, done: false, drop: true, auto: true });
-  const e = { slot: slot.id, ex: exId, sets }, D = (LAYOUTS[d.layout] || {})[d.day];
+  const e = { slot: slot.id, ex: exId, sets, ...(d.layout === 'personal' ? { prescription:slot } : {}) }, D = (LAYOUTS[d.layout] || {})[d.day];
   if (slot.g && s.grouping !== false && D && D.groups && D.slots.includes(slot)) e.g = slot.g;
   return e;
 }
-function findSlot(id, pref){ for (const lay of [pref, 'full', 'pdf']) { const L = LAYOUTS[lay]; if (!L) continue; for (const k of ORDER) { const x = L[k].slots.find(z => z.id === id || (ALTS[z.id]||[]).includes(id)); if (x) return x; } } return null; }
-function slotOf(d, e){ const L = LAYOUTS[d.layout] || layoutOf(S.settings); return (L[d.day] && L[d.day].slots.find(x => x.id === e.slot)) || findSlot(e.slot, d.layout) || { id:e.slot, sets:3, lo:8, hi:12, rir:[1,2], rest:90, why:'' }; }
+function findSlot(id, pref){ for (const lay of [pref, 'full', 'pdf']) { const L = LAYOUTS[lay]; if (!L) continue; for (const k of ORDER) { const x = L[k]?.slots.find(z => z.id === id || (ALTS[z.id]||[]).includes(id)); if (x) return x; } } return null; }
+function slotOf(d, e){ if(e.prescription)return e.prescription; const L = LAYOUTS[d.layout] || layoutOf(S.settings); return (L[d.day] && L[d.day].slots.find(x => x.id === e.slot)) || findSlot(e.slot, d.layout) || { id:e.slot, sets:3, lo:8, hi:12, rir:[1,2], rest:90, why:'' }; }
 /* blocks of the session as it was built (e.g = block letter of the plan) */
 function sessBlocks(d){
   const D = (LAYOUTS[d.layout] || layoutOf(S.settings))[d.day] || {}, out = [];
@@ -1270,8 +1209,8 @@ function viewWorkoutHome(c){
   let h = '<div class="page">';
   const rd = S.remoteDraft && S.sessions[S.remoteDraft];
   if (rd) h += '<div class="alert warn" data-k="remote"><b>Կա չավարտված մարզում՝ այլ սարքից կամ նախորդ բացումից</b><p>' + esc(rd.day) + ' · ' + dWd(rd.date) + ' · նշված է ' + countDone(rd) + ' սեթ։ Ինքնաբերաբար չի բացվում, որ մի սարքի փոփոխությունները չջնջեն մյուսինը։</p><div class="row"><button class="btn sm brass" data-act="adoptRemote">Շարունակել այստեղ</button><button class="btn sm ghost" data-act="closeRemote">Ավարտել գրանցվածով</button></div></div>';
-  h += '<section class="sec" data-k="pick"><header><span class="eyebrow">Մարզում</span><h2>Ո՞ր օրն ես մարզվում</h2><p class="lede">Օրերը հերթափոխվում են A → B → C՝ անկախ շաբաթվա օրից։ Առաջարկվածը նշված է։ Րոպեները գնահատական են, եթե պահում ես հանգստի ժամաչափը։</p></header>';
-  h += '<div class="start-days">' + ORDER.map(k => { const em = estMinutes(k, s, wk); return '<button class="dayb' + (k === nd ? ' next' : '') + '" data-act="startDay" data-day="' + k + '"><span class="L">' + k + '</span><span class="n"><b>' + esc(L[k].name) + '</b><br>' + L[k].slots.reduce((t,x) => t + rxFor(x, wk, s).sets, 0) + ' սեթ' + (em ? ' · ≈' + em + ' ր' : '') + '</span></button>'; }).join('') + '</div>';
+  h += '<section class="sec" data-k="pick"><header><span class="eyebrow">Մարզում</span><h2>Ո՞ր օրն ես մարզվում</h2><p class="lede">Օրերը հերթափոխվում են ըստ ծրագրի հերթականության։ Առաջարկվածը նշված է։ Րոպեները գնահատական են, եթե պահում ես հանգստի ժամաչափը։</p></header>';
+  h += '<div class="start-days" style="grid-template-columns:repeat(2,minmax(0,1fr))">' + ORDER.map(k => { const em = estMinutes(k, s, wk); return '<button class="dayb' + (k === nd ? ' next' : '') + '" data-act="startDay" data-day="' + k + '"><span class="L">' + k + '</span><span class="n"><b>' + esc(L[k].name) + '</b><br>' + L[k].slots.reduce((t,x) => t + rxFor(x, wk, s).sets, 0) + ' սեթ' + (em ? ' · ≈' + em + ' ր' : '') + '</span></button>'; }).join('') + '</div>';
   h += '<label class="f" for="startDate">Ամսաթիվ (եթե գրանցում ես անցյալ մարզում)<input type="date" id="startDate" value="' + esc(fv('startDate', c.t)) + '"></label></section>';
   h += '<section class="sec" data-k="hist"><header><h2>Պատմություն</h2></header>';
   if (!ds.length) h += '<div class="empty">Ավարտված մարզումներ դեռ չկան։ Ընտրիր օրը վերևում. քաշերը կառաջարկվեն երկրորդ մարզումից սկսած, երբ հավելվածն իմանա նախորդ արդյունքը։</div>';
@@ -1344,7 +1283,7 @@ function weightChart(s){
   const X = d => pl + (daysBetween(start, d) - x0)/(x1 - x0)*(W - pl - pr), Y = v => pt + (y1 - v)/(y1 - y0)*(H - pt - pb);
   let g = '';
   const bx0 = pl + (70 - x0)/(x1 - x0)*(W-pl-pr), bx1 = pl + (84 - x0)/(x1 - x0)*(W-pl-pr);
-  if (x1 > 70 && s.decision !== 'B') g += '<rect class="brkband" x="' + Math.max(pl,bx0).toFixed(1) + '" y="' + pt + '" width="' + Math.max(0, Math.min(W-pr,bx1) - Math.max(pl,bx0)).toFixed(1) + '" height="' + (H-pt-pb) + '"/>';
+  if (!personalPlan && x1 > 70 && s.decision !== 'B') g += '<rect class="brkband" x="' + Math.max(pl,bx0).toFixed(1) + '" y="' + pt + '" width="' + Math.max(0, Math.min(W-pr,bx1) - Math.max(pl,bx0)).toFixed(1) + '" height="' + (H-pt-pb) + '"/>';
   const step = (y1 - y0) > 6 ? 2 : 1;
   for (let v = y0; v <= y1; v += step) g += '<line class="grid" x1="' + pl + '" x2="' + (W-pr) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '"/><text class="axis" x="' + (pl-6) + '" y="' + (Y(v)+3).toFixed(1) + '" text-anchor="end">' + v + '</text>';
   const wStep = x1 - x0 > 120 ? 4 : x1 - x0 > 50 ? 2 : 1;
@@ -1381,17 +1320,17 @@ function viewProgress(c){
   const lastWaist = bl.find(x => x.waist);
   h += '<section class="sec"><header><h2>Գոտկատեղ և չափումներ</h2><p class="lede">Գոտկատեղը՝ ամեն շաբաթ նույն առավոտ, պորտի մակարդակում, հանգիստ արտաշնչման վերջում։ Մնացածը՝ InBody-ի շաբաթներին։</p></header><div class="card">';
   h += '<div class="fields"><label class="f" for="bDate">Ամսաթիվ<input type="date" id="bDate" value="' + esc(fv('bDate', c.t)) + '"></label>' + [['bWaist','Գոտկատեղ'],['bChest','Կուրծք'],['bHips','Կոնք'],['bNeck','Պարանոց'],['bArm','Բազուկ'],['bThigh','Ազդր']].map(([id,l]) => '<label class="f" for="' + id + '">' + l + ', սմ<input id="' + id + '" inputmode="decimal" autocomplete="off" value="' + esc(fv(id)) + '"></label>').join('') + '</div><button class="btn" data-act="saveBody">Պահել չափումը</button>';
-  if (lastWaist) h += '<div class="stats"><div class="stat"><span class="k">Գոտկատեղ / հասակ</span><span class="v">' + fmtF(lastWaist.waist/s.heightCm, 3) + '</span><span class="d">շեմը՝ 0,500 · ' + dShort(lastWaist.date) + '</span></div><div class="stat"><span class="k">Գոտկատեղ</span><span class="v">' + fmt(lastWaist.waist,1) + ' <small>սմ</small></span><span class="d">ելակետ՝ 91 (սեպտ.)</span></div></div>';
+  if (lastWaist) h += '<div class="stats"><div class="stat"><span class="k">Գոտկատեղ / հասակ</span><span class="v">' + fmtF(lastWaist.waist/s.heightCm, 3) + '</span><span class="d">շեմը՝ 0,500 · ' + dShort(lastWaist.date) + '</span></div><div class="stat"><span class="k">Գոտկատեղ</span><span class="v">' + fmt(lastWaist.waist,1) + ' <small>սմ</small></span><span class="d">գրանցված չափում</span></div></div>';
   const wser = bl.filter(x => x.waist).slice().reverse().map(x => ({ x: daysBetween(s.startDate, x.date), y: x.waist }));
   if (wser.length > 1) h += '<div class="lift"><span class="t">Գոտկատեղի միտում</span>' + smallLine(wser) + '</div>';
   if (bl.length) h += '<div class="scroll"><table class="wide"><thead><tr><th>Ամսաթիվ</th><th class="n">Գոտկ.</th><th class="n">Կուրծք</th><th class="n">Կոնք</th><th class="n">Պարանոց</th><th class="n">Բազուկ</th><th class="n">Ազդր</th><th></th></tr></thead><tbody>' + bl.map(x => '<tr><td>' + dShort(x.date) + '</td>' + ['waist','chest','hips','neck','arm','thigh'].map(k => '<td class="n">' + fmt(x[k],1) + '</td>').join('') + '<td><button class="btn sm quiet" data-act="delBody" data-id="' + x.date + '">✕</button></td></tr>').join('') + '</tbody></table></div>';
   h += '</div></section>';
   // inbody
   const il = Object.values(S.inbody).filter(Boolean).sort((a,b) => a.date < b.date ? 1 : -1);
-  h += '<section class="sec"><header><h2>InBody</h2><p class="lede">Շաբաթներ՝ ' + PLAN.inbody.join(', ') + '։ Բիոիմպեդանսի սխալը DEXA-ի համեմատ ±3–5 տոկոսային կետ է. մեկ թվին մի արձագանքիր, նայիր միտումին։</p></header><div class="card">';
+  h += '<section class="sec"><header><h2>InBody</h2><p class="lede">Գրանցիր, եթե չափել ես։</p></header><div class="card">';
   h += '<div class="fields"><label class="f" for="iDate">Ամսաթիվ<input type="date" id="iDate" value="' + esc(fv('iDate', c.t)) + '"></label><label class="f" for="iW">Քաշ, կգ<input id="iW" inputmode="decimal" value="' + esc(fv('iW')) + '"></label><label class="f" for="iPbf">Ճարպ, %<input id="iPbf" inputmode="decimal" value="' + esc(fv('iPbf')) + '"></label><label class="f" for="iSmm">Կմախքային մկան (SMM), կգ<input id="iSmm" inputmode="decimal" value="' + esc(fv('iSmm')) + '"></label><label class="f" for="iFfm">Ոչ-ճարպային (FFM), կգ<input id="iFfm" inputmode="decimal" value="' + esc(fv('iFfm')) + '"></label></div><button class="btn" data-act="saveInbody">Պահել InBody-ն</button>';
   if (il.length) h += '<div class="scroll"><table class="wide"><thead><tr><th>Ամսաթիվ</th><th class="n">Շաբ.</th><th class="n">Քաշ</th><th class="n">Ճարպ %</th><th class="n">SMM</th><th class="n">FFM</th><th class="n">Ճարպ, կգ</th><th></th></tr></thead><tbody>' + il.map(x => '<tr><td>' + dShort(x.date) + '</td><td class="n">' + weekOf(x.date, s.startDate) + '</td><td class="n">' + fmt(x.weight,1) + '</td><td class="n">' + fmt(x.pbf,1) + '</td><td class="n">' + fmt(x.smm,1) + '</td><td class="n">' + fmt(x.ffm,1) + '</td><td class="n">' + (x.weight && x.pbf ? fmt(x.weight*x.pbf/100,1) : '—') + '</td><td><button class="btn sm quiet" data-act="delInbody" data-id="' + x.date + '">✕</button></td></tr>').join('') + '</tbody></table></div>';
-  else h += '<div class="empty">InBody դեռ չկա։ Առաջինը՝ այս շաբաթ. այն փոխարինում է ճարպի 19–23% գնահատականը։</div>';
+  else h += '<div class="empty">InBody դեռ գրանցված չէ։</div>';
   h += '</div></section>';
   // strength
   h += '<section class="sec"><header><h2>Ուժ (e1RM)</h2><p class="lede">Գնահատված 1 կրկնության առավելագույնը՝ ամեն սեթից (Epley + RIR)։ Դեֆիցիտում նպատակը հարթ կամ աճող գիծն է. դա մկանի պահպանման ամենահասանելի ցուցիչն է։</p></header>';
@@ -1403,17 +1342,9 @@ function viewProgress(c){
   for (const id of Object.keys(EX)) { if (EX[id].noE1) continue; const ser = liftSeries(id, S.sessions); if (!ser.length) continue; let best = ser[0]; for (const p of ser) if (p.v > best.v) best = p; recs.push({ id, best, n: ser.length }); }
   if (recs.length) h += '<section class="sec"><header><h2>Ռեկորդներ</h2><p class="lede">Լավագույն e1RM-ը յուրաքանչյուր վարժությունում։</p></header><div class="card flat"><div class="list">' + recs.sort((a,b) => b.best.v - a.best.v).map(r => '<div class="li"><div class="main"><div class="t">' + esc(exInfo(r.id).en) + '</div><div class="s">' + dShort(r.best.date) + ' · ' + r.n + ' մարզում</div></div><span class="num" style="font-family:var(--num);font-weight:800;font-size:22px">' + fmt(r.best.v,1) + '</span></div>').join('') + '</div></div></section>';
   // decision
-  const dh = decisionHelp(s, S.inbody, S.sessions);
-  h += '<section class="sec" id="decision"><header><h2>17-րդ շաբաթի որոշումը</h2><p class="lede">Ա՝ դեֆիցիտը մինչև 23-րդ շաբաթ, ավարտ ≈13–14%-ում և ≈+1 կգ մկանով։ Բ՝ 18-րդ շաբաթը պահպանում, 19–26-ը մկանային փուլ. ավարտ ≈15–16%-ում, բայց ≈+2–2,5 կգ մկանով։ Երկուսն էլ ազնիվ ելք են։ Չի աշխատի միայն 20-րդ շաբաթում որոշելը, որ ուզում ես երկուսն էլ։</p></header><div class="card">';
-  h += '<div class="stats"><div class="stat"><span class="k">InBody, շաբաթ 14+</span><span class="v">' + (dh.ib ? fmt(dh.ib.pbf,1) + ' <small>%</small>' : '—') + '</span><span class="d">' + (dh.ib ? dShort(dh.ib.date) : 'դեռ չկա') + '</span></div><div class="stat"><span class="k">Ուժի անկում գագաթից</span><span class="v">' + (dh.drop != null ? fmt(dh.drop,1) + ' <small>%</small>' : '—') + '</span><span class="d">հիմնական վարժությունների մեդիանը</span></div></div>';
-  const R = { 'need-inbody':'Առաջարկ չկա՝ մինչև 16-րդ շաբաթի InBody-ն։', A:'Տվյալները հուշում են Ա (ճարպը ≥16%, ուժը կայուն)։', B:'Տվյալները հուշում են Բ (ճարպը ≤15% կամ ուժը ≥5%-ով ընկել է)։', either:'Սահմանային գոտի (15–16%). ընտրությունը քոնն է. նայիր նաև լուսանկարներին։' };
-  h += '<p><b>' + R[dh.rec] + '</b> ' + (s.decision ? 'Ընտրված է՝ <b>' + (s.decision === 'A' ? 'Ա' : 'Բ') + '</b>։' : '') + '</p>';
-  h += '<div class="seg" role="group" aria-label="Որոշում"><button data-act="decide" data-v="A" aria-pressed="' + (s.decision === 'A') + '">Ա · շարունակել</button><button data-act="decide" data-v="B" aria-pressed="' + (s.decision === 'B') + '">Բ · մկանային փուլ</button><button data-act="decide" data-v="" aria-pressed="' + (!s.decision) + '">Չորոշված</button></div>';
-  h += '<p class="small muted">Որոշումը փոխում է 18–26-րդ շաբաթների կալորիան և քարտեզը։ Կարելի է նշել ցանկացած պահի, բայց ծրագիրը սպասում է այն 17-րդ շաբաթում։</p></div></section>';
-  h += '</div>';
-  return h;
+  if (!personalPlan) return h + '</div>';
+  return h + '</div>';
 }
-
 /* ---------- FOOD ---------- */
 function mealSplit(tg){
   const W = [[2,2,1,2],[2,2,2,2],[1,2,1,2],[1,2,0,2]];
@@ -1426,53 +1357,6 @@ function mealSplit(tg){
   });
   return out;
 }
-function viewFood(c){
-  const s = c.s, tg = c.target, m = tg.maint, ev = evaluate(s, S.weights, c.t), wk = Math.max(1, c.wk);
-  let h = '<div class="page"><section class="sec"><header><span class="eyebrow">Սնունդ · շաբաթ ' + wk + '</span><h2>' + PH[tg.phase].t + '</h2></header>';
-  h += '<div class="card"><div class="big-k"><span class="v">' + tg.kcal + '</span><span class="u">կկալ/օր</span>' + (tg.deficit ? '<span class="chip brass">դեֆիցիտ ≈ ' + tg.deficit + '</span>' : '') + '</div>' + porBlock(tg);
-  h += '<div class="stats"><div class="stat"><span class="k">Պահպանման գնահատական</span><span class="v">' + (tg.phase === 'base' || tg.phase === 'pre' ? s.M : m.M) + '</span><span class="d">' + (tg.phase === 'base' || tg.phase === 'pre' ? 'չափվում է Բլոկ 0-ում' : 'բազա ' + m.base + (m.adj ? ' · ուղղումներ ' + sgn(m.adj,0) : '') + (m.scale ? ' · քաշ ' + sgn(m.scale,0) : '')) + '</span></div><div class="stat"><span class="k">Հաշվարկային քաշ</span><span class="v">' + fmtF(tg.W,1) + ' <small>կգ</small></span><span class="d">' + (c.Wt ? '14-օրյա միջին' : 'ելակետային, մինչև կշռումները') + '</span></div></div></div></section>';
-  // weekly check
-  h += '<section class="sec"><header><h2>Շաբաթական ստուգում</h2></header>';
-  if (ev.rec) { const a = recAlert(ev.rec, s); h += '<div class="alert ' + a.cls + '"><b>' + a.t + '</b><p>' + a.p + '</p>' + (a.btn ? '<div class="row">' + a.btn + '</div>' : '') + '</div>'; }
-  else { const lr = ev.rows[ev.rows.length-1], STX = { ok:'միտումը թիրախում է', slow:'կորուստը դանդաղ է (մեկ ստուգում. ուղղման համար պետք է երկու անընդմեջ)', fast:'կորուստը արագ է (մեկ ստուգում. ուղղման համար պետք է երկու անընդմեջ)', water:'դեֆիցիտի առաջին շաբաթ. ջուրը չի հաշվվում', few:'քիչ կշռումներ (պետք է ≥ 6՝ ≥ 14 օրում)', noisy:'կշռումները չափազանց աղմկոտ են ուղղման համար', maint:'պահպանման փուլ, ուղղում չկա', base:'Բլոկ 0' };
-    h += '<div class="card flat" data-k="lastcheck"><p>' + (ev.done < 3 ? 'Առաջին ստուգումը՝ 3-րդ շաբաթի ավարտին (' + dShort(weekStart(4, s.startDate)) + ')։' : 'Վերջին ստուգումը (շաբաթ ' + lr.w + ')՝ <b>' + (STX[lr.status] || lr.status) + '</b>' + (lr.pct != null && lr.n >= 3 ? ' · միտում ' + sgn(lr.pct,2) + ' ±' + fmtF(lr.se,2) + '%/շաբ · ' + lr.n + ' կշռում' : '') + '։') + '</p></div>'; }
-  const adj = (s.adjustments||[]).slice().reverse();
-  if (adj.length) h += '<div class="card flat"><h3>Ուղղումների պատմություն</h3><div class="list">' + adj.map(a => '<div class="li"><div class="main"><div class="t">Շաբաթ ' + a.week + ' · ' + (a.kind === 'calibrate' ? 'կալիբրացիա → ' + a.newM : a.kind === 'adjust' ? sgn(a.delta,0) + ' կկալ' : 'բաց թողնված') + '</div><div class="s">' + (a.date ? dShort(a.date) : '') + '</div></div><button class="btn sm quiet" data-act="undoAdj" data-week="' + a.week + '">Հետարկել</button></div>').join('') + '</div></div>';
-  h += '<div class="card flat prose" data-k="rule"><h3>Կանոնը՝ դահլիճի կշռումներով</h3><ul>'
-    + '<li>Կշռվում ես դահլիճում՝ ամեն մարզումից առաջ (նվազագույնը 2 անգամ շաբաթը). կշիռը գրիր մարզման էջի «Կշիռ դահլիճում» դաշտում, այն կպահվի մարզումն ավարտելիս։</li>'
-    + '<li>Արձանագրություն. նույն կշեռքը, մինչև տաքացումը, զուգարանից հետո, կոշիկներն ու հեռախոսը՝ հանած, նույն տիպի հագուստով, մոտավորապես օրվա նույն ժամին և վերջին ուտելուց նույնքան հետո։</li>'
-    + '<li>Միտումը վերջին ≤ 28 օրվա կշռումների գծային ռեգրեսիան է. պետք է ≥ 6 կշռում ≥ 14 օրվա վրա, և թեքության ստանդարտ սխալը՝ ≤ 0,30%/շաբ։ Այլապես ստուգումը «քիչ տվյալ» կամ «աղմկոտ» է, և ուղղում չի առաջարկվում։</li>'
-    + '<li>Դեֆիցիտում. երկու ստուգում անընդմեջ կորուստը &lt; 0,25%/շաբ → <b>−150 կկալ</b>. &gt; 0,6%/շաբ → <b>+150 կկալ</b>։ Միջակայքում՝ ոչինչ։</li>'
-    + '<li>Դեֆիցիտի առաջին շաբաթը (4-րդ, 13-րդ) դուրս է մնում. արագ անկումը ջուր և գլիկոգեն է։ Ուղղումից հետո միտումը հաշվվում է միայն նոր տվյալներով։</li>'
-    + '<li>Ինչու ոչ «շաբաթական միջինների համեմատություն». օրվա տարբեր ժամի կշռումների աղմուկը ≈ 0,5–1 կգ է, իսկ թիրախային տեմպը՝ ≈ 0,35 կգ/շաբ։ Ռեգրեսիան օգտագործում է բոլոր կետերը և ցույց է տալիս իր սխալը։ Գինը՝ դահլիճի կշռումներով հուսալիորեն որսվում են միայն մեծ շեղումները, և առաջին ուղղումը հնարավոր է դեֆիցիտի 4–5-րդ շաբաթին։ Տնային կշեռքը շաբաթը 3–4 առավոտ այդ ժամկետը կկրճատեր 1–2 շաբաթով։</li>'
-    + '<li>Ուղղումը կիրառում ես դու։ Եթե շաբաթը «աղմկոտ» էր (հիվանդություն, ճանապարհորդություն, կրեատինի փոփոխություն), նշիր իրադարձությունը ներքևում կամ բաց թող։</li></ul></div>';
-  // events
-  const evs = eventsOf(s), EVN = { creatine_start:'Կրեատինի մեկնարկ', creatine_stop:'Կրեատինի դադարեցում', sick:'Հիվանդություն', travel:'Ճանապարհորդություն / ռեժիմի խախտում' };
-  const EVD = { creatine_start:'մարմնի ջուրը բարձրանում է ≈ 3 շաբաթ. միտումը սկսվում է դրանից հետո', creatine_stop:'մկանի կրեատինը վերադառնում է ելակետին ≈ 4 շաբաթում (Hultman 1996). միտումը սկսվում է դրանից հետո', sick:'այդ 7 օրվա կշռումները դուրս են մնում', travel:'այդ 7 օրվա կշռումները դուրս են մնում' };
-  h += '<div class="card" data-k="events"><div class="card-h"><h3>Իրադարձություններ, որ աղավաղում են կշիռը</h3></div>';
-  h += '<div class="evf"><label class="f" for="evType">Տեսակ<select id="evType">' + Object.keys(EVN).map(k => '<option value="' + k + '"' + (fv('evType', 'creatine_stop') === k ? ' selected' : '') + '>' + EVN[k] + '</option>').join('') + '</select></label><label class="f" for="evDate">Ամսաթիվ<input type="date" id="evDate" value="' + esc(fv('evDate', c.t)) + '"></label><button class="btn ghost" data-act="addEvent">Ավելացնել</button></div>';
-  h += '<p class="small muted">' + esc(EVD[fv('evType', 'creatine_stop')] || '') + '։</p>';
-  if (evs.length) h += '<div class="list">' + evs.map((e, i) => '<div class="li" data-k="ev' + i + e.date + '"><div class="main"><div class="t">' + EVN[e.type] + ' · ' + dWd(e.date) + '</div><div class="s">' + esc(EVD[e.type]) + '</div></div><button class="btn sm quiet" data-act="delEvent" data-i="' + i + '">✕</button></div>').join('') + '</div>';
-  h += '</div></section>';
-  // meals
-  const ms = mealSplit(tg), names = ['Նախաճաշ','Ճաշ','Մարզումից առաջ/հետո','Ընթրիք'], /*CONFIG-TEXT*/ ex = ['[[ԼՐԱՑՆԵԼ. օրինակ ըստ ստացողի սննդակարգի]]','[[ԼՐԱՑՆԵԼ]]','[[ԼՐԱՑՆԵԼ]]','[[ԼՐԱՑՆԵԼ]]'];
-  h += '<section class="sec"><header><h2>Օրվա կմախքը</h2><p class="lede">Հերթականությունն ազատ է, կարևորը օրվա գումարն է։</p></header><div class="scroll"><table><thead><tr><th>Սնունդ</th><th class="n">Ափ</th><th class="n">Բուռ</th><th class="n">Բութ</th><th class="n">Բռ.</th></tr></thead><tbody>';
-  h += ms.map((r,i) => '<tr><td class="ex">' + names[i] + '<small>' + ex[i] + '</small></td>' + r.map(v => '<td class="n">' + fmt(v) + '</td>').join('') + '</tr>').join('');
-  h += '<tr><td class="ex">Ընդամենը<small>≈ ' + tg.pk + ' կկալ</small></td><td class="n">' + fmt(tg.palms) + '</td><td class="n">' + fmt(tg.cups) + '</td><td class="n">' + fmt(tg.thumbs) + '</td><td class="n">' + fmt(tg.fists) + '</td></tr></tbody></table></div>';
-  h += '<div class="scroll"><table><thead><tr><th>Չափ</th><th class="n">≈ կկալ</th><th>Տեղական օրինակներ</th></tr></thead><tbody>'
-    + '<tr><td class="ex">1 ափ<small>սպիտակուց, ափի հաստությամբ և մեծությամբ</small></td><td class="n">145</td><td>Հավ, հնդկահավ, իշխան, նիհար տավար, 2 ձու, կաթնաշոռ, հունական մածուն, չորթան, շիճուկի 1 չափաբաժին</td></tr>'
-    + '<tr><td class="ex">1 բուռ<small>ածխաջուր</small></td><td class="n">120</td><td>Բրինձ, հաճար, ձավար, կարտոֆիլ, վարսակ, լավաշ/հաց, միրգ, ոսպ, սիսեռ</td></tr>'
-    + '<tr><td class="ex">1 բութ<small>ճարպ, բթամատի ամբողջ երկարությամբ</small></td><td class="n">100</td><td>Ձիթապտղի յուղ, ընկույզ, ավոկադո, պանիր, կարագ</td></tr>'
-    + '<tr><td class="ex">1 բռունցք<small>բանջարեղեն</small></td><td class="n">25</td><td>Լոլիկ, վարունգ, կանաչի, կաղամբ, պղպեղ, բրոկոլի, կանաչ լոբի</td></tr></tbody></table></div>';
-  h += '<p class="small muted">Մանրաթելի թիրախը՝ 32–38 գ/օր. 5 բռունցք բանջարեղենը տալիս է ≈ կեսը, մնացածը՝ հացահատիկ, լոբազգիներ, միրգ։</p><p class="small muted">Գործակիցները Precision Nutrition-ի տղամարդկանց արժեքներն են և ներառում են «խաչաձև» մակրոները (ճարպը մսի մեջ, սպիտակուցը հացահատիկում)։</p></section>';
-  // all phases table
-  h += '<section class="sec"><header><h2>Բոլոր փուլերը՝ ընթացիկ գնահատականով</h2></header><div class="scroll"><table><thead><tr><th>Փուլ</th><th>Շաբաթներ</th><th class="n">Կկալ</th><th class="n">Ափ·բուռ·բութ·բռունցք</th></tr></thead><tbody>';
-  const reps = s.decision === 'B' ? [['base','1–3',2],['cutA','4–10',5],['brk','11–12',11],['cutB','13–17',14],['brk','18',18],['gain','19–26',20]] : [['base','1–3',2],['cutA','4–10',5],['brk','11–12',11],['cutB','13–23',14],['ret','24–26',24],['gain','27+',27]];
-  h += reps.map(([p, lab, w]) => { const t = targetFor(w, s, c.Wt); return '<tr><td class="ex">' + PH[p].t + '</td><td class="n">' + lab + '</td><td class="n">' + t.kcal + (p === 'ret' ? '→' : '') + '</td><td class="n">' + [t.palms,t.cups,t.thumbs,t.fists].map(v => fmt(v)).join(' · ') + '</td></tr>'; }).join('');
-  h += '</tbody></table></div><p class="small muted">Ապագա փուլերի թվերը հաշվված են ներկա քաշով և պահպանման գնահատականով. դրանք կփոխվեն քո տվյալների հետ։</p></section></div>';
-  return h;
-}
-
 /* ---------- PROGRAM ---------- */
 function dayTable(k, L, s){
   const D = L[k], wk = Math.max(1, weekOf(today(), s.startDate)), em = estMinutes(k, s, wk);
@@ -1487,89 +1371,10 @@ function dayTable(k, L, s){
     }); });
   return h + '</tbody></table></div></div>';
 }
-function viewProgram(c){
-  const s = c.s, L = layoutOf(s), cc = caffeineCutoffs(s.bedtime);
-  const ws = n => dShort(weekStart(n, s.startDate));
-  let h = '<div class="page"><section class="sec"><header><span class="eyebrow">Ծրագիր · վերանայված ' + dShort('2026-10-18') + '</span><h2>26 շաբաթը մեկ էջում</h2><p class="lede">Մեկնարկ՝ ' + dShort(s.startDate) + ', ավարտ՝ ' + dShort(addDays(s.startDate, 26*7-1)) + '։ PDF-ի բովանդակությունը վերստուգված է. փոփոխությունները՝ «Ինչ է փոխվել» բաժնում։</p></header>';
-  h += '<nav class="subnav" aria-label="Բաժիններ"><a href="#p-goal">Թիրախ</a><a href="#p-map">Քարտեզ</a><a href="#p-logic">Տրամաբանություն</a><a href="#p-days">Օրեր</a><a href="#p-tech">Տեխնիկաներ</a><a href="#p-vol">Ծավալ</a><a href="#p-prog">Պրոգրեսիա</a><a href="#p-meas">Չափումներ</a><a href="#p-supp">Հավելումներ</a><a href="#p-post">Կեցվածք</a><a href="#p-warn">Զգուշացումներ</a><a href="#p-src">Աղբյուրներ</a></nav></section>';
-  // goal  /*CONFIG-TEXT: վերաշարադրել ստացողի տվյալներով*/
-  h += '<section class="sec" id="p-goal"><header><h2>Նպատակը և հաշվարկը</h2></header><div class="card flat prose"><p>[[ԼՐԱՑՆԵԼ. ելակետ, նպատակային ցուցանիշներ, ժամկետ, կալորիայի և սպիտակուցի հաշվարկը՝ բանաձևերով և ենթադրություններով]]</p></div></section>';
-  // map  /*CONFIG-TEXT*/
-  h += '<section class="sec" id="p-map"><header><h2>Ծրագրի քարտեզը</h2></header><div class="card flat">' + timeline(c, true) + '</div><div class="card flat prose"><p>[[ԼՐԱՑՆԵԼ. փուլերի աղյուսակ՝ շաբաթներ, ամսաթվեր, կալորիա, նպատակ]]</p></div></section>';
-  // logic  /*CONFIG-TEXT: վերաշարադրել ստացողի տվյալներով*/
-  h += '<section class="sec" id="p-logic"><header><h2>Ինչու է ծրագիրն այսպես կառուցված</h2></header><div class="card flat prose"><p>[[ԼՐԱՑՆԵԼ. սահմանափակումները, որոշումները և դրանց գինը՝ ըստ ստացողի պատասխանների]]</p></div></section>';
-  // days
-  h += '<section class="sec" id="p-days"><header><h2>Մարզման օրերը' + (s.layout === 'pdf' ? '' : s.grouping === false ? ' · դասական սեթեր' : '') + '</h2><p class="lede">B1 → B2 նշանակում է՝ B1-ի սեթ, ' + '«→ 20 վ» անցում, B2-ի սեթ, ապա հանգիստ և նորից B1։ Փոխարինումը՝ մարզման ժամանակ ⇄ կոճակով։</p></header>' + ORDER.map(k => dayTable(k, L, s)).join('') + '</section>';
-  // techniques
-  h += '<section class="sec" id="p-tech"><header><h2>Տեխնիկաներ. ինչ, որտեղ և ինչու</h2><p class="lede">Ոչ մի տեխնիկա ինքնին ավելի շատ մկան չի տալիս, քան սովորական սեթերը։ Դրանց օգուտը նույն աշխատանքն ավելի կարճ ժամանակում անելն է։</p></header><div class="glos">'
-    + '<div><b>Սուպերսեթ</b><span>Երկու վարժություն իրար հետևից՝ ոչ մրցող մկանների համար (մամլում ↔ ձգում, ոտք ↔ սրունք)։ Zhang 2025 (մետավերլուծություն). մարզումն ավելի կարճ է (SMD 1,74), կրկնությունների և ծավալի բեռը՝ նույնը, հակառակորդ մկանների զույգում կրկնություններն անգամ ավելի շատ են (SMD 0,68)։ Երկարաժամկետ ուժը և հիպերտրոֆիան չեն տարբերվել սովորական սեթերից։</span><span class="small muted">Այստեղ՝ ամեն օրվա B և C բլոկները, C օրվա E-ն։</span></div>'
-    + '<div><b>Տրի-սեթ / ջայանթ-սեթ</b><span>3 կամ 4+ վարժություն անընդմեջ՝ մեկ սարքի մոտ, հետո՝ հանգիստ։ Միայն մեկուսացումների և կորիզի համար, օրվա վերջում, երբ ծանր շարժումներն արդեն արված են։</span><span class="small muted">Այստեղ՝ D բլոկները (բլոկ կամ կրոսովեր)։</span></div>'
-    + '<div><b>Սուպերսերիա</b><span>Տերմինը տարբեր դպրոցներում տարբեր է. ռուսալեզու ավանդույթում «суперсерия» հաճախ նշանակում է նույն մկանի երկու վարժություն իրար հետևից (անգլերենում՝ compound set)։ Zhang 2025. նույն մկանի զույգը իջեցնում է ծավալի բեռը (SMD −1,08)։ Ուստի միայն մեկ տեղ՝ տրիցեպսի մեկուսացում, օրվա վերջում։</span><span class="small muted">Այստեղ՝ Pushdown → Overhead Extension (C, D բլոկ)։</span></div>'
-    + '<div><b>Drop-սեթ</b><span>Վերջին սեթից անմիջապես հետո քաշը ≈ 25%-ով իջեցնում ես և շարունակում մինչև RIR 0–1։ Sødal 2023 (մետավերլուծություն). հիպերտրոֆիան չի տարբերվել սովորական սեթերից, իսկ որոշ drop-սխեմաներ պահանջել են ժամանակի ½–⅓-ը։</span><span class="small muted">Այստեղ՝ մեքենա, բլոկ, մեկուսացում (Leg Curl, Lateral Raise, Cable Fly, EZ Curl), 4-րդ շաբաթից, ոչ deload-ում։ Չի մտնում քաշի առաջարկի և e1RM-ի մեջ։</span></div>'
-    + '<div><b>Որտեղ չկան և ինչու</b><span>Squat, RDL, մեռյալ քաշ. առանձին սեթեր և լրիվ հանգիստ։ Պատճառները՝ առանցքային բեռ (տեխնիկան առաջնային է), հոգնածությունը կաղավաղեր դեֆիցիտում ուժի ցուցիչը, և ազատ քաշով բազային շարժումներում հրաժարման մոտ աշխատանքը ռիսկ է առանց օգուտի։ Drop-սեթ չկա նաև 1–3-րդ շաբաթներին և deload-ում։</span></div>'
-    + '<div><b>Եթե դահլիճը մարդաշատ է</b><span>Կարգավորումներում միացրու «Դասական սեթեր». նույն վարժությունները, նույն հերթականությունը, առանձին սեթերով և հանգստով։</span></div>'
-    + '</div></section>';
-  // volume  /*CONFIG-TEXT: վերաշարադրել ստացողի տվյալներով*/
-  h += '<section class="sec" id="p-vol"><header><h2>Շաբաթական ծավալ</h2></header><div class="card flat prose"><p>[[ԼՐԱՑՆԵԼ. ուղիղ սեթերի աղյուսակ ըստ մկանային խմբերի՝ հաշված LAYOUTS-ից]]</p></div></section>';
-  // progression
-  h += '<section class="sec" id="p-prog"><header><h2>Պրոգրեսիա՝ ինչպես է հավելվածն առաջարկում քաշը</h2></header><div class="card prose"><ol>'
-    + '<li>Կրկնակի պրոգրեսիա. քաշը պահում ես, մինչև <b>բոլոր</b> սեթերում հասնես միջակայքի վերին սահմանին, հետո քաշն ավելանում է մեկ քայլով (ձող՝ 2,5 կգ, հանտել՝ 2 կգ, մեքենա՝ 5 կգ. քայլը փոխվում է ⇄ կոճակից)։</li>'
-    + '<li>Եթե բոլոր սեթերը միջակայքում են, բայց ոչ վերևում՝ նույն քաշ, +1 կրկնություն ամեն սեթում։</li>'
-    + '<li>Եթե RIR-ը նախատեսվածից 2+ միավորով ցածր էր՝ նույն քաշ, նույն կրկնություններ. նախ մաքրիր կատարումը։</li>'
-    + '<li>Եթե ցածր սահմանին չես հասել՝ ևս մեկ փորձ նույն քաշով. երկրորդ անգամ անընդմեջ՝ քաշը −7,5%։</li>'
-    + '<li>Deload (8, 12, 18, 24-րդ շաբաթներ)՝ սեթերը կիսով, քաշը նույնը։ Նաև արտապլանային՝ եթե e1RM-ի մեդիանը 2 մարզում անընդմեջ ընկել է ≥3%-ով։</li>'
-    + '<li>RIR-ը (պահեստային կրկնություններ)՝ քանի մաքուր կրկնություն էլ կարող էիր անել։ Եթե չնշես, հավելվածը կհամարի, որ եղել է նախատեսվածը։</li>'
-    + '<li>Drop-սեթերը գրանցվում են և մտնում են տոննաժի մեջ, բայց չեն մտնում քաշի առաջարկի, e1RM-ի և ռեկորդների հաշվարկի մեջ. դրանք ըստ սահմանման հրաժարման մոտ են։ Սուպերսեթում կրկնությունները կարող են մի փոքր տարբերվել առանձին սեթերից, ուստի ռեժիմը մի փոխիր մարզումից մարզում. այլապես առաջարկը կհամեմատի անհամեմատելին։</li>'
-    + '<li>Եթե կշիռը նախորդից տարբերվում է 60%-ից ավելի կամ կրկնությունները 30-ից շատ են, հավելվածը կզգուշացնի. տառասխալները (օր.՝ «110» կրկնություն) այլևս չեն մտնի պատմության մեջ։</li>'
-    + '</ol><p>Կանոնը մեխանիկական է։ Ցավ, վատ քուն, հիվանդություն. այս դեպքերում այն չգիտի, որ պետք է կանգնել։ Քո դատողությունը միշտ գերակա է։</p></div></section>';
-  // measurement
-  h += '<section class="sec" id="p-meas"><header><h2>Չափումներ</h2></header><div class="scroll"><table class="wide"><thead><tr><th>Ինչ</th><th>Երբ</th><th>Պայմաններ</th></tr></thead><tbody>'
-    + '<tr><td class="ex">Կշիռ</td><td>Ամեն մարզումից առաջ, դահլիճում (≥ 2/շաբ)</td><td>Նույն կշեռքը, մինչև տաքացումը, զուգարանից հետո, առանց կոշիկի և հեռախոսի, նույն տիպի հագուստով, մոտավորապես նույն ժամին։ Գրիր մարզման էջում. մեկ թվին մի արձագանքիր, նայիր միտումին։</td></tr>'
-    + '<tr><td class="ex">Գոտկատեղ</td><td>Ամեն շաբաթ</td><td>Նույն օրը և ժամին, պորտի մակարդակում, հանգիստ արտաշնչման վերջում, ժապավենը չձգած։</td></tr>'
-    + '<tr><td class="ex">InBody</td><td>Շաբաթ ' + PLAN.inbody.join(', ') + '</td><td>Նույն սարքը, առավոտյան, սոված, մինչև մարզումը։ Ոչ ոտքի ծանր մարզման հաջորդ օրը և ոչ ածխաջրերով հագեցած օրվանից հետո։</td></tr>'
-    + '<tr><td class="ex">Լրիվ չափում + լուսանկարներ</td><td>InBody-ի շաբաթներին</td><td>Կուրծք, կոնք, պարանոց, բազուկ, ազդր։ Առջև / կողք / հետև, նույն լույս և հագուստ։</td></tr>'
-    + '<tr><td class="ex">Ուժ</td><td>Ամեն մարզում</td><td>e1RM-ը հաշվվում է ինքնաբերաբար։ Առանձին 8RM թեստ պետք չէ։</td></tr></tbody></table></div></section>';
-  // supplements  /*CONFIG-TEXT: վերաշարադրել ստացողի տվյալներով*/
-  h += '<section class="sec" id="p-supp"><header><h2>Հավելումներ</h2></header><div class="card flat prose"><p>[[ԼՐԱՑՆԵԼ. միայն այն, ինչ ստացողն ընդունում է կամ հարցրել է. ապացույցի ուժը և աղբյուրը]]</p></div></section>';
-  // posture  /*CONFIG-TEXT: վերաշարադրել ստացողի տվյալներով*/
-  h += '<section class="sec" id="p-post"><header><h2>Առողջություն և սահմանափակումներ</h2></header><div class="card flat prose"><p>[[ԼՐԱՑՆԵԼ. ստացողի նշած ախտորոշումները, հակացուցված շարժումները, երբ դիմել բժշկի]]</p></div></section>';
-  // warnings  /*CONFIG-TEXT: վերաշարադրել ստացողի տվյալներով*/
-  h += '<section class="sec" id="p-warn"><header><h2>Զգուշացումներ</h2></header><div class="card flat prose"><p>[[ԼՐԱՑՆԵԼ. ծրագրի սահմանները և կարմիր դրոշները՝ ըստ ստացողի]]</p></div></section>';
-  // sources
-  const SRC = [
-    ['Iraki J. և ուր. Nutrition Recommendations for Bodybuilders in the Off-Season. Sports, 2019','https://doi.org/10.3390/sports7070154','ավելցուկ 10–20%, աճ 0,25–0,5%/շաբ'],
-    ['Roberts B.M. և ուր. Nutritional Recommendations for Physique Athletes. J Hum Kinet, 2020','https://pmc.ncbi.nlm.nih.gov/articles/PMC7052702/','≤0,5%/շաբ, սպիտակուց 1,8–2,7 գ/կգ ✓ վերստուգված'],
-    ['Garthe I. և ուր. Two different weight-loss rates… elite athletes. IJSNEM, 2011','https://pubmed.ncbi.nlm.nih.gov/21558571/','0,7% vs 1,4%/շաբ ✓ վերստուգված'],
-    ['Morton R.W. և ուր. Protein supplementation meta-analysis. BJSM, 2018','https://pubmed.ncbi.nlm.nih.gov/28698222/','սարահարթ ≈1,6 գ/կգ'],
-    ['Kreider R.B. և ուր. ISSN position stand: creatine. JISSN, 2017','https://jissn.biomedcentral.com/articles/10.1186/s12970-017-0173-z',''],
-    ['ACSM Position Stand. Resistance Training Prescription… Overview of Reviews. MSSE, 2026','https://acsm.org/resistance-training-guidelines-update-2026/','≈10 սեթ/խումբ, ≥2×/շաբ ✓ վերստուգված'],
-    ['PT Solutions. 2026 resistance training guidelines (երկրորդային ամփոփում)','https://ptsolutions.com/2026-resistance-training-guidelines-what-to-know/','հաճախականությունը հավասար ծավալի դեպքում'],
-    ['Precision Nutrition. Hand portion math','https://www.precisionnutrition.com/?p=144539','ափի կկալ-ային գործակիցները ✓'],
-    ['Gardiner C. և ուր. The effect of caffeine on subsequent sleep. Sleep Med Rev, 2023','https://pubmed.ncbi.nlm.nih.gov/36870101/','8,8 ժ / 13,2 ժ ✓ վերստուգված'],
-    ['Endocrine Society. Vitamin D for the Prevention of Disease, 2024 (AAFP ամփոփում)','https://www.aafp.org/afp/2026/0300/practice-guidelines-vitamin-d-disease-prevention.html','✓'],
-    ['Zhang X., Weakley J. և ուր. Superset Versus Traditional Resistance Training Prescriptions: A Systematic Review and Meta-analysis. Sports Med, 2025','https://doi.org/10.1007/s40279-025-02176-8','SMD 1,74 ժամանակ, −1,08 նույն մկան ✓ 07.11.2026'],
-    ['Sødal L.K. և ուր. Effects of Drop Sets on Skeletal Muscle Hypertrophy: A Systematic Review and Meta-analysis. Sports Med Open, 2023','https://doi.org/10.1186/s40798-023-00620-5','✓ 07.11.2026'],
-    ['Hultman E. և ուր. Muscle creatine loading in men. J Appl Physiol, 1996','https://paulogentil.com/pdf/Muscle%20creatine%20loading%20in%20men.pdf','ելակետին՝ 30 օրում ✓ 07.11.2026'],
-    ['Trexler E.T. և ուր. Acute Effects of Citrulline Supplementation on High-Intensity Strength and Power Performance. Sports Med, 2019','https://doi.org/10.1007/s40279-019-01091-z','SMD 0,20 ✓ 07.11.2026'],
-    ['Gough L.A. և ուր. A critical review of citrulline malate supplementation and exercise performance. Eur J Appl Physiol, 2021','https://doi.org/10.1007/s00421-021-04774-6','✓ 07.11.2026'],
-    ['Gonzalez A.M. և ուր. Acute Effect of L-Citrulline Supplementation on Resistance Exercise Performance… J Funct Morphol Kinesiol, 2023','https://pmc.ncbi.nlm.nih.gov/articles/PMC10366749/','✓ 07.11.2026'],
-    ['Nedeltcheva A.V. և ուր. Insufficient Sleep Undermines Dietary Efforts. Ann Intern Med, 2010','https://pubmed.ncbi.nlm.nih.gov/20921542/',''],
-    ['Negrini S. և ուր. SOSORT 2016 guidelines','https://link.springer.com/article/10.1186/s13013-017-0145-8',''],
-    ['Negrini A. և ուր. Sport improved medium-term results… 785 adolescents. Eur Spine J, 2022','https://link.springer.com/article/10.1007/s00586-022-07370-0','չի վերստուգվել'],
-    ['Katzman W.B. և ուր. SHEAF RCT. Osteoporos Int, 2017','https://link.springer.com/article/10.1007/s00198-017-4109-x','տարեց կոհորտ, ուղիղ էքստրապոլացիա չկա'],
-    ['Herrington L. Pelvic tilt in asymptomatic individuals. Man Ther, 2011','https://www.sciencedirect.com/science/article/abs/pii/S1356689X11000816',''],
-    ['Michelson J.D. և ուր. Foot morphology and injury risk. Foot Ankle Int, 2002','https://pubmed.ncbi.nlm.nih.gov/12146774/','']
-  ];
-  h += '<section class="sec" id="p-src"><header><h2>Աղբյուրներ</h2><p class="lede">[[ԼՐԱՑՆԵԼ. թողնել միայն այն աղբյուրները, որոնց վրա հենվում է ստացողի ծրագիրը, և նշել ստուգման ամսաթիվը]]</p></header><ol class="src">'
-    + SRC.map(r => '<li><a href="' + r[1] + '" target="_blank" rel="noopener">' + esc(r[0]) + '</a>' + (r[2] ? ' <span class="muted">· ' + r[2] + '</span>' : '') + '</li>').join('')
-    + '</ol><p class="small muted">[[ԼՐԱՑՆԵԼ. կազմման ամսաթիվը]] Սա բժշկական խորհրդատվություն չէ։</p></section>';
-  h += '</div>';
-  return h;
-}
-
 /* ---------- sheets ---------- */
 function openSheet(html){ $('sheetIn').innerHTML = '<div class="grab"></div>' + html; $('sheet').hidden = false; }
 function settingsSheet(){
+  if(personalPlan)return '<h2>Կարգավորումներ</h2><p>Ծրագրի տվյալները փոխիր «Իմ պատասխանները» բաժնում։</p><label class="f"><input type="checkbox" id="personalBeep" '+(S.settings.beep!==false?'checked':'')+' onchange="Store.put(\'settings\',null,{beep:this.checked})"> Ժամաչափի ձայն</label><div class="row"><button class="btn quiet" data-act="export">Արտահանել JSON</button><button class="btn quiet" data-act="importPick">Ներմուծել JSON</button><button class="btn quiet" data-act="closeSheet">Փակել</button></div>';
   const s = S.settings;
   return '<h2>Կարգավորումներ</h2>'
     + '<div><span class="small muted">Կատարման ձև (նոր մարզումներից)</span><div class="seg" role="group"><button data-act="setGrouping" data-v="1" aria-pressed="' + (s.grouping !== false) + '">Սուպերսեթ + drop</button><button data-act="setGrouping" data-v="0" aria-pressed="' + (s.grouping === false) + '">Դասական սեթեր</button></div><p class="small muted" style="margin-top:6px">Առաջընթացը պահվում է ըստ վարժության, ուստի փոխելիս ոչինչ չի կորչում։ Դասական սեթերը օգտակար են մարդաշատ ժամին։</p></div>'
@@ -1712,7 +1517,7 @@ function setWeight(e, si, nw){
 /* ---------- actions ---------- */
 let navT = 0;
 function startSheet(day, date){
-  const s = S.settings, D = layoutOf(s)[day], wk = Math.max(1, weekOf(date, s.startDate)), em = estMinutes(day, s, wk);
+  const s = ctx().s, D = layoutOf(s)[day], wk = Math.max(1, weekOf(date, s.startDate)), em = estMinutes(day, s, wk);
   const same = doneSessions(S.sessions).filter(x => x.date === date);
   let h = '<h2>' + esc(day) + ' · ' + esc(D.name) + '</h2><p class="small muted">' + dWd(date) + ' · շաբաթ ' + wk + ' · ' + D.slots.reduce((t,x) => t + rxFor(x, wk, s).sets, 0) + ' սեթ · ≈ ' + em + ' ր</p>';
   if (same.length) h += '<div class="alert warn"><b>Այս օրվա համար արդեն կա ավարտված մարզում (' + same.map(x => esc(x.day)).join(', ') + ')</b><p>Սկսիր միայն, եթե իսկապես երկրորդ մարզումն է։</p></div>';
@@ -1723,7 +1528,7 @@ function reqWake(){ try { if (navigator.wakeLock && document.visibilityState ===
 function finishSession(d, at){
   const ats = []; (d.exercises||[]).forEach(e => (e.sets||[]).forEach(t => { if (t.done && t.at) ats.push(t.at); }));
   d.status = 'done'; d.finishedAt = at || d.finishedAt || Date.now(); if (ats.length) { d.firstAt = Math.min(...ats); d.lastAt = Math.max(...ats); }
-  d.week = weekOf(d.date, S.settings.startDate); d.deload = isDeload(Math.max(1, d.week), S.settings);
+  if(d.layout!=='personal'){d.week = weekOf(d.date, S.settings.startDate); d.deload = isDeload(Math.max(1, d.week), S.settings);}
   (d.exercises||[]).forEach(e => { delete e.prToast; (e.sets||[]).forEach(t => { delete t.auto; }); });
   return d;
 }
@@ -1732,11 +1537,12 @@ const ACT = {
   startDay(b){
     if (S.draft) { S.tab = 'workout'; lsSet(TAB_KEY, 'workout'); render(); return; }
     const dIn = $('startDate'), dv = (dIn && dIn.value) || fv('startDate', today()) || today(), date = /^\d{4}-\d{2}-\d{2}$/.test(dv) ? dv : today();
-    openSheet(startSheet(b.dataset.day, date));
+    if(layoutOf(ctx().s)[b.dataset.day])openSheet(startSheet(b.dataset.day, date));
   },
   startDayOk(b){
     if (S.draft) { closeSheet(); S.tab = 'workout'; render(); return; }
     const date = b.dataset.date || today();
+    if(!layoutOf(ctx().s)[b.dataset.day]){closeSheet();return;}
     S.draft = newDraft(b.dataset.day, date); fclear('startDate'); closeSheet(); saveDraft(true);
     S.tab = 'workout'; lsSet(TAB_KEY, 'workout'); reqWake(); unlockAudio(); render(); window.scrollTo(0, 0);
   },
@@ -1874,7 +1680,7 @@ $('main').addEventListener('input', e => {
     if (t.dataset.f === 'rir') st.rir = t.value === '' ? null : +t.value; else st[t.dataset.f] = t.value;
     let dep = false; if (t.dataset.f === 'w') { if (st.drop) st.auto = false; else { const dr = ex.sets.find(x => x.drop && !x.done && x.auto !== false), w = parseNum(t.value); if (dr && isFinite(w)) { dr.w = String(dropLoad(w, incOf(ex.ex, S.settings))); dep = true; } } }
     saveDraft(); if (dep || t.tagName === 'SELECT') scheduleRender(); }
-  else if (t.dataset.df) { d[t.dataset.df] = t.value; if (t.dataset.df === 'date' && t.value) d.week = weekOf(t.value, S.settings.startDate); saveDraft(); }
+  else if (t.dataset.df) { d[t.dataset.df] = t.value; if (t.dataset.df === 'date' && t.value) d.week = weekOf(t.value, d.layout==='personal' ? ctx().s.startDate : S.settings.startDate); saveDraft(); }
 });
 $('main').addEventListener('change', e => { const t = e.target; if (!S.draft) return; if (t.dataset.df === 'date' || (t.dataset.f === 'w' && t.dataset.si === '0')) scheduleRender(); });
 $('main').addEventListener('keydown', e => { if (e.key !== 'Enter') return; const t = e.target; if (t.id === 'wKg') { e.preventDefault(); ACT.saveWeight(); } else if (t.tagName === 'INPUT') { e.preventDefault(); t.blur(); } });
@@ -1897,6 +1703,115 @@ $('importFile').addEventListener('change', e => {
 });
 window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (['today','workout','progress','food','program'].includes(h)) { S.tab = h; render(); } });
 
+let personalPlan = null;
+const planMuscles = { push:'Կուրծք', row:'Մեջք', pull:'Մեջք', knee:'Քառագլուխ', hinge:'Ազդրի հետև', calf:'Սրունք', shoulder:'Ուսեր', core:'Կորիզ' };
+
+function makePlan(answers, date){
+  const read = key => typeof answers[key] === 'string' ? answers[key].trim() : '';
+  const number = key => Number((read(key).match(/^(\d+)(?:\s*(?:րոպե|շաբաթ))?$/) || [])[1]) || null;
+  const requestedDays = number('days');
+  const days = [2,3,4].includes(requestedDays) ? requestedDays : requestedDays === 5 ? 4 : 2;
+  const minutes = number('minutes');
+  const duration = read('duration'), weeksInput = number('duration');
+  const startInput = read('start');
+  const start = /^\d{4}-\d{2}-\d{2}$/.test(startInput) && iso(pd(startInput)) === startInput ? startInput : date;
+  const end = /^\d{4}-\d{2}-\d{2}$/.test(duration) && iso(pd(duration)) === duration ? duration : '';
+  const weeks = weeksInput >= 1 && weeksInput <= 52 ? weeksInput : end && daysBetween(start,end) >= 0 && daysBetween(start,end) < 364 ? Math.ceil((daysBetween(start,end)+1)/7) : null;
+  const equipment = read('equipment');
+  const gym = /դահլիճ|մեքենա|բլոկ|բոլոր|ամեն ինչ|gym|machine|cable|зал|тренаж/i.test(equipment);
+  const dumbbell = gym || /հանտել|dumbbell|гантел/i.test(equipment);
+  const catalog = {
+    push:gym?['machine_press','incline_db','flat_db']:dumbbell?['flat_db']:['wall_push'],
+    row:gym?['seated_row','machine_row','sa_row']:dumbbell?['sa_row']:['prone_w'],
+    pull:gym?['neutral_pd','lat_pd','seated_row']:dumbbell?['sa_row']:['prone_w'],
+    knee:gym?['leg_press','goblet']:dumbbell?['goblet','chair_squat']:['chair_squat'],
+    hinge:gym?['leg_curl','lying_curl','glute_bridge']:['glute_bridge'],
+    calf:gym?['seated_calf','bw_calf']:['bw_calf'],
+    shoulder:dumbbell?['db_lat_raise']:['prone_w'], core:['dead_bug']
+  };
+  const priorities = read('priorities').toLowerCase();
+  const fav = read('liked').toLowerCase();
+  const excluded = (read('disliked')+' '+read('technique')+' '+read('limits')).toLowerCase();
+  const isExcluded = id => Object.keys(EX[id]||{}).filter(k=>['en','ru','hy'].includes(k)).some(k=>EX[id][k] && excluded.includes(EX[id][k].toLowerCase()));
+  const chosen = kind => {
+    const options = catalog[kind].filter(id=>!isExcluded(id));
+    return options.find(id=>fav.includes(EX[id].en.toLowerCase())) || options[0];
+  };
+  const upperA = ['push','row','pull','shoulder'], upperB = ['pull','push','row','shoulder'];
+  const lower = ['knee','hinge','calf','core'];
+  const full = [['push','row','knee','hinge','calf','core'],['pull','push','knee','hinge','calf','core'],['push','row','knee','hinge','shoulder','calf']];
+  const splits = days === 4 ? [upperA,lower,upperB,lower] : full.slice(0,days);
+  const focus = /կրծ|կուրծ|chest/.test(priorities)?'push':/մեջք|back/.test(priorities)?'pull':/սրունք|calf/.test(priorities)?'calf':null;
+  const layout = {};
+  splits.forEach((kinds,index)=>{
+    const day = String.fromCharCode(65+index), seen = new Set();
+    const slots = kinds.flatMap((kind,pos)=>{
+      const id = chosen(kind);
+      if(!id || seen.has(id)) return [];
+      seen.add(id);
+      const sets = kind===focus && (!minutes || minutes>=45) ? 3 : 2;
+      const slot = sl(id,sets,kind==='calf'?12:8,kind==='calf'?15:12,[3,4],pos<2?120:90,'',String.fromCharCode(65+pos));
+      return [{...slot,muscle:kind}];
+    });
+    layout[day]={name:days===4?(index%2?'Ստորին մարմին':'Վերին մարմին'):'Ամբողջ մարմին',sub:'Դասական սեթեր',groups:{},slots};
+  });
+  return {answers,layout,days,requestedDays,minutes,start,weeks,duration,startKnown:start===startInput,gym,dumbbell};
+}
+Object.assign(EX,{
+  wall_push:{en:'Wall Push-Up',hy:'Հրում պատից',ru:'',inc:0,noE1:true},
+  prone_w:{en:'Prone W Raise',hy:'Ձեռքերի բարձրացում փորի վրա',ru:'',inc:0,noE1:true},
+  chair_squat:{en:'Chair Sit-to-Stand',hy:'Վեր կենալ աթոռից',ru:'',inc:0,noE1:true},
+  glute_bridge:{en:'Glute Bridge',hy:'Կոնքի բարձրացում պառկած',ru:'',inc:0,noE1:true},
+  bw_calf:{en:'Supported Calf Raise',hy:'Սրունքների բարձրացում հենարանով',ru:'',inc:0,noE1:true}
+});
+
+function applyProfile(profile){
+  personalPlan = profile?.complete ? makePlan(profile.answers || {}, /^\d{4}-\d{2}-\d{2}T/.test(profile.updatedAt||'') ? profile.updatedAt.slice(0,10) : today()) : null;
+  if(personalPlan){
+    const p = personalPlan;
+    ORDER.splice(0,ORDER.length,...Object.keys(p.layout));
+    for(const day of [...ORDER]){
+      const slots=p.layout[day].slots;
+      while(p.minutes && slots.length>2 && Math.ceil(estMinutes(day,{...S.settings,grouping:false,swaps:{}},4)*1.4)>p.minutes){
+        const last=slots.pop();
+        if(last.muscle==='calf' && slots.length>2) slots.splice(-1,1,last);
+      }
+      if(!slots.length){delete p.layout[day];ORDER.splice(ORDER.indexOf(day),1);}
+    }
+    PLAN.decision=null;
+    PLAN.inbody=[];
+    PLAN.phases=[{from:1,to:3,p:'base'}];
+    PLAN.after='brk';
+    PLAN.deloads=Array.from({length:Math.floor((p.weeks||52)/6)},(_,i)=>(i+1)*6);
+  }
+  scheduleRender();
+}
+
+function profileGate(){
+  return '<div class="page"><section class="card"><h2>Անհատական ծրագիր</h2><p>Լրացրու հարցաշարը և պահիր պատասխանները։</p><button class="btn" onclick="document.getElementById(\'openIntake\').click()">Բացել հարցաշարը</button></section></div>';
+}
+function planToday(c){
+  if(!personalPlan)return profileGate();
+  const p=personalPlan, day=nextDay(S.sessions,c.s);
+  const button=S.draft?'<button class="btn" data-act="tab" data-tab="workout">Շարունակել մարզումը</button>':day?'<button class="btn" data-act="startDay" data-day="'+day+'">Սկսել '+day+' մարզումը</button>':'<p>Այս պայմաններով հարմար մարզման օր չի գտնվել։ Խմբագրիր սարքավորումներն ու սահմանափակումները։</p>';
+  return '<div class="page"><section class="hero"><h1>'+esc(p.answers.goal||'Մարզման մեկնարկ')+'</h1><p>'+ORDER.length+' օր շաբաթական'+(p.weeks?' · '+p.weeks+' շաբաթ':'')+'</p>'+button+'</section><section class="card"><h2>Կշիռ</h2><p>'+esc(p.answers.weighing||'Հնարավորության դեպքում կշռվիր նույն պայմաններում։')+'</p><div class="inline-form"><label class="f">Ամսաթիվ<input type="date" id="wDate" value="'+esc(fv('wDate',c.t))+'"></label><label class="f">կգ<input id="wKg" inputmode="decimal" value="'+esc(fv('wKg',S.weights[c.t]?.kg||''))+'"></label><button class="btn" data-act="saveWeight">Պահել</button></div></section></div>';
+}
+function planFood(){
+  if(!personalPlan)return profileGate();
+  const a=personalPlan.answers;
+  return '<div class="page"><section class="card prose"><h2>Սննդի ուղեցույց</h2><p>Կալորիայի, սպիտակուցի և հեղուկի անհատական թիրախները համաձայնեցրու բուժող բժշկի կամ երիկամային սննդի մասնագետի հետ։ Քաշի միտումից ավտոմատ կալորիական ուղղումներ չեն հաշվարկվում։</p><p>Ընտրիր կանոնավոր սնվելու ձև, որը համապատասխանում է բժշկի ցուցումներին և քո առօրյային։</p><dl><dt>Հետևելու եղանակ</dt><dd>'+esc(a.tracking||'Չի նշվել')+'</dd><dt>Սահմանափակումներ</dt><dd>'+esc(a.diet||'Չի նշվել')+'</dd><dt>Սնունդ պատրաստելը</dt><dd>'+esc(a.cooking||'Չի նշվել')+'</dd><dt>Նշված հավելումները</dt><dd>'+esc(a.supplements||'Չի նշվել')+'</dd></dl></section></div>';
+}
+function planProgram(c){
+  if(!personalPlan)return profileGate();
+  const p=personalPlan,a=p.answers,counts={};
+  ORDER.forEach(d=>p.layout[d].slots.forEach(slot=>{const group=planMuscles[slot.muscle]; counts[group]=(counts[group]||0)+slot.sets;}));
+  const dates=p.startKnown?'Մեկնարկը՝ '+p.start+'։':'Մեկնարկի օրը չի նշվել։ Հավելվածն օգտագործում է հարցաշարի վերջին պահպանման օրը։';
+  const time=p.minutes?'Նշված ժամանակը՝ '+p.minutes+' րոպե։':'Մարզման տևողությունը չի նշվել։';
+  const schedule=p.requestedDays===5?'Հինգ օրվա ցանկության դեպքում ծրագիրը սկսում է չորս ուժային օրից։':!p.requestedDays?'Օրերի թիվը չի նշվել, առաջարկվում է երկու օր։':'';
+  const duration=p.weeks?p.weeks+' շաբաթ։':p.duration?'Քո նշած ժամկետը՝ '+esc(p.duration)+'։':'Ծրագրի ժամկետը չի նշվել։';
+  return '<div class="page"><section class="card prose"><h2>Քո մարզման ծրագիրը</h2><p>'+esc(a.goal||'Նպատակը չի նշվել')+' · '+ORDER.length+' մարզում շաբաթական։ '+duration+'</p><p>'+dates+' '+schedule+' '+time+'</p><p>Առաջնահերթություններ՝ '+esc(a.priorities||'չեն նշվել')+'։ Ընդհատումներ՝ '+esc(a.breaks||'չեն նշվել')+'։ Ընդհատումից հետո շարունակիր հերթական օրից։</p><p>Առաջին երեք շաբաթը՝ տեխնիկա և վերահսկելի աշխատանք։ Հետո ամեն վեցերորդ շաբաթը թեթև է։ Սեթերի և հանգստի թվերը մեկնարկային ընտրություններ են։ Եթե տեխնիկան կայուն է, նախ ավելացրու կրկնությունները, հետո՝ փոքր քայլով քաշը։</p><p>Մարզման սահմանափակումները և ծանրությունների անվտանգ միջակայքը համաձայնեցրու բուժող բժշկի հետ։ Առաջին մարզմանը աշխատանքային կգ ընտրիր թեթև փորձնական սեթերից։</p></section>'+ORDER.map(d=>dayTable(d,p.layout,c.s)+'<p class="small muted">Պահուստով՝ մոտ '+Math.ceil(estMinutes(d,c.s,Math.max(1,c.wk))*1.4)+' րոպե։</p>').join('')+'<section class="card"><h2>Սեթերի շաբաթական ծավալ</h2><table><thead><tr><th>Մկանախումբ</th><th>Ուղիղ սեթ</th></tr></thead><tbody>'+Object.entries(counts).map(([group,n])=>'<tr><td>'+group+'</td><td>'+n+'</td></tr>').join('')+'</tbody></table><p>Աղյուսակը սովորական շաբաթվա համար է։ Թեթև շաբաթում ծավալը նվազում է։</p></section><section class="card prose"><h2>Աղբյուրներ</h2><p>Ստուգվել են 04.12.2026-ին։</p><ul><li><a href="https://pubmed.ncbi.nlm.nih.gov/19204579/">ACSM</a>՝ ուժային մարզման կառուցվածք և առաջընթաց։</li><li><a href="https://kdigo.org/wp-content/uploads/2025/01/KDIGO-2025-ADPKD-Guideline.pdf">KDIGO 2025, գլուխ 7</a>՝ ակտիվության և սննդի անհատական սահմաններ։</li></ul></section></div>';
+}
+
 /* ---------- boot ---------- */
 (function boot(){
   const h = location.hash.slice(1);
@@ -1913,9 +1828,9 @@ const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>'
 const endpoint=()=>'/api/store?path='+encodeURIComponent('data/users/'+uid+'/profile');
 function cache(){profile.updatedAt=new Date().toISOString();try{localStorage.setItem(key,JSON.stringify(profile));}catch{status.textContent='Այս սարքում պահելը հասանելի չէ։ Պահպանիր ամպում մինչև փակելը։';}}
 function capture(){for(const el of form.querySelectorAll('[data-answer]'))profile.answers[el.dataset.answer]=el.value;cache();}
-function banner(){document.getElementById('profileNotice').textContent=profile.complete?'Հարցաշարը լրացված է։ Ծրագիրը դեռ սպասում է անհատականացման։':'Ծրագիրը դեռ օրինակ է։ Լրացրու հարցաշարը՝ անհատականացման համար։';document.getElementById('openIntake').textContent=profile.complete?'Իմ պատասխանները':'Լրացնել հարցաշարը';}
+function banner(){applyProfile(profile);document.getElementById('profileNotice').textContent=profile.complete?'Ծրագիրը կազմված է քո պատասխաններով։':'Ծրագիրը դեռ օրինակ է։ Լրացրու հարցաշարը՝ անհատականացման համար։';document.getElementById('openIntake').textContent=profile.complete?'Իմ պատասխանները':'Լրացնել հարցաշարը';}
 function paint(){const step=profile.step;const review=step>=groups.length;document.getElementById('intakeBack').hidden=step===0;document.getElementById('intakeNext').textContent=review?'Ավարտել և պահել':'Պահել և շարունակել';status.textContent='';
-if(review){content.innerHTML='<h2 id="intakeTitle">Ստուգիր պատասխաններդ</h2><p class="lede">Պատասխանները պահվում են քո անձնական հավելվածում։ Ավարտելը դեռ չի կազմում կամ փոխում ծրագիրը։</p>'+groups.map(([title,fields],i)=>'<details><summary>'+escape(title)+'</summary><dl>'+fields.map(([id,label])=>'<dt>'+escape(label)+'</dt><dd>'+escape(profile.answers[id]||'Չի նշվել')+'</dd>').join('')+'</dl><button type="button" class="btn quiet" data-step="'+i+'">Խմբագրել</button></details>').join('');}
+if(review){content.innerHTML='<h2 id="intakeTitle">Ստուգիր պատասխաններդ</h2><p class="lede">Պատասխանները պահվում են քո անձնական հավելվածում։ Պահելուց հետո հավելվածը կթարմացնի ծրագիրը։</p>'+groups.map(([title,fields],i)=>'<details><summary>'+escape(title)+'</summary><dl>'+fields.map(([id,label])=>'<dt>'+escape(label)+'</dt><dd>'+escape(profile.answers[id]||'Չի նշվել')+'</dd>').join('')+'</dl><button type="button" class="btn quiet" data-step="'+i+'">Խմբագրել</button></details>').join('');}
 else{const [title,fields]=groups[step];content.innerHTML='<p class="eyebrow">Քայլ '+(step+1)+' / '+groups.length+'</p><progress value="'+(step+1)+'" max="'+groups.length+'"></progress><h2 id="intakeTitle">'+escape(title)+'</h2><p class="lede">Անհայտի դեպքում գրիր «չգիտեմ» կամ թող դատարկ։ Թվեր մի՛ գուշակիր։</p>'+fields.map(([id,label,type])=>{const value=profile.answers[id]||'';let field;if(Array.isArray(type))field='<select data-answer="'+id+'"><option value="">Ընտրիր</option>'+[...type,'Չգիտեմ'].map(v=>'<option '+(v===value?'selected':'')+'>'+escape(v)+'</option>').join('')+'</select>';else if(type==='textarea')field='<textarea data-answer="'+id+'" maxlength="4000">'+escape(value)+'</textarea>';else field='<input data-answer="'+id+'" type="'+type+'" maxlength="1000" value="'+escape(value)+'">';return '<label>'+escape(label)+field+'</label>';}).join('');}dialog.scrollTop=0;}
 async function save(){capture();status.textContent='Պահվում է…';try{const r=await fetch(endpoint(),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(profile)});if(!r.ok)throw Error();status.textContent='Ամպում պահպանված է ✓';return true;}catch{status.textContent='Ամպում չի պահպանվել։ Պատասխաններն այս սարքում են. փորձիր կրկին։';return false;}}
 function lock(value){busy=value;form.querySelectorAll('.intake-actions button').forEach(b=>b.disabled=value);}
