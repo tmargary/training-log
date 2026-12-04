@@ -145,6 +145,12 @@ input:focus,select:focus,textarea:focus{border-color:var(--slate);outline:none;b
 }
 .settings-group{display:grid;gap:8px;padding-block:10px;border-bottom:1px solid var(--rule)}
 .settings-group h3{font-size:14px;color:var(--ink-2);margin:0}
+.import-history{display:grid;gap:8px}
+.import-history details{min-width:0;border:1px solid var(--rule);border-radius:10px;padding:0 12px}
+.import-history summary{display:list-item;align-content:center;min-height:44px;cursor:pointer;overflow-wrap:anywhere}
+.import-history dl{display:grid;gap:4px;margin:4px 0 12px}
+.import-history dt{font-weight:600;overflow-wrap:anywhere}
+.import-history dd{margin:0 0 6px;color:var(--ink-2);overflow-wrap:anywhere}
 .settings-check{display:flex;align-items:center;gap:10px;min-height:44px}
 .settings-check input{width:20px;min-height:20px;margin:0;accent-color:var(--red)}
 
@@ -1528,7 +1534,7 @@ function settingsSheet(){
     return '<h2>Կարգավորումներ</h2>'
       + '<section class="settings-group"><h3>Ծրագիր</h3><div><button class="btn ghost" data-act="editIntake">Իմ պատասխանները</button></div></section>'
       + '<section class="settings-group"><h3>Ժամաչափ</h3><label class="settings-check"><input type="checkbox" id="personalBeep"'+checked+'>Հանգստի ազդանշան</label></section>'
-      + '<section class="settings-group"><h3>Տվյալներ</h3><div class="row"><button class="btn ghost" data-act="importPick">Ներմուծել JSON</button><button class="btn ghost" data-act="export">Արտահանել JSON</button></div></section>'
+      + '<section class="settings-group"><h3>Տվյալներ</h3><div class="row"><button class="btn ghost" data-act="importPick">Ներմուծել JSON</button><button class="btn ghost" data-act="importHistory">Ներմուծված մարզումներ</button><button class="btn ghost" data-act="export">Արտահանել JSON</button></div></section>'
       + '<button class="btn quiet" data-act="closeSheet">Փակել</button>';
   }
   const s = S.settings;
@@ -1833,6 +1839,7 @@ const ACT = {
   },
   copyExp(){ const t = $('expTxt'); try { navigator.clipboard.writeText(t.value).then(() => toast('Պատճենված է'), () => { t.select(); toast('Ընտրված է. պատճենիր ձեռքով'); }); } catch(e){ t.select(); } },
   importPick(){ $('importFile').click(); },
+  importHistory(){ openSheet(importHistorySheet()); },
   wipe1(){ openSheet(confirmSheet('Ջնջե՞լ ամեն ինչ', 'Կջնջվեն բոլոր կշռումները, մարզումները, չափումները և կարգավորումները։ Վերականգնել հնարավոր չի լինի, եթե արտահանված ֆայլ չունես։', 'wipe2', 'Այո, ջնջել')); },
   async wipe2(){
     closeSheet(); toast('Ջնջվում է…');
@@ -1870,19 +1877,76 @@ $('main').addEventListener('keydown', e => { if (e.key !== 'Enter') return; cons
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (S.draft) lsSet(DRAFT_KEY, S.draft.status === 'active' ? S.draft : null); return; } Store.retry(); renderTimer(); if (S.draft && S.draft.status === 'active') reqWake(); scheduleRender(); });
 window.addEventListener('online', () => Store.retry());
 window.addEventListener('pageshow', () => Store.retry());
-$('importFile').addEventListener('change', e => {
-  const f = e.target.files && e.target.files[0]; if (!f) return; const rd = new FileReader();
-  rd.onload = async () => {
-    try {
-      const j = JSON.parse(rd.result); if (!j || j.app !== 'w26') throw new Error('Սա այս հավելվածի արտահանման ֆայլ չէ');
-      closeSheet(); toast('Ներմուծվում է…');
-      if (j.settings) await Store.put('settings', null, Object.assign({}, DEFAULTS, j.settings));
-      for (const c of COLLS) for (const [id, v] of Object.entries(j[c]||{})) if (v) await Store.put(c, id, v);
-      toast('Ներմուծումն ավարտված է'); render();
-    } catch(err){ toast('Չհաջողվեց կարդալ ֆայլը. ' + err.message); }
+function importHistorySheet(receipt){
+  const items = doneSessions(S.sessions).reverse().filter(session =>
+    receipt ? receipt.ids.has(session.id) : ['csv','notion'].includes(session.source));
+  let h = '<h2>Ներմուծված մարզումներ</h2>';
+  if (receipt) {
+    h += '<p role="status">Ավելացվել է՝ ' + receipt.added + ' մարզում։ Արդեն կար՝ ' + receipt.existing + '։</p>';
+    if (items.some(x => Store.pend['sessions/' + x.id]) || S.mode !== 'cloud') {
+      h += '<p class="muted small">Մարզումները երևում են այս սարքում։ Ամպային պահպանման վիճակը տես վերևի կարգավիճակի կոճակով։</p>';
+    }
+  }
+  if (!items.length) h += '<p>Ներմուծված մարզումներ չկան։</p>';
+  else {
+    h += '<div class="import-history">' + items.map(session => {
+      const exercises = session.exercises.map(exercise => {
+        const sets = exercise.sets.filter(set => set.done).map(set => {
+          const seconds = holdSeconds(set);
+          if (seconds !== '') return esc(seconds) + ' վրկ';
+          const weight = set.w === '' || set.w == null ? '' : esc(set.w) + ' կգ × ';
+          return weight + esc(set.r) + ' կրկն.';
+        });
+        return '<dt>' + esc(exInfo(exercise.ex).en) + '</dt><dd>' + sets.join(' · ') + '</dd>';
+      }).join('');
+      return '<details><summary>' + esc(session.day) + ' · ' + esc(session.date) + ' · ' + countDone(session)
+        + ' սեթ</summary><dl>' + exercises + '</dl>' + (session.note ? '<p class="small">' + esc(session.note) + '</p>' : '') + '</details>';
+    }).join('') + '</div>';
+  }
+  return h + '<div class="row"><button class="btn quiet" data-act="closeSheet">Փակել</button></div>';
+}
+async function importBackup(j){
+  if (!j || j.app !== 'w26') throw new Error('Սա այս հավելվածի JSON ֆայլ չէ');
+  const entries = Object.entries(j.sessions || {}).filter(([, value]) => value);
+  for (const [id, session] of entries) {
+    if (id !== session.id || !Array.isArray(session.exercises)
+      || !session.exercises.every(exercise => exercise && typeof exercise.ex === 'string' && Array.isArray(exercise.sets) && exercise.sets.every(Boolean))) {
+      throw new Error('Մարզման գրառման ձևաչափը սխալ է');
+    }
+  }
+  const receipt = {ids:new Set(),added:0,existing:0};
+  if (j.settings) await Store.put('settings', null, Object.assign({}, DEFAULTS, j.settings));
+  for (const c of COLLS) {
+    for (const [id, value] of Object.entries(j[c] || {})) {
+      if (!value) continue;
+      if (c === 'sessions' && value.status === 'done') {
+        receipt.ids.add(id);
+        if (Object.hasOwn(S.sessions, id) && value.source === 'csv') {
+          receipt.existing++;
+          continue;
+        }
+        receipt.added++;
+      }
+      await Store.put(c, id, value);
+    }
+  }
+  return receipt;
+}
+$('importFile').addEventListener('change', async e => {
+  const f = e.target.files?.[0];
+  if (!f) return;
+  try {
+    const raw = await f.text();
+    const receipt = await importBackup(JSON.parse(raw.replace(/^\uFEFF/, '')));
+    render();
+    if (receipt.ids.size) openSheet(importHistorySheet(receipt));
+    else toast('Ներմուծումն ավարտված է։ Ֆայլում ավարտված մարզումներ չկան։');
+  } catch(err) {
+    Diag.log('import', err);
+    toast('Չհաջողվեց ներմուծել ֆայլը. ' + err.message);
+  } finally {
     e.target.value = '';
-  };
-  rd.readAsText(f);
+  }
 });
 window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (['today','workout','progress','food','program'].includes(h)) { S.tab = h; render(); } });
 
