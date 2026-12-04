@@ -18,6 +18,8 @@
   --num:"Barlow Condensed","Noto Sans Armenian",system-ui,sans-serif;
   --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   --nav:62px;
+  --ease-out:cubic-bezier(.23,1,.32,1);
+  --ease-sheet:cubic-bezier(.32,.72,0,1);
   color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -28,7 +30,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .wrap{max-width:720px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .num,.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
 h1,h2,h3{margin:0;text-wrap:balance}
-h2{font-family:var(--sans);font-stretch:75%;font-weight:800;font-size:1.5rem;line-height:1.15;letter-spacing:.005em}
+h2{font-family:var(--sans);font-stretch:75%;font-weight:800;font-size:1.5rem;line-height:1.2;letter-spacing:-.02em}
 h3{font-size:1rem;font-weight:700}
 p{margin:0}
 a{color:var(--slate);text-underline-offset:2px}
@@ -69,7 +71,7 @@ main{padding-top:18px}
 .sec{display:flex;flex-direction:column;gap:12px;padding-top:10px}
 .sec>header{display:flex;flex-direction:column;gap:4px}
 .eyebrow{font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--yellow);text-transform:uppercase}
-.lede{color:var(--ink-2);max-width:62ch}
+.lede{color:var(--ink-2);max-width:65ch}
 .card{background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:16px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:12px;min-width:0}
 .card.flat{box-shadow:none}
 .card-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
@@ -111,7 +113,6 @@ main{padding-top:18px}
 /* buttons & inputs */
 .btn{border:1px solid transparent;border-radius:10px;padding:11px 16px;min-height:44px;font-weight:700;cursor:pointer;background:var(--red);color:var(--on-acc);display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center}
 .btn.brass{background:var(--yellow);color:var(--on-yellow)}
-.btn:not(.ghost):not(.quiet):not(.danger):active{transform:translateY(1px)}
 .btn.ghost{background:var(--surface);color:var(--ink);border-color:var(--rule)}
 .btn.quiet{background:transparent;color:var(--ink-2);border-color:transparent;padding-inline:8px}
 .btn.danger{background:var(--surface);color:var(--stop);border-color:var(--stop)}
@@ -128,7 +129,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--slate);outline:none;b
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px}
 .today-page{gap:14px}
 .today-workout,.today-weight{gap:12px}
-.today-workout h1{font-size:clamp(1.35rem,5vw,1.75rem);line-height:1.25;margin:0;overflow-wrap:anywhere}
+.today-workout{padding:clamp(16px,5vw,24px);border-color:#573035;background:var(--surface);box-shadow:inset 0 2px 0 var(--red),var(--shadow)}
+.today-workout h1{font-size:clamp(1.5rem,5.5vw,2rem);line-height:1.17;letter-spacing:-.02em;margin:0;overflow-wrap:anywhere}
+.today-workout .btn{margin-top:4px;min-height:48px}
 .today-weight h2{font-size:1.1rem;margin:0}
 .today-meta{color:var(--ink-2);font-size:14px}
 .weight-form{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
@@ -136,6 +139,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--slate);outline:none;b
 .weight-form input{box-sizing:border-box;display:block;width:100%;min-width:0;max-width:100%;height:46px;padding:0 12px}
 .weight-form input[type="date"]{-webkit-appearance:none;appearance:none}
 .weight-form input::-webkit-date-and-time-value{margin:0;min-height:0}
+@media (min-width:480px){
+  .weight-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .weight-form>.btn{grid-column:1/-1}
+}
 .settings-group{display:grid;gap:8px;padding-block:10px;border-bottom:1px solid var(--rule)}
 .settings-group h3{font-size:14px;color:var(--ink-2);margin:0}
 .settings-check{display:flex;align-items:center;gap:10px;min-height:44px}
@@ -192,12 +199,14 @@ table.wide{min-width:560px}
 .from{display:inline-block;font-size:11px;font-weight:600;color:var(--ink-3);border:1px solid var(--rule);border-radius:5px;padding:0 5px;margin-left:4px;vertical-align:1px}
 
 /* workout logger */
-.start-days{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.dayb{border:1px solid var(--rule);background:var(--surface);border-radius:12px;padding:12px 10px;display:flex;flex-direction:column;gap:2px;align-items:flex-start;cursor:pointer;text-align:left;min-width:0}
-.dayb .L{font-family:var(--num);font-size:38px;font-weight:800;line-height:.9;color:var(--ink-2)}
-.dayb .n{font-size:12.5px;color:var(--ink-3);line-height:1.3}
-.dayb.next{border-color:var(--red);background:#2A1416}
-.dayb.next .L{color:var(--red-hi)}
+.start-days{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:8px}
+.dayb{border:1px solid var(--rule);background:var(--surface);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:42px minmax(0,1fr);gap:12px;align-items:center;cursor:pointer;text-align:left;min-width:0;min-height:66px}
+.dayb .L{display:grid;place-items:center;width:42px;height:42px;border-radius:9px;background:var(--surface-2);font-family:var(--num);font-size:28px;font-weight:800;line-height:1;color:var(--ink)}
+.dayb .n{display:grid;gap:2px;font-size:13px;color:var(--ink-2);line-height:1.4;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.dayb .n b{font-size:15px;color:var(--ink)}
+.dayb.next{border-color:#896065;background:#281c20}
+.dayb.next .L{background:var(--red);color:var(--on-acc)}
+.dayb .next-label{color:#ffa3a7;font-weight:700}
 .sess-head{display:flex;flex-direction:column;gap:8px}
 .sess-meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .sess-meta input,.fields input[type="date"],.fields input[type="time"]{height:46px;padding-block:0}
@@ -290,7 +299,14 @@ button.i{border:0;background:none;padding:0;min-height:40px;cursor:pointer}
 @media (pointer:coarse){ body.kbd .tabs, body.kbd #dock{display:none!important} body.kbd{padding-bottom:40px} }
 button,.btn,.chk,.tab,.dayb,.opt,summary,.seg button,.icon-btn{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button{-webkit-user-select:none;user-select:none}
-button[data-act]:not(:disabled):active{box-shadow:inset 0 0 0 2px var(--slate);}
+button:is(.btn,.dayb,.tab,.icon-btn,.sync,.opt,.chk,.dk-ok,.dk-sm,.dk-rnd):not(:disabled):active{box-shadow:inset 0 0 0 2px var(--slate)}
+@media (prefers-reduced-motion:no-preference){
+  button:is(.btn,.dayb,.icon-btn,.sync,.opt):not(:disabled){transition:transform 130ms var(--ease-out)}
+  button:is(.btn,.dayb,.icon-btn,.sync,.opt):not(:disabled):active{transform:scale(.97);transition-duration:70ms}
+}
+@media (hover:hover) and (pointer:fine){
+  .dayb:hover,.btn.ghost:not(:disabled):hover,.icon-btn:hover{border-color:var(--ink-3)}
+}
 /* sync pill */
 .sync{flex:none;border:1px solid var(--rule);background:var(--surface);color:var(--ink-2);border-radius:999px;min-height:34px;padding:0 10px;display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
 .sync i{width:8px;height:8px;border-radius:50%;background:var(--ink-3);display:inline-block}
@@ -323,8 +339,13 @@ button[data-act]:not(:disabled):active{box-shadow:inset 0 0 0 2px var(--slate);}
 .sheet-bg{position:absolute;inset:0;background:rgba(10,15,20,.45);cursor:pointer}
 .sheet-panel{position:absolute;left:0;right:0;bottom:0;max-height:88vh;max-height:88dvh;overflow:auto;overscroll-behavior:contain;background:var(--surface);border-radius:16px 16px 0 0;
   padding-top:18px;padding-bottom:calc(18px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+@media (prefers-reduced-motion:no-preference){
+  #sheet:not([hidden]) .sheet-panel:has(.sheet-start-actions){animation:sheet-enter 210ms var(--ease-sheet)}
+}
+@keyframes sheet-enter{from{opacity:.72;transform:translateY(12px)}}
 .sheet-panel .in{max-width:680px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
-.sheet-start-actions{position:sticky;bottom:0;background:var(--surface);padding-block:8px;border-top:1px solid var(--rule)}
+.sheet-start-actions{position:sticky;bottom:0;display:grid;grid-template-columns:minmax(0,1fr) auto;background:var(--surface);padding-block:8px;border-top:1px solid var(--rule)}
+.sheet-start-actions .btn{min-height:48px}
 .sheet-panel .grab{width:40px;height:4px;border-radius:2px;background:var(--rule);margin:0 auto 4px}
 .opt{display:flex;flex-direction:column;gap:2px;text-align:left;border:1px solid var(--rule);border-radius:10px;background:var(--surface);padding:11px 12px;cursor:pointer;width:100%}
 .opt b{font-size:15px}
@@ -460,8 +481,17 @@ section[id]{scroll-margin-top:76px}
 #exerciseGuide section{margin-block:16px}
 #exerciseGuide section h3{margin-bottom:4px}
 #exerciseGuide .guide-frames{margin-top:12px}
-#exerciseGuide .guide-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
-#exerciseGuide .guide-tabs [aria-pressed="true"]{border-color:var(--red-hi);background:var(--surface-2)}
+#exerciseGuide .guide-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-bottom:8px;padding:4px;border-radius:12px;background:var(--sunk)}
+#exerciseGuide .guide-tabs .btn{background:transparent;border-color:transparent}
+#exerciseGuide .guide-tabs .btn[aria-pressed="true"]{border-color:var(--rule);background:var(--surface-2);box-shadow:0 1px 2px #0005}
+#exerciseGuide .guide-stage{position:relative;display:grid;place-items:center;aspect-ratio:3/2;border-radius:10px;overflow:hidden;background:var(--sunk)}
+#exerciseGuide .guide-stage figure{width:100%}
+#exerciseGuide .guide-stage [data-image-status]{padding:12px;text-align:center}
+#exerciseGuide .guide-head .btn{flex:none}
+@media (prefers-reduced-motion:no-preference){
+  #exerciseGuide[open]{animation:guide-enter 160ms var(--ease-out)}
+}
+@keyframes guide-enter{from{opacity:.55}}
 #exerciseGuide .guide-credit{overflow-wrap:anywhere;color:var(--ink-2);font-size:.82rem;margin-top:8px}
 #exerciseGuide figure{margin:0;min-width:0}
 #exerciseGuide img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:contain;background:#f4f4f6;border-radius:8px}
@@ -1313,8 +1343,16 @@ function viewWorkoutHome(c){
   let h = '<div class="page">';
   const rd = S.remoteDraft && S.sessions[S.remoteDraft];
   if (rd) h += '<div class="alert warn" data-k="remote"><b>Կա չավարտված մարզում՝ այլ սարքից կամ նախորդ բացումից</b><p>' + esc(rd.day) + ' · ' + dWd(rd.date) + ' · նշված է ' + countDone(rd) + ' սեթ։ Ինքնաբերաբար չի բացվում, որ մի սարքի փոփոխությունները չջնջեն մյուսինը։</p><div class="row"><button class="btn sm brass" data-act="adoptRemote">Շարունակել այստեղ</button><button class="btn sm ghost" data-act="closeRemote">Ավարտել գրանցվածով</button></div></div>';
-  h += '<section class="sec" data-k="pick"><header><span class="eyebrow">Մարզում</span><h2>Ո՞ր օրն ես մարզվում</h2><p class="lede">Օրերը հերթափոխվում են ըստ ծրագրի հերթականության։ Առաջարկվածը նշված է։ Րոպեները գնահատական են, եթե պահում ես հանգստի ժամաչափը։</p></header>';
-  h += '<div class="start-days" style="grid-template-columns:repeat(2,minmax(0,1fr))">' + ORDER.map(k => { const em = estMinutes(k, s, wk); return '<button class="dayb' + (k === nd ? ' next' : '') + '" data-act="startDay" data-day="' + k + '"><span class="L">' + k + '</span><span class="n"><b>' + esc(L[k].name) + '</b><br>' + L[k].slots.reduce((t,x) => t + rxFor(x, wk, s).sets, 0) + ' սեթ' + (em ? ' · ≈' + em + ' ր' : '') + '</span></button>'; }).join('') + '</div>';
+  h += '<section class="sec" data-k="pick"><header><h2>Ընտրիր մարզումը</h2></header>';
+  h += '<div class="start-days">' + ORDER.map(k => {
+    const minutes = estMinutes(k, s, wk);
+    const sets = L[k].slots.reduce((total, slot) => total + rxFor(slot, wk, s).sets, 0);
+    const next = k === nd;
+    return '<button type="button" class="dayb' + (next ? ' next' : '') + '" data-act="startDay" data-day="' + esc(k) + '">'
+      + '<span class="L">' + esc(k) + '</span><span class="n"><b>' + esc(L[k].name) + '</b><span>'
+      + sets + ' սեթ' + (minutes ? ' · ≈ ' + minutes + ' ր' : '')
+      + (next ? ' · <span class="next-label">Հաջորդը</span>' : '') + '</span></span></button>';
+  }).join('') + '</div>';
   h += '<label class="f" for="startDate">Ամսաթիվ (եթե գրանցում ես անցյալ մարզում)<input type="date" id="startDate" value="' + esc(fv('startDate', c.t)) + '"></label></section>';
   h += '<section class="sec" data-k="hist"><header><h2>Պատմություն</h2></header>';
   if (!ds.length) h += '<div class="empty">Ավարտված մարզումներ դեռ չկան։ Ընտրիր օրը վերևում. քաշերը կառաջարկվեն երկրորդ մարզումից սկսած, երբ հավելվածն իմանա նախորդ արդյունքը։</div>';
@@ -2471,11 +2509,11 @@ function showExerciseGuide(id){
   const dialog=$('exerciseGuide'), content=$('exerciseGuideContent');
   const imageFallback='<p class="small muted" data-image-status hidden>Լուսանկարը չբեռնվեց։ Փորձիր փակել և կրկին բացել։</p>';
   const frames=guide.frames.length
-    ? '<div class="guide-frames"><figure><img src="'+esc(guide.frames[0])+'" alt="'+esc(name)+' · դիրք 1" decoding="async"></figure>'
-      + imageFallback
+    ? '<div class="guide-frames">'
       + (guide.frames.length>1?'<div class="guide-tabs" role="group" aria-label="Վարժության դիրքեր">'
         +guide.frames.map((url,i)=>'<button type="button" class="btn ghost" data-act="guideFrame" data-src="'+esc(url)+'" data-alt="'+esc(name+' · դիրք '+(i+1))+'" aria-pressed="'+String(i===0)+'">Դիրք '+(i+1)+'</button>').join('')+'</div>':'')
-      + '<p class="guide-credit">'+esc(guide.credit)+'</p></div>'
+      + '<div class="guide-stage"><figure><img src="'+esc(guide.frames[0])+'" alt="'+esc(name)+' · դիրք 1" decoding="async"></figure>'
+      + imageFallback + '</div><p class="guide-credit">'+esc(guide.credit)+'</p></div>'
     : '<p class="small muted">Այս տարբերակի համար հասանելի է գրավոր ուղեցույցը։</p>';
   $('exerciseGuideTitle').textContent=name;
   content.innerHTML=frames
