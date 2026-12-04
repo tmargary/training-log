@@ -120,9 +120,25 @@ main{padding-top:18px}
 .btn:disabled{opacity:.45;cursor:default}
 label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--ink-3);min-width:0}
 input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--sunk);border:1px solid var(--rule);border-radius:9px;padding:9px 10px;min-height:44px;width:100%;min-width:0}
+label.f>input,label.f>select,label.f>textarea{display:block;max-inline-size:100%}
+input[type="date"],input[type="time"]{display:block;inline-size:100%;max-inline-size:100%;min-inline-size:0;margin:0;text-align:start}
+input::-webkit-date-and-time-value{text-align:start;min-height:1.3em}
+input::-webkit-datetime-edit{min-inline-size:0;padding:0}
 input:focus,select:focus,textarea:focus{border-color:var(--slate);outline:none;box-shadow:0 0 0 3px var(--slate-soft)}
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px}
-.inline-form{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;gap:8px;align-items:end}
+.today-page{gap:14px}
+.today-workout,.today-weight{gap:12px}
+.today-workout h1{font-size:clamp(1.35rem,5vw,1.75rem);line-height:1.25;margin:0;overflow-wrap:anywhere}
+.today-weight h2{font-size:1.1rem;margin:0}
+.today-meta{color:var(--ink-2);font-size:14px}
+.weight-form{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:10px 12px}
+.weight-form>.f{display:grid;grid-template-rows:auto 1fr;gap:5px;font-size:14px}
+.weight-form input{height:46px}
+.weight-form .btn{grid-column:1/-1}
+.settings-group{display:grid;gap:8px;padding-block:10px;border-bottom:1px solid var(--rule)}
+.settings-group h3{font-size:14px;color:var(--ink-2);margin:0}
+.settings-check{display:flex;align-items:center;gap:10px;min-height:44px}
+.settings-check input{width:20px;min-height:20px;margin:0;accent-color:var(--red)}
 
 /* stat */
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
@@ -381,10 +397,11 @@ section[id]{scroll-margin-top:76px}
 .prchip{display:inline-flex;align-items:center;gap:4px;background:var(--blue);color:#fff;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px}
 .excard.pr{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue) inset}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media (max-width:360px){
+  .weight-form{grid-template-columns:minmax(0,1fr)}
+}
 @media (max-width:420px){
   .por b{font-size:18px}
-  .inline-form{grid-template-columns:1fr 1fr}
-  .inline-form .btn{grid-column:1/-1}
   .tl{height:26px}
 }
 </style>
@@ -406,7 +423,9 @@ section[id]{scroll-margin-top:76px}
 
 
 <style>
-#profileBanner{padding:14px 16px;background:#382D09;border-bottom:1px solid #66500c;font-size:14px}#profileBanner .wrap{display:flex;gap:12px;align-items:center;flex-wrap:wrap}#profileBanner p{flex:1;min-width:180px}
+#profileBanner{padding-block:10px;border-bottom:1px solid var(--rule);font-size:14px}
+#profileBanner .wrap{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}
+#profileBanner p{flex:1;min-width:min(100%,180px)}
 #intake{width:min(620px,calc(100% - 20px));max-height:92dvh;padding:0;border:1px solid var(--rule);border-radius:18px;background:var(--paper);color:var(--ink)}#intake::backdrop{background:#000b}#intake form{padding:22px;display:grid;gap:18px}#intake label{display:grid;gap:8px;font-size:16px}#intake input,#intake select,#intake textarea{width:100%;min-width:0;font:inherit;font-size:16px;padding:12px;background:var(--surface);color:var(--ink);border:1px solid var(--rule);border-radius:8px}#intake textarea{min-height:90px;resize:vertical}#intake .intake-actions{display:flex;gap:8px;flex-wrap:wrap}#intake .intake-actions button{flex:1;min-height:46px}#intake button:disabled{opacity:.5}#intake details{border-bottom:1px solid var(--rule);padding:12px 0}#intake dd{margin:4px 0 14px;white-space:pre-wrap;overflow-wrap:anywhere}#intake dt{color:var(--ink-3)}#intakeStatus{font-size:14px;min-height:22px}#intake progress{width:100%;accent-color:var(--red)}
 </style>
 <div id="profileBanner"><div class="wrap"><p id="profileNotice">Ծրագիրը դեռ օրինակ է։ Լրացրու հարցաշարը՝ անհատականացման համար։</p><button class="btn" id="openIntake">Լրացնել հարցաշարը</button></div></div>
@@ -1097,6 +1116,9 @@ function fclear(){ for (const id of arguments) delete S.form[id]; }
 function trackField(e){ const t = e.target; if (!t || !t.id || (t.dataset && (t.dataset.f || t.dataset.df))) return; S.form[t.id] = t.type === 'checkbox' ? t.checked : t.value; }
 document.addEventListener('input', trackField, true);
 document.addEventListener('change', trackField, true);
+$('sheetIn').addEventListener('change', e => {
+  if(e.target.id === 'personalBeep') Store.put('settings', null, {beep:e.target.checked});
+});
 /* never swap DOM under a finger: renders requested while a pointer is down wait until it lifts */
 let rafId = 0, ptrDown = false, ptrT = 0;
 document.addEventListener('pointerdown', e => { ptrDown = true; clearTimeout(ptrT); if (!isTextField(e.target)) document.body.classList.remove('kbd'); }, true);
@@ -1398,7 +1420,14 @@ function dayTable(k, L, s){
 /* ---------- sheets ---------- */
 function openSheet(html){ $('sheetIn').innerHTML = '<div class="grab"></div>' + html; $('sheet').hidden = false; }
 function settingsSheet(){
-  if(personalPlan)return '<h2>Կարգավորումներ</h2><p>Ծրագրի տվյալները փոխիր «Իմ պատասխանները» բաժնում։</p><label class="f"><input type="checkbox" id="personalBeep" '+(S.settings.beep!==false?'checked':'')+' onchange="Store.put(\'settings\',null,{beep:this.checked})"> Ժամաչափի ձայն</label><div class="row"><button class="btn quiet" data-act="export">Արտահանել JSON</button><button class="btn quiet" data-act="importPick">Ներմուծել JSON</button><button class="btn quiet" data-act="closeSheet">Փակել</button></div>';
+  if(personalPlan){
+    const checked = S.settings.beep !== false ? ' checked' : '';
+    return '<h2>Կարգավորումներ</h2>'
+      + '<section class="settings-group"><h3>Ծրագիր</h3><div><button class="btn ghost" data-act="editIntake">Իմ պատասխանները</button></div></section>'
+      + '<section class="settings-group"><h3>Ժամաչափ</h3><label class="settings-check"><input type="checkbox" id="personalBeep"'+checked+'>Հանգստի ազդանշան</label></section>'
+      + '<section class="settings-group"><h3>Տվյալներ</h3><div class="row"><button class="btn ghost" data-act="importPick">Ներմուծել JSON</button><button class="btn ghost" data-act="export">Արտահանել JSON</button></div></section>'
+      + '<button class="btn quiet" data-act="closeSheet">Փակել</button>';
+  }
   const s = S.settings;
   return '<h2>Կարգավորումներ</h2>'
     + '<div><span class="small muted">Կատարման ձև (նոր մարզումներից)</span><div class="seg" role="group"><button data-act="setGrouping" data-v="1" aria-pressed="' + (s.grouping !== false) + '">Սուպերսեթ + drop</button><button data-act="setGrouping" data-v="0" aria-pressed="' + (s.grouping === false) + '">Դասական սեթեր</button></div><p class="small muted" style="margin-top:6px">Առաջընթացը պահվում է ըստ վարժության, ուստի փոխելիս ոչինչ չի կորչում։ Դասական սեթերը օգտակար են մարդաշատ ժամին։</p></div>'
@@ -1660,6 +1689,7 @@ const ACT = {
   decide(b){ Store.put('settings', null, { decision: b.dataset.v || null }); render(); },
   manualDeload(){ const wk = weekOf(today(), S.settings.startDate), md = (S.settings.manualDeloads||[]).slice(); if (!md.includes(wk)) md.push(wk); Store.put('settings', null, { manualDeloads: md }); toast('Շաբաթ ' + wk + '-ը նշված է որպես deload'); render(); },
   openSettings(){ openSheet(settingsSheet()); },
+  editIntake(){ closeSheet(); $('openIntake').click(); },
   closeSheet(){ closeSheet(); render(); },
   syncInfo(){ openSheet(syncSheet()); },
   syncRetry(){ Store.retry(); closeSheet(); toast(S.mode === 'cloud' ? 'Ուղարկում եմ…' : 'Ամպը հասանելի չէ այս դիտման մեջ'); },
@@ -1707,7 +1737,7 @@ $('main').addEventListener('input', e => {
     saveDraft(); if (dep || t.tagName === 'SELECT') scheduleRender(); }
   else if (t.dataset.df) { d[t.dataset.df] = t.value; if (t.dataset.df === 'date' && t.value) d.week = weekOf(t.value, d.layout==='personal' ? ctx().s.startDate : S.settings.startDate); saveDraft(); }
 });
-$('main').addEventListener('change', e => { const t = e.target; if (!S.draft) return; if (t.dataset.df === 'date' || (t.dataset.f === 'w' && t.dataset.si === '0')) scheduleRender(); });
+$('main').addEventListener('change', e => { const t = e.target; if (t.id === 'wDate') { scheduleRender(); return; } if (!S.draft) return; if (t.dataset.df === 'date' || (t.dataset.f === 'w' && t.dataset.si === '0')) scheduleRender(); });
 $('main').addEventListener('keydown', e => { if (e.key !== 'Enter') return; const t = e.target; if (t.id === 'wKg') { e.preventDefault(); ACT.saveWeight(); } else if (t.tagName === 'INPUT') { e.preventDefault(); t.blur(); } });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (S.draft) lsSet(DRAFT_KEY, S.draft.status === 'active' ? S.draft : null); return; } Store.retry(); renderTimer(); if (S.draft && S.draft.status === 'active') reqWake(); scheduleRender(); });
 window.addEventListener('online', () => Store.retry());
@@ -1818,8 +1848,20 @@ function profileGate(){
 function planToday(c){
   if(!personalPlan)return profileGate();
   const p=personalPlan, day=nextDay(S.sessions,c.s);
-  const button=S.draft?'<button class="btn" data-act="tab" data-tab="workout">Շարունակել մարզումը</button>':day?'<button class="btn" data-act="startDay" data-day="'+day+'">Սկսել '+day+' մարզումը</button>':'<p>Այս պայմաններով հարմար մարզման օր չի գտնվել։ Խմբագրիր սարքավորումներն ու սահմանափակումները։</p>';
-  return '<div class="page"><section class="hero"><h1>'+esc(p.answers.goal||'Մարզման մեկնարկ')+'</h1><p>'+ORDER.length+' օր շաբաթական'+(p.weeks?' · '+p.weeks+' շաբաթ':'')+'</p>'+button+'</section><section class="card"><h2>Կշիռ</h2><p>'+esc(p.answers.weighing||'Հնարավորության դեպքում կշռվիր նույն պայմաններում։')+'</p><div class="inline-form"><label class="f">Ամսաթիվ<input type="date" id="wDate" value="'+esc(fv('wDate',c.t))+'"></label><label class="f">կգ<input id="wKg" inputmode="decimal" value="'+esc(fv('wKg',S.weights[c.t]?.kg||''))+'"></label><button class="btn" data-act="saveWeight">Պահել</button></div></section></div>';
+  const title=S.draft?'Ընթացիկ մարզում':day?'Հաջորդ մարզումը · '+day:'Մարզման ծրագիր';
+  const goal=p.answers.goal||'Մարզման մեկնարկ';
+  const timing=ORDER.length+' մարզում շաբաթական'+(p.weeks?' · '+p.weeks+' շաբաթ':'');
+  const button=S.draft?'<button class="btn block" data-act="tab" data-tab="workout">Շարունակել մարզումը</button>'
+    :day?'<button class="btn block" data-act="startDay" data-day="'+esc(day)+'">Սկսել մարզումը</button>'
+    :'<p class="today-meta">Խմբագրիր սարքավորումներն ու սահմանափակումները՝ մարզման օր ընտրելու համար։</p>';
+  const date=fv('wDate',c.t);
+  const weight=fv('wKg',S.weights[date]?.kg ?? '');
+  return '<div class="page today-page">'
+    + '<section class="card today-workout"><h1>'+esc(title)+'</h1><p class="today-meta">'+esc(goal+' · '+timing)+'</p>'+button+'</section>'
+    + '<section class="card today-weight"><h2>Մարմնի քաշ</h2><div class="weight-form">'
+    + '<label class="f" for="wDate">Ամսաթիվ<input type="date" id="wDate" value="'+esc(date)+'"></label>'
+    + '<label class="f" for="wKg">Քաշ, կգ<input id="wKg" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="'+esc(weight)+'"></label>'
+    + '<button class="btn ghost block" data-act="saveWeight">Պահել քաշը</button></div></section></div>';
 }
 function planFood(){
   if(!personalPlan)return profileGate();
@@ -2396,7 +2438,7 @@ const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>'
 const endpoint=()=>'/api/store?path='+encodeURIComponent('data/users/'+uid+'/profile');
 function cache(){profile.updatedAt=new Date().toISOString();try{localStorage.setItem(key,JSON.stringify(profile));}catch{status.textContent='Այս սարքում պահելը հասանելի չէ։ Պահպանիր ամպում մինչև փակելը։';}}
 function capture(){for(const el of form.querySelectorAll('[data-answer]'))profile.answers[el.dataset.answer]=el.value;cache();}
-function banner(){applyProfile(profile);document.getElementById('profileNotice').textContent=profile.complete?'Ծրագիրը կազմված է քո պատասխաններով։':'Ծրագիրը դեռ օրինակ է։ Լրացրու հարցաշարը՝ անհատականացման համար։';document.getElementById('openIntake').textContent=profile.complete?'Իմ պատասխանները':'Լրացնել հարցաշարը';}
+function banner(){applyProfile(profile);document.getElementById('profileBanner').hidden=profile.complete;document.getElementById('profileNotice').textContent=profile.complete?'Ծրագիրը կազմված է քո պատասխաններով։':'Ծրագիրը դեռ օրինակ է։ Լրացրու հարցաշարը՝ անհատականացման համար։';document.getElementById('openIntake').textContent=profile.complete?'Իմ պատասխանները':'Լրացնել հարցաշարը';}
 function paint(){const step=profile.step;const review=step>=groups.length;document.getElementById('intakeBack').hidden=step===0;document.getElementById('intakeNext').textContent=review?'Ավարտել և պահել':'Պահել և շարունակել';status.textContent='';
 if(review){content.innerHTML='<h2 id="intakeTitle">Ստուգիր պատասխաններդ</h2><p class="lede">Պատասխանները պահվում են քո անձնական հավելվածում։ Պահելուց հետո հավելվածը կթարմացնի ծրագիրը։</p>'+groups.map(([title,fields],i)=>'<details><summary>'+escape(title)+'</summary><dl>'+fields.map(([id,label])=>'<dt>'+escape(label)+'</dt><dd>'+escape(profile.answers[id]||'Չի նշվել')+'</dd>').join('')+'</dl><button type="button" class="btn quiet" data-step="'+i+'">Խմբագրել</button></details>').join('');}
 else{const [title,fields]=groups[step];content.innerHTML='<p class="eyebrow">Քայլ '+(step+1)+' / '+groups.length+'</p><progress value="'+(step+1)+'" max="'+groups.length+'"></progress><h2 id="intakeTitle">'+escape(title)+'</h2><p class="lede">Անհայտի դեպքում գրիր «չգիտեմ» կամ թող դատարկ։ Թվեր մի՛ գուշակիր։</p>'+fields.map(([id,label,type])=>{const value=profile.answers[id]||'';let field;if(Array.isArray(type))field='<select data-answer="'+id+'"><option value="">Ընտրիր</option>'+[...type,'Չգիտեմ'].map(v=>'<option '+(v===value?'selected':'')+'>'+escape(v)+'</option>').join('')+'</select>';else if(type==='textarea')field='<textarea data-answer="'+id+'" maxlength="4000">'+escape(value)+'</textarea>';else field='<input data-answer="'+id+'" type="'+type+'" maxlength="1000" value="'+escape(value)+'">';return '<label>'+escape(label)+field+'</label>';}).join('');}dialog.scrollTop=0;}
