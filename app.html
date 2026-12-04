@@ -1,4 +1,5 @@
 <!doctype html><html lang="hy"><head><title>Մարզման օրագիր</title>
+<style>html[lang="en"] .ex-h .ru,html[lang="en"] .ex-h .hy,html[lang="en"] td.ex .ru{display:none}</style>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -559,6 +560,7 @@ section[id]{scroll-margin-top:76px}
 <div id="toast" hidden role="status"></div>
 <input type="file" id="importFile" accept="application/json,.json" hidden>
 
+<script src="/locale.js"></script>
 <script>
 window.trainingPlatform={async use(name){
  async function api(path,method='GET',data){const r=await fetch('/api/store?path='+encodeURIComponent(path),{method,headers:{'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data)});if(!r.ok)throw new Error('Cloud storage: '+r.status);return r.json();}
@@ -1219,7 +1221,7 @@ const Store = {
     return { cls:'ok', txt:'ամպ ✓' };
   }
 };
-function updateSync(){ const el = document.getElementById('sync'); if (!el) return; const st = Store.state(); el.className = 'sync ' + st.cls; const sp = el.querySelector('span'); if (sp && sp.textContent !== st.txt) sp.textContent = st.txt; }
+function updateSync(){ const el = document.getElementById('sync'); if (!el) return; const st = Store.state(); el.className = 'sync ' + st.cls; const sp = el.querySelector('span'), label = window.trainingLocale.text(st.txt); if (sp && sp.textContent !== label) sp.textContent = label; }
 
 /* ---------- render engine: keyed DOM morph (keeps focus, typed text, <details> state and the node under the finger) ---------- */
 const $ = id => document.getElementById(id);
@@ -1643,17 +1645,24 @@ function dayTable(k, L, s){
 }
 /* ---------- sheets ---------- */
 function openSheet(html){ $('sheetIn').innerHTML = '<div class="grab"></div>' + html; $('sheet').hidden = false; }
+function languageSettings(){
+  return '<section class="settings-group"><h3>Լեզու</h3><div class="seg" role="group" aria-label="Լեզու">'
+    + [['hy','Հայերեն'],['en','English']].map(([value,label]) =>
+      '<button type="button" lang="'+value+'" translate="no" data-act="setLanguage" data-language="'+value
+      +'" aria-pressed="'+(document.documentElement.lang===value)+'">'+label+'</button>').join('')
+    + '</div></section>';
+}
 function settingsSheet(){
   if(personalPlan){
     const checked = S.settings.beep !== false ? ' checked' : '';
-    return '<h2>Կարգավորումներ</h2>'
+    return '<h2>Կարգավորումներ</h2>' + languageSettings()
       + '<section class="settings-group"><h3>Ծրագիր</h3><div><button class="btn ghost" data-act="editIntake">Իմ պատասխանները</button></div></section>'
       + '<section class="settings-group"><h3>Ժամաչափ</h3><label class="settings-check"><input type="checkbox" id="personalBeep"'+checked+'>Հանգստի ազդանշան</label></section>'
       + '<section class="settings-group"><h3>Տվյալներ</h3><div class="row"><button class="btn ghost" data-act="importPick">Ներմուծել JSON</button><button class="btn ghost" data-act="importHistory">Ներմուծված մարզումներ</button><button class="btn ghost" data-act="export">Արտահանել JSON</button></div></section>'
       + '<button class="btn quiet" data-act="closeSheet">Փակել</button>';
   }
   const s = S.settings;
-  return '<h2>Կարգավորումներ</h2>'
+  return '<h2>Կարգավորումներ</h2>' + languageSettings()
     + '<div><span class="small muted">Կատարման ձև (նոր մարզումներից)</span><div class="seg" role="group"><button data-act="setGrouping" data-v="1" aria-pressed="' + (s.grouping !== false) + '">Սուպերսեթ + drop</button><button data-act="setGrouping" data-v="0" aria-pressed="' + (s.grouping === false) + '">Դասական սեթեր</button></div><p class="small muted" style="margin-top:6px">Առաջընթացը պահվում է ըստ վարժության, ուստի փոխելիս ոչինչ չի կորչում։ Դասական սեթերը օգտակար են մարդաշատ ժամին։</p></div>'
     + '<div class="fields"><label class="f" for="sStart">Ծրագրի մեկնարկ<input type="date" id="sStart" value="' + esc(fv('sStart', s.startDate)) + '"></label><label class="f" for="sBed">Քնի ժամ<input type="time" id="sBed" value="' + esc(fv('sBed', s.bedtime)) + '"></label><label class="f" for="sH">Հասակ, սմ<input id="sH" inputmode="decimal" value="' + esc(fv('sH', s.heightCm)) + '"></label><label class="f" for="sM">Պահպանման բազա, կկալ<input id="sM" inputmode="numeric" value="' + esc(fv('sM', s.M)) + '"></label><label class="f" for="sW">Հղման քաշ, կգ<input id="sW" inputmode="decimal" value="' + esc(fv('sW', fmtF(s.Wref,1))) + '"></label></div>'
     + '<label class="row" for="sBeep" style="gap:10px"><input type="checkbox" id="sBeep" style="width:22px;min-height:22px" ' + (fv('sBeep', s.beep) ? 'checked' : '') + '> Ձայն և թրթռոց հանգստի ավարտին</label>'
@@ -1720,8 +1729,8 @@ function renderTimer(){
   const t = S.timer, tab = document.querySelector('.tab[data-tab="workout"] .tlabel'), txt = timerTxt();
   if (t && t.end <= Date.now() && !t.beeped) { t.beeped = true; beep(t.mode); }
   const box = document.querySelector('#dock .tbox');
-  if (box && t) { box.classList.toggle('over', t.end <= Date.now()); const tt = box.querySelector('.tt'), tm = box.querySelector('.tm'), lab = timerLab(); if (tt && tt.textContent !== txt) tt.textContent = txt; if (tm && tm.textContent !== lab) tm.textContent = lab; }
-  const lt = t ? txt : 'Մարզում'; if (tab && tab.textContent !== lt) tab.textContent = lt;
+  if (box && t) { box.classList.toggle('over', t.end <= Date.now()); const tt = box.querySelector('.tt'), tm = box.querySelector('.tm'), lab = window.trainingLocale.text(timerLab()); if (tt && tt.textContent !== txt) tt.textContent = txt; if (tm && tm.textContent !== lab) tm.textContent = lab; }
+  const lt = t ? txt : window.trainingLocale.text('Մարզում'); if (tab && tab.textContent !== lt) tab.textContent = lt;
 }
 setInterval(() => { const t = S.timer; if (t && Date.now() - t.end > (t.mode === 'go' ? 6000 : 180000)) { S.timer = null; renderDock(); } renderTimer(); }, 500);
 function renderDock(){
@@ -1936,6 +1945,14 @@ const ACT = {
   decide(b){ Store.put('settings', null, { decision: b.dataset.v || null }); render(); },
   manualDeload(){ const wk = weekOf(today(), S.settings.startDate), md = (S.settings.manualDeloads||[]).slice(); if (!md.includes(wk)) md.push(wk); Store.put('settings', null, { manualDeloads: md }); toast('Շաբաթ ' + wk + '-ը նշված է որպես deload'); render(); },
   openSettings(){ openSheet(settingsSheet()); },
+  setLanguage(button){
+    const language = button.dataset.language;
+    window.trainingLocale.setLanguage(language);
+    updateSync();
+    renderTimer();
+    openSheet(settingsSheet());
+    $('sheetIn').querySelector('[data-language="'+language+'"]')?.focus({preventScroll:true});
+  },
   editIntake(){ closeSheet(); $('openIntake').click(); },
   closeSheet(){ closeSheet(); render(); },
   syncInfo(){ openSheet(syncSheet()); },
@@ -2020,7 +2037,7 @@ function importHistorySheet(receipt){
         return '<dt>' + exerciseNameButton(exercise.ex) + '</dt><dd>' + sets.join(' · ') + '</dd>';
       }).join('');
       return '<details><summary>' + esc(workoutHistoryTitle(session)) + ' · ' + esc(session.date) + ' · ' + countDone(session)
-        + ' սեթ</summary><dl>' + exercises + '</dl>' + (session.note ? '<p class="small">' + esc(session.note) + '</p>' : '') + '</details>';
+        + ' սեթ</summary><dl>' + exercises + '</dl>' + (session.note ? '<p class="small" translate="no">' + esc(session.note) + '</p>' : '') + '</details>';
     }).join('') + '</div>';
   }
   return h + '<div class="row"><button class="btn quiet" data-act="closeSheet">Փակել</button></div>';
@@ -2951,8 +2968,8 @@ function cache(){profile.updatedAt=new Date().toISOString();try{localStorage.set
 function capture(){for(const el of form.querySelectorAll('[data-answer]'))profile.answers[el.dataset.answer]=el.value;cache();}
 function banner(){applyProfile(profile);document.getElementById('profileBanner').hidden=profile.complete;document.getElementById('profileNotice').textContent=profile.complete?'Ծրագիրը կազմված է քո պատասխաններով։':'Ծրագիրը դեռ օրինակ է։ Լրացրու հարցաշարը՝ անհատականացման համար։';document.getElementById('openIntake').textContent=profile.complete?'Իմ պատասխանները':'Լրացնել հարցաշարը';}
 function paint(){const step=profile.step;const review=step>=groups.length;document.getElementById('intakeBack').hidden=step===0;document.getElementById('intakeNext').textContent=review?'Ավարտել և պահել':'Պահել և շարունակել';status.textContent='';
-if(review){content.innerHTML='<h2 id="intakeTitle">Ստուգիր պատասխաններդ</h2><p class="lede">Պատասխանները պահվում են քո անձնական հավելվածում։ Պահելուց հետո հավելվածը կթարմացնի ծրագիրը։</p>'+groups.map(([title,fields],i)=>'<details><summary>'+escape(title)+'</summary><dl>'+fields.map(([id,label])=>'<dt>'+escape(label)+'</dt><dd>'+escape(profile.answers[id]||'Չի նշվել')+'</dd>').join('')+'</dl><button type="button" class="btn quiet" data-step="'+i+'">Խմբագրել</button></details>').join('');}
-else{const [title,fields]=groups[step];content.innerHTML='<p class="eyebrow">Քայլ '+(step+1)+' / '+groups.length+'</p><progress value="'+(step+1)+'" max="'+groups.length+'"></progress><h2 id="intakeTitle">'+escape(title)+'</h2><p class="lede">Անհայտի դեպքում գրիր «չգիտեմ» կամ թող դատարկ։ Թվեր մի՛ գուշակիր։</p>'+fields.map(([id,label,type])=>{const value=profile.answers[id]||'';let field;if(Array.isArray(type))field='<select data-answer="'+id+'"><option value="">Ընտրիր</option>'+[...type,'Չգիտեմ'].map(v=>'<option '+(v===value?'selected':'')+'>'+escape(v)+'</option>').join('')+'</select>';else if(type==='textarea')field='<textarea data-answer="'+id+'" maxlength="4000">'+escape(value)+'</textarea>';else field='<input data-answer="'+id+'" type="'+type+'" maxlength="1000" value="'+escape(value)+'">';return '<label>'+escape(label)+field+'</label>';}).join('');}dialog.scrollTop=0;}
+if(review){content.innerHTML='<h2 id="intakeTitle">Ստուգիր պատասխաններդ</h2><p class="lede">Պատասխանները պահվում են քո անձնական հավելվածում։ Պահելուց հետո հավելվածը կթարմացնի ծրագիրը։</p>'+groups.map(([title,fields],i)=>'<details><summary>'+escape(title)+'</summary><dl>'+fields.map(([id,label,type])=>'<dt>'+escape(label)+'</dt><dd>'+(Array.isArray(type) || !profile.answers[id] ? escape(profile.answers[id]||'Չի նշվել') : '<span translate="no">'+escape(profile.answers[id])+'</span>')+'</dd>').join('')+'</dl><button type="button" class="btn quiet" data-step="'+i+'">Խմբագրել</button></details>').join('');}
+else{const [title,fields]=groups[step];content.innerHTML='<p class="eyebrow">Քայլ '+(step+1)+' / '+groups.length+'</p><progress value="'+(step+1)+'" max="'+groups.length+'"></progress><h2 id="intakeTitle">'+escape(title)+'</h2><p class="lede">Անհայտի դեպքում գրիր «չգիտեմ» կամ թող դատարկ։ Թվեր մի՛ գուշակիր։</p>'+fields.map(([id,label,type])=>{const value=profile.answers[id]||'';let field;if(Array.isArray(type))field='<select data-answer="'+id+'"><option value="">Ընտրիր</option>'+[...type,'Չգիտեմ'].map(v=>'<option value="'+escape(v)+'"'+(v===value?' selected':'')+'>'+escape(v)+'</option>').join('')+'</select>';else if(type==='textarea')field='<textarea data-answer="'+id+'" maxlength="4000">'+escape(value)+'</textarea>';else field='<input data-answer="'+id+'" type="'+type+'" maxlength="1000" value="'+escape(value)+'">';return '<label>'+escape(label)+field+'</label>';}).join('');}dialog.scrollTop=0;}
 async function save(){capture();status.textContent='Պահվում է…';try{const r=await fetch(endpoint(),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(profile)});if(!r.ok)throw Error();status.textContent='Ամպում պահպանված է ✓';return true;}catch{status.textContent='Ամպում չի պահպանվել։ Պատասխաններն այս սարքում են. փորձիր կրկին։';return false;}}
 function lock(value){busy=value;form.querySelectorAll('.intake-actions button').forEach(b=>b.disabled=value);}
 form.addEventListener('input',()=>{if(!ready)return;capture();status.textContent='Սևագիրը պահված է այս սարքում';});

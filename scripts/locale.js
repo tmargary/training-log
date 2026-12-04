@@ -1,0 +1,79 @@
+(() => {
+  const storageKey = 'training.ui.language';
+  const supported = new Set(['hy', 'en']);
+  const attributes = ['aria-label', 'title', 'alt', 'placeholder'];
+  const ignored = 'script,style,textarea,[translate="no"],option:not([value])';
+  const original = new WeakMap();
+  const escapePattern = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const keys = Object.keys(ENGLISH).sort((a, b) => b.length - a.length);
+  const phrases = new RegExp('(?<![Ա-Ֆա-և])(?:' + keys.map(escapePattern).join('|') + ')(?![Ա-Ֆա-և])', 'g');
+
+  let language = 'hy';
+  try {
+    const saved = localStorage.getItem(storageKey);
+    if (supported.has(saved)) language = saved;
+  } catch {}
+
+  function translate(value) {
+    if (!/[Ա-Ֆա-և]/.test(value)) return value;
+    return value.replace(phrases, match => ENGLISH[match])
+      .replace(/։/g, '.').replace(/՝/g, ':').replace(/[՞՛՜]/g, '');
+  }
+
+  function localizeProperty(node, property) {
+    const isText = property === 'nodeValue';
+    const current = isText ? node.nodeValue : node.getAttribute(property);
+    const saved = original.get(node)?.get(property);
+    if (current == null) return;
+    const source = saved?.translated === current ? saved.source : current;
+    const replacement = language === 'en' ? translate(source) : source;
+    if (replacement === current) return;
+    if (!original.has(node)) original.set(node, new Map());
+    original.get(node).set(property, {source, translated:replacement});
+    if (isText) node.nodeValue = replacement;
+    else node.setAttribute(property, replacement);
+  }
+
+  function localizeNode(node) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      if (!node.parentElement?.closest(ignored)) localizeProperty(node, 'nodeValue');
+    } else if (node.nodeType === Node.ELEMENT_NODE && !node.closest(ignored)) {
+      for (const attribute of attributes) {
+        if (node.hasAttribute(attribute)) localizeProperty(node, attribute);
+      }
+    }
+  }
+
+  function localizeTree(root) {
+    localizeNode(root);
+    if (root.nodeType !== Node.ELEMENT_NODE || root.closest(ignored)) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    while (walker.nextNode()) localizeNode(walker.currentNode);
+  }
+
+  function setLanguage(value) {
+    if (!supported.has(value)) return;
+    language = value;
+    document.documentElement.lang = value;
+    document.title = value === 'en' ? ENGLISH['Մարզման օրագիր'] : 'Մարզման օրագիր';
+    try { localStorage.setItem(storageKey, value); } catch {}
+    localizeTree(document.body);
+  }
+
+  window.trainingLocale = {setLanguage, text: value => language === 'en' ? translate(value) : value};
+  setLanguage(language);
+  const observer = new MutationObserver(records => {
+    if (language !== 'en') return;
+    for (const record of records) {
+      if (!record.target.isConnected) continue;
+      if (record.type === 'childList') {
+        for (const node of record.addedNodes) {
+          if (node.isConnected) localizeTree(node);
+        }
+      } else {
+        localizeNode(record.target);
+      }
+    }
+  });
+  observer.observe(document.body, {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:attributes});
+})();
