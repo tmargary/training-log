@@ -381,6 +381,15 @@ button:is(.btn,.dayb,.tab,.icon-btn,.sync,.opt,.chk,.dk-ok,.dk-sm,.dk-rnd):not(:
 .lifts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
 .lift{background:var(--sunk);border:1px solid var(--rule-soft);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;min-width:0}
 .lift .t{font-size:13.5px;font-weight:600}
+.exercise-link{display:inline-flex;align-items:center;border:0;background:none;padding:3px 0;min-height:44px;text-align:start;color:var(--slate);font-weight:600;overflow-wrap:anywhere;text-decoration:underline;text-decoration-color:var(--rule);text-underline-offset:3px;cursor:pointer;max-width:100%}
+.exercise-record{text-align:start;color:var(--ink);background:transparent;border:0;border-bottom:1px solid var(--rule-soft);width:100%;min-height:52px;cursor:pointer}
+.exercise-record .t{text-decoration:underline;text-decoration-color:var(--rule);text-underline-offset:3px;overflow-wrap:anywhere}
+.exercise-record .s{display:block}
+.exercise-record .record-value{flex:none;font-family:var(--num);font-size:22px;font-weight:800}
+.exercise-log{margin-top:12px}
+.exercise-log .li{align-items:flex-start;flex-direction:column;gap:4px}
+.exercise-log .li p{overflow-wrap:anywhere}
+@media (hover:hover) and (pointer:fine){.exercise-link:hover,.exercise-record:hover .t{color:var(--slate);text-decoration-color:currentColor}}
 .lift .v{font-family:var(--mono);font-size:13px;color:var(--ink-2)}
 .lift svg{width:100%;height:38px}
 .lift .spark{fill:none;stroke:var(--plate-white);stroke-width:2}
@@ -841,7 +850,28 @@ function rxFor(slot, week, s){
 function effId(slotId, s){ return (s.swaps && s.swaps[slotId]) || slotId; }
 function exInfo(id){
   const key = typeof id === 'string' ? id.trim().toLowerCase().replace(/[\s-]+/g,'_') : '';
-  return EX[id] || (key === 'plank' || key === 'forearm_plank' ? EX.plank : key === 'side_plank' ? EX.side_plank : { en:id, ru:'', hy:'', inc:2.5 });
+  return EX[id] || (key === 'plank' || key === 'forearm_plank' ? EX.plank : key === 'side_plank' ? EX.side_plank : { en:formatImportedExerciseName(id), ru:'', hy:'', inc:2.5 });
+}
+const IMPORTED_EXERCISE_TITLES = new Map([
+  ['barbell bent over row', 'Barbell Bent-Over Row'],
+  ['chest supported t bar row', 'Chest-Supported T-Bar Row'],
+  ['iso lateral chest press machine', 'Iso-Lateral Chest Press (Machine)'],
+  ['lat pull down', 'Lat Pulldown'],
+  ['pull up', 'Pull-Up'],
+  ['single arm rope tricep extension', 'Single-Arm Rope Triceps Extension'],
+  ['single leg extensions', 'Single-Leg Extension'],
+  ['hack leg press dual', 'Dual Hack Leg Press']
+]);
+function exerciseNameKey(value){
+  return String(value ?? '').trim().toLowerCase().replace(/[\s_()‐‑–—-]+/g, ' ').trim();
+}
+function formatImportedExerciseName(id){
+  const name = String(id ?? '').trim();
+  return IMPORTED_EXERCISE_TITLES.get(exerciseNameKey(name))
+    || (/[A-Z]/.test(name) && !/[a-z]/.test(name)
+      ? name.toLowerCase().replace(/(^|[\s(/-])([a-z]+)/g, (_, before, word) =>
+          before + (['ez','rdl','t','db','bb'].includes(word) ? word.toUpperCase() : word[0].toUpperCase() + word.slice(1)))
+      : name);
 }
 function holdSeconds(set){
   if (!set) return '';
@@ -1390,7 +1420,7 @@ function exCard(d, ei, label, nx, editing, s, single){
   const rirTxt = rx.rlo == null ? '' : ' · RIR ' + (rx.rlo === rx.rhi ? rx.rlo : rx.rlo + '–' + rx.rhi);
   const lastTxt = sg.last ? 'Նախորդ (' + dShort(sg.last.date) + ')՝ ' + sg.last.sets.map(t => fmt(t.w,2) + '×' + t.r + (t.rir != null ? '@' + t.rir : '')).join(', ') : '';
   const loadTxt = sg.load != null ? '<span class="num">' + (sg.load === 0 ? 'սեփական քաշ' : fmt(sg.load, 2) + ' կգ') + '</span> · նպատակ՝ <span class="num">' + sg.reps.join('·') + '</span>' : '';
-  let h = '<div class="excard' + (isPR ? ' pr' : isCur ? ' cur' : allDone ? ' done' : '') + '" data-k="e' + ei + '-' + esc(e.ex) + '" id="ex' + ei + '"><div class="ex-h"><div class="nm"><b><span class="lbl">' + esc(label) + '</span>' + esc(info.en) + '</b><span class="ru">' + esc(info.ru) + '</span><span class="hy">' + esc(info.hy || '') + '</span>';
+  let h = '<div class="excard' + (isPR ? ' pr' : isCur ? ' cur' : allDone ? ' done' : '') + '" data-k="e' + ei + '-' + esc(e.ex) + '" id="ex' + ei + '"><div class="ex-h"><div class="nm"><b><span class="lbl">' + esc(label) + '</span>' + esc(exerciseDetailName(e.ex)) + '</b><span class="ru">' + esc(info.ru) + '</span><span class="hy">' + esc(info.hy || '') + '</span>';
   const chips = []; if (hasDrop) chips.push('<span class="tech drop">drop-սեթ</span>'); if (slot.ser && e.g) chips.push('<span class="tech ser">սուպերսերիա</span>');
   if (isPR) chips.push('<span class="prchip">Նոր ռեկորդ · e1RM ' + fmt(nowBest,1) + '</span>');
   if (chips.length) h += '<span class="row" style="margin-top:6px;gap:6px">' + chips.join('') + '</span>';
@@ -1506,11 +1536,24 @@ function viewProgress(c){
   h += '<section class="sec"><header><h2>Ուժ (e1RM)</h2><p class="lede">Գնահատված 1 կրկնության առավելագույնը՝ ամեն սեթից (Epley + RIR)։ Դեֆիցիտում նպատակը հարթ կամ աճող գիծն է. դա մկանի պահպանման ամենահասանելի ցուցիչն է։</p></header>';
   const lifts = MAIN_LIFTS.map(id => ({ id, ser: liftSeries(id, S.sessions) })).filter(x => x.ser.length);
   if (!lifts.length) h += '<div class="empty">Գրաֆիկները կհայտնվեն առաջին ավարտված մարզումներից հետո։</div>';
-  else h += '<div class="lifts">' + lifts.map(x => { const f = x.ser[0].v, l = x.ser[x.ser.length-1].v; return '<div class="lift"><span class="t">' + esc(exInfo(x.id).en) + '</span><span class="v">' + fmt(l,1) + ' կգ · ' + (x.ser.length > 1 ? sgn((l/f-1)*100,1) + '% սկզբից' : 'առաջին չափում') + '</span>' + smallLine(x.ser.map((p,i) => ({ x:i, y:p.v }))) + '</div>'; }).join('') + '</div>';
+  else h += '<div class="lifts">' + lifts.map(x => { const f = x.ser[0].v, l = x.ser[x.ser.length-1].v; return '<div class="lift">' + exerciseNameButton(x.id, 't') + '<span class="v">' + fmt(l,1) + ' կգ · ' + (x.ser.length > 1 ? sgn((l/f-1)*100,1) + '% սկզբից' : 'առաջին չափում') + '</span>' + smallLine(x.ser.map((p,i) => ({ x:i, y:p.v }))) + '</div>'; }).join('') + '</div>';
   h += '</section>';
   const recs = [];
   for (const id of Object.keys(EX)) { if (EX[id].noE1) continue; const ser = liftSeries(id, S.sessions); if (!ser.length) continue; let best = ser[0]; for (const p of ser) if (p.v > best.v) best = p; recs.push({ id, best, n: ser.length }); }
-  if (recs.length) h += '<section class="sec"><header><h2>Ռեկորդներ</h2><p class="lede">Լավագույն e1RM-ը յուրաքանչյուր վարժությունում։</p></header><div class="card flat"><div class="list">' + recs.sort((a,b) => b.best.v - a.best.v).map(r => '<div class="li"><div class="main"><div class="t">' + esc(exInfo(r.id).en) + '</div><div class="s">' + dShort(r.best.date) + ' · ' + r.n + ' մարզում</div></div><span class="num" style="font-family:var(--num);font-weight:800;font-size:22px">' + fmt(r.best.v,1) + '</span></div>').join('') + '</div></div></section>';
+  if (recs.length || doneSessions(S.sessions).some(session => countDone(session) > 0)) {
+    h += '<section class="sec"><header><div class="card-h"><h2>Ռեկորդներ</h2>'
+      + '<button type="button" class="btn ghost" data-act="exerciseIndex">Վարժությունների պատմություն</button></div>';
+    if (recs.length) {
+      h += '<p class="lede">Լավագույն e1RM-ը յուրաքանչյուր վարժությունում։</p></header><div class="card flat"><div class="list">'
+        + recs.sort((a,b) => b.best.v - a.best.v).map(r =>
+          '<button type="button" class="li exercise-record" data-act="exerciseGuide" data-id="' + esc(r.id) + '"><span class="main"><span class="t">'
+          + esc(exInfo(r.id).en) + '</span><span class="s">' + dShort(r.best.date) + ' · ' + r.n + ' մարզում</span></span>'
+          + '<span class="record-value">' + fmt(r.best.v,1) + ' կգ</span></button>').join('') + '</div></div>';
+    } else {
+      h += '</header>';
+    }
+    h += '</section>';
+  }
   // decision
   if (!personalPlan) return h + '</div>';
   return h + '</div>';
@@ -1639,7 +1682,7 @@ function dockHtml(d){
   const wn = parseNum(st.w), rn = parseNum(timed ? holdSeconds(st) : st.r), wv = isFinite(wn) ? fmt(wn, 2) : '—', rv = isFinite(rn) ? fmt(rn, 0) : '—';
   const tgt = st.drop ? 'drop ↓ ≈ −25% · մինչև RIR 0–1' : 'սեթ ' + idx + '/' + nReg + ' · ' + rx.lo + '–' + rx.hi + (timed ? ' վրկ' : info.unit === 'm' ? ' մ' : info.unit === 'side' ? '/կողմ' : '') + (rx.rlo != null ? ' · RIR ' + (rx.rlo === rx.rhi ? rx.rlo : rx.rlo + '–' + rx.rhi) : '');
   const rnd = roundOpen(d, nx);
-  let h = '<div class="dock-in"><div class="dk-top"><span class="dk-badge' + (st.drop ? ' drop' : '') + '">' + esc(blockLabel(d, nx.ei)) + '</span><button class="dk-what" data-act="dkGo" aria-label="Ցույց տալ սեթը"><b>' + esc(info.en) + '</b><span>' + esc(tgt) + '</span></button>' + tbox + '</div>';
+  let h = '<div class="dock-in"><div class="dk-top"><span class="dk-badge' + (st.drop ? ' drop' : '') + '">' + esc(blockLabel(d, nx.ei)) + '</span><button class="dk-what" data-act="dkGo" aria-label="Ցույց տալ սեթը"><b>' + esc(exerciseDetailName(e.ex)) + '</b><span>' + esc(tgt) + '</span></button>' + tbox + '</div>';
   h += '<div class="dk-ctl'+(timed?' timed':'')+'">';
   if(!timed) h += '<div class="stp"><button data-act="dkW" data-d="-1" aria-label="Քաշը պակասեցնել">−</button><span class="v">' + wv + '<small>կգ</small></span><button data-act="dkW" data-d="1" aria-label="Քաշն ավելացնել">+</button></div>';
   h += '<div class="stp"><button data-act="dkR" data-d="-1" aria-label="' + (timed?'Տևողությունը պակասեցնել':'Կրկնությունները պակասեցնել') + '">−</button><span class="v">' + rv + '<small>' + setAmountUnit(info) + '</small></span><button data-act="dkR" data-d="1" aria-label="' + (timed?'Տևողությունն ավելացնել':'Կրկնություններն ավելացնել') + '">+</button></div>';
@@ -1722,6 +1765,7 @@ function finishSession(d, at){
 }
 const ACT = {
   exerciseGuide(b){ showExerciseGuide(b.dataset.id); },
+  exerciseIndex(){ openSheet(exerciseHistoryIndex()); },
   guideFrame(b){ stopGuidePlayback(); selectGuideFrame(b); },
   guidePlay(b){ if (guidePlayback) stopGuidePlayback(); else startGuidePlayback(b); },
   closeGuide(){ stopGuidePlayback(); $('exerciseGuide').close(); },
@@ -1913,7 +1957,7 @@ function importHistorySheet(receipt){
           const weight = set.w === '' || set.w == null ? '' : esc(set.w) + ' կգ × ';
           return weight + esc(set.r) + ' կրկն.';
         });
-        return '<dt>' + esc(exInfo(exercise.ex).en) + '</dt><dd>' + sets.join(' · ') + '</dd>';
+        return '<dt>' + exerciseNameButton(exercise.ex) + '</dt><dd>' + sets.join(' · ') + '</dd>';
       }).join('');
       return '<details><summary>' + esc(workoutHistoryTitle(session)) + ' · ' + esc(session.date) + ' · ' + countDone(session)
         + ' սեթ</summary><dl>' + exercises + '</dl>' + (session.note ? '<p class="small">' + esc(session.note) + '</p>' : '') + '</details>';
@@ -2564,15 +2608,73 @@ const EXERCISE_GUIDES = {
   }
 };
 
+const EXERCISE_CATALOGUE = new Map(Object.entries(EX).flatMap(([id, info]) =>
+  [[exerciseNameKey(id), id], [exerciseNameKey(info.en), id]]));
+for (const [name, id] of [
+  ['forearm plank','plank'], ['incline chest press machine','incline_machine'],
+  ['leg press machine','leg_press'], ['standing calf raise machine','calf'],
+  ['chest press machine','machine_press'], ['chest fly machine','pec_deck'],
+  ['rear delt reverse fly machine','rev_pec'], ['seated shoulder press machine','machine_ohp'],
+  ['cable fly crossovers','cable_fly']
+]) EXERCISE_CATALOGUE.set(name, id);
+
 function exerciseGuideKey(id){
-  if(Object.hasOwn(EXERCISE_GUIDES,id))return id;
-  const normalized=String(id).trim().toLowerCase().replace(/[\s-]+/g,'_');
-  if(normalized==='forearm_plank')return 'plank';
-  return Object.hasOwn(EXERCISE_GUIDES,normalized)?normalized:null;
+  const catalogueId = EXERCISE_CATALOGUE.get(exerciseNameKey(id));
+  return Object.hasOwn(EXERCISE_GUIDES, catalogueId) ? catalogueId : null;
+}
+function exerciseDetailName(id){
+  const catalogueId = EXERCISE_CATALOGUE.get(exerciseNameKey(id));
+  return exInfo(catalogueId ?? id).en;
+}
+function exerciseNameButton(id, extraClass = ''){
+  return '<button type="button" class="exercise-link '+extraClass+'" data-act="exerciseGuide" data-id="'+esc(id)+'">'+esc(exerciseDetailName(id))+'</button>';
 }
 function formButton(id){
-  if(!exerciseGuideKey(id))return '';
-  return '<button type="button" class="btn sm ghost form-link" data-act="exerciseGuide" data-id="'+esc(id)+'" aria-label="'+esc(exInfo(id).en)+' · Կատարման ձև">Տեխնիկա</button>';
+  const guide = exerciseGuideKey(id);
+  const label = guide ? 'Տեխնիկա' : 'Մանրամասներ';
+  const action = guide ? 'Կատարման ձև' : 'Մանրամասներ';
+  return '<button type="button" class="btn sm ghost form-link" data-act="exerciseGuide" data-id="'+esc(id)+'" aria-label="'+esc(exerciseDetailName(id))+' · '+action+'">'+label+'</button>';
+}
+function recordedExerciseGroups(){
+  const groups = new Map();
+  for (const session of doneSessions(S.sessions).reverse()) {
+    for (const exercise of session.exercises || []) {
+      const sets = (exercise.sets || []).filter(set => set?.done);
+      if (!sets.length) continue;
+      const nameKey = exerciseNameKey(exercise.ex);
+      const key = EXERCISE_CATALOGUE.get(nameKey) ?? nameKey;
+      if (!key) continue;
+      if (!groups.has(key)) groups.set(key, {id:exercise.ex, entries:new Map()});
+      const entries = groups.get(key).entries;
+      if (!entries.has(session.id)) entries.set(session.id, {session, sets:[]});
+      entries.get(session.id).sets.push(...sets);
+    }
+  }
+  return groups;
+}
+function exerciseHistoryIndex(){
+  const rows = [...recordedExerciseGroups().values()].sort((a,b) =>
+    exerciseDetailName(a.id).localeCompare(exerciseDetailName(b.id), 'en'));
+  return '<h2>Վարժությունների պատմություն</h2><div class="list">'
+    + rows.map(group => '<div class="li"><div class="main">'+exerciseNameButton(group.id)+'</div>'
+      + '<span class="small muted">'+group.entries.size+' մարզում</span></div>').join('')
+    + '</div><button type="button" class="btn quiet" data-act="closeSheet">Փակել</button>';
+}
+function exerciseRecentSets(id){
+  const nameKey = exerciseNameKey(id);
+  const catalogueId = EXERCISE_CATALOGUE.get(nameKey);
+  const group = recordedExerciseGroups().get(catalogueId ?? nameKey);
+  if (!group) return '';
+  const unit = setAmountUnit(exInfo(catalogueId ?? id));
+  const entries = [...group.entries.values()].slice(0,5);
+  return '<details class="note exercise-log"><summary>Վերջին գրանցումները ('+entries.length+')</summary><div class="list">'
+    + entries.map(({session, sets}) => '<div class="li"><b>'+esc(session.date)+' · '+esc(workoutHistoryTitle(session))+'</b><p>'
+      + sets.map(set => {
+        const seconds = holdSeconds(set);
+        if (seconds !== '') return esc(seconds)+' վրկ';
+        const weight = set.w == null || set.w === '' ? '' : esc(set.w)+' կգ × ';
+        return weight+esc(set.r)+' '+unit;
+      }).join(' · ')+'</p></div>').join('')+'</div></details>';
 }
 let guidePlayback = null;
 
@@ -2624,12 +2726,12 @@ document.addEventListener('visibilitychange', () => {
 });
 function showExerciseGuide(id){
   const key=exerciseGuideKey(id);
-  if(!key)return;
-  const guide=EXERCISE_GUIDES[key], name=exInfo(id).en;
+  const guide = key ? EXERCISE_GUIDES[key] : null;
+  const name = exerciseDetailName(id);
   const dialog=$('exerciseGuide'), content=$('exerciseGuideContent');
   stopGuidePlayback();
   const imageFallback='<p class="small muted" data-image-status hidden>Լուսանկարը չբեռնվեց։ Փորձիր փակել և կրկին բացել։</p>';
-  const frames=guide.frames.length
+  const frames=guide?.frames.length
     ? '<div class="guide-frames">'
       + (guide.frames.length>1?'<div class="guide-tabs" role="group" aria-label="Վարժության դիրքեր">'
         +guide.frames.map((_,i)=>'<button type="button" class="btn ghost" data-act="guideFrame" data-frame="'+i+'" aria-pressed="'+String(i===0)+'">Դիրք '+(i+1)+'</button>').join('')
@@ -2639,9 +2741,11 @@ function showExerciseGuide(id){
       + imageFallback + '</div><p class="guide-credit">'+esc(guide.credit)+'</p></div>'
     : '<p class="small muted">Այս տարբերակի համար հասանելի է գրավոր ուղեցույցը։</p>';
   $('exerciseGuideTitle').textContent=name;
-  content.innerHTML=frames
-    +'<section><h3>Ճիշտ կատարում</h3><p>'+esc(guide.form)+'</p></section>'
-    +'<section><h3>Տարածված սխալներ</h3><p>'+esc(guide.mistakes)+'</p></section>';
+  content.innerHTML = guide
+    ? frames + '<section><h3>Ճիշտ կատարում</h3><p>'+esc(guide.form)+'</p></section>'
+      + '<section><h3>Տարածված սխալներ</h3><p>'+esc(guide.mistakes)+'</p></section>'
+    : '<p class="small muted">Այս տարբերակի համար տեխնիկայի ուղեցույց դեռ չկա։</p>';
+  content.insertAdjacentHTML('beforeend', exerciseRecentSets(id));
   const viewer = content.querySelector('.guide-frames');
   if (viewer) {
     const refresh = () => updateGuideImages(viewer);
