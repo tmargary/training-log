@@ -487,12 +487,13 @@ section[id]{scroll-margin-top:76px}
 #exerciseGuide section{margin-block:16px}
 #exerciseGuide section h3{margin-bottom:4px}
 #exerciseGuide .guide-frames{margin-top:12px}
-#exerciseGuide .guide-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-bottom:8px;padding:4px;border-radius:12px;background:var(--sunk)}
-#exerciseGuide .guide-tabs .btn{background:transparent;border-color:transparent}
+#exerciseGuide .guide-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-bottom:8px;padding:4px;border-radius:12px;background:var(--sunk)}
+#exerciseGuide .guide-tabs .btn{background:transparent;border-color:transparent;padding-inline:4px;font-size:.875rem;overflow-wrap:anywhere}
 #exerciseGuide .guide-tabs .btn[aria-pressed="true"]{border-color:var(--rule);background:var(--surface-2);box-shadow:0 1px 2px #0005}
 #exerciseGuide .guide-stage{position:relative;display:grid;place-items:center;aspect-ratio:3/2;border-radius:10px;overflow:hidden;background:var(--sunk)}
 #exerciseGuide .guide-stage figure{width:100%}
-#exerciseGuide .guide-stage [data-image-status]{padding:12px;text-align:center}
+#exerciseGuide .guide-stage [data-image-status]{grid-area:1/1;padding:12px;text-align:center}
+#exerciseGuide .guide-stage figure{grid-area:1/1}
 #exerciseGuide .guide-head .btn{flex:none}
 @media (prefers-reduced-motion:no-preference){
   #exerciseGuide[open]{animation:guide-enter 160ms var(--ease-out)}
@@ -500,7 +501,7 @@ section[id]{scroll-margin-top:76px}
 @keyframes guide-enter{from{opacity:.55}}
 #exerciseGuide .guide-credit{overflow-wrap:anywhere;color:var(--ink-2);font-size:.82rem;margin-top:8px}
 #exerciseGuide figure{margin:0;min-width:0}
-#exerciseGuide img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:contain;background:#f4f4f6;border-radius:8px}
+#exerciseGuide img:not([hidden]){display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:contain;background:#f4f4f6;border-radius:8px}
 #exerciseGuide figcaption{margin-top:4px;color:var(--ink-2);font-size:14px}
 </style>
 <dialog id="exerciseGuide" aria-labelledby="exerciseGuideTitle">
@@ -1721,8 +1722,9 @@ function finishSession(d, at){
 }
 const ACT = {
   exerciseGuide(b){ showExerciseGuide(b.dataset.id); },
-  guideFrame(b){ selectGuideFrame(b); },
-  closeGuide(){ $('exerciseGuide').close(); },
+  guideFrame(b){ stopGuidePlayback(); selectGuideFrame(b); },
+  guidePlay(b){ if (guidePlayback) stopGuidePlayback(); else startGuidePlayback(b); },
+  closeGuide(){ stopGuidePlayback(); $('exerciseGuide').close(); },
   tab(b){ S.tab = b.dataset.tab; lsSet(TAB_KEY, S.tab); document.body.classList.remove('tabs-on'); closeSheet(); render(); window.scrollTo(0, 0); },
   startDay(b){
     if (S.draft) { S.tab = 'workout'; lsSet(TAB_KEY, 'workout'); render(); return; }
@@ -2572,38 +2574,82 @@ function formButton(id){
   if(!exerciseGuideKey(id))return '';
   return '<button type="button" class="btn sm ghost form-link" data-act="exerciseGuide" data-id="'+esc(id)+'" aria-label="'+esc(exInfo(id).en)+' · Կատարման ձև">Տեխնիկա</button>';
 }
+let guidePlayback = null;
+
 function selectGuideFrame(button){
-  const viewer=button.closest('.guide-frames');
-  if(!viewer)return;
-  const image=viewer.querySelector('img');
-  image.src=button.dataset.src;
-  image.alt=button.dataset.alt;
-  viewer.querySelectorAll('[data-act="guideFrame"]').forEach(choice=>choice.setAttribute('aria-pressed',String(choice===button)));
+  const viewer = button.closest('.guide-frames');
+  viewer.querySelectorAll('[data-act="guideFrame"]').forEach(choice => {
+    choice.setAttribute('aria-pressed', String(choice === button));
+  });
+  viewer.querySelectorAll('[data-guide-frame]').forEach(figure => {
+    figure.hidden = figure.dataset.guideFrame !== button.dataset.frame;
+  });
+  updateGuideImages(viewer);
 }
+
+function updateGuideImages(viewer){
+  const photos = [...viewer.querySelectorAll('[data-guide-frame] img')];
+  const current = photos.find(photo => !photo.parentElement.hidden);
+  const failed = current.complete && current.naturalWidth === 0;
+  current.hidden = failed;
+  viewer.querySelector('[data-image-status]').hidden = !failed;
+  const play = viewer.querySelector('[data-act="guidePlay"]');
+  if (play) play.disabled = !photos.every(photo => photo.complete && photo.naturalWidth > 0);
+}
+
+function stopGuidePlayback(){
+  if (!guidePlayback) return;
+  clearInterval(guidePlayback.timer);
+  guidePlayback.button.textContent = 'Նվագարկել';
+  guidePlayback = null;
+}
+
+function startGuidePlayback(button){
+  const dialog = $('exerciseGuide');
+  if (!dialog.open || document.hidden || button.disabled) return;
+  const frames = [...button.closest('.guide-frames').querySelectorAll('[data-act="guideFrame"]')];
+  let index = frames.findIndex(frame => frame.getAttribute('aria-pressed') === 'true');
+  function advance(){
+    index = (index + 1) % frames.length;
+    selectGuideFrame(frames[index]);
+  }
+  button.textContent = 'Դադար';
+  guidePlayback = {button, timer:setInterval(advance, 1100)};
+  advance();
+}
+
+$('exerciseGuide').addEventListener('close', stopGuidePlayback);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopGuidePlayback();
+});
 function showExerciseGuide(id){
   const key=exerciseGuideKey(id);
   if(!key)return;
   const guide=EXERCISE_GUIDES[key], name=exInfo(id).en;
   const dialog=$('exerciseGuide'), content=$('exerciseGuideContent');
+  stopGuidePlayback();
   const imageFallback='<p class="small muted" data-image-status hidden>Լուսանկարը չբեռնվեց։ Փորձիր փակել և կրկին բացել։</p>';
   const frames=guide.frames.length
     ? '<div class="guide-frames">'
       + (guide.frames.length>1?'<div class="guide-tabs" role="group" aria-label="Վարժության դիրքեր">'
-        +guide.frames.map((url,i)=>'<button type="button" class="btn ghost" data-act="guideFrame" data-src="'+esc(url)+'" data-alt="'+esc(name+' · դիրք '+(i+1))+'" aria-pressed="'+String(i===0)+'">Դիրք '+(i+1)+'</button>').join('')+'</div>':'')
-      + '<div class="guide-stage"><figure><img src="'+esc(guide.frames[0])+'" alt="'+esc(name)+' · դիրք 1" decoding="async"></figure>'
+        +guide.frames.map((_,i)=>'<button type="button" class="btn ghost" data-act="guideFrame" data-frame="'+i+'" aria-pressed="'+String(i===0)+'">Դիրք '+(i+1)+'</button>').join('')
+        +'<button type="button" class="btn ghost" data-act="guidePlay" disabled>Նվագարկել</button></div>':'')
+      + '<div class="guide-stage">'+guide.frames.map((url,i)=>'<figure data-guide-frame="'+i+'"'+(i?' hidden':'')+'>'
+        +'<img src="'+esc(url)+'" alt="'+esc(name+' · դիրք '+(i+1))+'" decoding="async"></figure>').join('')
       + imageFallback + '</div><p class="guide-credit">'+esc(guide.credit)+'</p></div>'
     : '<p class="small muted">Այս տարբերակի համար հասանելի է գրավոր ուղեցույցը։</p>';
   $('exerciseGuideTitle').textContent=name;
   content.innerHTML=frames
     +'<section><h3>Ճիշտ կատարում</h3><p>'+esc(guide.form)+'</p></section>'
     +'<section><h3>Տարածված սխալներ</h3><p>'+esc(guide.mistakes)+'</p></section>';
-  const img=content.querySelector('img');
-  if(img){
-    const status=content.querySelector('[data-image-status]');
-    const visibility=ok=>{img.closest('figure').hidden=!ok;status.hidden=ok;};
-    img.addEventListener('load',()=>visibility(true));
-    img.addEventListener('error',()=>visibility(false));
-    if(img.complete)visibility(img.naturalWidth>0);
+  const viewer = content.querySelector('.guide-frames');
+  if (viewer) {
+    const refresh = () => updateGuideImages(viewer);
+    for (const photo of viewer.querySelectorAll('img')) {
+      photo.addEventListener('load', refresh);
+      photo.addEventListener('error', refresh);
+    }
+    refresh();
   }
   if(!dialog.open)dialog.showModal();
   content.scrollTop=0;
