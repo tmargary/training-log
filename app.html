@@ -386,9 +386,6 @@ button:is(.btn,.dayb,.tab,.icon-btn,.sync,.opt,.chk,.dk-ok,.dk-sm,.dk-rnd):not(:
 .exercise-record .t{text-decoration:underline;text-decoration-color:var(--rule);text-underline-offset:3px;overflow-wrap:anywhere}
 .exercise-record .s{display:block}
 .exercise-record .record-value{flex:none;font-family:var(--num);font-size:22px;font-weight:800}
-.exercise-log{margin-top:12px}
-.exercise-log .li{align-items:flex-start;flex-direction:column;gap:4px}
-.exercise-log .li p{overflow-wrap:anywhere}
 @media (hover:hover) and (pointer:fine){.exercise-link:hover,.exercise-record:hover .t{color:var(--slate);text-decoration-color:currentColor}}
 .lift .v{font-family:var(--mono);font-size:13px;color:var(--ink-2)}
 .lift svg{width:100%;height:38px}
@@ -493,6 +490,24 @@ section[id]{scroll-margin-top:76px}
 #exerciseGuide .guide-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding-bottom:8px}
 #exerciseGuide h2{min-width:0;overflow-wrap:anywhere}
 #exerciseGuideContent{min-height:0;overflow:auto;overscroll-behavior:contain}
+.exercise-modes,.set-history{margin-bottom:8px}
+.exercise-modes .btn,.set-history .btn{min-height:44px}
+.exercise-modes [aria-pressed="true"],.set-history [aria-pressed="true"]{border-color:var(--slate);background:var(--surface-2)}
+.set-history{display:grid;gap:10px;min-width:0}
+.set-history .history-chart{overflow-x:auto;border:1px solid var(--rule);border-radius:10px;background:var(--surface);padding:4px}
+.set-history .history-chart svg{display:block;width:100%;height:auto}
+.set-history .history-chart text{fill:var(--ink-2);font-family:var(--mono);font-size:12px;font-variant-numeric:tabular-nums}
+.set-history .chart-grid{stroke:var(--rule);stroke-width:1}
+.set-history .chart-divider{stroke:var(--ink-3);stroke-width:1;stroke-dasharray:3 4}
+.set-history .chart-dot{fill:var(--slate)}
+.set-history .chart-dot.drop{fill:var(--yellow)}
+.set-history .history-pages{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.set-history .history-pages button{flex:1}
+.set-history details{border:1px solid var(--rule);border-radius:10px;padding:0 8px}
+.set-history summary{min-height:44px;align-content:center;cursor:pointer;overflow-wrap:anywhere}
+.set-history table{width:100%;font-variant-numeric:tabular-nums}
+.set-history th,.set-history td{padding:6px;text-align:end}
+.set-history th:first-child,.set-history td:first-child{text-align:start}
 #exerciseGuide section{margin-block:16px}
 #exerciseGuide section h3{margin-bottom:4px}
 #exerciseGuide .guide-frames{margin-top:12px}
@@ -518,6 +533,7 @@ section[id]{scroll-margin-top:76px}
     <h2 id="exerciseGuideTitle"></h2>
     <button type="button" class="btn quiet" data-act="closeGuide" autofocus>Փակել</button>
   </header>
+  <div id="exerciseDetailModes"></div>
   <div id="exerciseGuideContent"></div>
 </dialog>
 
@@ -1424,7 +1440,7 @@ function exCard(d, ei, label, nx, editing, s, single){
   const chips = []; if (hasDrop) chips.push('<span class="tech drop">drop-սեթ</span>'); if (slot.ser && e.g) chips.push('<span class="tech ser">սուպերսերիա</span>');
   if (isPR) chips.push('<span class="prchip">Նոր ռեկորդ · e1RM ' + fmt(nowBest,1) + '</span>');
   if (chips.length) h += '<span class="row" style="margin-top:6px;gap:6px">' + chips.join('') + '</span>';
-  h += '</div><div class="ex-actions">' + formButton(e.ex) + '<button class="btn sm ghost" data-act="swapOpen" data-ei="' + ei + '" aria-label="Փոխարինել վարժությունը">⇄</button></div></div>';
+  h += '</div><div class="ex-actions">' + formButton(e.ex) + exerciseHistoryButton(e.ex) + '<button class="btn sm ghost" data-act="swapOpen" data-ei="' + ei + '" aria-label="Փոխարինել վարժությունը">⇄</button></div></div>';
   if(!editing) h += '<div class="rx">' + rx.sets + ' × ' + rx.lo + '–' + rx.hi + ' ' + (timed ? 'վրկ' : info.unit === 'm' ? 'մ' : info.unit === 'side' ? '/կողմ' : '') + rirTxt + (single ? ' · հանգիստ ' + restTxt(rx.rest) : '') + (rx.flags.includes('tech') ? ' · տեխնիկա' : '') + (barOf(e.ex, s) != null ? ' · քաշը՝ ձողով' : '') + '</div>';
   if(!editing && !timed) h += '<div class="sug ' + sg.kind + '"><span class="main">' + KIND[sg.kind] + (sg.kind === 'up' ? ' (+' + fmt(sg.inc,2) + ' կգ)' : '') + '</span>' + (loadTxt ? '<span>' + loadTxt + '</span>' : '') + (lastTxt ? '<span class="last">' + esc(lastTxt) + '</span>' : '') + '</div>';
   if (!editing && !timed && barOf(e.ex, s) != null) { const w0 = parseNum(e.sets[0] && e.sets[0].w); h += plateStrip(isFinite(w0) && w0 > 0 ? w0 : sg.load, e.ex, s); }
@@ -1765,6 +1781,9 @@ function finishSession(d, at){
 }
 const ACT = {
   exerciseGuide(b){ showExerciseGuide(b.dataset.id); },
+  exerciseHistory(b){ showExerciseGuide(b.dataset.id, true); },
+  historyMetric(b){ exerciseHistoryView.metric = b.dataset.metric; renderExerciseHistory(b); },
+  historyPage(b){ exerciseHistoryView.page += Number(b.dataset.step); renderExerciseHistory(b); },
   exerciseIndex(){ openSheet(exerciseHistoryIndex()); },
   guideFrame(b){ stopGuidePlayback(); selectGuideFrame(b); },
   guidePlay(b){ if (guidePlayback) stopGuidePlayback(); else startGuidePlayback(b); },
@@ -2660,22 +2679,116 @@ function exerciseHistoryIndex(){
       + '<span class="small muted">'+group.entries.size+' մարզում</span></div>').join('')
     + '</div><button type="button" class="btn quiet" data-act="closeSheet">Փակել</button>';
 }
-function exerciseRecentSets(id){
+function exerciseHistoryButton(id){
+  return '<button type="button" class="btn sm ghost form-link" data-act="exerciseHistory" data-id="'+esc(id)
+    +'" aria-label="'+esc(exerciseDetailName(id))+' · Սեթերի պատմություն">Պատմություն</button>';
+}
+
+const EXERCISE_HISTORY_PAGE_SIZE = 5;
+const HISTORY_METRICS = {
+  weight:{title:'Քաշ, կգ',button:'Քաշ',value:set=>set.w},
+  reps:{title:'Կրկնություններ',button:'Կրկնություններ',value:set=>set.r},
+  distance:{title:'Հեռավորություն, մ',button:'Հեռավորություն',value:set=>set.r},
+  duration:{title:'Տևողություն, վրկ',button:'Տևողություն',value:holdSeconds}
+};
+let exerciseHistoryView = null;
+
+function historyChart(entries, metric, type){
+  const {title, value} = HISTORY_METRICS[metric];
+  const values = entries.flatMap(({sets}) => sets.map(set => parseNum(value(set)))).filter(Number.isFinite);
+  if (!values.length) return '<p class="small muted">Այս չափման համար գրանցված թվեր չկան։</p>';
+
+  const min = Math.min(...values), max = Math.max(...values);
+  const padding = (max-min)/4 || Math.max(1,Math.abs(max)*.1);
+  const low = min >= 0 ? Math.max(0,min-padding) : min-padding;
+  const high = max+padding;
+  const left = 42, top = 23, bottom = 145;
+  const groupWidths = entries.map(({sets}) => Math.max(56,sets.length*15));
+  const totalWidth = groupWidths.reduce((total, span) => total+span,0);
+  const plotWidth = Math.max(250,totalWidth);
+  const width = left+plotWidth+8;
+  const y = n => bottom - (n-low)/(high-low)*(bottom-top);
+  let marks = '<text x="4" y="13">'+title+'</text>';
+  for (let i=0; i<=4; i++) {
+    const tick = low+(high-low)*i/4, row = y(tick);
+    marks += '<line class="chart-grid" x1="'+left+'" x2="'+(width-8)+'" y1="'+row+'" y2="'+row+'"/>'
+      + '<text x="'+(left-5)+'" y="'+(row+4)+'" text-anchor="end">'+fmt(tick,2)+'</text>';
+  }
+  let x = left;
+  entries.forEach(({session,sets}, index) => {
+    const span = groupWidths[index]*plotWidth/totalWidth, center = x+span/2;
+    if (index) marks += '<line class="chart-divider" x1="'+x+'" x2="'+x+'" y1="'+top+'" y2="'+bottom+'"/>';
+    marks += '<text x="'+center+'" y="164" text-anchor="middle">'+esc(dShort(session.date))+'</text>'
+      + '<text x="'+center+'" y="181" text-anchor="middle">'+sets.length+' սեթ</text>';
+    sets.forEach((set,i) => {
+      const reading = parseNum(value(set));
+      if (!Number.isFinite(reading)) return;
+      const cx = x+(i+.5)*span/sets.length;
+      const label = type === 'duration' ? fmt(reading,2)+' վրկ'
+        : fmt(parseNum(set.w),2)+' կգ · '+fmt(parseNum(set.r),2)+(type==='distance'?' մ':' կրկն.');
+      marks += '<circle class="chart-dot'+(set.drop?' drop':'')+'" data-set-point cx="'+cx+'" cy="'+y(reading)+'" r="4">'
+        + '<title>'+esc(session.date)+' · Սեթ '+(i+1)+' · '+esc(label)+'</title></circle>';
+    });
+    x += span;
+  });
+  return '<div class="history-chart" tabindex="0" role="region" aria-label="'+title+'"><svg role="img" aria-label="'+title
+    +'՝ ըստ սեթերի և մարզումների" viewBox="0 0 '+width+' 192" style="min-width:'+Math.max(245,width-48)+'px">'+marks+'</svg></div>'
+    + '<p class="small muted">Յուրաքանչյուր կետ մեկ սեթ է։ Կետերը խմբավորված են ըստ մարզման և դասավորված ըստ սեթերի հերթի։</p>';
+}
+
+function historySetTable({session,sets}, type, expanded){
+  const timed = type === 'duration';
+  const columns = timed ? '<th scope="col">Վրկ</th>'
+    : '<th scope="col">Կգ</th><th scope="col">'+(type==='distance'?'Մ':'Կրկն.')+'</th>';
+  return '<details'+(expanded?' open':'')+'><summary><b>'+esc(session.date)+'</b> · '+esc(workoutHistoryTitle(session))+' · '
+    +sets.length+' սեթ</summary><table aria-label="Մարզման սեթերը"><thead><tr><th scope="col">Սեթ</th>'+columns+'</tr></thead><tbody>'
+    +sets.map((set,i) => '<tr><th scope="row">'+(i+1)+(set.drop?' · Drop':'')+'</th>'
+      +(timed ? '<td>'+fmt(parseNum(holdSeconds(set)),2)+'</td>'
+        : '<td>'+fmt(parseNum(set.w),2)+'</td><td>'+fmt(parseNum(set.r),2)+'</td>')+'</tr>').join('')
+    +'</tbody></table></details>';
+}
+
+function renderExerciseHistory(trigger){
+  const {entries,type,page,metric} = exerciseHistoryView;
+  const content = $('exerciseGuideContent');
+  if (!entries.length) {
+    content.innerHTML = '<p class="muted">Այս վարժության համար ավարտված սեթեր դեռ չկան։</p>';
+    return;
+  }
+  const start = page*EXERCISE_HISTORY_PAGE_SIZE;
+  const visible = entries.slice(start,start+EXERCISE_HISTORY_PAGE_SIZE);
+  const modes = type === 'duration' ? '' : '<div class="row" role="group" aria-label="Գծապատկերի չափում">'
+    + ['weight',type].map(key => '<button type="button" class="btn ghost" data-act="historyMetric" data-metric="'+key
+      +'" aria-pressed="'+(metric===key)+'">'+HISTORY_METRICS[key].button+'</button>').join('')+'</div>';
+  const pages = entries.length <= EXERCISE_HISTORY_PAGE_SIZE ? '' : '<div class="history-pages">'
+    + '<button type="button" class="btn quiet" data-act="historyPage" data-step="1"'+(start+visible.length>=entries.length?' disabled':'')+'>Ավելի հին</button>'
+    + '<span class="small muted">'+(start+1)+'–'+(start+visible.length)+' / '+entries.length+'</span>'
+    + '<button type="button" class="btn quiet" data-act="historyPage" data-step="-1"'+(!page?' disabled':'')+'>Ավելի նոր</button></div>';
+  content.innerHTML = '<div class="set-history">'+modes+historyChart([...visible].reverse(),metric,type)+pages
+    +visible.map((entry,i)=>historySetTable(entry,type,i===0)).join('')+'</div>';
+  if (trigger) {
+    const candidates = [...content.querySelectorAll('[data-act="'+trigger.dataset.act+'"]:enabled')];
+    const next = candidates.find(button => button.dataset.metric===trigger.dataset.metric && button.dataset.step===trigger.dataset.step);
+    (next || candidates[0])?.focus({preventScroll:true});
+  }
+}
+
+function openExerciseHistory(id){
   const nameKey = exerciseNameKey(id);
   const catalogueId = EXERCISE_CATALOGUE.get(nameKey);
   const group = recordedExerciseGroups().get(catalogueId ?? nameKey);
-  if (!group) return '';
-  const unit = setAmountUnit(exInfo(catalogueId ?? id));
-  const entries = [...group.entries.values()].slice(0,5);
-  return '<details class="note exercise-log"><summary>Վերջին գրանցումները ('+entries.length+')</summary><div class="list">'
-    + entries.map(({session, sets}) => '<div class="li"><b>'+esc(session.date)+' · '+esc(workoutHistoryTitle(session))+'</b><p>'
-      + sets.map(set => {
-        const seconds = holdSeconds(set);
-        if (seconds !== '') return esc(seconds)+' վրկ';
-        const weight = set.w == null || set.w === '' ? '' : esc(set.w)+' կգ × ';
-        return weight+esc(set.r)+' '+unit;
-      }).join(' · ')+'</p></div>').join('')+'</div></details>';
+  const entries = group ? [...group.entries.values()] : [];
+  const unit = exInfo(catalogueId ?? id).unit;
+  const timed = unit === 's' || entries.some(entry => entry.sets.some(set => holdSeconds(set) !== ''));
+  const type = timed ? 'duration' : unit === 'm' ? 'distance' : 'reps';
+  const hasWeights = entries.some(entry => entry.sets.some(set => {
+    const weight = parseNum(set.w);
+    return Number.isFinite(weight) && weight !== 0;
+  }));
+  exerciseHistoryView = {entries,type,page:0,metric:!timed && hasWeights ? 'weight' : type};
+  renderExerciseHistory();
 }
+
 let guidePlayback = null;
 
 function selectGuideFrame(button){
@@ -2724,12 +2837,29 @@ $('exerciseGuide').addEventListener('close', stopGuidePlayback);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) stopGuidePlayback();
 });
-function showExerciseGuide(id){
+function showExerciseGuide(id, historyMode = false){
   const key=exerciseGuideKey(id);
   const guide = key ? EXERCISE_GUIDES[key] : null;
   const name = exerciseDetailName(id);
   const dialog=$('exerciseGuide'), content=$('exerciseGuideContent');
   stopGuidePlayback();
+  const showHistory = historyMode || !guide;
+  const wasOpen = dialog.open;
+  $('exerciseGuideTitle').textContent = name;
+  const modes = $('exerciseDetailModes');
+  modes.innerHTML = guide ? '<div class="row exercise-modes" role="group" aria-label="Վարժության մանրամասներ">'
+    + '<button type="button" class="btn ghost" data-act="exerciseGuide" data-id="'+esc(id)+'" aria-pressed="'+!showHistory+'">Տեխնիկա</button>'
+    + '<button type="button" class="btn ghost" data-act="exerciseHistory" data-id="'+esc(id)+'" aria-pressed="'+showHistory+'">Պատմություն</button></div>' : '';
+  if (showHistory) {
+    openExerciseHistory(id);
+    if (!guide && !historyMode) content.insertAdjacentHTML('afterbegin',
+      '<p class="small muted">Այս տարբերակի համար տեխնիկայի ուղեցույց դեռ չկա։</p>');
+    if (!wasOpen) dialog.showModal();
+    else modes.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+    content.scrollTop=0;
+    return;
+  }
+
   const imageFallback='<p class="small muted" data-image-status hidden>Լուսանկարը չբեռնվեց։ Փորձիր փակել և կրկին բացել։</p>';
   const frames=guide?.frames.length
     ? '<div class="guide-frames">'
@@ -2740,12 +2870,8 @@ function showExerciseGuide(id){
         +'<img src="'+esc(url)+'" alt="'+esc(name+' · դիրք '+(i+1))+'" decoding="async"></figure>').join('')
       + imageFallback + '</div><p class="guide-credit">'+esc(guide.credit)+'</p></div>'
     : '<p class="small muted">Այս տարբերակի համար հասանելի է գրավոր ուղեցույցը։</p>';
-  $('exerciseGuideTitle').textContent=name;
-  content.innerHTML = guide
-    ? frames + '<section><h3>Ճիշտ կատարում</h3><p>'+esc(guide.form)+'</p></section>'
-      + '<section><h3>Տարածված սխալներ</h3><p>'+esc(guide.mistakes)+'</p></section>'
-    : '<p class="small muted">Այս տարբերակի համար տեխնիկայի ուղեցույց դեռ չկա։</p>';
-  content.insertAdjacentHTML('beforeend', exerciseRecentSets(id));
+  content.innerHTML = frames + '<section><h3>Ճիշտ կատարում</h3><p>'+esc(guide.form)+'</p></section>'
+    + '<section><h3>Տարածված սխալներ</h3><p>'+esc(guide.mistakes)+'</p></section>';
   const viewer = content.querySelector('.guide-frames');
   if (viewer) {
     const refresh = () => updateGuideImages(viewer);
@@ -2755,7 +2881,8 @@ function showExerciseGuide(id){
     }
     refresh();
   }
-  if(!dialog.open)dialog.showModal();
+  if (!wasOpen) dialog.showModal();
+  else modes.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
   content.scrollTop=0;
 }
 
