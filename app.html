@@ -283,10 +283,14 @@ button.tbox{border:0;cursor:pointer;font:inherit}
 .rir button{min-width:31px;padding:0 3px}
 button.i{border:0;background:none;padding:0;min-height:40px;cursor:pointer}
 .startlist{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--ink-2)}
+.startlist-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.startlist-row>span{min-width:0;overflow-wrap:anywhere}
+.startlist-row .form-link{flex:none}
 .startlist b{color:var(--ink);font-family:var(--num);margin-right:6px}
 @media (pointer:coarse){ body.kbd .tabs, body.kbd #dock{display:none!important} body.kbd{padding-bottom:40px} }
 button,.btn,.chk,.tab,.dayb,.opt,summary,.seg button,.icon-btn{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button{-webkit-user-select:none;user-select:none}
+button[data-act]:not(:disabled):active{box-shadow:inset 0 0 0 2px var(--slate);}
 /* sync pill */
 .sync{flex:none;border:1px solid var(--rule);background:var(--surface);color:var(--ink-2);border-radius:999px;min-height:34px;padding:0 10px;display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
 .sync i{width:8px;height:8px;border-radius:50%;background:var(--ink-3);display:inline-block}
@@ -316,10 +320,11 @@ button{-webkit-user-select:none;user-select:none}
 
 /* sheet */
 #sheet{position:fixed;inset:0;z-index:40}
-.sheet-bg{position:absolute;inset:0;background:rgba(10,15,20,.45)}
-.sheet-panel{position:absolute;left:0;right:0;bottom:0;max-height:88vh;overflow:auto;background:var(--surface);border-radius:16px 16px 0 0;
+.sheet-bg{position:absolute;inset:0;background:rgba(10,15,20,.45);cursor:pointer}
+.sheet-panel{position:absolute;left:0;right:0;bottom:0;max-height:88vh;max-height:88dvh;overflow:auto;overscroll-behavior:contain;background:var(--surface);border-radius:16px 16px 0 0;
   padding-top:18px;padding-bottom:calc(18px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .sheet-panel .in{max-width:680px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.sheet-start-actions{position:sticky;bottom:0;background:var(--surface);padding-block:8px;border-top:1px solid var(--rule)}
 .sheet-panel .grab{width:40px;height:4px;border-radius:2px;background:var(--rule);margin:0 auto 4px}
 .opt{display:flex;flex-direction:column;gap:2px;text-align:left;border:1px solid var(--rule);border-radius:10px;background:var(--surface);padding:11px 12px;cursor:pointer;width:100%}
 .opt b{font-size:15px}
@@ -444,11 +449,14 @@ section[id]{scroll-margin-top:76px}
 
 
 <style>
-.form-link{font-size:.875rem;min-height:36px;padding:4px 8px;white-space:nowrap;color:var(--slate)}
+.form-link{font-size:.875rem;min-height:44px;padding:4px 8px;white-space:nowrap;color:var(--slate)}
 .ex-h .form-link{margin-left:auto}
-#exerciseGuide{color:var(--ink);background:var(--paper);border:1px solid var(--rule);border-radius:18px;padding:18px;width:min(520px,calc(100% - 24px));max-height:calc(100dvh - 32px);overscroll-behavior:contain}
+#exerciseGuide{overflow:hidden;color:var(--ink);background:var(--paper);border:1px solid var(--rule);border-radius:18px;padding:18px;width:min(520px,calc(100% - 24px));max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overscroll-behavior:contain}
+#exerciseGuide[open]{display:flex;flex-direction:column}
 #exerciseGuide::backdrop{background:#000b}
-#exerciseGuide h2{overflow-wrap:anywhere;margin-bottom:8px}
+#exerciseGuide .guide-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding-bottom:8px}
+#exerciseGuide h2{min-width:0;overflow-wrap:anywhere}
+#exerciseGuideContent{min-height:0;overflow:auto;overscroll-behavior:contain}
 #exerciseGuide section{margin-block:16px}
 #exerciseGuide section h3{margin-bottom:4px}
 #exerciseGuide .guide-frames{margin-top:12px}
@@ -458,14 +466,13 @@ section[id]{scroll-margin-top:76px}
 #exerciseGuide figure{margin:0;min-width:0}
 #exerciseGuide img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:contain;background:#f4f4f6;border-radius:8px}
 #exerciseGuide figcaption{margin-top:4px;color:var(--ink-2);font-size:14px}
-#exerciseGuide .guide-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-#exerciseGuide a{display:inline-flex;min-height:44px;align-items:center}
 </style>
 <dialog id="exerciseGuide" aria-labelledby="exerciseGuideTitle">
+  <header class="guide-head">
+    <h2 id="exerciseGuideTitle"></h2>
+    <button type="button" class="btn quiet" data-act="closeGuide" autofocus>Փակել</button>
+  </header>
   <div id="exerciseGuideContent"></div>
-  <div class="guide-footer">
-    <form method="dialog"><button class="btn quiet" autofocus>Փակել</button></form>
-  </div>
 </dialog>
 
 <main id="main" class="wrap" aria-live="polite"></main>
@@ -1149,13 +1156,34 @@ $('sheetIn').addEventListener('change', e => {
 });
 /* never swap DOM under a finger: renders requested while a pointer is down wait until it lifts */
 let rafId = 0, ptrDown = false, ptrT = 0;
-document.addEventListener('pointerdown', e => { ptrDown = true; clearTimeout(ptrT); if (!isTextField(e.target)) document.body.classList.remove('kbd'); }, true);
-function ptrUp(){ clearTimeout(ptrT); ptrT = setTimeout(() => { ptrDown = false; if (S.renderPending) scheduleRender(); }, 160); }
-document.addEventListener('pointerup', ptrUp, true); document.addEventListener('pointercancel', ptrUp, true);
-function scheduleRender(){ if (ptrDown) { S.renderPending = true; return; } S.renderPending = false; cancelAnimationFrame(rafId); rafId = requestAnimationFrame(() => render()); }
+document.addEventListener('pointerdown', e => {
+  if (!e.isPrimary) return;
+  ptrDown = true;
+  clearTimeout(ptrT);
+}, true);
+function updateKeyboardLayout(){ document.body.classList.toggle('kbd', isTextField(document.activeElement)); }
+function ptrUp(e){
+  if (!e.isPrimary) return;
+  clearTimeout(ptrT);
+  ptrT = setTimeout(() => {
+    ptrDown = false;
+    updateKeyboardLayout();
+    if (S.renderPending) scheduleRender();
+  }, 160);
+}
+document.addEventListener('pointerup', ptrUp, true);
+document.addEventListener('pointercancel', ptrUp, true);
+function scheduleRender(){
+  S.renderPending = true;
+  if (ptrDown || rafId) return;
+  rafId = requestAnimationFrame(() => {
+    rafId = 0;
+    if (!ptrDown && S.renderPending) render();
+  });
+}
 const isTextField = el => !!el && ((el.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|range|color|file)$/i.test(el.type)) || el.tagName === 'TEXTAREA');
-document.addEventListener('focusin', e => { if (isTextField(e.target)) document.body.classList.add('kbd'); });
-document.addEventListener('focusout', () => setTimeout(() => { if (!isTextField(document.activeElement)) document.body.classList.remove('kbd'); }, 120));
+document.addEventListener('focusin', () => { if (!ptrDown) updateKeyboardLayout(); });
+document.addEventListener('focusout', () => setTimeout(() => { if (!ptrDown) updateKeyboardLayout(); }, 120));
 let toastT = 0;
 function toast(msg){ const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3800); }
 
@@ -1618,8 +1646,12 @@ function startSheet(day, date){
   const same = doneSessions(S.sessions).filter(x => x.date === date);
   let h = '<h2>' + esc(day) + ' · ' + esc(D.name) + '</h2><p class="small muted">' + dWd(date) + ' · շաբաթ ' + wk + ' · ' + D.slots.reduce((t,x) => t + rxFor(x, wk, s).sets, 0) + ' սեթ · ≈ ' + em + ' ր</p>';
   if (same.length) h += '<div class="alert warn"><b>Այս օրվա համար արդեն կա ավարտված մարզում (' + same.map(x => esc(x.day)).join(', ') + ')</b><p>Սկսիր միայն, եթե իսկապես երկրորդ մարզումն է։</p></div>';
-  h += '<div class="startlist">' + planBlocks(D, s).map(b => '<span><b>' + b.letter + '</b>' + b.members.map(x => esc(exInfo(effId(x.id, s)).en)).join(b.members.length > 1 ? ' ↔ ' : '') + (b.members.length > 1 ? ' · ' + GT[b.meta.t].toLowerCase() : '') + '</span>').join('') + '</div>';
-  return h + '<div class="row"><button class="btn brass" data-act="startDayOk" data-day="' + esc(day) + '" data-date="' + esc(date) + '">Սկսել մարզումը</button><button class="btn quiet" data-act="closeSheet">Չեղարկել</button></div>';
+  h += '<div class="startlist">' + planBlocks(D, s).map(b => b.members.map((slot, i) => {
+    const id = effId(slot.id, s);
+    const label = b.letter + (b.members.length > 1 ? i + 1 : '');
+    return '<div class="startlist-row"><span><b>' + label + '</b>' + esc(exInfo(id).en) + '</span>' + formButton(id) + '</div>';
+  }).join('')).join('') + '</div>';
+  return h + '<div class="row sheet-start-actions"><button type="button" class="btn brass" data-act="startDayOk" data-day="' + esc(day) + '" data-date="' + esc(date) + '">Սկսել մարզումը</button><button class="btn quiet" data-act="closeSheet">Չեղարկել</button></div>';
 }
 function reqWake(){ try { if (navigator.wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').catch(() => {}); } catch(e){} }
 function finishSession(d, at){
@@ -1632,6 +1664,7 @@ function finishSession(d, at){
 const ACT = {
   exerciseGuide(b){ showExerciseGuide(b.dataset.id); },
   guideFrame(b){ selectGuideFrame(b); },
+  closeGuide(){ $('exerciseGuide').close(); },
   tab(b){ S.tab = b.dataset.tab; lsSet(TAB_KEY, S.tab); document.body.classList.remove('tabs-on'); closeSheet(); render(); window.scrollTo(0, 0); },
   startDay(b){
     if (S.draft) { S.tab = 'workout'; lsSet(TAB_KEY, 'workout'); render(); return; }
@@ -1772,13 +1805,20 @@ const ACT = {
   timerStop(){ S.timer = null; renderDock(); }
 };
 function closeSheet(){ $('sheet').hidden = true; $('sheetIn').innerHTML = ''; fclear('sStart','sBed','sH','sM','sW','sBeep'); }
-document.addEventListener('click', e => {
-  const b = e.target.closest('[data-act]'); if (!b) return;
+function handleAction(e){
+  const b = e.target.closest?.('[data-act]');
+  if (!b || b.disabled) return;
   const f = ACT[b.dataset.act]; if (!f) return;
   if (b.tagName === 'A') e.preventDefault();
   try { const r = f(b, e); if (r && r.catch) r.catch(err => { Diag.log('act ' + b.dataset.act, err); toast('Սխալ. ' + ((err && err.message) || 'անհայտ')); }); }
   catch(err){ console.error(err); Diag.log('act ' + b.dataset.act, err); toast('Սխալ. ' + (err && err.message ? err.message : 'անհայտ')); render(); }
-});
+}
+for (const root of [document.body, $('sheet'), $('exerciseGuide')]) {
+  root.addEventListener('click', e => {
+    if (e.currentTarget !== document.body) e.stopPropagation();
+    handleAction(e);
+  });
+}
 $('main').addEventListener('input', e => {
   const t = e.target, d = S.draft; if (!d) return;
   if (t.dataset.f) { const ex = d.exercises[+t.dataset.ei], st = ex && ex.sets[+t.dataset.si]; if (!st) return;
@@ -2437,7 +2477,8 @@ function showExerciseGuide(id){
         +guide.frames.map((url,i)=>'<button type="button" class="btn ghost" data-act="guideFrame" data-src="'+esc(url)+'" data-alt="'+esc(name+' · դիրք '+(i+1))+'" aria-pressed="'+String(i===0)+'">Դիրք '+(i+1)+'</button>').join('')+'</div>':'')
       + '<p class="guide-credit">'+esc(guide.credit)+'</p></div>'
     : '<p class="small muted">Այս տարբերակի համար հասանելի է գրավոր ուղեցույցը։</p>';
-  content.innerHTML='<h2 id="exerciseGuideTitle">'+esc(name)+'</h2>'+frames
+  $('exerciseGuideTitle').textContent=name;
+  content.innerHTML=frames
     +'<section><h3>Ճիշտ կատարում</h3><p>'+esc(guide.form)+'</p></section>'
     +'<section><h3>Տարածված սխալներ</h3><p>'+esc(guide.mistakes)+'</p></section>';
   const img=content.querySelector('img');
@@ -2449,7 +2490,7 @@ function showExerciseGuide(id){
     if(img.complete)visibility(img.naturalWidth>0);
   }
   if(!dialog.open)dialog.showModal();
-  dialog.scrollTop=0;
+  content.scrollTop=0;
 }
 
 /* ---------- boot ---------- */
