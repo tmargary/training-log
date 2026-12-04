@@ -121,8 +121,8 @@ main{padding-top:18px}
 label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--ink-3);min-width:0}
 input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--sunk);border:1px solid var(--rule);border-radius:9px;padding:9px 10px;min-height:44px;width:100%;min-width:0}
 label.f>input,label.f>select,label.f>textarea{display:block;max-inline-size:100%}
-input[type="date"],input[type="time"]{display:block;inline-size:100%;max-inline-size:100%;min-inline-size:0;margin:0;text-align:start}
-input::-webkit-date-and-time-value{text-align:start;min-height:1.3em}
+input[type="date"],input[type="time"]{-webkit-appearance:none;appearance:none;box-sizing:border-box;display:block;inline-size:100%;max-inline-size:100%;min-inline-size:0;margin:0;text-align:start}
+input::-webkit-date-and-time-value{text-align:start;min-height:0;margin:0}
 input::-webkit-datetime-edit{min-inline-size:0;padding:0}
 input:focus,select:focus,textarea:focus{border-color:var(--slate);outline:none;box-shadow:0 0 0 3px var(--slate-soft)}
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px}
@@ -199,7 +199,20 @@ table.wide{min-width:560px}
 .dayb.next{border-color:var(--red);background:#2A1416}
 .dayb.next .L{color:var(--red-hi)}
 .sess-head{display:flex;flex-direction:column;gap:8px}
-.sess-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.sess-meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sess-meta input,.fields input[type="date"],.fields input[type="time"]{height:46px;padding-block:0}
+.sess-meta label,.fields label{overflow-wrap:anywhere}
+.sess-head h2,.ex-h .nm b{overflow-wrap:anywhere}
+.ex-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;flex-shrink:0}
+.set.timed{grid-template-columns:22px minmax(0,1fr) 46px}
+.dk-ctl.timed{grid-template-columns:minmax(0,1fr) 64px}
+@media(max-width:540px){
+  .sess-meta{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sess-meta label:first-child,.fields label:has(input[type="date"]),.fields label:has(input[type="time"]){grid-column:1/-1}
+  .ex-h{flex-wrap:wrap}
+  .ex-h .nm{flex-basis:100%}
+  .ex-actions{justify-content:flex-start}
+}
 .excard{background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
 .excard.done{border-color:var(--good)}
 .ex-h{display:flex;gap:10px;align-items:flex-start}
@@ -508,6 +521,8 @@ const KCAL_PER_KGWK = 1100; // 7700 kcal/kg ÷ 7 days
 const VER = 'կաղապար v6';
 
 const EX = {
+  plank:{en:'Plank',hy:'Պլանկ',ru:'',inc:0,unit:'s',noE1:true},
+  side_plank:{en:'Side Plank',hy:'Կողային պլանկ',ru:'',inc:0,unit:'s',noE1:true},
   squat:{en:'Back Squat',ru:'Приседания со штангой',hy:'Ձողով նստվածք',inc:2.5,note:'Կրունկի տակ 2–3 սմ սալիկ, եթե կոճը սահմանափակում է իրանի ուղղաձիգությունը։ Սա լծակի հարմարեցում է, ոչ հարթաթաթության «շտկում»։'},
   rdl:{en:'Romanian Deadlift',ru:'Румынская тяга',hy:'Ռումինական մեռյալ քաշ',inc:2.5,note:'Ազդրի հետևը պիտի ձգվի, ոչ թե մեջքը։ Ձողը սահում է ազդրերի երկայնքով։'},
   leg_press:{en:'Leg Press',ru:'Жим ногами',hy:'Ոտքերով մամլում',inc:5,note:'Եթե մեքենան զբաղված է՝ Bulgarian Split Squat (փոխարինողների ցանկում)։'},
@@ -778,7 +793,20 @@ function rxFor(slot, week, s){
   return { sets, lo: slot.lo, hi: slot.hi, rlo, rhi, rest: slot.rest, flags, baseRlo: slot.rir ? slot.rir[0] : null, drop };
 }
 function effId(slotId, s){ return (s.swaps && s.swaps[slotId]) || slotId; }
-function exInfo(id){ return EX[id] || { en:id, ru:'', hy:'', inc:2.5 }; }
+function exInfo(id){
+  const key = typeof id === 'string' ? id.trim().toLowerCase().replace(/[\s-]+/g,'_') : '';
+  return EX[id] || (key === 'plank' || key === 'forearm_plank' ? EX.plank : key === 'side_plank' ? EX.side_plank : { en:id, ru:'', hy:'', inc:2.5 });
+}
+function holdSeconds(set){
+  if (!set) return '';
+  if (set.seconds != null) return set.seconds;
+  const imported = set.source?.['Duration sec'];
+  return Number.isFinite(imported) && imported > 0 ? imported : '';
+}
+function holdPrescription(slot, info){
+  return info.unit === 's' ? {...slot,lo:20,hi:40,rir:null,drop:false} : slot;
+}
+function setAmountUnit(info){ return info.unit === 's' ? 'վրկ' : info.unit === 'm' ? 'մետր' : 'կրկն.'; }
 function incOf(id, s){ const v = s.inc && s.inc[id]; return typeof v === 'number' && isFinite(v) ? v : exInfo(id).inc; }
 function sessKey(x){ return (x.date||'') + '|' + String(x.startedAt||0).padStart(15,'0'); }
 function history(exId, sessions, cur){
@@ -876,7 +904,7 @@ function streak(sessions, s, today){
 }
 // working sets only: drop sets are logged and counted in tonnage, but excluded from progression, e1RM and records
 function num(v){ const x = parseNum(v); return isFinite(x) ? x : 0; }
-function setsOf(e){ return (e.sets||[]).filter(t => t && t.done && !t.drop && num(t.r) > 0).map(t => ({ w: num(t.w), r: num(t.r), rir: t.rir==null||t.rir===''?null:+t.rir })); }
+function setsOf(e){ if(exInfo(e.ex).unit==='s')return []; return (e.sets||[]).filter(t => t && t.done && !t.drop && num(t.r) > 0).map(t => ({ w: num(t.w), r: num(t.r), rir: t.rir==null||t.rir===''?null:+t.rir })); }
 function bestBefore(exId, sessions, cur){ let b = null; for (const x of history(exId, sessions, cur)) { const v = bestE1(x.sets); if (v != null && (b == null || v > b)) b = v; } return b; }
 function tonnage(sess){ let t = 0; for (const e of sess.exercises||[]) { if (exInfo(e.ex).unit === 'm') continue; for (const z of e.sets||[]) if (z && z.done) t += num(z.w)*num(z.r); } return Math.round(t); }
 function sessionPRs(sess, sessions){
@@ -1195,8 +1223,10 @@ function newDraft(day, date){
   return d;
 }
 function buildEx(slot, exId, d){
-  const s = d.layout === 'personal' ? {...S.settings,grouping:false} : S.settings, rx = rxFor(slot, d.week, s), sg = suggest(exId, rx, history(exId, S.sessions, d), s);
-  const sets = []; for (let i = 0; i < rx.sets; i++) sets.push({ w: sg.load != null ? String(sg.load) : '', r: String(sg.reps[i] != null ? sg.reps[i] : rx.lo), rir: null, done: false });
+  const info = exInfo(exId), timed = info.unit === 's';
+  slot = holdPrescription(slot, info);
+  const s = d.layout === 'personal' ? {...S.settings,grouping:false} : S.settings, rx = rxFor(slot, d.week, s), sg = timed ? null : suggest(exId, rx, history(exId, S.sessions, d), s);
+  const sets = []; for (let i = 0; i < rx.sets; i++) sets.push(timed ? {seconds:'',w:'',r:'',rir:null,done:false} : {w:sg.load != null ? String(sg.load) : '',r:String(sg.reps[i] ?? rx.lo),rir:null,done:false});
   if (rx.drop) sets.push({ w: sg.load != null ? String(dropLoad(sg.load, incOf(exId, s))) : '', r: String(Math.max(6, rx.lo - 2)), rir: null, done: false, drop: true, auto: true });
   const e = { slot: slot.id, ex: exId, sets, ...(d.layout === 'personal' ? { prescription:slot } : {}) }, D = (LAYOUTS[d.layout] || {})[d.day];
   if (slot.g && s.grouping !== false && D && D.groups && D.slots.includes(slot)) e.g = slot.g;
@@ -1264,7 +1294,8 @@ function viewWorkoutHome(c){
   return h;
 }
 function exCard(d, ei, label, nx, editing, s, single){
-  const e = d.exercises[ei], info = exInfo(e.ex), slot = slotOf(d, e), rx = rxFor(slot, d.week, s), hist = history(e.ex, S.sessions, d), sg = suggest(e.ex, rx, hist, s);
+  const e = d.exercises[ei], info = exInfo(e.ex), slot = holdPrescription(slotOf(d,e),info), rx = rxFor(slot, d.week, s), hist = history(e.ex, S.sessions, d), sg = suggest(e.ex, rx, hist, s);
+  const timed = info.unit === 's';
   const allDone = e.sets.length && e.sets.every(t => t.done), isCur = !!nx && nx.ei === ei, hasDrop = e.sets.some(t => t.drop);
   let prevBest = null; for (const x of hist) { const v = bestE1(x.sets); if (v != null && (prevBest == null || v > prevBest)) prevBest = v; }
   const nowBest = info.noE1 ? null : bestE1(setsOf(e)), isPR = prevBest != null && nowBest != null && nowBest > prevBest + 0.05;
@@ -1275,19 +1306,24 @@ function exCard(d, ei, label, nx, editing, s, single){
   const chips = []; if (hasDrop) chips.push('<span class="tech drop">drop-սեթ</span>'); if (slot.ser && e.g) chips.push('<span class="tech ser">սուպերսերիա</span>');
   if (isPR) chips.push('<span class="prchip">Նոր ռեկորդ · e1RM ' + fmt(nowBest,1) + '</span>');
   if (chips.length) h += '<span class="row" style="margin-top:6px;gap:6px">' + chips.join('') + '</span>';
-  h += '</div>' + formButton(e.ex) + '<button class="btn sm ghost" data-act="swapOpen" data-ei="' + ei + '" aria-label="Փոխարինել վարժությունը">⇄</button></div>';
-  h += '<div class="rx">' + rx.sets + ' × ' + rx.lo + '–' + rx.hi + ' ' + (info.unit === 'm' ? 'մ' : info.unit === 'side' ? '/կողմ' : '') + rirTxt + (single ? ' · հանգիստ ' + restTxt(rx.rest) : '') + (rx.flags.includes('tech') ? ' · տեխնիկա' : '') + (barOf(e.ex, s) != null ? ' · քաշը՝ ձողով' : '') + '</div>';
-  h += '<div class="sug ' + sg.kind + '"><span class="main">' + KIND[sg.kind] + (sg.kind === 'up' ? ' (+' + fmt(sg.inc,2) + ' կգ)' : '') + '</span>' + (loadTxt ? '<span>' + loadTxt + '</span>' : '') + (lastTxt ? '<span class="last">' + esc(lastTxt) + '</span>' : '') + '</div>';
-  if (barOf(e.ex, s) != null) { const w0 = parseNum(e.sets[0] && e.sets[0].w); h += plateStrip(isFinite(w0) && w0 > 0 ? w0 : sg.load, e.ex, s); }
-  h += '<div class="sets"><div class="set hdr" data-k="hdr"><span>#</span><span>կգ</span><span>' + (info.unit === 'm' ? 'մետր' : 'կրկն.') + '</span><span>RIR</span><span></span></div>';
+  h += '</div><div class="ex-actions">' + formButton(e.ex) + '<button class="btn sm ghost" data-act="swapOpen" data-ei="' + ei + '" aria-label="Փոխարինել վարժությունը">⇄</button></div></div>';
+  if(!editing) h += '<div class="rx">' + rx.sets + ' × ' + rx.lo + '–' + rx.hi + ' ' + (timed ? 'վրկ' : info.unit === 'm' ? 'մ' : info.unit === 'side' ? '/կողմ' : '') + rirTxt + (single ? ' · հանգիստ ' + restTxt(rx.rest) : '') + (rx.flags.includes('tech') ? ' · տեխնիկա' : '') + (barOf(e.ex, s) != null ? ' · քաշը՝ ձողով' : '') + '</div>';
+  if(!editing && !timed) h += '<div class="sug ' + sg.kind + '"><span class="main">' + KIND[sg.kind] + (sg.kind === 'up' ? ' (+' + fmt(sg.inc,2) + ' կգ)' : '') + '</span>' + (loadTxt ? '<span>' + loadTxt + '</span>' : '') + (lastTxt ? '<span class="last">' + esc(lastTxt) + '</span>' : '') + '</div>';
+  if (!editing && !timed && barOf(e.ex, s) != null) { const w0 = parseNum(e.sets[0] && e.sets[0].w); h += plateStrip(isFinite(w0) && w0 > 0 ? w0 : sg.load, e.ex, s); }
+  h += '<div class="sets"><div class="set hdr'+(timed?' timed':'')+'" data-k="hdr"><span>#</span>'
+    +(timed?'<span>Տևողություն, վրկ</span>':'<span>կգ</span><span>'+setAmountUnit(info)+'</span><span>RIR</span>')+'<span></span></div>';
   let reg = 0;
   e.sets.forEach((t, si) => {
     if (!t.drop) reg++;
     const isNext = isCur && nx.si === si, lab = t.drop ? '↓' : String(reg), nm = t.drop ? 'Drop-սեթ' : 'Սեթ ' + reg;
-    h += '<div class="set ' + (t.done ? 'ok' : 'pending') + (t.drop ? ' drop' : '') + (isNext ? ' next' : '') + (t.warn ? ' warn' : '') + '" data-k="r' + si + (t.drop ? 'd' : '') + '"><button class="i" data-act="dkAim" data-ei="' + ei + '" data-si="' + si + '" aria-label="' + nm + '. ուղղել վահանակն այստեղ">' + lab + '</button>';
-    h += '<input aria-label="' + nm + ' քաշ" inputmode="decimal" enterkeyhint="next" maxlength="6" data-f="w" data-ei="' + ei + '" data-si="' + si + '" value="' + esc(t.w) + '" placeholder="' + (t.drop ? '≈75%' : 'կգ') + '">';
-    h += '<input aria-label="' + nm + ' կրկնություն" inputmode="numeric" enterkeyhint="done" maxlength="3" data-f="r" data-ei="' + ei + '" data-si="' + si + '" value="' + esc(t.r) + '">';
-    h += '<select aria-label="' + nm + ' RIR" data-f="rir" data-ei="' + ei + '" data-si="' + si + '"><option value=""' + (t.rir == null ? ' selected' : '') + '>' + (rx.rlo == null ? '—' : 'RIR') + '</option>' + [0,1,2,3,4].map(v => '<option value="' + v + '"' + (t.rir === v ? ' selected' : '') + '>' + (v === 4 ? '4+' : v) + '</option>').join('') + '</select>';
+    h += '<div class="set ' + (timed?'timed ':'') + (t.done ? 'ok' : 'pending') + (t.drop ? ' drop' : '') + (isNext ? ' next' : '') + (t.warn ? ' warn' : '') + '" data-k="r' + si + (t.drop ? 'd' : '') + '"><button class="i" data-act="dkAim" data-ei="' + ei + '" data-si="' + si + '" aria-label="' + nm + '. ուղղել վահանակն այստեղ">' + lab + '</button>';
+    if(timed){
+      h += '<input aria-label="'+nm+' տևողությունը, վայրկյան" inputmode="numeric" enterkeyhint="done" maxlength="3" data-f="seconds" data-ei="'+ei+'" data-si="'+si+'" value="'+esc(holdSeconds(t))+'" placeholder="վրկ">';
+    } else {
+      h += '<input aria-label="' + nm + ' քաշ" inputmode="decimal" enterkeyhint="next" maxlength="6" data-f="w" data-ei="' + ei + '" data-si="' + si + '" value="' + esc(t.w) + '" placeholder="' + (t.drop ? '≈75%' : 'կգ') + '">';
+      h += '<input aria-label="' + nm + ' կրկնություն" inputmode="numeric" enterkeyhint="done" maxlength="3" data-f="r" data-ei="' + ei + '" data-si="' + si + '" value="' + esc(t.r) + '">';
+      h += '<select aria-label="' + nm + ' RIR" data-f="rir" data-ei="' + ei + '" data-si="' + si + '"><option value=""' + (t.rir == null ? ' selected' : '') + '>' + (rx.rlo == null ? '—' : 'RIR') + '</option>' + [0,1,2,3,4].map(v => '<option value="' + v + '"' + (t.rir === v ? ' selected' : '') + '>' + (v === 4 ? '4+' : v) + '</option>').join('') + '</select>';
+    }
     h += '<button class="chk" data-act="setDone" data-ei="' + ei + '" data-si="' + si + '" aria-label="' + nm + ' արված է" aria-pressed="' + (t.done ? 'true' : 'false') + '"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button></div>';
   });
   h += '</div><div class="ex-f"><button class="btn sm ghost" data-act="addSet" data-ei="' + ei + '">+ սեթ</button><button class="btn sm quiet" data-act="delSet" data-ei="' + ei + '">− սեթ</button>' + (info.noE1 ? '' : '<button class="btn sm quiet" data-act="dropToggle" data-ei="' + ei + '">' + (hasDrop ? '− drop' : '+ drop') + '</button>') + '<span class="spacer"></span></div>';
@@ -1297,12 +1333,13 @@ function exCard(d, ei, label, nx, editing, s, single){
 }
 function viewLogger(c){
   const d = S.draft, s = c.s, editing = d.status === 'done', D = (LAYOUTS[d.layout] || layoutOf(s))[d.day] || { name: d.day };
+  const title = d.day === D.name ? d.day : d.day + ' · ' + D.name;
   const flags = []; if (d.week >= 1 && d.week <= 3) flags.push('<span class="chip">վերաադապտացիա · RIR +1</span>'); if (d.deload) flags.push('<span class="chip brass">deload</span>');
   const nx = editing ? null : nextSet(d), em = estMinutes(d.day, s, Math.max(1, d.week || 1));
   let h = '<div class="page">';
   if (!editing && isStale(d)) { const la = lastActivity(d); h += '<div class="alert warn" data-k="stale"><b>Այս մարզումը բաց է ' + hoursOpen(d) + ' ժամ</b><p>Վերջին գործողությունը՝ ' + dWd(iso(new Date(la))) + ', ' + hhmm(la) + '։ Եթե մարզումն արդեն ավարտվել է, փակիր այն գրանցված սեթերով. տևողությունը կհաշվվի մինչև վերջին նշված սեթը։</p><div class="row"><button class="btn sm brass" data-act="staleFinish">Ավարտել գրանցվածով</button><button class="btn sm ghost" data-act="staleKeep">Շարունակել</button><button class="btn sm quiet" data-act="discard">Ջնջել</button></div></div>'; }
-  h += '<section class="sess-head" data-k="head"><span class="eyebrow">' + (editing ? 'Խմբագրում' : 'Ընթացիկ մարզում') + '</span><h2>' + esc(d.day) + ' · ' + esc(D.name) + '</h2><div class="row">' + flags.join('') + '<span class="chip">Շաբաթ ' + (d.week||'—') + '</span>' + (em && !editing ? '<span class="chip">≈ ' + em + ' ր</span>' : '') + '<span class="chip">' + countDone(d) + ' սեթ նշված</span></div>';
-  h += '<div class="sess-meta"><label class="f" for="dDate">Ամսաթիվ<input type="date" id="dDate" data-df="date" value="' + esc(d.date) + '"></label><label class="f" for="dBw">Կշիռ դահլիճում, կգ<input id="dBw" data-df="bw" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="' + (c.Wt ? fmtF(c.Wt,1) : '78,0') + '" value="' + esc(d.bw||'') + '"></label><label class="f" for="dSleep">Քուն նախորդ գիշեր, ժ<input id="dSleep" data-df="sleep" inputmode="decimal" enterkeyhint="done" placeholder="7,5" value="' + esc(d.sleep||'') + '"></label></div></section>';
+  h += '<section class="sess-head" data-k="head"><span class="eyebrow">' + (editing ? 'Խմբագրում' : 'Ընթացիկ մարզում') + '</span><h2>' + esc(title) + '</h2><div class="row">' + flags.join('') + (d.week>0?'<span class="chip">Շաբաթ '+d.week+'</span>':'') + (em && !editing ? '<span class="chip">≈ ' + em + ' ր</span>' : '') + '<span class="chip">' + countDone(d) + ' սեթ նշված</span></div>';
+  h += '<div class="sess-meta"><label class="f" for="dDate">Ամսաթիվ<input type="date" id="dDate" data-df="date" value="' + esc(d.date) + '"></label><label class="f" for="dBw">Մարմնի քաշ, կգ<input id="dBw" data-df="bw" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="' + (c.Wt ? fmtF(c.Wt,1) : '—') + '" value="' + esc(d.bw||'') + '"></label><label class="f" for="dSleep">Քուն, ժամ<input id="dSleep" data-df="sleep" inputmode="decimal" enterkeyhint="done" placeholder="—" value="' + esc(d.sleep||'') + '"></label></div></section>';
   sessBlocks(d).forEach((b, bi) => {
     const multi = b.members.length > 1;
     if (multi) { const R = Math.max(...b.members.map(ei => d.exercises[ei].sets.filter(t => !t.drop).length));
@@ -1508,16 +1545,17 @@ function dockHtml(d){
   const nx = nextSet(d), t = S.timer;
   const tbox = t ? '<button class="dk-sm" data-act="timerAdd" aria-label="Ավելացնել 30 վայրկյան">+30</button><button class="tbox' + (t.mode === 'go' ? ' go' : '') + (t.end <= Date.now() ? ' over' : '') + '" data-act="timerStop" aria-label="Անջատել ժամաչափը"><span class="tt">' + timerTxt() + '</span><span class="tm">' + timerLab() + '</span></button>' : '';
   if (!nx) return '<div class="dock-in"><div class="dk-top"><span class="dk-what"><b>Բոլոր սեթերը նշված են</b><span>' + countDone(d) + ' սեթ · ավարտիր, որ մտնի պատմության մեջ</span></span>' + tbox + '</div><div class="dk-done"><button class="btn brass block" data-act="finish">Ավարտել մարզումը</button></div></div>';
-  const e = d.exercises[nx.ei], st = e.sets[nx.si], info = exInfo(e.ex), rx = rxFor(slotOf(d, e), d.week, S.settings);
+  const e = d.exercises[nx.ei], st = e.sets[nx.si], info = exInfo(e.ex), timed = info.unit === 's', rx = rxFor(holdPrescription(slotOf(d,e),info),d.week,S.settings);
   const nReg = e.sets.filter(x => !x.drop).length, idx = e.sets.slice(0, nx.si + 1).filter(x => !x.drop).length;
-  const wn = parseNum(st.w), rn = parseNum(st.r), wv = isFinite(wn) ? fmt(wn, 2) : '—', rv = isFinite(rn) ? fmt(rn, 0) : '—';
-  const tgt = st.drop ? 'drop ↓ ≈ −25% · մինչև RIR 0–1' : 'սեթ ' + idx + '/' + nReg + ' · ' + rx.lo + '–' + rx.hi + (info.unit === 'm' ? ' մ' : info.unit === 'side' ? '/կողմ' : '') + (rx.rlo != null ? ' · RIR ' + (rx.rlo === rx.rhi ? rx.rlo : rx.rlo + '–' + rx.rhi) : '');
+  const wn = parseNum(st.w), rn = parseNum(timed ? holdSeconds(st) : st.r), wv = isFinite(wn) ? fmt(wn, 2) : '—', rv = isFinite(rn) ? fmt(rn, 0) : '—';
+  const tgt = st.drop ? 'drop ↓ ≈ −25% · մինչև RIR 0–1' : 'սեթ ' + idx + '/' + nReg + ' · ' + rx.lo + '–' + rx.hi + (timed ? ' վրկ' : info.unit === 'm' ? ' մ' : info.unit === 'side' ? '/կողմ' : '') + (rx.rlo != null ? ' · RIR ' + (rx.rlo === rx.rhi ? rx.rlo : rx.rlo + '–' + rx.rhi) : '');
   const rnd = roundOpen(d, nx);
   let h = '<div class="dock-in"><div class="dk-top"><span class="dk-badge' + (st.drop ? ' drop' : '') + '">' + esc(blockLabel(d, nx.ei)) + '</span><button class="dk-what" data-act="dkGo" aria-label="Ցույց տալ սեթը"><b>' + esc(info.en) + '</b><span>' + esc(tgt) + '</span></button>' + tbox + '</div>';
-  h += '<div class="dk-ctl"><div class="stp"><button data-act="dkW" data-d="-1" aria-label="Քաշը պակասեցնել">−</button><span class="v">' + wv + '<small>կգ</small></span><button data-act="dkW" data-d="1" aria-label="Քաշն ավելացնել">+</button></div>';
-  h += '<div class="stp"><button data-act="dkR" data-d="-1" aria-label="Կրկնությունները պակասեցնել">−</button><span class="v">' + rv + '<small>' + (info.unit === 'm' ? 'մետր' : 'կրկն.') + '</small></span><button data-act="dkR" data-d="1" aria-label="Կրկնություններն ավելացնել">+</button></div>';
+  h += '<div class="dk-ctl'+(timed?' timed':'')+'">';
+  if(!timed) h += '<div class="stp"><button data-act="dkW" data-d="-1" aria-label="Քաշը պակասեցնել">−</button><span class="v">' + wv + '<small>կգ</small></span><button data-act="dkW" data-d="1" aria-label="Քաշն ավելացնել">+</button></div>';
+  h += '<div class="stp"><button data-act="dkR" data-d="-1" aria-label="' + (timed?'Տևողությունը պակասեցնել':'Կրկնությունները պակասեցնել') + '">−</button><span class="v">' + rv + '<small>' + setAmountUnit(info) + '</small></span><button data-act="dkR" data-d="1" aria-label="' + (timed?'Տևողությունն ավելացնել':'Կրկնություններն ավելացնել') + '">+</button></div>';
   h += '<button class="dk-ok" data-act="dkDone" aria-label="Սեթն արված է"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button></div>';
-  h += '<div class="dk-bot"><div class="rir"><span class="lab">RIR</span>' + [0,1,2,3,4].map(v => '<button data-act="dkRir" data-v="' + v + '" aria-pressed="' + (st.rir === v) + '">' + (v === 4 ? '4+' : v) + '</button>').join('') + '</div>'
+  h += '<div class="dk-bot">' + (timed?'':'<div class="rir"><span class="lab">RIR</span>' + [0,1,2,3,4].map(v => '<button data-act="dkRir" data-v="' + v + '" aria-pressed="' + (st.rir === v) + '">' + (v === 4 ? '4+' : v) + '</button>').join('') + '</div>')
     + (rnd.length > 1 ? '<button class="dk-rnd" data-act="dkRound" aria-label="Նշել ամբողջ շրջանը">✓ շրջան · ' + rnd.length + '</button>' : '')
     + '<button class="dk-sm" data-act="dkSkip" aria-label="Բաց թողնել այս սեթը առայժմ">»</button></div></div>';
   return h;
@@ -1529,6 +1567,12 @@ function roundOpen(d, nx){ return orderOf(d).filter(o => o.bi === nx.bi && o.rou
 function tickSet(ei, si, stamp){
   const d = S.draft, e = d.exercises[ei], t = e && e.sets[si]; if (!t || t.done) return false;
   const info = exInfo(e.ex), r = parseNum(t.r), lab = blockLabel(d, ei) + ' ' + info.en + '. ';
+  if(info.unit==='s'){
+    const seconds=Number(holdSeconds(t));
+    if(!Number.isInteger(seconds)||seconds<1||seconds>999){toast(lab+'նշիր տևողությունը վայրկյաններով (1–999)');return false;}
+    t.seconds=seconds; t.done=true; t.at=stamp||Date.now(); delete t.warn; delete d.ptr;
+    return true;
+  }
   if (!(r > 0)) { toast(lab + 'նշիր կրկնությունների քանակը'); return false; }
   if (info.unit !== 'm' && r > 30) { toast(lab + 'կրկնություններ՝ ' + fmt(r, 0) + '։ Ստուգիր թիվը. 30-ից ավելին այստեղ անհավանական է'); return false; }
   if (info.unit === 'm' && r > 200) { toast(lab + 'մետրեր՝ ' + fmt(r, 0) + '։ Ստուգիր թիվը'); return false; }
@@ -1610,12 +1654,17 @@ const ACT = {
   navToggle(){ const on = document.body.classList.toggle('tabs-on'); clearTimeout(navT); if (on) navT = setTimeout(() => document.body.classList.remove('tabs-on'), 8000); },
   dkW(b){ const x = dkTarget(); if (!x) return; const inc = incOf(x.e.ex, S.settings) || 1, cur = parseNum(x.st.w); let base = isFinite(cur) ? cur : 0;
     const nw = Math.max(0, Math.round((base + (+b.dataset.d)*inc)*100)/100); setWeight(x.e, x.nx.si, nw); saveDraft(); render(); },
-  dkR(b){ const x = dkTarget(); if (!x) return; const m = exInfo(x.e.ex).unit === 'm', cur = parseNum(x.st.r), step = m ? 5 : 1;
+  dkR(b){ const x = dkTarget(); if (!x) return;
+    if(exInfo(x.e.ex).unit==='s'){
+      x.st.seconds=String(clamp((Number(holdSeconds(x.st))||0)+(+b.dataset.d)*5,0,999)||'');
+      saveDraft(); render(); return;
+    }
+    const m = exInfo(x.e.ex).unit === 'm', cur = parseNum(x.st.r), step = m ? 5 : 1;
     x.st.r = String(clamp((isFinite(cur) ? cur : 0) + (+b.dataset.d)*step, 0, m ? 200 : 30)); saveDraft(); render(); },
   dkRir(b){ const x = dkTarget(); if (!x) return; const v = +b.dataset.v; x.st.rir = x.st.rir === v ? null : v; saveDraft(); render(); },
   dkGo(){ const x = dkTarget(); if (!x) return; const el = document.querySelector('#ex' + x.nx.ei + ' [data-k="r' + x.nx.si + (x.st.drop ? 'd' : '') + '"]'); if (el) el.scrollIntoView({ block:'center', behavior:'smooth' }); },
   addSet(b){ const e = S.draft.exercises[+b.dataset.ei], regs = e.sets.filter(t => !t.drop), l = regs[regs.length-1] || { w:'', r:'' }, di = e.sets.findIndex(t => t.drop);
-    e.sets.splice(di >= 0 ? di : e.sets.length, 0, { w:l.w, r:l.r, rir:null, done:false }); saveDraft(); render(); },
+    e.sets.splice(di >= 0 ? di : e.sets.length, 0, { w:l.w, r:l.r, ...(exInfo(e.ex).unit==='s'?{seconds:holdSeconds(l)}:{}), rir:null, done:false }); saveDraft(); render(); },
   delSet(b){ const e = S.draft.exercises[+b.dataset.ei], idx = []; e.sets.forEach((t, i) => { if (!t.drop) idx.push(i); });
     if (idx.length <= 1) return; const i = idx[idx.length-1]; if (e.sets[i].done) { toast('Նշված սեթը չի ջնջվում. նախ հանիր ✓-ը'); return; } e.sets.splice(i, 1); saveDraft(); render(); },
   dropToggle(b){ const e = S.draft.exercises[+b.dataset.ei], di = e.sets.findIndex(t => t.drop);
