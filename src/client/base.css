@@ -487,3 +487,9 @@ section[id]{scroll-margin-top:76px}
 .weigh-actions {flex:none;gap:4px}
 .weekly-weight {width:100%}
 .inbody-schedule {margin-block:12px;padding-block-start:12px;border-top:1px solid var(--rule)}
+.meal-table{width:100%;min-width:0}
+.meal-table th,.meal-table td{padding:8px 5px}
+.meal-table th:first-child{white-space:normal;text-align:start}
+.meal-table .n{white-space:nowrap}
+.meal-table tfoot{border-top:1px solid var(--rule)}
+[data-k="program-review"] textarea{min-height:60px}

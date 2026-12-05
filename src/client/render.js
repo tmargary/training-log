@@ -92,7 +92,7 @@ function render(){
     document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-current', b.dataset.tab === S.tab ? 'page' : 'false'));
     const key = S.tab + (S.tab === 'workout' ? (S.draft ? ':d:' + S.draft.id : ':home') : '');
     const view = S.tab === 'progress' ? viewProgress : viewWorkout;
-    const html = S.tab === 'today' ? planToday(c) : S.tab === 'food' ? planFood() : S.tab === 'program' ? planProgram(c) : S.tab === 'workout' && !personalPlan && !S.draft ? profileGate() : view(c);
+    const html = S.tab === 'today' ? planToday(c) : S.tab === 'food' ? planFood(c) : S.tab === 'program' ? planProgram(c) : S.tab === 'workout' && !personalPlan && !S.draft ? profileGate() : view(c);
     if (key !== S.view) { $('main').innerHTML = html; S.view = key; } else morph($('main'), html);
   } catch (err) {
     console.error(err); Diag.log('render ' + S.tab, err); S.view = 'crash'; document.body.classList.remove('tabs-on');

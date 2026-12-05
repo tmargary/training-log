@@ -156,18 +156,35 @@ const ACT = {
   },
   delWeightOk(b){ Store.del('weights', b.dataset.id); closeSheet(); render(); },
   saveNutritionTargets(){
-    const values = [...NUTRITION_FIELDS].map(([key]) => {
+    const values = NUTRITION_FIELDS.map(([key]) => {
       const input = $('nutrition-' + key).value.trim();
       return [key, input === '' ? null : Number(input.replace(',', '.'))];
     });
-    if (values.some(([key, value]) => value !== null &&
-      (!Number.isFinite(value) || value <= 0 || (key === 'kcal' && !Number.isInteger(value))))) {
-      toast('Գրիր դրական թվեր։ Կալորիաները՝ ամբողջ թվով։');
+    if (values.some(([key, value]) => value !== null && (!Number.isFinite(value)
+        || (['kcal','maintenance'].includes(key) ? value <= 0 || !Number.isInteger(value) : value < 0)))) {
+      toast('Ստուգիր չափաբաժինները։ Կալորիաները գրիր դրական ամբողջ թվով։');
       return;
     }
-    Store.put('settings', null, {nutritionTargets:Object.fromEntries(values)});
+    const targets = Object.fromEntries(values.map(([key,value]) =>
+      [key, value === null ? null : Math.round(value * 100) / 100]));
+    const previous = S.settings.nutritionTargets || {};
+    if (NUTRITION_FIELDS.some(([key]) => (previous[key] ?? null) !== targets[key])) {
+      const changes = S.settings.nutritionChanges || [];
+      Store.put('settings', null, {nutritionTargets:targets,
+        nutritionChanges:[...changes, {date:today(), targets}].slice(-40)});
+    }
     fclear(...NUTRITION_FIELDS.map(([key]) => 'nutrition-' + key));
     toast('Սննդի թիրախները պահված են');
+    render();
+  },
+  saveProgramReview(){
+    const choice = $('reviewChoice').value;
+    if (!Object.hasOwn(REVIEW_CHOICES, choice)) return;
+    Store.put('settings', null, {programReview:{
+      start:ctx().s.startDate, date:today(), choice, note:$('reviewNote').value.trim(),
+    }});
+    fclear('reviewChoice','reviewNote');
+    toast('Որոշումը պահված է');
     render();
   },
   saveInbodyDate(){
@@ -188,10 +205,39 @@ const ACT = {
     $('bDate')?.focus();
   },
   delBody(b){ Store.del('body', b.dataset.id); render(); },
-  saveInbody(){ const date = $('iDate').value || today(), o = { date }; const F = [['iW','weight'],['iPbf','pbf'],['iSmm','smm'],['iFfm','ffm']];
-    F.forEach(([id,k]) => { const v = parseNum($(id).value); if (v > 0 && v < 250) o[k] = Math.round(v*10)/10; }); if (o.pbf == null) { toast('Ճարպի տոկոսը պարտադիր է'); return; }
-    Store.put('inbody', date, o); fclear('iDate', ...F.map(f => f[0])); toast('InBody-ն պահված է'); render(); },
-  delInbody(b){ Store.del('inbody', b.dataset.id); render(); },
+  saveInbody(){
+    const date = $('iDate').value || today(), values = {};
+    for (const [id,key] of INBODY_FIELDS) {
+      const raw = $(id).value.trim();
+      if (!raw) continue;
+      const value = Number(raw.replace(',', '.'));
+      if (!(value > 0 && value <= (key === 'pbf' ? 100 : 300))) {
+        toast('Ստուգիր InBody-ի արժեքները');
+        $(id).focus();
+        return;
+      }
+      values[key] = Math.round(value * 10) / 10;
+    }
+    if (!Object.keys(values).length) { toast('Լրացրու առնվազն մեկ չափում'); return; }
+    Store.put('inbody', date, {...S.inbody[date], ...values, date});
+    fclear('iDate', ...INBODY_FIELDS.map(([id]) => id));
+    toast('InBody-ն պահված է');
+    render();
+  },
+  editInbody(b){
+    const entry = S.inbody[b.dataset.id];
+    if (!entry) return;
+    S.form.iDate = entry.date;
+    for (const [id,key] of INBODY_FIELDS) S.form[id] = entry[key] ?? '';
+    render();
+    $('iDate')?.focus();
+  },
+  delInbody(b){
+    const date = b.dataset.id;
+    openSheet(confirmSheet('Ջնջե՞լ InBody-ի գրառումը',dWd(date),'delInbodyOk','Ջնջել',
+      ' data-id="' + esc(date) + '"'));
+  },
+  delInbodyOk(b){ Store.del('inbody', b.dataset.id); closeSheet(); render(); },
   addEvent(){ const tEl = $('evType'), dEl = $('evDate'), type = (tEl && tEl.value) || 'creatine_stop', date = (dEl && dEl.value) || today();
     if (!EVT[type] || !/^\d{4}-\d{2}-\d{2}$/.test(date)) { toast('Ընտրիր տեսակը և ամսաթիվը'); return; }
     const evs = (S.settings.events || []).slice(); if (evs.some(e => e.type === type && e.date === date)) { toast('Արդեն նշված է'); return; }
@@ -616,6 +662,8 @@ function todayMilestones(c){
     if (isDeload(w, s)) add(w === wk ? t : weekStart(w, s.startDate), 'Թեթևացում · շաբաթ ' + w);
   }
   if (s.nextInbodyDate) add(s.nextInbodyDate, 'InBody');
+  const reviewDate = programReviewDate(c);
+  if (reviewDate && s.programReview?.start !== s.startDate) add(reviewDate, 'Ծրագրի վերանայում');
   if (total) add(weekStart(total + 1, s.startDate), 'Ծրագրի ավարտ');
   events.sort((a,b) => a.days - b.days);
   const [first, ...later] = events.slice(0, 3);
@@ -672,18 +720,19 @@ function planToday(c){
 const NUTRITION_FIELDS = [
   ['kcal','Կալորիաների թիրախ, կկալ'], ['palms','Սպիտակուցային սնունդ, ափ'],
   ['cups','Ածխաջրային սնունդ, բուռ'], ['thumbs','Ճարպային սնունդ, բութ'], ['fists','Բանջարեղեն, բռունցք'],
+  ['maintenance','Պահպանման գնահատական, կկալ'],
 ];
 
 function nutritionSummary(targets){
   const t = targets || {};
-  if (!NUTRITION_FIELDS.some(([key]) => t[key] != null)) return '<p class="muted">Սննդի թիրախները սահմանված չեն։</p>';
-  const portions = NUTRITION_FIELDS.slice(1).filter(([key]) => t[key] != null);
+  if (!NUTRITION_FIELDS.some(([key]) => key !== 'maintenance' && t[key] != null)) return '<p class="muted">Սննդի թիրախները սահմանված չեն։</p>';
+  const portions = NUTRITION_FIELDS.slice(1,5).filter(([key]) => t[key] != null);
   return (t.kcal != null ? '<p class="nutrition-kcal"><b>' + fmt(t.kcal,0) + '</b> <span>կկալ թիրախ</span></p>' : '')
     + (portions.length ? '<div class="por">' + portions.map(([key,label]) => '<div><b>' + fmt(t[key],2)
       + '</b><span>' + esc(label.split(', ')[1]) + '</span></div>').join('') + '</div>' : '');
 }
 
-function planFood(){
+function planFood(c){
   if(!personalPlan)return profileGate();
   const a=personalPlan.answers;
   const targets = S.settings.nutritionTargets || {};
@@ -692,7 +741,7 @@ function planFood(){
     + '<div class="fields">' + NUTRITION_FIELDS.map(([key,label]) => '<label class="f">' + esc(label)
       + '<input id="nutrition-' + key + '" inputmode="decimal" value="' + esc(fv('nutrition-' + key, targets[key])) + '"></label>').join('')
     + '</div><button class="btn block" data-act="saveNutritionTargets">Պահել թիրախները</button></section>'
-    + '<section class="card prose"><h2>Սննդի ուղեցույց</h2><p>Կալորիայի, սպիտակուցի և հեղուկի անհատական թիրախները համաձայնեցրու բուժող բժշկի կամ երիկամային սննդի մասնագետի հետ։ Քաշի միտումից ավտոմատ կալորիական ուղղումներ չեն հաշվարկվում։</p><p>Ընտրիր կանոնավոր սնվելու ձև, որը համապատասխանում է բժշկի ցուցումներին և քո առօրյային։</p><dl><dt>Հետևելու եղանակ</dt><dd>'+esc(a.tracking||'Չի նշվել')+'</dd><dt>Սահմանափակումներ</dt><dd>'+(a.diet ? '<span translate="no">'+esc(a.diet)+'</span>' : 'Չի նշվել')+'</dd><dt>Սնունդ պատրաստելը</dt><dd>'+(a.cooking ? '<span translate="no">'+esc(a.cooking)+'</span>' : 'Չի նշվել')+'</dd><dt>Նշված հավելումները</dt><dd>'+(a.supplements ? '<span translate="no">'+esc(a.supplements)+'</span>' : 'Չի նշվել')+'</dd></dl></section></div>';
+    + foodDetails(c, targets) + '<section class="card prose"><h2>Սննդի ուղեցույց</h2><p>Կալորիայի, սպիտակուցի և հեղուկի անհատական թիրախները համաձայնեցրու բուժող բժշկի կամ երիկամային սննդի մասնագետի հետ։ Քաշի միտումից ավտոմատ կալորիական ուղղումներ չեն հաշվարկվում։</p><p>Ընտրիր կանոնավոր սնվելու ձև, որը համապատասխանում է բժշկի ցուցումներին և քո առօրյային։</p><dl><dt>Հետևելու եղանակ</dt><dd>'+esc(a.tracking||'Չի նշվել')+'</dd><dt>Սահմանափակումներ</dt><dd>'+(a.diet ? '<span translate="no">'+esc(a.diet)+'</span>' : 'Չի նշվել')+'</dd><dt>Սնունդ պատրաստելը</dt><dd>'+(a.cooking ? '<span translate="no">'+esc(a.cooking)+'</span>' : 'Չի նշվել')+'</dd><dt>Նշված հավելումները</dt><dd>'+(a.supplements ? '<span translate="no">'+esc(a.supplements)+'</span>' : 'Չի նշվել')+'</dd></dl></section></div>';
 }
 function routineProgram(settings){
   const layout = layoutOf(settings);

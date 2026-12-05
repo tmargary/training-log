@@ -1,6 +1,71 @@
 /* ---------- PROGRESS ---------- */
 const BODY_FIELDS = [['bWaist','waist'],['bChest','chest'],['bHips','hips'],['bNeck','neck'],['bArm','arm'],['bThigh','thigh']];
 
+const INBODY_FIELDS = [
+  ['iW','weight','Քաշ, կգ'], ['iPbf','pbf','Ճարպ, %'],
+  ['iSmm','smm','Կմախքային մկան (SMM), կգ'], ['iFfm','ffm','Ոչ-ճարպային (FFM), կգ'],
+];
+const REVIEW_CHOICES = {
+  undecided:'Դեռ չեմ որոշել', continue:'Շարունակել պլանը', maintain:'Պահպանել քաշը',
+  gain:'Կենտրոնանալ մկանային աճի վրա', cut:'Քննարկել քաշի նվազեցումը',
+};
+
+function programReviewDate(c){
+  return personalPlan?.weeks ? weekStart(Math.max(1, Math.ceil(personalPlan.weeks / 2)), c.s.startDate) : null;
+}
+
+function progressStat(label, value, detail = ''){
+  return '<div class="stat"><span class="k">' + label + '</span><span class="v">' + value
+    + '</span>' + (detail ? '<span class="d">' + detail + '</span>' : '') + '</div>';
+}
+
+function programReview(c, scans, lifts){
+  if (!personalPlan) return '';
+  const reviewDate = programReviewDate(c);
+  const saved = c.s.programReview?.start === c.s.startDate ? c.s.programReview : null;
+  const last = scans.find(scan => scan.date >= c.s.startDate && scan.date <= c.t && scan.pbf != null);
+  const drops = lifts.filter(lift => MAIN_LIFTS.includes(lift.id)).map(lift => {
+    const series = lift.ser.filter(point => point.date >= c.s.startDate && point.date <= c.t && !point.deload);
+    if (series.length < 3) return null;
+    const peak = Math.max(...series.map(point => point.v));
+    return 100 * (peak - series.at(-1).v) / peak;
+  }).filter(value => value !== null);
+  const choice = fv('reviewChoice',saved?.choice || 'undecided');
+  return '<section class="sec" data-k="program-review"><header><h2>Ծրագրի վերանայում</h2><p class="lede">'
+    + (reviewDate ? 'Պլանի միջնամաս · ' + dShort(reviewDate) : 'Ամփոփիր առաջընթացը և գրանցիր հաջորդ քայլը։')
+    + '</p></header><div class="card"><div class="stats">'
+    + progressStat('Վերջին InBody · ճարպ', last ? fmt(last.pbf,1) + ' %' : '—', last ? dShort(last.date) : 'Այս ծրագրում գրառում չկա')
+    + progressStat('Ուժի անկում գագաթից', drops.length ? fmtF(median(drops),1) + ' %' : '—',
+      drops.length ? 'Հիմնական վարժությունների մեդիանը' : 'Պետք է առնվազն երեք մարզում նույն վարժությամբ')
+    + '</div><label class="f">Հաջորդ քայլը<select id="reviewChoice">' + Object.entries(REVIEW_CHOICES).map(([key,label]) =>
+      '<option value="' + key + '"' + (key === choice ? ' selected' : '') + '>' + label + '</option>').join('')
+    + '</select></label><label class="f">Որոշման նշում<textarea id="reviewNote" rows="2">'
+    + esc(fv('reviewNote',saved?.note)) + '</textarea></label><button class="btn" data-act="saveProgramReview">Պահել որոշումը</button>'
+    + (saved ? '<p class="small muted">Վերջին որոշումը · ' + esc(dShort(saved.date)) + '</p>' : '')
+    + '</div></section>';
+}
+
+function strengthProgress(c){
+  const series = new Map();
+  for (const session of doneSessions(S.sessions)) {
+    if (session.date > c.t) continue;
+    const best = new Map();
+    for (const exercise of session.exercises || []) {
+      const id = exerciseGuideKey(exercise.ex) || exercise.ex;
+      if (!id || exInfo(id).noE1) continue;
+      const value = bestE1(setsOf(exercise));
+      if (value > (best.get(id) || 0)) best.set(id,value);
+    }
+    for (const [id,value] of best) {
+      if (!series.has(id)) series.set(id,[]);
+      series.get(id).push({date:session.date,v:value,deload:session.deload});
+    }
+  }
+  return [...series].map(([id,ser]) => ({
+    id, ser, best:ser.reduce((a,b) => a.v >= b.v ? a : b),
+  }));
+}
+
 function weightChart(s){
   const ser = rollingSeries(S.weights).filter(point => point.date <= today()); if (!ser.length) return '<div class="empty">Կշիռ դեռ գրանցված չէ։ Գրիր այն մարզման էջում («Կշիռ դահլիճում») կամ «Այսօր» էջից։</div>';
   const W = 340, H = 180, pl = 34, pr = 10, pt = 10, pb = 22;
@@ -82,51 +147,143 @@ function viewProgress(c){
   h += '</div></section>';
   // inbody
   const il = Object.values(S.inbody).filter(Boolean).sort((a,b) => a.date < b.date ? 1 : -1);
-  h += '<section class="sec"><header><h2>InBody</h2><p class="lede">Գրանցիր, եթե չափել ես։</p></header><div class="card">';
-  h += '<div class="fields"><label class="f" for="iDate">Ամսաթիվ<input type="date" id="iDate" value="' + esc(fv('iDate', c.t)) + '"></label><label class="f" for="iW">Քաշ, կգ<input id="iW" inputmode="decimal" value="' + esc(fv('iW')) + '"></label><label class="f" for="iPbf">Ճարպ, %<input id="iPbf" inputmode="decimal" value="' + esc(fv('iPbf')) + '"></label><label class="f" for="iSmm">Կմախքային մկան (SMM), կգ<input id="iSmm" inputmode="decimal" value="' + esc(fv('iSmm')) + '"></label><label class="f" for="iFfm">Ոչ-ճարպային (FFM), կգ<input id="iFfm" inputmode="decimal" value="' + esc(fv('iFfm')) + '"></label></div><button class="btn" data-act="saveInbody">Պահել InBody-ն</button>';
+  h += '<section class="sec" id="inbody"><header><h2>InBody</h2><p class="lede">Համեմատիր մի քանի չափումների միտումը։</p></header><div class="card">';
+  h += '<div class="fields"><label class="f" for="iDate">Ամսաթիվ<input type="date" id="iDate" value="'
+    + esc(fv('iDate', c.t)) + '"></label>' + INBODY_FIELDS.map(([id,,label]) =>
+      '<label class="f" for="' + id + '">' + label + '<input id="' + id + '" inputmode="decimal" value="'
+      + esc(fv(id)) + '"></label>').join('') + '</div><button class="btn" data-act="saveInbody">Պահել InBody-ն</button>';
   if (personalPlan) h += '<div class="weight-form inbody-schedule"><label class="f" for="nextInbodyDate">Հաջորդ InBody-ի ամսաթիվը'
     + '<input type="date" id="nextInbodyDate" value="' + esc(fv('nextInbodyDate', s.nextInbodyDate)) + '"></label>'
     + '<button class="btn ghost" data-act="saveInbodyDate">Պահել ամսաթիվը</button></div>';
-  if (il.length) h += '<div class="scroll"><table class="wide"><thead><tr><th>Ամսաթիվ</th><th class="n">Շաբ.</th><th class="n">Քաշ</th><th class="n">Ճարպ %</th><th class="n">SMM</th><th class="n">FFM</th><th class="n">Ճարպ, կգ</th><th></th></tr></thead><tbody>' + il.map(x => '<tr><td>' + dShort(x.date) + '</td><td class="n">' + weekOf(x.date, s.startDate) + '</td><td class="n">' + fmt(x.weight,1) + '</td><td class="n">' + fmt(x.pbf,1) + '</td><td class="n">' + fmt(x.smm,1) + '</td><td class="n">' + fmt(x.ffm,1) + '</td><td class="n">' + (x.weight && x.pbf ? fmt(x.weight*x.pbf/100,1) : '—') + '</td><td><button class="btn sm quiet" data-act="delInbody" data-id="' + x.date + '">✕</button></td></tr>').join('') + '</tbody></table></div>';
+  if (il.length) h += '<div class="scroll"><table class="wide"><thead><tr><th>Ամսաթիվ</th><th class="n">Շաբ.</th><th class="n">Քաշ</th><th class="n">Ճարպ %</th><th class="n">SMM</th><th class="n">FFM</th><th class="n">Ճարպ, կգ</th><th></th></tr></thead><tbody>' + il.map(x => '<tr><td>' + dShort(x.date) + '</td><td class="n">' + weekOf(x.date, s.startDate) + '</td><td class="n">' + fmt(x.weight,1) + '</td><td class="n">' + fmt(x.pbf,1) + '</td><td class="n">' + fmt(x.smm,1) + '</td><td class="n">' + fmt(x.ffm,1) + '</td><td class="n">' + (x.weight != null && x.pbf != null ? fmt(x.weight*x.pbf/100,1) : '—') + '</td><td><div class="row weigh-actions"><button class="btn sm ghost" data-act="editInbody" data-id="' + esc(x.date)
+    + '">Խմբագրել</button><button class="btn sm quiet" data-act="delInbody" data-id="' + esc(x.date) + '" aria-label="Ջնջել InBody-ի գրառումը">✕</button></div></td></tr>').join('') + '</tbody></table></div>';
   else h += '<div class="empty">InBody դեռ գրանցված չէ։</div>';
+  const scanTrends = INBODY_FIELDS.slice(1).map(([,key,label]) => ({
+    label, points:il.filter(scan => scan.date <= c.t && scan[key] != null).reverse()
+      .map(scan => ({x:daysBetween(c.s.startDate,scan.date), y:scan[key]})),
+  })).filter(item => item.points.length >= 2);
+  if (scanTrends.length) h += '<div class="lifts">' + scanTrends.map(({label,points}) =>
+    '<div class="lift"><b>' + label + '</b><span class="v">' + fmt(points.at(-1).y,1) + ' · '
+    + sgn(points.at(-1).y - points[0].y,1) + ' սկզբից</span>' + smallLine(points) + '</div>').join('') + '</div>';
   h += '</div></section>';
   // strength
-  h += '<section class="sec"><header><h2>Ուժ (e1RM)</h2><p class="lede">Գնահատված 1 կրկնության առավելագույնը՝ ամեն սեթից (Epley + RIR)։ Դեֆիցիտում նպատակը հարթ կամ աճող գիծն է. դա մկանի պահպանման ամենահասանելի ցուցիչն է։</p></header>';
-  const lifts = MAIN_LIFTS.map(id => ({ id, ser: liftSeries(id, S.sessions) })).filter(x => x.ser.length);
-  if (!lifts.length) h += '<div class="empty">Գրաֆիկները կհայտնվեն առաջին ավարտված մարզումներից հետո։</div>';
-  else h += '<div class="lifts">' + lifts.map(x => { const f = x.ser[0].v, l = x.ser[x.ser.length-1].v; return '<div class="lift">' + exerciseNameButton(x.id, 't') + '<span class="v">' + fmt(l,1) + ' կգ · ' + (x.ser.length > 1 ? sgn((l/f-1)*100,1) + '% սկզբից' : 'առաջին չափում') + '</span>' + smallLine(x.ser.map((p,i) => ({ x:i, y:p.v }))) + '</div>'; }).join('') + '</div>';
+  h += '<section class="sec"><header><h2>Ուժ (e1RM)</h2><p class="lede">Յուրաքանչյուր մարզման լավագույն գնահատված 1 կրկնության առավելագույնը (Epley + RIR)։</p></header>';
+  const recs = strengthProgress(c);
+  const lifts = recs.filter(lift => lift.ser.length > 1).sort((a,b) =>
+    Number(MAIN_LIFTS.includes(b.id)) - Number(MAIN_LIFTS.includes(a.id)) || b.ser.length - a.ser.length);
+  if (!lifts.length) h += '<div class="empty">Միտումը կերևա նույն վարժության երկու գրանցումից հետո։</div>';
+  else h += '<div class="lifts">' + lifts.map(({id,ser}) => {
+    const first = ser[0], last = ser.at(-1);
+    return '<div class="lift">' + exerciseNameButton(id,'t') + '<span class="v">' + fmt(last.v,1)
+      + ' կգ · ' + sgn((last.v/first.v-1)*100,1) + '% սկզբից</span>'
+      + smallLine(ser.map(point => ({x:daysBetween(first.date,point.date), y:point.v}))) + '</div>';
+  }).join('') + '</div>';
   h += '</section>';
-  const recs = [];
-  for (const id of Object.keys(EX)) { if (EX[id].noE1) continue; const ser = liftSeries(id, S.sessions); if (!ser.length) continue; let best = ser[0]; for (const p of ser) if (p.v > best.v) best = p; recs.push({ id, best, n: ser.length }); }
   if (recs.length || doneSessions(S.sessions).some(session => countDone(session) > 0)) {
     h += '<section class="sec"><header><div class="card-h"><h2>Ռեկորդներ</h2>'
       + '<button type="button" class="btn ghost" data-act="exerciseIndex">Վարժությունների պատմություն</button></div>';
     if (recs.length) {
       h += '<p class="lede">Լավագույն e1RM-ը յուրաքանչյուր վարժությունում։</p></header><div class="card flat"><div class="list">'
         + recs.sort((a,b) => b.best.v - a.best.v).map(r =>
-          '<button type="button" class="li exercise-record" data-act="exerciseGuide" data-id="' + esc(r.id) + '"><span class="main"><span class="t">'
-          + esc(exInfo(r.id).en) + '</span><span class="s">' + dShort(r.best.date) + ' · ' + r.n + ' մարզում</span></span>'
+          '<button type="button" class="li exercise-record" data-act="exerciseHistory" data-id="' + esc(r.id) + '"><span class="main"><span class="t">'
+          + esc(exerciseDetailName(r.id)) + '</span><span class="s">' + dShort(r.best.date) + ' · ' + r.ser.length + ' մարզում</span></span>'
           + '<span class="record-value">' + fmt(r.best.v,1) + ' կգ</span></button>').join('') + '</div></div>';
     } else {
       h += '</header>';
     }
     h += '</section>';
   }
-  // decision
-  if (!personalPlan) return h + '</div>';
-  return h + '</div>';
+  return h + programReview(c,il,lifts) + '</div>';
 }
 /* ---------- FOOD ---------- */
-function mealSplit(tg){
-  const W = [[2,2,1,2],[2,2,2,2],[1,2,1,2],[1,2,0,2]];
-  const keys = ['palms','cups','thumbs','fists'], out = [[],[],[],[]];
-  keys.forEach((k, ki) => {
-    const base = W[ki], tot = base.reduce((a,b) => a+b, 0); let arr = base.map(b => rHalf(tg[k]*b/tot));
-    let diff = rHalf(tg[k] - arr.reduce((a,b) => a+b, 0)); let i = 3;
-    while (Math.abs(diff) >= 0.5 && i >= 0) { if (base[i] > 0 && arr[i] + Math.sign(diff)*0.5 >= 0) { arr[i] += Math.sign(diff)*0.5; diff -= Math.sign(diff)*0.5; } else i--; }
-    arr.forEach((v, mi) => out[mi][ki] = v);
+const PORTION_GUIDE = [
+  ['palms','palm','Ափ','Սպիտակուցային սնունդ','Ձու, միս, ձուկ, մածուն, տոֆու'],
+  ['cups','cup','Բուռ','Ածխաջրային սնունդ','Բրինձ, վարսակ, կարտոֆիլ, միրգ'],
+  ['thumbs','thumb','Բութ','Ճարպային սնունդ','Ձեթ, ընկույզ, սերմեր'],
+  ['fists','fist','Բռունցք','Բանջարեղեն','Վարունգ, պղպեղ, կանաչեղեն'],
+];
+const EVENT_LABELS = {
+  sick:'Հիվանդություն', travel:'Ճանապարհորդություն',
+  creatine_start:'Կրեատինի ընդունման սկիզբ', creatine_stop:'Կրեատինի ընդունման ավարտ',
+};
+
+function mealSplit(targets){
+  const weights = [[2,2,1,2],[2,2,2,2],[1,2,1,2],[1,2,0,2]];
+  const meals = [[],[],[],[]];
+  PORTION_GUIDE.forEach(([key], index) => {
+    if (targets[key] == null) { meals.forEach(meal => meal.push(null)); return; }
+    const factor = Number.isInteger(targets[key]*2) ? 2 : 100;
+    const units = Math.round(targets[key]*factor), split = weights[index];
+    const total = split.reduce((sum,weight) => sum + weight,0);
+    const values = split.map(weight => units * weight / total);
+    const rounded = values.map(Math.floor);
+    const remainder = units - rounded.reduce((sum,value) => sum + value,0);
+    const order = values.map((value,i) => i).sort((a,b) => (values[b]-rounded[b])-(values[a]-rounded[a]));
+    order.slice(0,remainder).forEach(i => rounded[i]++);
+    meals.forEach((meal,i) => meal.push(rounded[i]/factor));
   });
-  return out;
+  return meals;
+}
+
+function foodDetails(c, targets){
+  const weighIns = weightList(S.weights).filter(entry => entry.date <= c.t && daysBetween(entry.date,c.t) < 14);
+  const average = mean(weighIns.map(entry => entry.kg));
+  const delta = targets.kcal != null && targets.maintenance != null ? targets.kcal - targets.maintenance : null;
+  const macros = PORTION_GUIDE.every(([key]) => targets[key] != null)
+    ? ['k','p','c','f'].map(metric => Math.round(PORTION_GUIDE.reduce((sum,[key,portion]) => sum + targets[key]*PN[portion][metric],0)))
+    : null;
+  const reviewWeek = c.wk - 1;
+  const trend = reviewWeek > 0 ? trendWindow(S.weights,c.s,addDays(weekStart(reviewWeek,c.s.startDate),6),c.s.startDate) : null;
+  const status = !trend?.enough ? 'Միտման համար դեռ քիչ տվյալ կա' : trend.se > TREND.maxSe
+    ? 'Բարձր տատանում' : 'Միտումը հաշվարկված է';
+  const stats = '<div class="stats">'
+    + progressStat('Պահպանման գնահատական, կկալ', fmt(targets.maintenance,0),
+      delta === null ? 'Մուտքագրված արժեք' : 'Թիրախի տարբերությունը · ' + sgn(delta,0) + ' կկալ')
+    + progressStat('14-օրյա միջին', average === null ? '—' : fmtF(average,1) + ' կգ', weighIns.length + ' կշռում')
+    + '</div>';
+  const hasPortions = PORTION_GUIDE.some(([key]) => targets[key] != null);
+  const mealTable = !hasPortions ? '<p class="muted">Ավելացրու չափաբաժիններ՝ օրվա բաշխումը տեսնելու համար։</p>'
+    : '<div class="scroll"><table class="meal-table"><thead><tr><th>Սնունդ</th>'
+      + PORTION_GUIDE.map(([,,label]) => '<th class="n">' + label + '</th>').join('') + '</tr></thead><tbody>'
+      + mealSplit(targets).map((meal,i) => '<tr><th scope="row">'
+        + ['Նախաճաշ','Ճաշ','Մարզումից առաջ կամ հետո','Ընթրիք'][i] + '</th>'
+        + meal.map(value => '<td class="n">' + fmt(value,2) + '</td>').join('') + '</tr>').join('')
+      + '</tbody><tfoot><tr><th>Ընդամենը</th>' + PORTION_GUIDE.map(([key]) => '<td class="n">'
+        + fmt(targets[key],2) + '</td>').join('') + '</tr></tfoot></table></div>';
+  const changes = (c.s.nutritionChanges || []).slice().reverse();
+  const evt = eventsOf(c.s);
+  return '<section class="card today-nutrition" data-k="food-summary"><h2>Սննդի ամփոփում</h2>' + nutritionSummary(targets)
+    + (macros ? '<p class="small muted">Չափաբաժիններով մոտավոր հաշվարկ · ' + macros[0] + ' կկալ · '
+      + macros[1] + ' գ սպիտակուց · ' + macros[2] + ' գ ածխաջուր · ' + macros[3] + ' գ ճարպ</p>' : '')
+    + stats + '</section><section class="card" data-k="meal-split"><h2>Օրվա սննդի բաշխումը</h2>'
+    + '<p class="small muted">Մուտքագրված չափաբաժինների օրինակային բաշխում։</p>' + mealTable
+    + '</section><section class="card" data-k="food-check"><h2>Շաբաթական ստուգում</h2><b>' + status + '</b>'
+    + (trend ? '<p class="small muted">Շաբաթ ' + reviewWeek + ' · ' + trend.n + ' կշռում'
+      + (trend.enough ? ' · ' + sgn(trend.pct,2) + ' ± ' + fmtF(trend.se,2) + ' %/շաբ' : '')
+      + (trend.excl ? ' · Բաց թողնված կշռումներ · ' + trend.excl : '') + '</p>' : '')
+    + '<details class="note" data-k="trend-method"><summary>Ինչպես է հաշվարկվում միտումը</summary>'
+    + '<p class="small muted">Միտումը հաշվարկվում է ավարտված շաբաթվա վերջին օրվա դրությամբ՝ մինչև 28 օրվա տվյալներով։ Անհրաժեշտ է առնվազն 6 կշռում՝ 14 կամ ավելի օրվա ընթացքում։ Նշված իրադարձությունները կարող են կրճատել այդ պատուհանը։</p>'
+    + '<p class="small muted">Համեմատելի տվյալների համար կշռվիր նույն կշեռքով, մոտավորապես նույն ժամին և նման պայմաններում։</p></details></section>'
+    + '<section class="card" data-k="food-events"><h2>Կշռումների վրա ազդող իրադարձություններ</h2><div class="fields">'
+    + '<label class="f">Տեսակ<select id="evType">' + Object.entries(EVENT_LABELS).map(([key,label]) =>
+      '<option value="' + key + '"' + (fv('evType','sick') === key ? ' selected' : '') + '>' + label + '</option>').join('')
+    + '</select></label><label class="f">Ամսաթիվ<input type="date" id="evDate" value="' + esc(fv('evDate',c.t))
+    + '"></label></div><button class="btn ghost" data-act="addEvent">Նշել իրադարձությունը</button>'
+    + (evt.length ? '<div class="list">' + evt.map((event,index) => '<div class="li"><span>' + EVENT_LABELS[event.type]
+      + ' · ' + dShort(event.date) + '</span><button class="btn sm quiet" data-act="delEvent" data-i="' + index
+      + '">Ջնջել</button></div>').join('') + '</div>' : '') + '</section>'
+    + '<details class="card" data-k="target-history"><summary>Թիրախների փոփոխությունների պատմություն</summary>'
+    + (changes.length ? '<div class="scroll"><table><thead><tr><th>Ամսաթիվ</th>'
+      + NUTRITION_FIELDS.map(([,label]) => '<th class="n">' + label + '</th>').join('') + '</tr></thead><tbody>'
+      + changes.map(entry => '<tr><td>' + esc(entry.date) + '</td>' + NUTRITION_FIELDS.map(([key]) =>
+        '<td class="n">' + fmt(entry.targets?.[key],2) + '</td>').join('') + '</tr>').join('')
+      + '</tbody></table></div>' : '<p class="muted">Փոփոխություններ դեռ չկան։</p>') + '</details>'
+    + '<details class="card" data-k="portion-guide"><summary>Ձեռքով չափաբաժինների ուղեցույց</summary>'
+    + '<div class="scroll"><table><thead><tr><th>Չափաբաժին</th><th class="n">Մոտավոր կկալ</th><th>Օրինակներ</th></tr></thead><tbody>'
+    + PORTION_GUIDE.map(([,portion,label,group,examples]) => '<tr><th scope="row">' + label + ' · ' + group
+      + '</th><td class="n">' + PN[portion].k + '</td><td>' + examples + '</td></tr>').join('')
+    + '</tbody></table></div><p class="small muted">Արժեքները մոտավոր են և կախված են սննդից ու չափաբաժնից։</p>'
+    + '<a href="https://www.precisionnutrition.com/hand-portion-faq" rel="noopener">Precision Nutrition</a></details>';
 }
 /* ---------- PROGRAM ---------- */
 function dayTable(k, L, s, showHeading = true){
