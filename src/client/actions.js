@@ -3,7 +3,7 @@ let navT = 0;
 function startSheet(day, date){
   const s = ctx().s, D = layoutOf(s)[day], wk = Math.max(1, weekOf(date, s.startDate)), em = estMinutes(day, s, wk);
   const same = doneSessions(S.sessions).filter(x => x.date === date);
-  let h = '<h2>' + esc(day) + ' · ' + esc(D.name) + '</h2><p class="small muted">' + dWd(date) + ' · շաբաթ ' + wk + ' · ' + D.slots.reduce((t,x) => t + rxFor(x, wk, s).sets, 0) + ' սեթ · ≈ ' + em + ' ր</p>';
+  let h = '<h2>' + esc(workoutRoutineName(day,layoutOf(s))) + '</h2><p class="small muted">' + dWd(date) + ' · շաբաթ ' + wk + ' · ' + D.slots.reduce((t,x) => t + rxFor(x, wk, s).sets, 0) + ' սեթ · ≈ ' + em + ' ր</p>';
   if (same.length) h += '<div class="alert warn"><b>Այս օրվա համար արդեն կա ավարտված մարզում (' + same.map(x => esc(workoutHistoryTitle(x))).join(', ') + ')</b><p>Սկսիր միայն, եթե իսկապես երկրորդ մարզումն է։</p></div>';
   h += '<div class="startlist">' + planBlocks(D, s).map(b => b.members.map((slot, i) => {
     const id = effId(slot.id, s);
@@ -21,6 +21,12 @@ function finishSession(d, at){
   return d;
 }
 const ACT = {
+  workoutHistory(){
+    $('workoutHistory')?.scrollIntoView({
+      block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    });
+    $('workoutHistoryHeading')?.focus({preventScroll:true});
+  },
   exerciseGuide(b){ showExerciseGuide(b.dataset.id); },
   exerciseHistory(b){ showExerciseGuide(b.dataset.id, true); },
   historyMetric(b){ exerciseHistoryView.metric = b.dataset.metric; renderExerciseHistory(b); },
@@ -466,7 +472,10 @@ function makePlan(answers, date){
       const slot = sl(id,sets,kind==='calf'?12:8,kind==='calf'?15:12,[3,4],pos<2?120:90,'',String.fromCharCode(65+pos));
       return [{...slot,muscle:kind}];
     });
-    layout[day]={name:days===4?(index%2?'Ստորին մարմին':'Վերին մարմին'):'Ամբողջ մարմին',sub:'Դասական սեթեր',groups:{},slots};
+    layout[day]={
+      name:days===4?(index%2?'Ստորին մարմին':'Վերին մարմին'):'Ամբողջ մարմին',
+      sub:'Դասական սեթեր',groups:{},slots,
+    };
   });
   return {answers,layout,days,requestedDays,minutes,start,weeks,duration,startKnown:start===startInput,gym,dumbbell};
 }
@@ -489,7 +498,20 @@ function applyProfile(profile){
         const last=slots.pop();
         if(last.muscle==='calf' && slots.length>2) slots.splice(-1,1,last);
       }
-      if(!slots.length){delete p.layout[day];ORDER.splice(ORDER.indexOf(day),1);}
+      if (!slots.length) {
+        delete p.layout[day];
+        ORDER.splice(ORDER.indexOf(day),1);
+        continue;
+      }
+      const routine = p.layout[day];
+      const has = (...kinds) => kinds.every(kind => slots.some(slot => slot.muscle === kind));
+      const names = {
+        A:has('push','core') ? 'Կուրծք և կորիզ' : '',
+        B:has('pull','core') ? 'Մեջք և կորիզ' : '',
+        C:has('push','shoulder') ? 'Կուրծք և ուսեր' : '',
+      };
+      if (p.days !== 4) routine.displayName = names[day] || routine.name + ' · ' + day;
+      else routine.displayName = routine.name + ' · ' + day;
     }
     p.workoutLayout = {...p.layout, ...FOCUS_ROUTINES};
     PLAN.decision=null;
@@ -507,7 +529,7 @@ function profileGate(){
 function planToday(c){
   if(!personalPlan)return profileGate();
   const p=personalPlan, day=nextDay(S.sessions,c.s);
-  const title=S.draft?'Ընթացիկ մարզում':day?'Հաջորդ մարզումը · '+day:'Մարզման ծրագիր';
+  const title=S.draft?'Ընթացիկ մարզում':day?'Հաջորդ մարզումը · '+workoutRoutineName(day,p.workoutLayout):'Մարզման ծրագիր';
   const goal=p.answers.goal||'Մարզման մեկնարկ';
   const timing=ORDER.length+' մարզում շաբաթական'+(p.weeks?' · '+p.weeks+' շաբաթ':'');
   const button=S.draft?'<button class="btn block" data-act="tab" data-tab="workout">Շարունակել մարզումը</button>'
@@ -527,10 +549,14 @@ function planFood(){
   const a=personalPlan.answers;
   return '<div class="page"><section class="card prose"><h2>Սննդի ուղեցույց</h2><p>Կալորիայի, սպիտակուցի և հեղուկի անհատական թիրախները համաձայնեցրու բուժող բժշկի կամ երիկամային սննդի մասնագետի հետ։ Քաշի միտումից ավտոմատ կալորիական ուղղումներ չեն հաշվարկվում։</p><p>Ընտրիր կանոնավոր սնվելու ձև, որը համապատասխանում է բժշկի ցուցումներին և քո առօրյային։</p><dl><dt>Հետևելու եղանակ</dt><dd>'+esc(a.tracking||'Չի նշվել')+'</dd><dt>Սահմանափակումներ</dt><dd>'+(a.diet ? '<span translate="no">'+esc(a.diet)+'</span>' : 'Չի նշվել')+'</dd><dt>Սնունդ պատրաստելը</dt><dd>'+(a.cooking ? '<span translate="no">'+esc(a.cooking)+'</span>' : 'Չի նշվել')+'</dd><dt>Նշված հավելումները</dt><dd>'+(a.supplements ? '<span translate="no">'+esc(a.supplements)+'</span>' : 'Չի նշվել')+'</dd></dl></section></div>';
 }
-function focusRoutineProgram(settings){
-  return '<details class="card focus-routines" data-k="focus-program"><summary>Նոր ամբողջ մարմնի մարզումներ (5)</summary>'
-    + '<p class="lede">Հերթափոխի ընթացքում կուրծքը երկու անգամ առաջնահերթ է։ Մյուս օրերին շեշտը ստորին մարմնի, մեջքի կամ մեջքի ու սրունքների վրա է։ Ընտրիր բուժող բժշկի սահմաններին համապատասխան ծանրություն։</p>'
-    + FOCUS_ORDER.map(day => dayTable(day, FOCUS_ROUTINES, settings)).join('') + '</details>';
+function routineProgram(settings){
+  const layout = layoutOf(settings);
+  return '<section class="sec routine-program"><header><h2>Մարզումների ցանկ</h2></header>'
+    + workoutRoutineIds(layout).map(day =>
+      '<details class="card routine-detail" data-k="routine-' + esc(day) + '"><summary>'
+      + esc(workoutRoutineName(day,layout)) + '</summary>' + dayTable(day,layout,settings,false)
+      + '<p class="small muted">Պահուստով՝ մոտ ' + Math.ceil(estMinutes(day,settings,Math.max(1,ctx().wk))*1.4) + ' րոպե։</p></details>'
+    ).join('') + '</section>';
 }
 function planProgram(c){
   if(!personalPlan)return profileGate();
@@ -540,7 +566,7 @@ function planProgram(c){
   const time=p.minutes?'Նշված ժամանակը՝ '+p.minutes+' րոպե։':'Մարզման տևողությունը չի նշվել։';
   const schedule=p.requestedDays===5?'Հինգ օրվա ցանկության դեպքում ծրագիրը սկսում է չորս ուժային օրից։':!p.requestedDays?'Օրերի թիվը չի նշվել, առաջարկվում է երկու օր։':'';
   const duration=p.weeks?p.weeks+' շաբաթ։':p.duration?'Քո նշած ժամկետը՝ '+'<span translate="no">'+esc(p.duration)+'</span>։':'Ծրագրի ժամկետը չի նշվել։';
-  return '<div class="page"><section class="card prose"><h2>Քո մարզման ծրագիրը</h2><p>'+esc(a.goal||'Նպատակը չի նշվել')+' · '+ORDER.length+' մարզում շաբաթական։ '+duration+'</p><p>'+dates+' '+schedule+' '+time+'</p><p><span>Առաջնահերթություններ՝</span> '+(a.priorities ? '<span translate="no">'+esc(a.priorities)+'</span>' : 'չեն նշվել')+'։ <span>Ընդհատումներ՝</span> '+(a.breaks ? '<span translate="no">'+esc(a.breaks)+'</span>' : 'չեն նշվել')+'։ <span>Ընդհատումից հետո շարունակիր հերթական օրից։</span></p><p>Առաջին երեք շաբաթը՝ տեխնիկա և վերահսկելի աշխատանք։ Հետո ամեն վեցերորդ շաբաթը թեթև է։ Սեթերի և հանգստի թվերը մեկնարկային ընտրություններ են։ Եթե տեխնիկան կայուն է, նախ ավելացրու կրկնությունները, հետո՝ փոքր քայլով քաշը։</p><p>Մարզման սահմանափակումները և ծանրությունների անվտանգ միջակայքը համաձայնեցրու բուժող բժշկի հետ։ Առաջին մարզմանը աշխատանքային կգ ընտրիր թեթև փորձնական սեթերից։</p></section>'+ORDER.map(d=>dayTable(d,p.layout,c.s)+'<p class="small muted">Պահուստով՝ մոտ '+Math.ceil(estMinutes(d,c.s,Math.max(1,c.wk))*1.4)+' րոպե։</p>').join('')+focusRoutineProgram(c.s)+'<section class="card"><h2>Սեթերի շաբաթական ծավալ</h2><table><thead><tr><th>Մկանախումբ</th><th>Ուղիղ սեթ</th></tr></thead><tbody>'+Object.entries(counts).map(([group,n])=>'<tr><td>'+group+'</td><td>'+n+'</td></tr>').join('')+'</tbody></table><p>Աղյուսակը սովորական շաբաթվա համար է։ Թեթև շաբաթում ծավալը նվազում է։</p></section><section class="card prose"><h2>Աղբյուրներ</h2><p>Ստուգվել են 04.12.2026-ին։</p><ul><li><a href="https://pubmed.ncbi.nlm.nih.gov/19204579/">ACSM</a>՝ ուժային մարզման կառուցվածք և առաջընթաց։</li><li><a href="https://kdigo.org/wp-content/uploads/2025/01/KDIGO-2025-ADPKD-Guideline.pdf">KDIGO 2025, գլուխ 7</a>՝ ակտիվության և սննդի անհատական սահմաններ։</li></ul></section></div>';
+  return '<div class="page"><section class="card prose"><h2>Քո մարզման ծրագիրը</h2><p>'+esc(a.goal||'Նպատակը չի նշվել')+' · '+ORDER.length+' մարզում շաբաթական։ '+duration+'</p><p>'+dates+' '+schedule+' '+time+'</p><p><span>Առաջնահերթություններ՝</span> '+(a.priorities ? '<span translate="no">'+esc(a.priorities)+'</span>' : 'չեն նշվել')+'։ <span>Ընդհատումներ՝</span> '+(a.breaks ? '<span translate="no">'+esc(a.breaks)+'</span>' : 'չեն նշվել')+'։ <span>Ընդհատումից հետո շարունակիր հերթական օրից։</span></p><p>Առաջին երեք շաբաթը՝ տեխնիկա և վերահսկելի աշխատանք։ Հետո ամեն վեցերորդ շաբաթը թեթև է։ Սեթերի և հանգստի թվերը մեկնարկային ընտրություններ են։ Եթե տեխնիկան կայուն է, նախ ավելացրու կրկնությունները, հետո՝ փոքր քայլով քաշը։</p><p>Մարզման սահմանափակումները և ծանրությունների անվտանգ միջակայքը համաձայնեցրու բուժող բժշկի հետ։ Առաջին մարզմանը աշխատանքային կգ ընտրիր թեթև փորձնական սեթերից։</p></section>'+routineProgram(c.s)+'<section class="card"><h2>Սեթերի շաբաթական ծավալ</h2><table><thead><tr><th>Մկանախումբ</th><th>Ուղիղ սեթ</th></tr></thead><tbody>'+Object.entries(counts).map(([group,n])=>'<tr><td>'+group+'</td><td>'+n+'</td></tr>').join('')+'</tbody></table><p>Աղյուսակը սկզբնական մարզումների օրինակելի շաբաթվա համար է։ Իրական ծավալը կախված է ընտրած մարզումներից։</p></section><section class="card prose"><h2>Աղբյուրներ</h2><p>Ստուգվել են 04.12.2026-ին։</p><ul><li><a href="https://pubmed.ncbi.nlm.nih.gov/19204579/">ACSM</a>՝ ուժային մարզման կառուցվածք և առաջընթաց։</li><li><a href="https://kdigo.org/wp-content/uploads/2025/01/KDIGO-2025-ADPKD-Guideline.pdf">KDIGO 2025, գլուխ 7</a>՝ ակտիվության և սննդի անհատական սահմաններ։</li></ul></section></div>';
 }
 
 

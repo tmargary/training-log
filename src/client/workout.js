@@ -86,10 +86,10 @@ function workoutDayButtons(days, layout, settings, week, nextDayId){
     const minutes = estMinutes(id, settings, week);
     const sets = layout[id].slots.reduce((total, slot) => total + rxFor(slot, week, settings).sets, 0);
     const next = id === nextDayId;
-    return '<button type="button" class="dayb' + (next ? ' next' : '') + '" data-act="startDay" data-day="' + esc(id) + '">'
-      + '<span class="L">' + esc(id) + '</span><span class="n"><b>' + esc(layout[id].name) + '</b><span>'
+    return '<button type="button" class="dayb' + (next ? ' next' : '') + '" data-k="routine-' + esc(id) + '" data-act="startDay" data-day="' + esc(id) + '">'
+      + '<span class="n"><b>' + esc(workoutRoutineName(id,layout)) + '</b><span>'
       + sets + ' սեթ' + (minutes ? ' · ≈ ' + minutes + ' ր' : '')
-      + (next ? ' · <span class="next-label">Հաջորդը</span>' : '') + '</span></span></button>';
+      + '</span></span>' + (next ? '<span class="next-label">Առաջարկվող</span>' : '') + '</button>';
   }).join('') + '</div>';
 }
 function viewWorkoutHome(c){
@@ -97,17 +97,13 @@ function viewWorkoutHome(c){
   let h = '<div class="page">';
   const rd = S.remoteDraft && S.sessions[S.remoteDraft];
   if (rd) h += '<div class="alert warn" data-k="remote"><b>Կա չավարտված մարզում՝ այլ սարքից կամ նախորդ բացումից</b><p>' + esc(rd.day) + ' · ' + dWd(rd.date) + ' · նշված է ' + countDone(rd) + ' սեթ։ Ինքնաբերաբար չի բացվում, որ մի սարքի փոփոխությունները չջնջեն մյուսինը։</p><div class="row"><button class="btn sm brass" data-act="adoptRemote">Շարունակել այստեղ</button><button class="btn sm ghost" data-act="closeRemote">Ավարտել գրանցվածով</button></div></div>';
-  h += '<section class="sec" data-k="pick"><header><h2>Ընտրիր մարզումը</h2></header>';
-  h += workoutDayButtons(ORDER, L, s, wk, nd);
-  if (personalPlan) {
-    const lastFocus = ds.find(session => FOCUS_ORDER.includes(session.day));
-    const nextFocus = FOCUS_ORDER[(FOCUS_ORDER.indexOf(lastFocus?.day)+1)%FOCUS_ORDER.length];
-    h += '<details class="card focus-routines" data-k="focus-routines"><summary>Նոր ամբողջ մարմնի մարզումներ (5)</summary>'
-      + '<p class="lede">Ընտրիր ըստ առաջնահերթության կամ անցիր F1-ից F5՝ քո սովորական մարզումների հաճախականությամբ։</p>'
-      + workoutDayButtons(FOCUS_ORDER, L, s, wk, nextFocus) + '</details>';
-  }
+  h += '<section class="sec" data-k="pick"><header class="workout-picker-heading"><h2>Ընտրիր մարզումը</h2>'
+    + (ds.length ? '<button type="button" class="btn sm ghost" data-act="workoutHistory">Պատմություն</button>' : '') + '</header>';
+  const days = workoutRoutineIds(L);
+  const visibleDays = nd ? [nd,...days.filter(id => id !== nd)] : days;
+  h += workoutDayButtons(visibleDays,L,s,wk,nd);
   h += '<label class="f" for="startDate">Ամսաթիվ (եթե գրանցում ես անցյալ մարզում)<input type="date" id="startDate" value="' + esc(fv('startDate', c.t)) + '"></label></section>';
-  h += '<section class="sec" data-k="hist"><header><h2>Պատմություն</h2></header>';
+  h += '<section class="sec" id="workoutHistory" data-k="hist"><header><h2 id="workoutHistoryHeading" tabindex="-1">Պատմություն</h2></header>';
   if (!ds.length) h += '<div class="empty">Ավարտված մարզումներ դեռ չկան։ Ընտրիր օրը վերևում. քաշերը կառաջարկվեն երկրորդ մարզումից սկսած, երբ հավելվածն իմանա նախորդ արդյունքը։</div>';
   else { h += '<div class="card flat"><div class="list">' + ds.slice(0, 40).map(x => { const n = countDone(x), pi = perfIndex(x, S.sessions), mins = sessMinutes(x);
       return '<div class="li" data-k="h' + esc(x.id) + '"><div class="main"><div class="t">' + esc(workoutHistoryTitle(x)) + (x.deload ? ' <span class="chip brass">deload</span>' : '') + '</div><div class="s">' + dWd(x.date) + (x.week > 0 ? ' · Շաբաթ ' + x.week : '') + ' · ' + n + ' սեթ' + (mins ? ' · ' + mins + ' ր' : '') + (pi != null ? ' · e1RM ' + sgn(pi,1) + '%' : '') + (x.sleep ? ' · քուն ' + esc(x.sleep) + ' ժ' : '') + '</div></div><button class="btn sm ghost" data-act="openSession" data-id="' + esc(x.id) + '">Բացել</button></div>'; }).join('') + '</div></div>'; }

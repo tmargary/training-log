@@ -1,4 +1,10 @@
 {
+  "Աղյուսակը սկզբնական մարզումների օրինակելի շաբաթվա համար է։ Իրական ծավալը կախված է ընտրած մարզումներից։": "This is an example week using the original routines. Actual volume depends on the workouts you choose.",
+  "Մարզումների ցանկ": "Workout routines",
+  "Կուրծք և ուսեր": "Chest & Shoulders",
+  "Մեջք և կորիզ": "Back & Core",
+  "Կուրծք և կորիզ": "Chest & Core",
+  "Առաջարկվող": "Suggested",
   "Հավելվածի պատմությունը մաքրված է": "App history cleared",
   "Կմաքրվեն մարզումների պատմությունը, չափումները և կարգավորումները։ Ամպում պահված մարզումների պատճենները կմնան վերականգնման ֆայլում։": "This clears the workout history, measurements, and settings. Copies of synced workouts remain in the recovery bundle.",
   "Մարզումը կհեռացվի պատմությունից և հաշվարկներից։ Պատճենը կմնա վերականգնման ֆայլում։": "The workout will be removed from history and calculations. A copy stays in the recovery bundle.",

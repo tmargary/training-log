@@ -415,10 +415,19 @@ function liftSeries(exId, sessions){
   return doneSessions(sessions).map(x => { const e = (x.exercises||[]).find(e => e.ex === exId); if (!e) return null;
     const v = exInfo(exId).noE1 ? null : bestE1(setsOf(e)); return v ? { date:x.date, v } : null; }).filter(Boolean);
 }
+function workoutRoutineIds(layout, includeFocus = !!personalPlan){
+  return [...ORDER,...(includeFocus ? FOCUS_ORDER : [])].filter(id => Object.hasOwn(layout,id));
+}
+
+function workoutRoutineName(id, layout){
+  return layout[id]?.displayName || layout[id]?.name || id;
+}
+
 function nextDay(sessions, s){
-  const last = doneSessions(sessions).findLast(session => !Object.hasOwn(FOCUS_ROUTINES, session.day));
-  if (!last) return ORDER.includes(s.nextDay) ? s.nextDay : ORDER[0];
-  const i = ORDER.indexOf(last.day); return i < 0 ? ORDER[0] : ORDER[(i+1)%ORDER.length];
+  const days = workoutRoutineIds(layoutOf(s));
+  const last = doneSessions(sessions).findLast(session => days.includes(session.day));
+  if (!last) return days.includes(s.nextDay) ? s.nextDay : days[0];
+  return days[(days.indexOf(last.day) + 1) % days.length];
 }
 function decisionHelp(s, inbody, sessions){
   const start = s.startDate;

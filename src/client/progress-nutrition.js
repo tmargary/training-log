@@ -95,9 +95,9 @@ function mealSplit(tg){
   return out;
 }
 /* ---------- PROGRAM ---------- */
-function dayTable(k, L, s){
+function dayTable(k, L, s, showHeading = true){
   const D = L[k], wk = Math.max(1, weekOf(today(), s.startDate)), em = estMinutes(k, s, wk);
-  let h = '<div class="daycard"><header><span class="L">' + k + '</span><b>' + esc(D.name) + '</b><span class="muted small">' + D.slots.reduce((t,x) => t + x.sets, 0) + ' սեթ · <span class="est">≈ ' + em + ' ր</span></span></header><div class="scroll"><table class="wide"><thead><tr><th>Բլոկ</th><th>Վարժություն</th><th class="n">Սեթ × կրկն.</th><th class="n">RIR</th><th class="n">Հանգիստ</th></tr></thead><tbody>';
+  let h = '<div class="daycard">' + (showHeading ? '<header><span class="L">' + k + '</span><b>' + esc(D.name) + '</b><span class="muted small">' + D.slots.reduce((t,x) => t + x.sets, 0) + ' սեթ · <span class="est">≈ ' + em + ' ր</span></span></header>' : '') + '<div class="scroll"><table class="wide"><thead><tr><th>Բլոկ</th><th>Վարժություն</th><th class="n">Սեթ × կրկն.</th><th class="n">RIR</th><th class="n">Հանգիստ</th></tr></thead><tbody>';
   planBlocks(D, s).forEach(b => { const multi = b.members.length > 1;
     b.members.forEach((x, mi) => {
       const id = effId(x.id, s), i = exInfo(id), sw = id !== x.id, tech = [];
