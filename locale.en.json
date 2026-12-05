@@ -1,4 +1,10 @@
 {
+  "Ներբեռնել JSON": "Download JSON",
+  "Ամպի տվյալները թերի են։ Այս սարքի տվյալներն ու հասանելի ամպային գրառումները պատրաստ են։": "Cloud data is incomplete. Device data and available cloud records are ready.",
+  "Այս սարքի և ամպի տվյալները պատրաստ են։": "Device and cloud data are ready.",
+  "Հավաքվում են այս սարքի և ամպի տվյալները…": "Collecting device and cloud data…",
+  "Վերականգնման ֆայլ": "Recovery bundle",
+  "Ներբեռնել վերականգնման ֆայլը": "Download recovery bundle",
   "Մարզման օրագիր": "Training Log",
   "Ընթացիկ շաբաթը": "Current week",
   "Բեռնվում է": "Loading",

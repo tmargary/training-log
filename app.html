@@ -1104,6 +1104,7 @@ function withTimeout(p, ms){ return new Promise((res, rej) => { const t = setTim
 function closedSet(){ const m = lsGet(CLOSED_KEY, {}) || {}, now = Date.now(); let ch = false; for (const k in m) if (now - m[k] > 21*DAY_MS) { delete m[k]; ch = true; } if (ch) lsSet(CLOSED_KEY, m); return m; }
 function markClosed(id){ const m = closedSet(); m[id] = Date.now(); lsSet(CLOSED_KEY, m); }
 
+let browserAtStartup;
 const COMPLETION_PREFIX = 'w26.completion.v1.';
 const completions = new Map();
 
@@ -1151,6 +1152,45 @@ function updateCompletionStatus(){
     const next = window.trainingLocale.text(completionStatus(el.dataset.completionStatus));
     if (el.textContent !== next) el.textContent = next;
   }
+}
+
+function captureBrowserData(){
+  const keys = new Set([LS_KEY,Q_KEY,PEND_KEY,DRAFT_KEY,TAB_KEY,CLOSED_KEY,DIAG_KEY,'training.ui.language']);
+  if (Store.base) keys.add('training.intake.v1.' + Store.base.slice('data/users/'.length));
+  const snapshot = {capturedAt:new Date().toISOString(),entries:{}};
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (!keys.has(key) && !key.startsWith(COMPLETION_PREFIX)) continue;
+      const raw = localStorage.getItem(key);
+      try { snapshot.entries[key] = JSON.parse(raw); }
+      catch { snapshot.entries[key] = raw; }
+    }
+  } catch (error) {
+    snapshot.error = error.name;
+  }
+  return snapshot;
+}
+
+async function captureCloudData(){
+  const cloud = {startedAt:new Date().toISOString(),status:'complete',records:[]};
+  let cursor = '';
+  try {
+    do {
+      const query = new URLSearchParams(cursor ? {cursor} : {});
+      const response = await fetch('/api/recovery-export?' + query,{cache:'no-store',signal:AbortSignal.timeout(20000)});
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const page = await response.json();
+      cloud.records.push(...page.records);
+      if (page.cursor && page.cursor === cursor) throw new Error('Cloud export cursor did not advance');
+      cursor = page.cursor;
+    } while (cursor);
+    if (cloud.records.some(record => record.error)) cloud.status = 'incomplete';
+  } catch (error) {
+    cloud.status = 'incomplete';
+    cloud.error = error.message;
+  }
+  cloud.finishedAt = new Date().toISOString();
+  return cloud;
 }
 
 /* diagnostics: last 40 problems, kept on this device and mirrored to data/users/<you>/diag only when something new happened */
@@ -1758,13 +1798,17 @@ function workoutBackupsSheet(){
       + '<button class="btn sm ghost" data-act="exportWorkout" data-id="' + esc(workout.id) + '">Արտահանել այս մարզումը</button></div>'
     ).join('') + '</div><button class="btn quiet" data-act="closeSheet">Փակել</button>';
 }
+function recoveryExportButton(){
+  return '<button class="btn ghost" data-act="recoveryExport">Ներբեռնել վերականգնման ֆայլը</button>';
+}
+
 function settingsSheet(){
   if(personalPlan){
     const checked = S.settings.beep !== false ? ' checked' : '';
     return '<h2>Կարգավորումներ</h2>' + languageSettings()
       + '<section class="settings-group"><h3>Ծրագիր</h3><div><button class="btn ghost" data-act="editIntake">Իմ պատասխանները</button></div></section>'
       + '<section class="settings-group"><h3>Ժամաչափ</h3><label class="settings-check"><input type="checkbox" id="personalBeep"'+checked+'>Հանգստի ազդանշան</label></section>'
-      + '<section class="settings-group"><h3>Տվյալներ</h3><div class="row"><button class="btn ghost" data-act="importPick">Ներմուծել JSON</button><button class="btn ghost" data-act="importHistory">Ներմուծված մարզումներ</button><button class="btn ghost" data-act="export">Արտահանել JSON</button>' + workoutBackupsButton() + '</div></section>'
+      + '<section class="settings-group"><h3>Տվյալներ</h3><div class="row"><button class="btn ghost" data-act="importPick">Ներմուծել JSON</button><button class="btn ghost" data-act="importHistory">Ներմուծված մարզումներ</button><button class="btn ghost" data-act="export">Արտահանել JSON</button>' + workoutBackupsButton() + recoveryExportButton() + '</div></section>'
       + '<button class="btn quiet" data-act="closeSheet">Փակել</button>';
   }
   const s = S.settings;
@@ -1775,7 +1819,7 @@ function settingsSheet(){
     + '<button class="btn" data-act="saveSettings">Պահել</button>'
     + '<hr style="border:0;border-top:1px solid var(--rule);width:100%">'
     + '<div class="prose"><p><b>Տվյալներ.</b> ' + (S.mode === 'cloud' ? 'պահվում են ամպում՝ քո անձնական հատվածում. տեսանելի են քո բոլոր սարքերից և քեզ՝ նույն ChatGPT հաշվով մուտք գործելիս։ Այլ դիտողներ դրանք չեն տեսնում։' : 'ամպային պահոցը հասանելի չէ այս դիտման մեջ, ուստի ամեն ինչ պահվում է այս բրաուզերում։ Հաջորդ անգամ հավելվածում բացելիս չուղարկված փոփոխություններն ինքնաբերաբար կուղարկվեն ամպ։') + '</p><p class="small muted">Տարբերակ՝ ' + VER + '</p></div>'
-    + '<div class="row"><button class="btn ghost" data-act="export">Արտահանել (JSON)</button><button class="btn ghost" data-act="importPick">Ներմուծել</button>' + workoutBackupsButton() + '</div>'
+    + '<div class="row"><button class="btn ghost" data-act="export">Արտահանել (JSON)</button><button class="btn ghost" data-act="importPick">Ներմուծել</button>' + workoutBackupsButton() + recoveryExportButton() + '</div>'
     + '<button class="btn danger" data-act="wipe1">Ջնջել բոլոր տվյալները…</button>'
     + '<button class="btn quiet" data-act="closeSheet">Փակել</button>';
 }
@@ -1785,7 +1829,7 @@ function syncSheet(){
   return '<h2>Պահպանում</h2><div class="stats"><div class="stat"><span class="k">Վիճակ</span><span class="v" style="font-size:22px">' + esc(st.txt) + '</span><span class="d">' + (S.mode === 'cloud' ? 'ամպ · վերջին պատասխանը՝ ' + ago(Store.lastOk) : S.mode === 'local' ? 'միայն այս սարքում' : 'միանում է…') + '</span></div><div class="stat"><span class="k">Չուղարկված</span><span class="v">' + keys.length + '</span><span class="d">' + (keys.length ? keys.slice(0, 4).map(k => NM[k.split('/')[0]] || k).join(', ') + (keys.length > 4 ? '…' : '') : 'ամեն ինչ ուղարկված է') + '</span></div></div>'
     + (e ? '<p class="small muted">Վերջին սխալը՝ ' + esc(e.code) + ' · ' + esc(e.msg).slice(0, 120) + ' · ' + ago(e.at) + '</p>' : '')
     + '<p class="small muted">Ամեն փոփոխություն նախ պահվում է այս սարքում, հետո ուղարկվում ամպ։ Եթե կապը կտրվում է (էկրանն անջատված է, ցանց չկա), ուղարկումը կրկնվում է ինքնաբերաբար 5–60 վայրկյանը մեկ և էջին վերադառնալիս։ Այս սարքից ոչինչ չի ջնջվում, մինչև ամպը չհաստատի։</p>'
-    + '<div class="row"><button class="btn" data-act="syncRetry">Կրկնել հիմա</button><button class="btn ghost" data-act="diagShow">Ախտորոշման գրառում</button><button class="btn quiet" data-act="closeSheet">Փակել</button></div>';
+    + '<div class="row"><button class="btn" data-act="syncRetry">Կրկնել հիմա</button><button class="btn ghost" data-act="diagShow">Ախտորոշման գրառում</button>' + recoveryExportButton() + '<button class="btn quiet" data-act="closeSheet">Փակել</button></div>';
 }
 function workoutExerciseName(exercise){
   return exercise.displayName || exerciseDetailName(exercise.ex);
@@ -2243,6 +2287,43 @@ const ACT = {
       if (!receipt.seen && (!receipt.confirmed || sessions[id]) && sessions[id]?.status !== 'done') sessions[id] = receipt.workout;
     }
     return ACT.exportBackup({settings:S.settings,weights:S.weights,sessions,body:S.body,inbody:S.inbody},'26-shabat-' + today() + '.json');
+  },
+  async recoveryExport(){
+    const bundle = {
+      app:'w26-recovery',version:1,exportedAt:new Date().toISOString(),appVersion:VER,
+      browserAtStartup,
+      browser:captureBrowserData(),
+      live:clone({
+        settings:S.settings,
+        collections:Object.fromEntries(COLLS.map(name => [name,S[name]])),
+        draft:S.draft, remoteDraft:S.remoteDraft,
+        completionBackups:[...completions.values()],
+        sync:{mode:S.mode,loaded:S.loaded,offline:!navigator.onLine,lastSuccess:Store.lastOk,lastError:Store.lastErr,
+          pending:Store.pend,inFlight:Store.busy},
+        diagnostics:Diag.ring
+      })
+    };
+    openSheet('<h2>Վերականգնման ֆայլ</h2><p id="recoveryStatus" role="status">Հավաքվում են այս սարքի և ամպի տվյալները…</p><button class="btn quiet" data-act="closeSheet">Փակել</button>');
+    const status = $('recoveryStatus');
+    bundle.cloud = await captureCloudData();
+    if (!status.isConnected) return;
+
+    const file = new Blob([JSON.stringify(bundle,null,1)],{type:'application/json'});
+    status.textContent = bundle.cloud.status === 'complete'
+      ? 'Այս սարքի և ամպի տվյալները պատրաստ են։'
+      : 'Ամպի տվյալները թերի են։ Այս սարքի տվյալներն ու հասանելի ամպային գրառումները պատրաստ են։';
+    const download = document.createElement('a');
+    download.className = 'btn';
+    download.download = 'training-log-recovery-' + today() + '.json';
+    download.textContent = 'Ներբեռնել JSON';
+    download.href = URL.createObjectURL(file);
+    const observer = new MutationObserver(() => {
+      if (download.isConnected) return;
+      observer.disconnect();
+      setTimeout(() => URL.revokeObjectURL(download.href),30000);
+    });
+    status.after(download);
+    observer.observe($('sheetIn'),{childList:true});
   },
   async exportBackup(contents,filename){
     const data = JSON.stringify({app:'w26',version:1,exportedAt:new Date().toISOString(),...contents},null,1);
@@ -3511,6 +3592,7 @@ function showExerciseGuide(id, historyMode = false){
 (function boot(){
   const h = location.hash.slice(1);
   S.tab = ['today','workout','progress','food','program'].includes(h) ? h : (lsGet(TAB_KEY, 'today') || 'today');
+  browserAtStartup = captureBrowserData();
   Store.init();
 })();
 </script>
