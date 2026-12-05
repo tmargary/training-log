@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {Script} from 'node:vm';
+import app from '../dist/server/index.js';
+import {createMemoryBucket} from '../scripts/memory-bucket.mjs';
+
+const base = 'data/users/test-user/';
+const workoutPath = base + 'log/sessions/session-a';
+const original = {
+  id:'session-a',date:'2026-12-05',status:'active',exercises:[
+    {ex:'incline_machine',sets:[{w:'35',r:'8',done:true}]},
+  ],
+};
+const finished = {...original,status:'done',saveToken:'saved-1'};
+
+function setup() {
+  const bucket = createMemoryBucket();
+  function request(method,path, data, headers = {}, uid = 'test-user') {
+    return app.fetch(new Request('https://log.invalid' + path,{
+      method,headers:{...(uid ? {'oai-authenticated-user-id':uid} : {}),...headers},
+      body:data === undefined ? undefined : JSON.stringify(data),
+    }),{BUCKET:bucket});
+  }
+  const store = (method, path, data, headers) => request(method,'/api/store?path=' + encodeURIComponent(path),data,headers);
+  const exported = async () => (await (await request('GET','/api/recovery-export')).json()).records;
+  return {bucket,request,store,exported};
+}
+
+test('legacy workouts remain readable and conditional reads refresh when an item changes',async () => {
+  const {bucket,store} = setup();
+  await bucket.put(workoutPath,JSON.stringify(original));
+  const listPath = base + 'log/sessions/';
+  const first = await store('GET',listPath);
+  const etag = first.headers.get('ETag');
+  assert.deepEqual((await first.json())[0].data,original);
+  assert.equal((await store('GET',listPath,undefined,{'If-None-Match':etag})).status,304);
+  assert.equal((await store('PUT',workoutPath,finished,{'X-Workout-Base-Token':''})).status,200);
+  const updated = await store('GET',listPath,undefined,{'If-None-Match':etag});
+  assert.equal(updated.status,200);
+  assert.notEqual(updated.headers.get('ETag'),etag);
+  assert.deepEqual((await updated.json())[0].data,finished);
+});
+
+test('concurrent draft and finish keep the completed workout and retrying a finish is idempotent',async () => {
+  const {store,exported,bucket} = setup();
+  await store('PUT',workoutPath,original);
+  const staleDraft = {...original,exercises:[]};
+  await Promise.all([
+    store('PUT',workoutPath,finished,{'X-Workout-Base-Token':''}),
+    store('PUT',workoutPath,staleDraft),
+  ]);
+  assert.deepEqual(await (await store('GET',workoutPath)).json(),finished);
+  const before = (await exported())[0];
+  const stored = await (await bucket.get(workoutPath)).json();
+  assert.equal(stored.status,'done');
+  assert.deepEqual(stored.exercises,finished.exercises);
+  assert.ok(stored._workoutJournal.history.length);
+  const duplicate = await (await store('PUT',workoutPath,finished,{'X-Workout-Base-Token':''})).json();
+  assert.equal(duplicate.saveToken,'saved-1');
+  assert.equal((await exported())[0].revision,before.revision);
+});
+
+test('a competing finish is retained without changing the completed workout',async () => {
+  const {store,exported} = setup();
+  await store('PUT',workoutPath,finished,{'X-Workout-Base-Token':''});
+  const competing = {...finished,saveToken:'saved-2',note:'edited on another device'};
+  const reject = await store('PUT',workoutPath,competing,{'X-Workout-Base-Token':''});
+  assert.equal(reject.status,409);
+  assert.equal((await reject.json()).code,'workout_conflict');
+  const [record] = await exported();
+  assert.deepEqual(record.data,finished);
+  assert.equal(record.history[0].reason,'completed-workout-conflict');
+  assert.deepEqual(record.history[0].workout,competing);
+  await store('PUT',workoutPath,competing,{'X-Workout-Base-Token':''});
+  assert.equal((await exported())[0].history.length,1);
+});
+
+test('legacy deletes cannot remove a finish and an explicit removal remains in the recovery export',async () => {
+  const {store,exported} = setup();
+  await store('PUT',workoutPath,finished);
+  assert.equal((await store('DELETE',workoutPath)).status,409);
+  assert.equal((await store('DELETE',workoutPath,original,{'X-Workout-Delete-Status':'active'})).status,409);
+  const removed = await store('DELETE',workoutPath,finished,{
+    'X-Workout-Delete-Status':'done','X-Workout-Base-Token':'saved-1',
+  });
+  assert.equal(removed.status,200);
+  assert.equal(await (await store('GET',workoutPath)).json(),null);
+  assert.deepEqual(await (await store('GET',base + 'log/sessions/')).json(),[]);
+  assert.equal((await store('PUT',workoutPath,original)).status,409);
+  const [record] = await exported();
+  assert.ok(record.deletedAt);
+  assert.deepEqual(record.history[0].workout,finished);
+});
+
+test('recovery exports device-only sets uploaded with a removal',async () => {
+  const {store,exported} = setup();
+  await store('PUT',workoutPath,{...original,exercises:[]});
+  await store('DELETE',workoutPath,original,{'X-Workout-Delete-Status':'active'});
+  assert.deepEqual((await exported())[0].history[0].workout,original);
+});
+
+test('validates writes, isolates accounts, and emits syntactically valid frontend scripts',async () => {
+  const {request,store,exported,bucket} = setup();
+  assert.equal((await request('GET','/api/recovery-export',undefined,{},null)).status,401);
+  await bucket.put('data/users/other/log/sessions/session-a',JSON.stringify(finished));
+  assert.deepEqual(await exported(),[]);
+  assert.equal((await store('GET','data/users/other/log/sessions/session-a')).status,403);
+  assert.equal((await store('PUT',workoutPath,{...finished,exercises:[{ex:'row',sets:[null]}]})).status,400);
+  const html = await (await request('GET','/')).text();
+  const scripts = [...html.matchAll(/<script>\n([\s\S]*?)<\/script>/g)];
+  assert.ok(scripts.length >= 10);
+  for (const [,source] of scripts) new Script(source);
+  assert.ok(!html.includes('<!-- inline:'));
+});

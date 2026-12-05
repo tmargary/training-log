@@ -1,4 +1,11 @@
 {
+  "Հավելվածի պատմությունը մաքրված է": "App history cleared",
+  "Կմաքրվեն մարզումների պատմությունը, չափումները և կարգավորումները։ Ամպում պահված մարզումների պատճենները կմնան վերականգնման ֆայլում։": "This clears the workout history, measurements, and settings. Copies of synced workouts remain in the recovery bundle.",
+  "Մարզումը կհեռացվի պատմությունից և հաշվարկներից։ Պատճենը կմնա վերականգնման ֆայլում։": "The workout will be removed from history and calculations. A copy stays in the recovery bundle.",
+  "Մարզումը կհեռացվի ցուցակից։ Ամպ հասած մարզումը կմնա վերականգնման ֆայլում։": "The workout will be removed from the list. A synced copy stays in the recovery bundle.",
+  "Այս սարքում պահելը չհաջողվեց։ Մարզումն ավարտելուց հետո ստուգիր ամպային պահպանումը։": "Device storage failed. Check the cloud save status after finishing your workout.",
+  "Այս մարզման երկու տարբերակ կա։ Արտահանիր այս պատճենը կամ վերականգնման ֆայլը։": "This workout has two versions. Export this copy or the recovery bundle.",
+  "Պահպանման բախում": "Sync conflict",
   "Տեքստն ընտրված է։ Սեղմիր «Պատճենել» քո սարքի ընտրացանկում։": "The text is selected. Tap Copy in your device’s menu.",
   "JSON-ը պատճենված է։": "JSON copied.",
   "Կիսվել չհաջողվեց։ Փորձիր ներբեռնել կամ պատճենել JSON-ը։": "Sharing failed. Try downloading or copying the JSON.",

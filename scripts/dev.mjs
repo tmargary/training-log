@@ -1,5 +1,24 @@
 import http from 'node:http';
 import app from '../dist/server/index.js';
-const values=new Map();
-const env={BUCKET:{async get(key){return values.has(key)?{json:async()=>JSON.parse(values.get(key))}:null},async put(key,value){values.set(key,value)},async delete(key){values.delete(key)},async list({prefix}){return {objects:[...values.keys()].filter(k=>k.startsWith(prefix)).map(key=>({key})),truncated:false}}}};
-http.createServer(async(req,res)=>{try{const chunks=[];for await(const c of req)chunks.push(c);const request=new Request('http://localhost'+req.url,{method:req.method,headers:{...req.headers,'oai-authenticated-user-id':'preview-user'},body:['GET','HEAD'].includes(req.method)?undefined:Buffer.concat(chunks)});const result=await app.fetch(request,env);res.writeHead(result.status,Object.fromEntries(result.headers));res.end(Buffer.from(await result.arrayBuffer()));}catch{res.writeHead(500);res.end('Preview error');}}).listen(Number(process.env.PORT||process.argv[process.argv.indexOf('--port')+1]||3000),'0.0.0.0');
+import {createMemoryBucket} from './memory-bucket.mjs';
+
+const env = {BUCKET:createMemoryBucket()};
+const port = Number(process.env.PORT || (process.argv.includes('--port') && process.argv[process.argv.indexOf('--port') + 1]) || 3000);
+
+http.createServer(async (incoming,outgoing) => {
+  try {
+    const chunks = [];
+    for await (const chunk of incoming) chunks.push(chunk);
+    const request = new Request('http://localhost' + incoming.url,{
+      method:incoming.method,
+      headers:{...incoming.headers,'oai-authenticated-user-id':'preview-user'},
+      body:['GET','HEAD'].includes(incoming.method) ? undefined : Buffer.concat(chunks),
+    });
+    const response = await app.fetch(request,env);
+    outgoing.writeHead(response.status,Object.fromEntries(response.headers));
+    outgoing.end(Buffer.from(await response.arrayBuffer()));
+  } catch {
+    outgoing.writeHead(500);
+    outgoing.end('Preview error');
+  }
+}).listen(port,'0.0.0.0');

@@ -1,0 +1,93 @@
+/* ---------- timer + dock ---------- */
+let audioCtx = null;
+function unlockAudio(){ try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); } catch(e){} }
+function beep(mode){
+  try { if (S.settings.beep && navigator.vibrate) navigator.vibrate(mode === 'go' ? 120 : [180, 90, 180]); } catch(e){}
+  if (!S.settings.beep || !audioCtx) return;
+  try { (mode === 'go' ? [1040] : [880, 880]).forEach((f, i) => { const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.frequency.value = f; g.gain.value = 0.09; o.connect(g); g.connect(audioCtx.destination); const t0 = audioCtx.currentTime + i*0.3; o.start(t0); o.stop(t0 + 0.2); }); } catch(e){}
+}
+function startTimer(sec, label, mode){ S.timer = { end: Date.now() + sec*1000, total: sec, label, mode: mode || 'rest', beeped:false }; renderDock(); }
+function timerTxt(){ const t = S.timer; if (!t) return ''; const left = Math.round((t.end - Date.now())/1000), a = Math.abs(left); return (left <= 0 ? '+' : '') + Math.floor(a/60) + ':' + String(a%60).padStart(2,'0'); }
+function timerLab(){ const t = S.timer; if (!t) return ''; const over = t.end <= Date.now(); return over ? 'Հաջորդ սեթը' : (t.mode === 'go' ? 'Անցում' : 'Հանգիստ'); }
+function renderTimer(){
+  const t = S.timer, tab = document.querySelector('.tab[data-tab="workout"] .tlabel'), txt = timerTxt();
+  if (t && t.end <= Date.now() && !t.beeped) { t.beeped = true; beep(t.mode); }
+  const box = document.querySelector('#dock .tbox');
+  if (box && t) { box.classList.toggle('over', t.end <= Date.now()); const tt = box.querySelector('.tt'), tm = box.querySelector('.tm'), lab = window.trainingLocale.text(timerLab()); if (tt && tt.textContent !== txt) tt.textContent = txt; if (tm && tm.textContent !== lab) tm.textContent = lab; }
+  const lt = t ? txt : window.trainingLocale.text('Մարզում'); if (tab && tab.textContent !== lt) tab.textContent = lt;
+}
+setInterval(() => { const t = S.timer; if (t && Date.now() - t.end > (t.mode === 'go' ? 6000 : 180000)) { S.timer = null; renderDock(); } renderTimer(); }, 500);
+function renderDock(){
+  const el = $('dock'), d = S.draft, show = !!(d && d.status === 'active' && Array.isArray(d.exercises) && S.tab === 'workout' && S.view !== 'crash');
+  document.body.classList.toggle('has-dock', show); if (!show) document.body.classList.remove('tabs-on');
+  if (!show) { if (!el.hidden) { el.hidden = true; el.innerHTML = ''; } renderTimer(); return; }
+  el.hidden = false; morph(el, dockHtml(d)); renderTimer();
+}
+function dockHtml(d){
+  const nx = nextSet(d), t = S.timer;
+  const tbox = t ? '<button class="dk-sm" data-act="timerAdd" aria-label="Ավելացնել 30 վայրկյան">+30</button><button class="tbox' + (t.mode === 'go' ? ' go' : '') + (t.end <= Date.now() ? ' over' : '') + '" data-act="timerStop" aria-label="Անջատել ժամաչափը"><span class="tt">' + timerTxt() + '</span><span class="tm">' + timerLab() + '</span></button>' : '';
+  if (!nx) return '<div class="dock-in"><div class="dk-top"><span class="dk-what"><b>Բոլոր սեթերը նշված են</b><span>' + countDone(d) + ' սեթ · ավարտիր, որ մտնի պատմության մեջ</span></span>' + tbox + '</div><div class="dk-done"><button class="btn brass block" data-act="finish">Ավարտել մարզումը</button></div></div>';
+  const e = d.exercises[nx.ei], st = e.sets[nx.si], info = exInfo(e.ex), timed = info.unit === 's', rx = rxFor(holdPrescription(slotOf(d,e),info),d.week,S.settings);
+  const nReg = e.sets.filter(x => !x.drop).length, idx = e.sets.slice(0, nx.si + 1).filter(x => !x.drop).length;
+  const wn = parseNum(st.w), rn = parseNum(timed ? holdSeconds(st) : st.r), wv = isFinite(wn) ? fmt(wn, 2) : '—', rv = isFinite(rn) ? fmt(rn, 0) : '—';
+  const tgt = st.drop ? 'drop ↓ ≈ −25% · մինչև RIR 0–1' : 'Սեթ ' + idx + '/' + nReg + ' · ' + rx.lo + '–' + rx.hi + (timed ? ' վրկ' : info.unit === 'm' ? ' մ' : info.unit === 'side' ? '/կողմ' : '') + (rx.rlo != null ? ' · RIR ' + (rx.rlo === rx.rhi ? rx.rlo : rx.rlo + '–' + rx.rhi) : '');
+  const rnd = roundOpen(d, nx);
+  let h = '<div class="dock-in"><div class="dk-top"><span class="dk-badge' + (st.drop ? ' drop' : '') + '">' + esc(blockLabel(d, nx.ei)) + '</span><button class="dk-what" data-act="dkGo" aria-label="Ցույց տալ սեթը"><b translate="no">' + esc(workoutExerciseName(e)) + '</b><span>' + esc(tgt) + '</span></button>' + tbox + '</div>';
+  h += '<div class="dk-ctl'+(timed?' timed':'')+'">';
+  if(!timed) h += '<div class="stp"><button data-act="dkW" data-d="-1" aria-label="Քաշը պակասեցնել">−</button><span class="v">' + wv + '<small>կգ</small></span><button data-act="dkW" data-d="1" aria-label="Քաշն ավելացնել">+</button></div>';
+  h += '<div class="stp"><button data-act="dkR" data-d="-1" aria-label="' + (timed?'Տևողությունը պակասեցնել':'Կրկնությունները պակասեցնել') + '">−</button><span class="v">' + rv + '<small>' + setAmountUnit(info) + '</small></span><button data-act="dkR" data-d="1" aria-label="' + (timed?'Տևողությունն ավելացնել':'Կրկնություններն ավելացնել') + '">+</button></div>';
+  h += '<button class="dk-ok" data-act="dkDone" aria-label="Սեթն արված է"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button></div>';
+  h += '<div class="dk-bot">' + (timed?'':'<div class="rir"><span class="lab">RIR</span>' + [0,1,2,3,4].map(v => '<button data-act="dkRir" data-v="' + v + '" aria-pressed="' + (st.rir === v) + '">' + (v === 4 ? '4+' : v) + '</button>').join('') + '</div>')
+    + (rnd.length > 1 ? '<button class="dk-rnd" data-act="dkRound" aria-label="Նշել ամբողջ շրջանը">✓ շրջան · ' + rnd.length + '</button>' : '')
+    + '<button class="dk-sm" data-act="dkSkip" aria-label="Բաց թողնել այս սեթը առայժմ">»</button></div></div>';
+  return h;
+}
+// open sets of the dock's current round in its block (for "tick the whole round" in tri-/giant sets)
+function roundOpen(d, nx){ return orderOf(d).filter(o => o.bi === nx.bi && o.round === nx.round && !d.exercises[o.ei].sets[o.si].done); }
+
+/* ---------- marking a set: validation, timer, records ---------- */
+function tickSet(ei, si, stamp){
+  const d = S.draft, e = d.exercises[ei], t = e && e.sets[si]; if (!t || t.done) return false;
+  const info = exInfo(e.ex), r = parseNum(t.r), lab = blockLabel(d, ei) + ' ' + info.en + '. ';
+  if(info.unit==='s'){
+    const seconds=Number(holdSeconds(t));
+    if(!Number.isInteger(seconds)||seconds<1||seconds>999){toast(lab+'նշիր տևողությունը վայրկյաններով (1–999)');return false;}
+    t.seconds=seconds; t.done=true; t.at=stamp||Date.now(); delete t.warn; delete d.ptr;
+    return true;
+  }
+  if (!(r > 0)) { toast(lab + 'նշիր կրկնությունների քանակը'); return false; }
+  if (info.unit !== 'm' && r > 30) { toast(lab + 'կրկնություններ՝ ' + fmt(r, 0) + '։ Ստուգիր թիվը. 30-ից ավելին այստեղ անհավանական է'); return false; }
+  if (info.unit === 'm' && r > 200) { toast(lab + 'մետրեր՝ ' + fmt(r, 0) + '։ Ստուգիր թիվը'); return false; }
+  let w = parseNum(t.w);
+  if (t.w === '' || t.w == null || !isFinite(w)) { if (incOf(e.ex, S.settings) > 0 && !info.noE1) { toast(lab + 'նշիր քաշը (առանց քաշի՝ 0)'); return false; } w = 0; }
+  if (w < 0 || w > 400) { toast(lab + 'քաշ՝ ' + t.w + '։ Ստուգիր թիվը'); return false; }
+  t.w = String(w); t.r = String(r); delete t.warn;
+  if (!t.drop && w > 0) { const h = history(e.ex, S.sessions, d), ref = h.length ? modeLoad(h[0].sets) : null;
+    if (ref > 0 && Math.abs(w/ref - 1) > 0.6) { t.warn = true; toast(lab + 'քաշը նախորդից (' + fmt(ref, 2) + ' կգ) տարբերվում է ' + sgn((w/ref - 1)*100, 0) + '%-ով։ Եթե սխալ է, ուղղիր դաշտում'); } }
+  t.done = true; t.at = stamp || Date.now(); delete d.ptr;
+  if (!info.noE1 && !t.drop && !e.prToast && !t.warn) { const prev = bestBefore(e.ex, S.sessions, d), v = e1rm({ w, r, rir: t.rir }, 2);
+    if (prev != null && v != null && v > prev + 0.05) { e.prToast = true; toast('Նոր ռեկորդ · ' + info.en + ' · e1RM ' + fmt(v,1) + ' կգ (' + sgn((v/prev-1)*100,1) + '%)'); } }
+  return true;
+}
+function afterTick(ei, si){
+  const d = S.draft, e = d.exercises[ei], nn = nextAfter(d, ei, si), cur = nn.cur, nx = nn.next;
+  if (nx && cur) {
+    const b = sessBlocks(d)[cur.bi], sameRound = nx.bi === cur.bi && nx.round === cur.round, lab = blockLabel(d, nx.ei) + ' · ' + exInfo(d.exercises[nx.ei].ex).en;
+    if (sameRound) startTimer(nx.ei === ei ? 10 : (b.meta.go || 15), lab, 'go');
+    else startTimer(b.members.length > 1 ? b.meta.rest : rxFor(slotOf(d, e), d.week, S.settings).rest, lab, 'rest');
+  } else S.timer = null;
+  saveDraft(true); render();
+}
+function markSet(ei, si){
+  const d = S.draft; if (!d || !Array.isArray(d.exercises)) return; const e = d.exercises[ei], t = e && e.sets[si]; if (!t) return;
+  unlockAudio();
+  if (t.done) { if (Date.now() - (t.at || 0) < 1200) return; t.done = false; delete t.at; delete t.warn; saveDraft(true); render(); return; }
+  if (tickSet(ei, si)) afterTick(ei, si);
+}
+function dkTarget(){ const d = S.draft, nx = d && nextSet(d); return nx ? { d, nx, e: d.exercises[nx.ei], st: d.exercises[nx.ei].sets[nx.si] } : null; }
+function setWeight(e, si, nw){
+  const st = e.sets[si], old = st.w; st.w = String(nw);
+  if (st.drop) { st.auto = false; return; }
+  for (let k = si + 1; k < e.sets.length; k++) { const x = e.sets[k]; if (x.done) continue; if (x.drop) { if (x.auto !== false) x.w = String(dropLoad(nw, incOf(e.ex, S.settings))); } else if (x.w === old) x.w = String(nw); }
+}
+

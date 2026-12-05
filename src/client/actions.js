@@ -1,0 +1,547 @@
+/* ---------- actions ---------- */
+let navT = 0;
+function startSheet(day, date){
+  const s = ctx().s, D = layoutOf(s)[day], wk = Math.max(1, weekOf(date, s.startDate)), em = estMinutes(day, s, wk);
+  const same = doneSessions(S.sessions).filter(x => x.date === date);
+  let h = '<h2>' + esc(day) + ' · ' + esc(D.name) + '</h2><p class="small muted">' + dWd(date) + ' · շաբաթ ' + wk + ' · ' + D.slots.reduce((t,x) => t + rxFor(x, wk, s).sets, 0) + ' սեթ · ≈ ' + em + ' ր</p>';
+  if (same.length) h += '<div class="alert warn"><b>Այս օրվա համար արդեն կա ավարտված մարզում (' + same.map(x => esc(workoutHistoryTitle(x))).join(', ') + ')</b><p>Սկսիր միայն, եթե իսկապես երկրորդ մարզումն է։</p></div>';
+  h += '<div class="startlist">' + planBlocks(D, s).map(b => b.members.map((slot, i) => {
+    const id = effId(slot.id, s);
+    const label = b.letter + (b.members.length > 1 ? i + 1 : '');
+    return '<div class="startlist-row"><span><b>' + label + '</b>' + esc(exInfo(id).en) + '</span>' + formButton(id) + '</div>';
+  }).join('')).join('') + '</div>';
+  return h + '<div class="row sheet-start-actions"><button type="button" class="btn brass" data-act="startDayOk" data-day="' + esc(day) + '" data-date="' + esc(date) + '">Սկսել մարզումը</button><button class="btn quiet" data-act="closeSheet">Չեղարկել</button></div>';
+}
+function reqWake(){ try { if (navigator.wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').catch(() => {}); } catch(e){} }
+function finishSession(d, at){
+  const ats = []; (d.exercises||[]).forEach(e => (e.sets||[]).forEach(t => { if (t.done && t.at) ats.push(t.at); }));
+  d.status = 'done'; d.finishedAt = at || d.finishedAt || Date.now(); if (ats.length) { d.firstAt = Math.min(...ats); d.lastAt = Math.max(...ats); }
+  if(d.layout!=='personal'){d.week = weekOf(d.date, S.settings.startDate); d.deload = isDeload(Math.max(1, d.week), S.settings);}
+  (d.exercises||[]).forEach(e => { delete e.prToast; (e.sets||[]).forEach(t => { delete t.auto; }); });
+  return d;
+}
+const ACT = {
+  exerciseGuide(b){ showExerciseGuide(b.dataset.id); },
+  exerciseHistory(b){ showExerciseGuide(b.dataset.id, true); },
+  historyMetric(b){ exerciseHistoryView.metric = b.dataset.metric; renderExerciseHistory(b); },
+  historyPage(b){ exerciseHistoryView.page += Number(b.dataset.step); renderExerciseHistory(b); },
+  exerciseIndex(){ openSheet(exerciseHistoryIndex()); },
+  guideFrame(b){ stopGuidePlayback(); selectGuideFrame(b); },
+  guidePlay(b){ if (guidePlayback) stopGuidePlayback(); else startGuidePlayback(b); },
+  closeGuide(){ stopGuidePlayback(); $('exerciseGuide').close(); },
+  tab(b){ S.tab = b.dataset.tab; lsSet(TAB_KEY, S.tab); document.body.classList.remove('tabs-on'); closeSheet(); render(); window.scrollTo(0, 0); },
+  startDay(b){
+    if (S.draft) { S.tab = 'workout'; lsSet(TAB_KEY, 'workout'); render(); return; }
+    const dIn = $('startDate'), dv = (dIn && dIn.value) || fv('startDate', today()) || today(), date = /^\d{4}-\d{2}-\d{2}$/.test(dv) ? dv : today();
+    if(layoutOf(ctx().s)[b.dataset.day])openSheet(startSheet(b.dataset.day, date));
+  },
+  startDayOk(b){
+    if (S.draft) { closeSheet(); S.tab = 'workout'; render(); return; }
+    const date = b.dataset.date || today();
+    if(!layoutOf(ctx().s)[b.dataset.day]){closeSheet();return;}
+    S.draft = newDraft(b.dataset.day, date); fclear('startDate'); closeSheet(); saveDraft(true);
+    S.tab = 'workout'; lsSet(TAB_KEY, 'workout'); reqWake(); unlockAudio(); render(); window.scrollTo(0, 0);
+  },
+  setDone(b){ markSet(+b.dataset.ei, +b.dataset.si); },
+  dkDone(){ const x = dkTarget(); if (x) markSet(x.nx.ei, x.nx.si); },
+  dkRound(){ const x = dkTarget(); if (!x) return; unlockAudio(); const items = roundOpen(x.d, x.nx), t0 = Date.now(); let last = null;
+    let miss = null; for (let i = 0; i < items.length; i++) { if (tickSet(items[i].ei, items[i].si, t0 + i)) last = items[i]; else if (!miss) miss = items[i]; }
+    if (miss) x.d.ptr = { ei: miss.ei, si: miss.si };   // the dock stays on the set that still needs a number
+    if (last) afterTick(last.ei, last.si); else render(); },
+  dkSkip(){ const x = dkTarget(); if (!x) return; const L = orderOf(x.d), pend = o => !x.d.exercises[o.ei].sets[o.si].done, i = L.findIndex(o => o.ei === x.nx.ei && o.si === x.nx.si);
+    const n = L.slice(i + 1).find(pend) || L.slice(0, i).find(pend); if (!n) { toast('Սա վերջին բաց սեթն է'); return; } x.d.ptr = { ei: n.ei, si: n.si }; saveDraft(); render(); },
+  dkAim(b){ const d = S.draft; if (!d || d.status !== 'active') return; const ei = +b.dataset.ei, si = +b.dataset.si, t = d.exercises[ei] && d.exercises[ei].sets[si]; if (!t || t.done) return; d.ptr = { ei, si }; saveDraft(); render(); },
+  navToggle(){ const on = document.body.classList.toggle('tabs-on'); clearTimeout(navT); if (on) navT = setTimeout(() => document.body.classList.remove('tabs-on'), 8000); },
+  dkW(b){ const x = dkTarget(); if (!x) return; const inc = incOf(x.e.ex, S.settings) || 1, cur = parseNum(x.st.w); let base = isFinite(cur) ? cur : 0;
+    const nw = Math.max(0, Math.round((base + (+b.dataset.d)*inc)*100)/100); setWeight(x.e, x.nx.si, nw); saveDraft(); render(); },
+  dkR(b){ const x = dkTarget(); if (!x) return;
+    if(exInfo(x.e.ex).unit==='s'){
+      x.st.seconds=String(clamp((Number(holdSeconds(x.st))||0)+(+b.dataset.d)*5,0,999)||'');
+      saveDraft(); render(); return;
+    }
+    const m = exInfo(x.e.ex).unit === 'm', cur = parseNum(x.st.r), step = m ? 5 : 1;
+    x.st.r = String(clamp((isFinite(cur) ? cur : 0) + (+b.dataset.d)*step, 0, m ? 200 : 30)); saveDraft(); render(); },
+  dkRir(b){ const x = dkTarget(); if (!x) return; const v = +b.dataset.v; x.st.rir = x.st.rir === v ? null : v; saveDraft(); render(); },
+  dkGo(){ const x = dkTarget(); if (!x) return; const el = document.querySelector('#ex' + x.nx.ei + ' [data-k="r' + x.nx.si + (x.st.drop ? 'd' : '') + '"]'); if (el) el.scrollIntoView({ block:'center', behavior:'smooth' }); },
+  addSet(b){ const e = S.draft.exercises[+b.dataset.ei], regs = e.sets.filter(t => !t.drop), l = regs[regs.length-1] || { w:'', r:'' }, di = e.sets.findIndex(t => t.drop);
+    e.sets.splice(di >= 0 ? di : e.sets.length, 0, { w:l.w, r:l.r, ...(exInfo(e.ex).unit==='s'?{seconds:holdSeconds(l)}:{}), rir:null, done:false }); saveDraft(); render(); },
+  delSet(b){ const e = S.draft.exercises[+b.dataset.ei], idx = []; e.sets.forEach((t, i) => { if (!t.drop) idx.push(i); });
+    if (idx.length <= 1) return; const i = idx[idx.length-1]; if (e.sets[i].done) { toast('Նշված սեթը չի ջնջվում. նախ հանիր ✓-ը'); return; } e.sets.splice(i, 1); saveDraft(); render(); },
+  dropToggle(b){ const e = S.draft.exercises[+b.dataset.ei], di = e.sets.findIndex(t => t.drop);
+    if (di >= 0) { if (e.sets[di].done) { toast('Նշված drop-ը չի ջնջվում. նախ հանիր ✓-ը'); return; } e.sets.splice(di, 1); }
+    else { const regs = e.sets.filter(t => !t.drop), l = regs[regs.length-1], w = l ? parseNum(l.w) : NaN, slot = slotOf(S.draft, e);
+      e.sets.push({ w: isFinite(w) ? String(dropLoad(w, incOf(e.ex, S.settings))) : '', r: String(Math.max(6, (slot.lo || 10) - 2)), rir:null, done:false, drop:true, auto:true }); }
+    saveDraft(); render(); },
+  swapOpen(b){ openSheet(exerciseMenu(+b.dataset.ei)); },
+  swapSearch(b){ openExercisePicker(b,true); },
+  chooseExercise(b){ applyExerciseChoice(b.dataset.id); },
+  exerciseOrder(){ openSheet(exerciseOrderSheet(S.draft)); },
+  moveExerciseOpen(b){
+    const d = S.draft, i = +b.dataset.ei, e = d.exercises[i];
+    openSheet('<h2>Տեղափոխել վարժությունը</h2><p translate="no">' + esc(workoutExerciseName(e)) + '</p>'
+      + exercisePositionField(d,i)
+      + (e.g ? '<p class="small muted">Տեղափոխված վարժությունն առանձին կկատարվի։</p>' : '')
+      + '<button class="btn" data-act="moveExercise" data-ei="' + i + '">Տեղափոխել</button>'
+      + '<button class="btn quiet" data-act="exerciseOrder">Վարժությունների հերթը</button>');
+    const position = $('sheetIn').querySelector('[name="exercisePosition"]');
+    if ([...position.options].some(option => option.value === String(i-1))) position.value = String(i-1);
+  },
+  moveExercise(b){
+    const d = S.draft, from = +b.dataset.ei;
+    const after = Number($('sheetIn').querySelector('[name="exercisePosition"]').value);
+    const dest = after < from ? after + 1 : after;
+    if (from !== dest) {
+      const [exercise] = d.exercises.splice(from,1);
+      delete exercise.g;
+      d.exercises.splice(dest,0,exercise);
+      const pending = orderOf(d).find(({ei,si}) => !d.exercises[ei].sets[si].done);
+      d.ptr = pending ? {ei:pending.ei,si:pending.si} : null;
+      saveDraft(true);
+      render();
+    }
+    ACT.exerciseOrder();
+  },
+  renameExerciseOpen(b){
+    const i = +b.dataset.ei, e = S.draft.exercises[i];
+    openSheet('<h2>Վերանվանել վարժությունը</h2><form class="exercise-options" data-exercise-rename="' + i + '">'
+      + '<label class="f">Ցուցադրվող անունը<input type="text" name="exerciseName" maxlength="80" value="'
+      + esc(e.displayName || '') + '" placeholder="' + esc(exerciseDetailName(e.ex)) + '"></label>'
+      + '<p class="small muted">Անունը կպահվի այս մարզման համար։ Դատարկ թողնելիս կերևա սկզբնական անունը։</p>'
+      + '<button class="btn" type="submit">Պահել անունը</button></form><button class="btn quiet" data-act="closeSheet">Փակել</button>');
+  },
+  saveInc(b){ const v = parseNum($('incIn').value); if (!(v >= 0 && v <= 20)) { toast('Քայլը պետք է լինի 0–20 կգ'); return; } const inc = Object.assign({}, S.settings.inc, { [b.dataset.id]: v }); Store.put('settings', null, { inc }); closeSheet(); toast('Քայլը պահված է'); render(); },
+  saveBar(b){ const v = parseNum($('barIn').value); if (!(v >= 5 && v <= 40)) { toast('Ձողի քաշը՝ 5–40 կգ'); return; } const bar = Object.assign({}, S.settings.bar, { [b.dataset.id]: v }); Store.put('settings', null, { bar }); closeSheet(); toast('Ձողի քաշը պահված է'); render(); },
+  addExOpen(b){ openExercisePicker(b,false); },
+  finish(){
+    const d = S.draft; if (!d) return; const open = d.exercises.reduce((t,e) => t + e.sets.filter(x => !x.done).length, 0);
+    if (open) openSheet(confirmSheet('Ավարտե՞լ', open + ' սեթ նշված չէ որպես արված. դրանք չեն մտնի պատմության և առաջարկների մեջ։', 'finishOk', 'Ավարտել'));
+    else ACT.finishOk();
+  },
+  finishOk(b, ev, at){
+    const d = S.draft; if (!d) { closeSheet(); render(); return; }
+    clearTimeout(draftT); finishSession(d, at);
+    if (d.bw !== '' && d.bw != null) { const bw = parseNum(d.bw); if (bw > 30 && bw < 250) Store.put('weights', d.date, { date: d.date, kg: Math.round(bw*10)/10, at: Date.now(), src:'gym' }); else toast('Կշիռը (' + d.bw + ') չպահվեց. ստուգիր թիվը'); }
+    saveCompletedWorkout(d); S.draft = null; lsSet(DRAFT_KEY, null); S.timer = null;
+    closeSheet(); render(); window.scrollTo(0, 0);
+    try { openSheet(summarySheet(d)); } catch(err){ Diag.log('summary', err); toast(completionStatus(d.id)); }
+  },
+  staleFinish(){ const d = S.draft; if (d) ACT.finishOk(null, null, lastActivity(d)); },
+  staleKeep(){ if (S.draft) { S.draft.staleOk = Date.now(); saveDraft(); render(); } },
+  discard(){ if (!S.draft) return; openSheet(confirmSheet(S.draft.status === 'done' ? 'Չեղարկե՞լ փոփոխությունները' : 'Ջնջե՞լ այս մարզումը', S.draft.status === 'done' ? 'Պատմության մեջ կմնա նախկին տարբերակը։' : 'Մարզումը կհեռացվի ցուցակից։ Ամպ հասած մարզումը կմնա վերականգնման ֆայլում։', 'discardOk', 'Այո')); },
+  discardOk(){ const d = S.draft; clearTimeout(draftT); if (d) { if (d.status !== 'done') { markClosed(d.id); Store.del('sessions', d.id); } } S.draft = null; lsSet(DRAFT_KEY, null); S.timer = null; closeSheet(); render(); },
+  adoptRemote(){ if (S.draft) { toast('Նախ ավարտիր ընթացիկ մարզումը'); return; } const x = S.remoteDraft && S.sessions[S.remoteDraft]; if (!x) return; S.draft = clone(x); S.remoteDraft = null; lsSet(DRAFT_KEY, S.draft); S.tab = 'workout'; render(); },
+  closeRemote(){ const x0 = S.remoteDraft && S.sessions[S.remoteDraft]; if (!x0) return; const x = finishSession(clone(x0), lastActivity(x0)); saveCompletedWorkout(x); S.remoteDraft = null; toast('Մարզումը փակված է գրանցված սեթերով'); render(); },
+  openSession(b){ if (S.draft) { toast('Նախ ավարտիր ընթացիկ մարզումը'); return; } const x = S.sessions[b.dataset.id]; if (!x) return; S.draft = clone(x); render(); window.scrollTo(0, 0); },
+  delSession(b){ openSheet(confirmSheet('Ջնջե՞լ մարզումը', 'Մարզումը կհեռացվի պատմությունից և հաշվարկներից։ Պատճենը կմնա վերականգնման ֆայլում։', 'delSessionOk', 'Ջնջել', ' data-id="' + esc(b.dataset.id) + '"')); },
+  delSessionOk(b){ markClosed(b.dataset.id); Store.del('sessions', b.dataset.id); S.draft = null; lsSet(DRAFT_KEY, null); closeSheet(); render(); },
+  saveWeight(){ const dIn = $('wDate'), kIn = $('wKg'); const date = (dIn && dIn.value) || today(), kg = parseNum(kIn ? kIn.value : fv('wKg'));
+    if (!(kg > 30 && kg < 250)) { toast('Գրիր քաշը կիլոգրամներով, օրինակ՝ 76,4'); return; }
+    Store.put('weights', date, { date, kg: Math.round(kg*10)/10, at: Date.now(), src:'gym' }); fclear('wKg', 'wDate'); toast('Պահված է՝ ' + fmtF(kg,1) + ' կգ · ' + dShort(date)); if (kIn) kIn.blur(); render(); },
+  delWeight(b){ Store.del('weights', b.dataset.id); render(); },
+  saveBody(){ const date = $('bDate').value || today(), o = { date }; let any = false; const F = [['bWaist','waist'],['bChest','chest'],['bHips','hips'],['bNeck','neck'],['bArm','arm'],['bThigh','thigh']];
+    F.forEach(([id,k]) => { const v = parseNum($(id).value); if (v > 10 && v < 250) { o[k] = Math.round(v*10)/10; any = true; } }); if (!any) { toast('Լրացրու առնվազն գոտկատեղը'); return; }
+    Store.put('body', date, Object.assign({}, S.body[date]||{}, o)); fclear('bDate', ...F.map(f => f[0])); toast('Չափումը պահված է'); render(); },
+  delBody(b){ Store.del('body', b.dataset.id); render(); },
+  saveInbody(){ const date = $('iDate').value || today(), o = { date }; const F = [['iW','weight'],['iPbf','pbf'],['iSmm','smm'],['iFfm','ffm']];
+    F.forEach(([id,k]) => { const v = parseNum($(id).value); if (v > 0 && v < 250) o[k] = Math.round(v*10)/10; }); if (o.pbf == null) { toast('Ճարպի տոկոսը պարտադիր է'); return; }
+    Store.put('inbody', date, o); fclear('iDate', ...F.map(f => f[0])); toast('InBody-ն պահված է'); render(); },
+  delInbody(b){ Store.del('inbody', b.dataset.id); render(); },
+  addEvent(){ const tEl = $('evType'), dEl = $('evDate'), type = (tEl && tEl.value) || 'creatine_stop', date = (dEl && dEl.value) || today();
+    if (!EVT[type] || !/^\d{4}-\d{2}-\d{2}$/.test(date)) { toast('Ընտրիր տեսակը և ամսաթիվը'); return; }
+    const evs = (S.settings.events || []).slice(); if (evs.some(e => e.type === type && e.date === date)) { toast('Արդեն նշված է'); return; }
+    evs.push({ type, date, at: Date.now() }); Store.put('settings', null, { events: evs }); fclear('evType', 'evDate'); toast('Նշված է. միտումը հաշվի կառնի այն'); render(); },
+  delEvent(b){ const list = eventsOf(S.settings), e = list[+b.dataset.i]; if (!e) return; const evs = (S.settings.events || []).filter(x => !(x.type === e.type && x.date === e.date)); Store.put('settings', null, { events: evs }); render(); },
+  applyRec(){
+    const ev = evaluate(S.settings, S.weights, today()), r = ev.rec; if (!r) return; const adj = (S.settings.adjustments||[]).slice();
+    if (r.kind === 'calibrate') { adj.push({ week:3, kind:'calibrate', delta:r.delta, newM:r.newM, date:today() }); Store.put('settings', null, { M:r.newM, Wref:r.Wref, calibrated:true, adjustments:adj }); toast('Պահպանման բազան՝ ' + r.newM + ' կկալ'); }
+    else if (r.kind === 'adjust') { adj.push({ week:r.week, kind:'adjust', delta:r.delta, date:today() }); Store.put('settings', null, { adjustments:adj }); toast('Ուղղումը կիրառված է՝ ' + sgn(r.delta,0) + ' կկալ'); }
+    render();
+  },
+  skipRec(b){ const w = +b.dataset.week, adj = (S.settings.adjustments||[]).slice(); adj.push({ week:w, kind:'skip', delta:0, date:today() }); const patch = { adjustments:adj }; if (w === 3) patch.calibrated = true; Store.put('settings', null, patch); render(); },
+  undoAdj(b){
+    const w = +b.dataset.week, adj = (S.settings.adjustments||[]).slice(), i = adj.map(a => a.week).lastIndexOf(w); if (i < 0) return; const a = adj.splice(i, 1)[0], patch = { adjustments:adj };
+    if (a.kind === 'calibrate') { patch.M = a.newM - a.delta; patch.calibrated = false; } if (a.kind === 'skip' && w === 3) patch.calibrated = false;
+    Store.put('settings', null, patch); render();
+  },
+  decide(b){ Store.put('settings', null, { decision: b.dataset.v || null }); render(); },
+  manualDeload(){ const wk = weekOf(today(), S.settings.startDate), md = (S.settings.manualDeloads||[]).slice(); if (!md.includes(wk)) md.push(wk); Store.put('settings', null, { manualDeloads: md }); toast('Շաբաթ ' + wk + '-ը նշված է որպես deload'); render(); },
+  openSettings(){ openSheet(settingsSheet()); },
+  setLanguage(button){
+    const language = button.dataset.language;
+    window.trainingLocale.setLanguage(language);
+    updateSync();
+    renderTimer();
+    openSheet(settingsSheet());
+    $('sheetIn').querySelector('[data-language="'+language+'"]')?.focus({preventScroll:true});
+  },
+  editIntake(){ closeSheet(); $('openIntake').click(); },
+  closeSheet(){ closeSheet(); render(); },
+  syncInfo(){ openSheet(syncSheet()); },
+  syncRetry(){ Store.retry(); closeSheet(); toast(S.mode === 'cloud' ? 'Ուղարկում եմ…' : 'Ամպը հասանելի չէ այս դիտման մեջ'); },
+  diagShow(){ const txt = JSON.stringify({ ver: VER, mode: S.mode, pend: Object.keys(Store.pend), lastErr: Store.lastErr, errs: Diag.ring.slice(-20) }, null, 1);
+    openSheet('<h2>Ախտորոշում</h2><p class="small muted">Եթե ինչ-որ բան չաշխատի, պատճենիր և ուղարկիր ինձ։ Ամպային ռեժիմում այն նաև պահվում է քո անձնական հատվածում։</p><textarea id="expTxt" rows="10" readonly>' + esc(txt) + '</textarea><div class="row"><button class="btn" data-act="copyExp">Պատճենել</button><button class="btn quiet" data-act="closeSheet">Փակել</button></div>'); },
+  setLayout(b){ Store.put('settings', null, { layout: b.dataset.v }); openSheet(settingsSheet()); render(); toast(b.dataset.v === 'pdf' ? 'Միացված է PDF-ի բաշխումը' : 'Միացված է ամբողջ մարմնի բաշխումը'); },
+  setGrouping(b){ Store.put('settings', null, { grouping: b.dataset.v === '1' }); openSheet(settingsSheet()); render(); toast(b.dataset.v === '1' ? 'Նոր մարզումները՝ սուպերսեթներով և drop-ով' : 'Նոր մարզումները՝ դասական սեթերով'); },
+  saveSettings(){
+    const st = $('sStart').value, bed = $('sBed').value, H = parseNum($('sH').value), M = parseNum($('sM').value), Wr = parseNum($('sW').value);
+    const patch = { beep: $('sBeep').checked };
+    if (/^\d{4}-\d{2}-\d{2}$/.test(st)) patch.startDate = st; if (/^\d{2}:\d{2}$/.test(bed)) patch.bedtime = bed;
+    if (H > 120 && H < 230) patch.heightCm = H; if (M > 1200 && M < 5000) patch.M = Math.round(M); if (Wr > 30 && Wr < 250) patch.Wref = Math.round(Wr*10)/10;
+    Store.put('settings', null, patch); closeSheet(); toast('Կարգավորումները պահված են'); render();
+  },
+  workoutBackups(){ openSheet(workoutBackupsSheet()); },
+  exportWorkout(b){
+    const id = b.dataset.id;
+    const workout = completions.get(id)?.workout || S.sessions[id];
+    if (workout) return ACT.exportBackup({sessions:{[id]:workout}},'workout-' + workout.date + '.json');
+  },
+  export(){
+    const sessions = {...S.sessions};
+    if (S.draft?.status === 'active' && sessions[S.draft.id]?.status !== 'done') sessions[S.draft.id] = S.draft;
+    for (const [id,receipt] of completions) {
+      if (!receipt.seen && (!receipt.confirmed || sessions[id]) && sessions[id]?.status !== 'done') sessions[id] = receipt.workout;
+    }
+    return ACT.exportBackup({settings:S.settings,weights:S.weights,sessions,body:S.body,inbody:S.inbody},'26-shabat-' + today() + '.json');
+  },
+  async recoveryExport(){
+    openSheet('<section class="recovery-export"><div class="row recovery-heading"><h2>Վերականգնման ֆայլ</h2><button type="button" class="btn quiet" data-act="closeSheet">Փակել</button></div><p id="recoveryStatus" role="status">Հավաքվում են այս սարքի և ամպի տվյալները…</p><div id="recoveryActions" class="row"></div></section>');
+    const status = $('recoveryStatus');
+    const actions = $('recoveryActions');
+    const bundle = {
+      app:'w26-recovery',version:1,exportedAt:new Date().toISOString(),appVersion:VER,
+      browserAtStartup,
+      browser:captureBrowserData(),
+      live:clone({
+        settings:S.settings,
+        collections:Object.fromEntries(COLLS.map(name => [name,S[name]])),
+        draft:S.draft, remoteDraft:S.remoteDraft,
+        completionBackups:[...completions.values()],
+        sync:{mode:S.mode,loaded:S.loaded,offline:!navigator.onLine,lastSuccess:Store.lastOk,lastError:Store.lastErr,
+          pending:Store.pend,inFlight:Store.busy},
+        diagnostics:Diag.ring
+      })
+    };
+    bundle.cloud = await captureCloudData();
+    if (!status.isConnected) return;
+
+    const text = JSON.stringify(bundle,null,1);
+    const file = new File([text],'training-log-recovery-' + today() + '.json',{type:'application/json'});
+    status.textContent = bundle.cloud.status === 'complete'
+      ? 'Այս սարքի և ամպի տվյալները պատրաստ են։'
+      : 'Ամպի տվյալները թերի են։ Այս սարքի տվյալներն ու հասանելի ամպային գրառումները պատրաստ են։';
+    actions.innerHTML = '<button type="button" class="btn" data-recovery-share hidden>Կիսվել կամ պահել</button>'
+      + '<a class="btn ghost" data-recovery-download>Ներբեռնել JSON</a>'
+      + '<button type="button" class="btn ghost" data-recovery-copy>Պատճենել JSON-ը</button>';
+    const share = actions.querySelector('[data-recovery-share]');
+    const download = actions.querySelector('[data-recovery-download]');
+    const copy = actions.querySelector('[data-recovery-copy]');
+    const url = URL.createObjectURL(file);
+    download.download = file.name;
+    download.href = url;
+    download.addEventListener('click', () => {
+      status.textContent = 'Եթե ֆայլը չբացվի, սեղմիր «Պատճենել JSON-ը»։';
+    });
+
+    const payload = {files:[file]};
+    if (typeof navigator.share === 'function' && navigator.canShare?.(payload)) {
+      share.hidden = false;
+      share.addEventListener('click', async () => {
+        try {
+          await navigator.share(payload);
+        } catch (error) {
+          if (error.name !== 'AbortError') status.textContent = 'Կիսվել չհաջողվեց։ Փորձիր ներբեռնել կամ պատճենել JSON-ը։';
+        }
+      });
+    }
+    copy.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(text);
+        status.textContent = 'JSON-ը պատճենված է։';
+      } catch {
+        if (!actions.isConnected) return;
+        let field = $('recoveryText');
+        if (!field) {
+          field = document.createElement('textarea');
+          field.id = 'recoveryText';
+          field.readOnly = true;
+          field.rows = 6;
+          field.setAttribute('aria-label',window.trainingLocale.text('Վերականգնման ֆայլ'));
+          field.value = text;
+          actions.after(field);
+        }
+        field.focus();
+        field.select();
+        status.textContent = 'Տեքստն ընտրված է։ Սեղմիր «Պատճենել» քո սարքի ընտրացանկում։';
+      }
+    });
+    const observer = new MutationObserver(() => {
+      if (actions.isConnected) return;
+      observer.disconnect();
+      setTimeout(() => URL.revokeObjectURL(url),30000);
+    });
+    observer.observe($('sheetIn'),{childList:true});
+  },
+  async exportBackup(contents,filename){
+    const data = JSON.stringify({app:'w26',version:1,exportedAt:new Date().toISOString(),...contents},null,1);
+    let dl = null; try { dl = await window.trainingPlatform.use('downloads'); } catch(e){}
+    if (dl) { try { await dl.save({ filename, data }); toast('Ֆայլը պահված է'); return; } catch(e){ if (e && e.code === 'declined') return; } }
+    openSheet('<h2>Արտահանում</h2><p class="small muted">Ֆայլի ներբեռնումն այստեղ հասանելի չէ. պատճենիր տեքստը և պահիր։</p><textarea id="expTxt" rows="10" readonly>' + esc(data) + '</textarea><div class="row"><button class="btn" data-act="copyExp">Պատճենել</button><button class="btn quiet" data-act="closeSheet">Փակել</button></div>');
+  },
+  copyExp(){ const t = $('expTxt'); try { navigator.clipboard.writeText(t.value).then(() => toast('Պատճենված է'), () => { t.select(); toast('Ընտրված է. պատճենիր ձեռքով'); }); } catch(e){ t.select(); } },
+  importPick(){ $('importFile').click(); },
+  importHistory(){ openSheet(importHistorySheet()); },
+  wipe1(){ openSheet(confirmSheet('Ջնջե՞լ ամեն ինչ', 'Կմաքրվեն մարզումների պատմությունը, չափումները և կարգավորումները։ Ամպում պահված մարզումների պատճենները կմնան վերականգնման ֆայլում։', 'wipe2', 'Այո, ջնջել')); },
+  async wipe2(){
+    closeSheet(); toast('Ջնջվում է…');
+    for (const c of COLLS) for (const id of Object.keys(S[c])) await Store.del(c, id);
+    for (const id of completions.keys()) lsSet(COMPLETION_PREFIX + id,null);
+    completions.clear();
+    S.draft = null; lsSet(DRAFT_KEY, null); await Store.put('settings', null, Object.assign({}, DEFAULTS)); toast('Հավելվածի պատմությունը մաքրված է'); render();
+  },
+  timerAdd(){ if (S.timer) { S.timer.end = Math.max(S.timer.end, Date.now()) + 30000; S.timer.beeped = false; renderDock(); } },
+  timerStop(){ S.timer = null; renderDock(); }
+};
+function closeSheet(){ exercisePicker = null; $('sheet').hidden = true; $('sheetIn').innerHTML = ''; fclear('sStart','sBed','sH','sM','sW','sBeep'); }
+function handleAction(e){
+  const b = e.target.closest?.('[data-act]');
+  if (!b || b.disabled) return;
+  const f = ACT[b.dataset.act]; if (!f) return;
+  if (b.tagName === 'A') e.preventDefault();
+  try { const r = f(b, e); if (r && r.catch) r.catch(err => { Diag.log('act ' + b.dataset.act, err); toast('Սխալ. ' + ((err && err.message) || 'անհայտ')); }); }
+  catch(err){ console.error(err); Diag.log('act ' + b.dataset.act, err); toast('Սխալ. ' + (err && err.message ? err.message : 'անհայտ')); render(); }
+}
+for (const root of [document.body, $('sheet'), $('exerciseGuide')]) {
+  root.addEventListener('click', e => {
+    if (e.currentTarget !== document.body) e.stopPropagation();
+    handleAction(e);
+  });
+}
+$('sheetIn').addEventListener('input', e => {
+  if (e.target.name === 'exerciseSearch') renderExerciseChoices(e.target.value);
+});
+$('sheetIn').addEventListener('submit', e => {
+  if (!e.target.matches('[data-exercise-rename]')) return;
+  e.preventDefault();
+  const entry = S.draft?.exercises[Number(e.target.dataset.exerciseRename)];
+  if (!entry) return;
+  const name = e.target.elements.exerciseName.value.trim().slice(0,80);
+  if (name) entry.displayName = name;
+  else delete entry.displayName;
+  saveDraft(true);
+  closeSheet();
+  render();
+});
+$('main').addEventListener('input', e => {
+  const t = e.target, d = S.draft; if (!d) return;
+  if (t.dataset.f) { const ex = d.exercises[+t.dataset.ei], st = ex && ex.sets[+t.dataset.si]; if (!st) return;
+    if (t.dataset.f === 'rir') st.rir = t.value === '' ? null : +t.value; else st[t.dataset.f] = t.value;
+    let dep = false; if (t.dataset.f === 'w') { if (st.drop) st.auto = false; else { const dr = ex.sets.find(x => x.drop && !x.done && x.auto !== false), w = parseNum(t.value); if (dr && isFinite(w)) { dr.w = String(dropLoad(w, incOf(ex.ex, S.settings))); dep = true; } } }
+    saveDraft(); if (dep || t.tagName === 'SELECT') scheduleRender(); }
+  else if (t.dataset.df) { d[t.dataset.df] = t.value; if (t.dataset.df === 'date' && t.value) d.week = weekOf(t.value, d.layout==='personal' ? ctx().s.startDate : S.settings.startDate); saveDraft(); }
+});
+$('main').addEventListener('change', e => { const t = e.target; if (t.id === 'wDate') { scheduleRender(); return; } if (!S.draft) return; if (t.dataset.df === 'date' || (t.dataset.f === 'w' && t.dataset.si === '0')) scheduleRender(); });
+$('main').addEventListener('keydown', e => { if (e.key !== 'Enter') return; const t = e.target; if (t.id === 'wKg') { e.preventDefault(); ACT.saveWeight(); } else if (t.tagName === 'INPUT') { e.preventDefault(); t.blur(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (S.draft) lsSet(DRAFT_KEY, S.draft.status === 'active' ? S.draft : null); return; } Store.retry(); renderTimer(); if (S.draft && S.draft.status === 'active') reqWake(); scheduleRender(); });
+window.addEventListener('online', () => Store.retry());
+window.addEventListener('pageshow', () => Store.retry());
+function importHistorySheet(receipt){
+  const items = doneSessions(S.sessions).reverse().filter(session =>
+    receipt ? receipt.ids.has(session.id) : ['csv','notion'].includes(session.source));
+  let h = '<h2>Ներմուծված մարզումներ</h2>';
+  if (receipt) {
+    h += '<p role="status">Ավելացվել է՝ ' + receipt.added + ' մարզում։ Արդեն կար՝ ' + receipt.existing + '։</p>';
+    if (items.some(x => Store.pend['sessions/' + x.id]) || S.mode !== 'cloud') {
+      h += '<p class="muted small">Մարզումները երևում են այս սարքում։ Ամպային պահպանման վիճակը տես վերևի կարգավիճակի կոճակով։</p>';
+    }
+  }
+  if (!items.length) h += '<p>Ներմուծված մարզումներ չկան։</p>';
+  else {
+    h += '<div class="import-history">' + items.map(session => {
+      const exercises = session.exercises.map(exercise => {
+        const sets = exercise.sets.filter(set => set.done).map(set => {
+          const seconds = holdSeconds(set);
+          if (seconds !== '') return esc(seconds) + ' վրկ';
+          const weight = set.w === '' || set.w == null ? '' : esc(set.w) + ' կգ × ';
+          return weight + esc(set.r) + ' կրկն.';
+        });
+        return '<dt>' + exerciseNameButton(exercise.ex,'',workoutExerciseName(exercise)) + '</dt><dd>' + sets.join(' · ') + '</dd>';
+      }).join('');
+      return '<details><summary>' + esc(workoutHistoryTitle(session)) + ' · ' + esc(session.date) + ' · ' + countDone(session)
+        + ' սեթ</summary><dl>' + exercises + '</dl>' + (session.note ? '<p class="small" translate="no">' + esc(session.note) + '</p>' : '') + '</details>';
+    }).join('') + '</div>';
+  }
+  return h + '<div class="row"><button class="btn quiet" data-act="closeSheet">Փակել</button></div>';
+}
+async function importBackup(j){
+  if (!j || j.app !== 'w26') throw new Error('Սա այս հավելվածի JSON ֆայլ չէ');
+  const entries = Object.entries(j.sessions || {}).filter(([, value]) => value);
+  for (const [id, session] of entries) {
+    if (id !== session.id || !Array.isArray(session.exercises)
+      || !session.exercises.every(exercise => exercise && typeof exercise.ex === 'string' && Array.isArray(exercise.sets) && exercise.sets.every(Boolean))) {
+      throw new Error('Մարզման գրառման ձևաչափը սխալ է');
+    }
+  }
+  const receipt = {ids:new Set(),added:0,existing:0};
+  if (j.settings) await Store.put('settings', null, Object.assign({}, DEFAULTS, j.settings));
+  for (const c of COLLS) {
+    for (const [id, value] of Object.entries(j[c] || {})) {
+      if (!value) continue;
+      if (c === 'sessions' && value.status === 'done') {
+        receipt.ids.add(id);
+        if (Object.hasOwn(S.sessions, id) && value.source === 'csv') {
+          receipt.existing++;
+          continue;
+        }
+        receipt.added++;
+      }
+      await Store.put(c, id, value);
+    }
+  }
+  return receipt;
+}
+$('importFile').addEventListener('change', async e => {
+  const f = e.target.files?.[0];
+  if (!f) return;
+  try {
+    const raw = await f.text();
+    const receipt = await importBackup(JSON.parse(raw.replace(/^\uFEFF/, '')));
+    render();
+    if (receipt.ids.size) openSheet(importHistorySheet(receipt));
+    else toast('Ներմուծումն ավարտված է։ Ֆայլում ավարտված մարզումներ չկան։');
+  } catch(err) {
+    Diag.log('import', err);
+    toast('Չհաջողվեց ներմուծել ֆայլը. ' + err.message);
+  } finally {
+    e.target.value = '';
+  }
+});
+window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (['today','workout','progress','food','program'].includes(h)) { S.tab = h; render(); } });
+
+let personalPlan = null;
+const planMuscles = { push:'Կուրծք', row:'Մեջք', pull:'Մեջք', knee:'Քառագլուխ', hinge:'Ազդրի հետև', calf:'Սրունք', shoulder:'Ուսեր', core:'Կորիզ' };
+
+function makePlan(answers, date){
+  const read = key => typeof answers[key] === 'string' ? answers[key].trim() : '';
+  const number = key => Number((read(key).match(/^(\d+)(?:\s*(?:րոպե|շաբաթ))?$/) || [])[1]) || null;
+  const requestedDays = number('days');
+  const days = [2,3,4].includes(requestedDays) ? requestedDays : requestedDays === 5 ? 4 : 2;
+  const minutes = number('minutes');
+  const duration = read('duration'), weeksInput = number('duration');
+  const startInput = read('start');
+  const start = /^\d{4}-\d{2}-\d{2}$/.test(startInput) && iso(pd(startInput)) === startInput ? startInput : date;
+  const end = /^\d{4}-\d{2}-\d{2}$/.test(duration) && iso(pd(duration)) === duration ? duration : '';
+  const weeks = weeksInput >= 1 && weeksInput <= 52 ? weeksInput : end && daysBetween(start,end) >= 0 && daysBetween(start,end) < 364 ? Math.ceil((daysBetween(start,end)+1)/7) : null;
+  const equipment = read('equipment');
+  const gym = /դահլիճ|մեքենա|բլոկ|բոլոր|ամեն ինչ|gym|machine|cable|зал|тренаж/i.test(equipment);
+  const dumbbell = gym || /հանտել|dumbbell|гантел/i.test(equipment);
+  const catalog = {
+    push:gym?['machine_press','incline_db','flat_db']:dumbbell?['flat_db']:['wall_push'],
+    row:gym?['seated_row','machine_row','sa_row']:dumbbell?['sa_row']:['prone_w'],
+    pull:gym?['neutral_pd','lat_pd','seated_row']:dumbbell?['sa_row']:['prone_w'],
+    knee:gym?['leg_press','goblet']:dumbbell?['goblet','chair_squat']:['chair_squat'],
+    hinge:gym?['leg_curl','lying_curl','glute_bridge']:['glute_bridge'],
+    calf:gym?['seated_calf','bw_calf']:['bw_calf'],
+    shoulder:dumbbell?['db_lat_raise']:['prone_w'], core:['dead_bug']
+  };
+  const priorities = read('priorities').toLowerCase();
+  const fav = read('liked').toLowerCase();
+  const excluded = (read('disliked')+' '+read('technique')+' '+read('limits')).toLowerCase();
+  const isExcluded = id => Object.keys(EX[id]||{}).filter(k=>['en','ru','hy'].includes(k)).some(k=>EX[id][k] && excluded.includes(EX[id][k].toLowerCase()));
+  const chosen = kind => {
+    const options = catalog[kind].filter(id=>!isExcluded(id));
+    return options.find(id=>fav.includes(EX[id].en.toLowerCase())) || options[0];
+  };
+  const upperA = ['push','row','pull','shoulder'], upperB = ['pull','push','row','shoulder'];
+  const lower = ['knee','hinge','calf','core'];
+  const full = [['push','row','knee','hinge','calf','core'],['pull','push','knee','hinge','calf','core'],['push','row','knee','hinge','shoulder','calf']];
+  const splits = days === 4 ? [upperA,lower,upperB,lower] : full.slice(0,days);
+  const focus = /կրծ|կուրծ|chest/.test(priorities)?'push':/մեջք|back/.test(priorities)?'pull':/սրունք|calf/.test(priorities)?'calf':null;
+  const layout = {};
+  splits.forEach((kinds,index)=>{
+    const day = String.fromCharCode(65+index), seen = new Set();
+    const slots = kinds.flatMap((kind,pos)=>{
+      const id = chosen(kind);
+      if(!id || seen.has(id)) return [];
+      seen.add(id);
+      const sets = kind===focus && (!minutes || minutes>=45) ? 3 : 2;
+      const slot = sl(id,sets,kind==='calf'?12:8,kind==='calf'?15:12,[3,4],pos<2?120:90,'',String.fromCharCode(65+pos));
+      return [{...slot,muscle:kind}];
+    });
+    layout[day]={name:days===4?(index%2?'Ստորին մարմին':'Վերին մարմին'):'Ամբողջ մարմին',sub:'Դասական սեթեր',groups:{},slots};
+  });
+  return {answers,layout,days,requestedDays,minutes,start,weeks,duration,startKnown:start===startInput,gym,dumbbell};
+}
+Object.assign(EX,{
+  wall_push:{en:'Wall Push-Up',hy:'Հրում պատից',ru:'',inc:0,noE1:true},
+  prone_w:{en:'Prone W Raise',hy:'Ձեռքերի բարձրացում փորի վրա',ru:'',inc:0,noE1:true},
+  chair_squat:{en:'Chair Sit-to-Stand',hy:'Վեր կենալ աթոռից',ru:'',inc:0,noE1:true},
+  glute_bridge:{en:'Glute Bridge',hy:'Կոնքի բարձրացում պառկած',ru:'',inc:0,noE1:true},
+  bw_calf:{en:'Supported Calf Raise',hy:'Սրունքների բարձրացում հենարանով',ru:'',inc:0,noE1:true}
+});
+
+function applyProfile(profile){
+  personalPlan = profile?.complete ? makePlan(profile.answers || {}, /^\d{4}-\d{2}-\d{2}T/.test(profile.updatedAt||'') ? profile.updatedAt.slice(0,10) : today()) : null;
+  if(personalPlan){
+    const p = personalPlan;
+    ORDER.splice(0,ORDER.length,...Object.keys(p.layout));
+    for(const day of [...ORDER]){
+      const slots=p.layout[day].slots;
+      while(p.minutes && slots.length>2 && Math.ceil(estMinutes(day,{...S.settings,grouping:false,swaps:{}},4)*1.4)>p.minutes){
+        const last=slots.pop();
+        if(last.muscle==='calf' && slots.length>2) slots.splice(-1,1,last);
+      }
+      if(!slots.length){delete p.layout[day];ORDER.splice(ORDER.indexOf(day),1);}
+    }
+    p.workoutLayout = {...p.layout, ...FOCUS_ROUTINES};
+    PLAN.decision=null;
+    PLAN.inbody=[];
+    PLAN.phases=[{from:1,to:3,p:'base'}];
+    PLAN.after='brk';
+    PLAN.deloads=Array.from({length:Math.floor((p.weeks||52)/6)},(_,i)=>(i+1)*6);
+  }
+  scheduleRender();
+}
+
+function profileGate(){
+  return '<div class="page"><section class="card"><h2>Անհատական ծրագիր</h2><p>Լրացրու հարցաշարը և պահիր պատասխանները։</p><button class="btn" onclick="document.getElementById(\'openIntake\').click()">Բացել հարցաշարը</button></section></div>';
+}
+function planToday(c){
+  if(!personalPlan)return profileGate();
+  const p=personalPlan, day=nextDay(S.sessions,c.s);
+  const title=S.draft?'Ընթացիկ մարզում':day?'Հաջորդ մարզումը · '+day:'Մարզման ծրագիր';
+  const goal=p.answers.goal||'Մարզման մեկնարկ';
+  const timing=ORDER.length+' մարզում շաբաթական'+(p.weeks?' · '+p.weeks+' շաբաթ':'');
+  const button=S.draft?'<button class="btn block" data-act="tab" data-tab="workout">Շարունակել մարզումը</button>'
+    :day?'<button class="btn block" data-act="startDay" data-day="'+esc(day)+'">Սկսել մարզումը</button>'
+    :'<p class="today-meta">Խմբագրիր սարքավորումներն ու սահմանափակումները՝ մարզման օր ընտրելու համար։</p>';
+  const date=fv('wDate',c.t);
+  const weight=fv('wKg',S.weights[date]?.kg ?? '');
+  return '<div class="page today-page">'
+    + '<section class="card today-workout"><h1>'+esc(title)+'</h1><p class="today-meta">'+esc(goal+' · '+timing)+'</p>'+button+'</section>'
+    + '<section class="card today-weight"><h2>Մարմնի քաշ</h2><div class="weight-form">'
+    + '<label class="f" for="wKg">Քաշ, կգ<input id="wKg" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="'+esc(weight)+'"></label>'
+    + '<label class="f" for="wDate">Ամսաթիվ<input type="date" id="wDate" value="'+esc(date)+'"></label>'
+    + '<button class="btn ghost block" data-act="saveWeight">Պահել քաշը</button></div></section></div>';
+}
+function planFood(){
+  if(!personalPlan)return profileGate();
+  const a=personalPlan.answers;
+  return '<div class="page"><section class="card prose"><h2>Սննդի ուղեցույց</h2><p>Կալորիայի, սպիտակուցի և հեղուկի անհատական թիրախները համաձայնեցրու բուժող բժշկի կամ երիկամային սննդի մասնագետի հետ։ Քաշի միտումից ավտոմատ կալորիական ուղղումներ չեն հաշվարկվում։</p><p>Ընտրիր կանոնավոր սնվելու ձև, որը համապատասխանում է բժշկի ցուցումներին և քո առօրյային։</p><dl><dt>Հետևելու եղանակ</dt><dd>'+esc(a.tracking||'Չի նշվել')+'</dd><dt>Սահմանափակումներ</dt><dd>'+(a.diet ? '<span translate="no">'+esc(a.diet)+'</span>' : 'Չի նշվել')+'</dd><dt>Սնունդ պատրաստելը</dt><dd>'+(a.cooking ? '<span translate="no">'+esc(a.cooking)+'</span>' : 'Չի նշվել')+'</dd><dt>Նշված հավելումները</dt><dd>'+(a.supplements ? '<span translate="no">'+esc(a.supplements)+'</span>' : 'Չի նշվել')+'</dd></dl></section></div>';
+}
+function focusRoutineProgram(settings){
+  return '<details class="card focus-routines" data-k="focus-program"><summary>Նոր ամբողջ մարմնի մարզումներ (5)</summary>'
+    + '<p class="lede">Հերթափոխի ընթացքում կուրծքը երկու անգամ առաջնահերթ է։ Մյուս օրերին շեշտը ստորին մարմնի, մեջքի կամ մեջքի ու սրունքների վրա է։ Ընտրիր բուժող բժշկի սահմաններին համապատասխան ծանրություն։</p>'
+    + FOCUS_ORDER.map(day => dayTable(day, FOCUS_ROUTINES, settings)).join('') + '</details>';
+}
+function planProgram(c){
+  if(!personalPlan)return profileGate();
+  const p=personalPlan,a=p.answers,counts={};
+  ORDER.forEach(d=>p.layout[d].slots.forEach(slot=>{const group=planMuscles[slot.muscle]; counts[group]=(counts[group]||0)+slot.sets;}));
+  const dates=p.startKnown?'Մեկնարկը՝ '+p.start+'։':'Մեկնարկի օրը չի նշվել։ Հավելվածն օգտագործում է հարցաշարի վերջին պահպանման օրը։';
+  const time=p.minutes?'Նշված ժամանակը՝ '+p.minutes+' րոպե։':'Մարզման տևողությունը չի նշվել։';
+  const schedule=p.requestedDays===5?'Հինգ օրվա ցանկության դեպքում ծրագիրը սկսում է չորս ուժային օրից։':!p.requestedDays?'Օրերի թիվը չի նշվել, առաջարկվում է երկու օր։':'';
+  const duration=p.weeks?p.weeks+' շաբաթ։':p.duration?'Քո նշած ժամկետը՝ '+'<span translate="no">'+esc(p.duration)+'</span>։':'Ծրագրի ժամկետը չի նշվել։';
+  return '<div class="page"><section class="card prose"><h2>Քո մարզման ծրագիրը</h2><p>'+esc(a.goal||'Նպատակը չի նշվել')+' · '+ORDER.length+' մարզում շաբաթական։ '+duration+'</p><p>'+dates+' '+schedule+' '+time+'</p><p><span>Առաջնահերթություններ՝</span> '+(a.priorities ? '<span translate="no">'+esc(a.priorities)+'</span>' : 'չեն նշվել')+'։ <span>Ընդհատումներ՝</span> '+(a.breaks ? '<span translate="no">'+esc(a.breaks)+'</span>' : 'չեն նշվել')+'։ <span>Ընդհատումից հետո շարունակիր հերթական օրից։</span></p><p>Առաջին երեք շաբաթը՝ տեխնիկա և վերահսկելի աշխատանք։ Հետո ամեն վեցերորդ շաբաթը թեթև է։ Սեթերի և հանգստի թվերը մեկնարկային ընտրություններ են։ Եթե տեխնիկան կայուն է, նախ ավելացրու կրկնությունները, հետո՝ փոքր քայլով քաշը։</p><p>Մարզման սահմանափակումները և ծանրությունների անվտանգ միջակայքը համաձայնեցրու բուժող բժշկի հետ։ Առաջին մարզմանը աշխատանքային կգ ընտրիր թեթև փորձնական սեթերից։</p></section>'+ORDER.map(d=>dayTable(d,p.layout,c.s)+'<p class="small muted">Պահուստով՝ մոտ '+Math.ceil(estMinutes(d,c.s,Math.max(1,c.wk))*1.4)+' րոպե։</p>').join('')+focusRoutineProgram(c.s)+'<section class="card"><h2>Սեթերի շաբաթական ծավալ</h2><table><thead><tr><th>Մկանախումբ</th><th>Ուղիղ սեթ</th></tr></thead><tbody>'+Object.entries(counts).map(([group,n])=>'<tr><td>'+group+'</td><td>'+n+'</td></tr>').join('')+'</tbody></table><p>Աղյուսակը սովորական շաբաթվա համար է։ Թեթև շաբաթում ծավալը նվազում է։</p></section><section class="card prose"><h2>Աղբյուրներ</h2><p>Ստուգվել են 04.12.2026-ին։</p><ul><li><a href="https://pubmed.ncbi.nlm.nih.gov/19204579/">ACSM</a>՝ ուժային մարզման կառուցվածք և առաջընթաց։</li><li><a href="https://kdigo.org/wp-content/uploads/2025/01/KDIGO-2025-ADPKD-Guideline.pdf">KDIGO 2025, գլուխ 7</a>՝ ակտիվության և սննդի անհատական սահմաններ։</li></ul></section></div>';
+}
+
+
