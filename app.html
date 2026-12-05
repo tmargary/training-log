@@ -640,7 +640,7 @@ const EX = {
   lp_calf:{en:'Calf Press on Leg Press',ru:'Подъём на носки в жиме ногами',hy:'Թաթերով մամլում մեքենայում',inc:5},
   dead_bug:{en:'Dead Bug',ru:'Мёртвый жук',hy:'«Մեռած բզեզ»',inc:0,noE1:true,unit:'side'},
   farmer:{en:"Farmer's Carry",ru:'Прогулка фермера',hy:'Երկու ձեռքով տեղափոխում',inc:2,unit:'m',noE1:true},
-  incline_machine:{en:'Incline Machine Press',ru:'Жим в тренажёре на наклоне',hy:'Թեք մամլում մեքենայում',inc:5},
+  incline_machine:{en:'Plate-Loaded Incline Bench Press',ru:'Жим в рычажном тренажёре на наклоне',hy:'Թեք մամլում սկավառակներով մեքենայով',inc:5},
   machine_press:{en:'Machine Chest Press',ru:'Жим в тренажёре сидя',hy:'Կրծքի մամլում մեքենայում',inc:5},
   bench:{en:'Barbell Bench Press',ru:'Жим штанги лёжа',hy:'Ձողով մամլում պառկած',inc:2.5},
   seated_row:{en:'Seated Cable Row',ru:'Тяга горизонтального блока',hy:'Նստած՝ հորիզոնական բլոկի ձգում',inc:2.5},
@@ -1724,7 +1724,7 @@ function exerciseMenu(ei){
 }
 const EXERCISE_SEARCH_ALIASES = {
   flat_db:'dumbbell bench chest press', incline_db:'incline dumbbell bench chest press',
-  incline_machine:'incline machine chest press', cable_fly:'cable crossover chest fly',
+  incline_machine:'inclined bench press incline machine chest press leverage plate loaded upper chest', cable_fly:'cable crossover chest fly',
   pec_deck:'machine chest fly butterfly', rdl:'barbell rdl', db_rdl:'dumbbell rdl',
   plank:'forearm plank', calf:'calf raise machine', hack_squat:'hack squat sled',
 };
@@ -1746,7 +1746,7 @@ function workoutExerciseCatalogue(d, exercise){
       .filter(entry => entry.displayName && (EXERCISE_CATALOGUE.get(exerciseNameKey(entry.ex)) ?? entry.ex) === id)
       .map(entry => entry.displayName);
     return {id,name,hy:info.hy,preferred:preferred.includes(id),
-      search:exerciseSearchKey([id,name,info.hy,info.ru,EXERCISE_SEARCH_ALIASES[id],...aliases].join(' '))};
+      search:exerciseSearchKey([id,name,info.hy,info.ru,info.search,EXERCISE_SEARCH_ALIASES[id],...aliases].join(' '))};
   }).sort((a,b) => Number(b.preferred) - Number(a.preferred) || a.name.localeCompare(b.name));
 }
 let exercisePicker = null;
@@ -2677,7 +2677,7 @@ const EXERCISE_GUIDES = {
       "/guide-media/incline_machine-0.webp",
       "/guide-media/incline_machine-1.webp"
     ],
-    "form": "Բռնակները կարգավորիր կրծքի վերին մասի բարձրությանը։ Մեջքը պահիր հենակին և հրիր թեք վեր, հետո վերադարձիր վերահսկված։",
+    "form": "Բռնակները դիր կրծքի վերին մասի բարձրությանը և մեջքը պահիր հենակին։ Հրիր թեք վեր, ապա սահուն վերադարձիր։ Միևնույն սարքի սեթերը համեմատելու համար գրանցիր երկու կողմերի սկավառակների ընդհանուր քաշը։",
     "mistakes": "Նստատեղի սխալ բարձրությունը, կոնքը բարձրացնելը, բռնակները կտրուկ հետ թողնելը։",
     "credit": "Free Exercise DB · Unlicense"
   },
@@ -2866,10 +2866,317 @@ const EXERCISE_GUIDES = {
   }
 };
 
+const EXTRA_GYM_EXERCISES = {
+  "incline_barbell": {
+    "en": "Incline Barbell Bench Press",
+    "hy": "Թեք նստարանին ձողով մամլում",
+    "ru": "",
+    "inc": 2.5,
+    "search": "barbell incline bench chest press olympic",
+    "form": "Հենվիր թեք նստարանին։ Ձողն իջեցրու դեպի կրծքի վերին մասը, ապա վերահսկված հրիր վեր։",
+    "mistakes": "Մեջքը չափազանց կորացնելը և ձողը կրծքից հետ ցատկեցնելը։"
+  },
+  "smith_incline": {
+    "en": "Smith Machine Incline Bench Press",
+    "hy": "Թեք մամլում Սմիթի մեքենայով",
+    "ru": "",
+    "inc": 2.5,
+    "search": "smith incline chest press guided bar",
+    "form": "Նստարանը դիր այնպես, որ ձողն իջնի դեպի կրծքի վերին մասը։ Մինչև սեթը կարգավորիր ապահովիչները։",
+    "mistakes": "Նստարանը շատ առաջ կամ հետ դնելը և ապահովիչները չկարգավորելը։"
+  },
+  "smith_flat": {
+    "en": "Smith Machine Flat Bench Press",
+    "hy": "Հորիզոնական մամլում Սմիթի մեքենայով",
+    "ru": "",
+    "inc": 2.5,
+    "search": "smith flat chest press guided bar",
+    "form": "Նստարանը կենտրոնացրու ձողի տակ և կարգավորիր ապահովիչները։ Ձողը վերահսկված իջեցրու դեպի կուրծքը։",
+    "mistakes": "Ձողի հետագծին անհարմար դիրքով հարմարվելը և ձողը կրծքից հետ ցատկեցնելը։"
+  },
+  "decline_bench": {
+    "en": "Decline Barbell Bench Press",
+    "hy": "Գլխով ցած նստարանին ձողով մամլում",
+    "ru": "",
+    "inc": 2.5,
+    "search": "barbell decline lower chest press",
+    "form": "Ոտքերն ամրացրու նստարանի հենակներին։ Ձողը վերահսկված իջեցրու դեպի կրծքի ստորին մասը։",
+    "mistakes": "Ոտքերն առանց հենակի թողնելը և ձողն արագ իջեցնելը։"
+  },
+  "push_up": {
+    "en": "Push-Up",
+    "hy": "Հրում հատակից",
+    "ru": "",
+    "inc": 0,
+    "search": "pushup push ups floor bodyweight chest",
+    "noE1": true,
+    "form": "Ձեռքերը դիր ուսերից մի փոքր լայն։ Մարմինը պահիր մեկ գծով և կուրծքն իջեցրու ձեռքերի միջև։",
+    "mistakes": "Կոնքը կախելը և արմունկները չափազանց կողք բացելը։"
+  },
+  "dip": {
+    "en": "Parallel Bar Dip",
+    "hy": "Իջեցում և հրում զուգափայտերի վրա",
+    "ru": "",
+    "inc": 0,
+    "search": "dips bodyweight parallel bars chest triceps",
+    "noE1": true,
+    "form": "Բռնիր զուգափայտերը, սահուն ծալիր արմունկները և հրիր վեր՝ ուսերը վերահսկելով։",
+    "mistakes": "Ուսերը վեր քաշելը և հարմար շարժման սահմանը ուժով անցնելը։"
+  },
+  "pull_up": {
+    "en": "Pull-Up",
+    "hy": "Ձգում պտտաձողի վրա",
+    "ru": "",
+    "inc": 0,
+    "search": "pullup pull ups overhand bodyweight vertical pull back",
+    "noE1": true,
+    "form": "Բռնիր ձողը ափերով առաջ։ Արմունկները ձգիր ներքև և իջիր վերահսկված։",
+    "mistakes": "Ոտքերով թափ վերցնելը և իջնելիս կախ ընկնելը։"
+  },
+  "chin_up": {
+    "en": "Chin-Up",
+    "hy": "Ձգում պտտաձողի վրա՝ ափերը դեպի քեզ",
+    "ru": "",
+    "inc": 0,
+    "search": "chinup chin ups underhand supinated vertical pull back biceps",
+    "noE1": true,
+    "form": "Բռնիր ձողը ափերով դեպի քեզ։ Ձգվիր վեր՝ առանց մարմինը ճոճելու, ապա սահուն իջիր։",
+    "mistakes": "Գլուխը առաջ ձգելը և թափով բարձրանալը։"
+  },
+  "straight_arm_pd": {
+    "en": "Straight-Arm Cable Pulldown",
+    "hy": "Բլոկի ձգում ուղիղ ձեռքերով",
+    "ru": "",
+    "inc": 2.5,
+    "search": "cable pullover lat rope straight arm back",
+    "form": "Արմունկները թող թեթև ծալված և գրեթե անշարժ։ Բռնակը աղեղով տար մինչև ազդրերը։",
+    "mistakes": "Արմունկների ծալումն ու բացումը և իրանով թափ տալը։"
+  },
+  "plate_tbar": {
+    "en": "Chest-Supported T-Bar Row",
+    "hy": "Կրծքի հենակով T-աձողի թիավարում",
+    "ru": "",
+    "inc": 5,
+    "search": "plate loaded t bar machine row back",
+    "form": "Կուրծքը պահիր հենակին և բռնակները ձգիր դեպի մարմին։ Քաշը սահուն վերադարձրու։",
+    "mistakes": "Հենակից կտրվելը և քաշը հետ գցելը։"
+  },
+  "bent_barbell_row": {
+    "en": "Barbell Bent-Over Row",
+    "hy": "Կռացած դիրքով ձողով թիավարում",
+    "ru": "",
+    "inc": 2.5,
+    "search": "barbell row bent over back",
+    "form": "Կոնքից թեքվիր առաջ և պահիր իրանի դիրքը։ Ձողը ձգիր դեպի որովայնի վերին մասը։",
+    "mistakes": "Իրանով թափ տալը և մեջքի դիրքը ամեն կրկնության ժամանակ փոխելը։"
+  },
+  "leg_extension": {
+    "en": "Leg Extension (Machine)",
+    "hy": "Ոտքերի ուղղում մեքենայով",
+    "ru": "",
+    "inc": 5,
+    "search": "machine seated knee extension quadriceps quads",
+    "form": "Ծնկները համընկեցրու մեքենայի առանցքին և հենակը դիր սրունքների ստորին հատվածում։ Ոտքերը ուղղիր սահուն։",
+    "mistakes": "Կոնքը նստատեղից բարձրացնելը և քաշը կտրուկ իջեցնելը։"
+  },
+  "single_leg_press": {
+    "en": "Single-Leg Press",
+    "hy": "Մեկ ոտքով մամլում մեքենայով",
+    "ru": "",
+    "inc": 5,
+    "search": "unilateral single leg press sled machine quads",
+    "unit": "side",
+    "form": "Ոտքը դիր հարթակին և ծնկի ուղղությունը պահիր թաթի ուղղությամբ։ Կոնքը պահիր հենակին։",
+    "mistakes": "Կոնքը պտտելը և ծունկը ներս թողնելը։"
+  },
+  "pendulum_squat": {
+    "en": "Pendulum Squat",
+    "hy": "Ճոճանակային նստվածք մեքենայով",
+    "ru": "",
+    "inc": 5,
+    "search": "pendulum squat machine plate loaded quads",
+    "form": "Ոտքերը դիր հարթակին և ուսերը հենիր բարձիկներին։ Ծնկները պահիր թաթերի ուղղությամբ։",
+    "mistakes": "Կրունկները բարձրացնելը և շարժման ստորին կետում զսպանակի պես հետ հրելը։"
+  },
+  "smith_squat": {
+    "en": "Smith Machine Squat",
+    "hy": "Նստվածք Սմիթի մեքենայով",
+    "ru": "",
+    "inc": 2.5,
+    "search": "smith squat guided bar quads legs",
+    "form": "Կարգավորիր ապահովիչները և ընտրիր ոտքերի դիրք, որը թույլ է տալիս ամբողջ թաթով հենվել։",
+    "mistakes": "Ապահովիչները չկարգավորելը և ծնկները ներս թողնելը։"
+  },
+  "hip_thrust": {
+    "en": "Barbell Hip Thrust",
+    "hy": "Կոնքի բարձրացում ձողով",
+    "ru": "",
+    "inc": 2.5,
+    "search": "barbell glute bridge hip thrust glutes",
+    "form": "Թիակների ստորին հատվածը հենիր նստարանին։ Կոնքը բարձրացրու՝ շարժումը կատարելով կոնքազդրային հոդերից։",
+    "mistakes": "Վերին կետում գոտկատեղը չափից ավելի կորացնելը և գլխով հետ ընկնելը։"
+  },
+  "hip_thrust_machine": {
+    "en": "Hip Thrust Machine",
+    "hy": "Կոնքի բարձրացում մեքենայով",
+    "ru": "",
+    "inc": 5,
+    "search": "machine hip thrust glute drive plate loaded glutes",
+    "form": "Կարգավորիր կոնքի բարձիկը և ոտքերը հենիր հարթակին։ Կոնքը բարձրացրու ու սահուն իջեցրու։",
+    "mistakes": "Քաշը գոտկատեղով բարձրացնելը և հարթակից կրունկները կտրելը։"
+  },
+  "hip_abduction": {
+    "en": "Seated Hip Abduction",
+    "hy": "Ազդրերի զատում նստած",
+    "ru": "",
+    "inc": 5,
+    "search": "abductor outer thigh glute machine seated",
+    "form": "Թաթերը պահիր հենակներին և ազդրերով բացիր բարձիկները։ Վերադարձիր վերահսկված։",
+    "mistakes": "Իրանով թափ տալը և քաշը հետ գցելը։"
+  },
+  "hip_adduction": {
+    "en": "Seated Hip Adduction",
+    "hy": "Ազդրերի մոտեցում նստած",
+    "ru": "",
+    "inc": 5,
+    "search": "adductor inner thigh machine seated",
+    "form": "Բարձիկների սկզբնական դիրքը հարմարեցրու քեզ։ Ազդրերը սահուն մոտեցրու և նույն կերպ բացիր։",
+    "mistakes": "Չափազանց լայն սկզբնական դիրքը և թափով փակելը։"
+  },
+  "cable_kickback": {
+    "en": "Cable Glute Kickback",
+    "hy": "Ոտքի հետ մղում բլոկով",
+    "ru": "",
+    "inc": 2.5,
+    "search": "cable ankle strap glute hip extension kickback",
+    "unit": "side",
+    "form": "Կոճի կապը ամրացրու և բռնվիր հենակից։ Ոտքը տար հետ՝ կոնքը ուղիղ պահելով։",
+    "mistakes": "Գոտկատեղը չափից կորացնելը և կոնքը կողք պտտելը։"
+  },
+  "cable_crunch": {
+    "en": "Kneeling Cable Crunch",
+    "hy": "Մարմնի ծալում բլոկով՝ ծնկած",
+    "ru": "",
+    "inc": 2.5,
+    "search": "cable abs abdominal crunch rope kneeling core",
+    "form": "Պարանը պահիր գլխի մոտ և կողերը մոտեցրու կոնքին։ Ձեռքերի դիրքը գրեթե անշարժ պահիր։",
+    "mistakes": "Պարանը ձեռքերով ներքև ձգելը և կոնքով հետ նստելը։"
+  },
+  "ab_crunch_machine": {
+    "en": "Ab Crunch Machine",
+    "hy": "Մարմնի ծալում որովայնի մեքենայով",
+    "ru": "",
+    "inc": 5,
+    "search": "abdominal machine crunch abs core seated",
+    "form": "Հարմարեցրու նստատեղը և կողերը մոտեցրու կոնքին։ Վերադարձիր դանդաղ։",
+    "mistakes": "Բռնակներից ձեռքերով թափ վերցնելը և քաշը հետ գցելը։"
+  },
+  "hollow_hold": {
+    "en": "Hollow Body Hold",
+    "hy": "Որովայնի ստատիկ պահում մեջքի վրա",
+    "ru": "",
+    "inc": 0,
+    "search": "hollow body hold abs core static timed bodyweight",
+    "unit": "s",
+    "noE1": true,
+    "form": "Գոտկատեղը պահիր հատակին։ Ձեռքերն ու ոտքերը դիր այնպիսի բարձրության վրա, որ կարողանաս պահել դիրքը։",
+    "mistakes": "Գոտկատեղը հատակից կտրելը և շունչը պահելը։"
+  },
+  "incline_db_curl": {
+    "en": "Incline Dumbbell Curl",
+    "hy": "Թեք նստարանին բիցեպսի ծալում հանտելներով",
+    "ru": "",
+    "inc": 2,
+    "search": "incline bench db bicep curl",
+    "form": "Մեջքը հենիր նստարանին և հանտելները բարձրացրու արմունկները ծալելով։ Բազուկները պահիր գրեթե անշարժ։",
+    "mistakes": "Ուսերը առաջ բերելը և հանտելները թափով բարձրացնելը։"
+  },
+  "hammer_curl": {
+    "en": "Dumbbell Hammer Curl",
+    "hy": "Չեզոք բռնումով բիցեպսի ծալում հանտելներով",
+    "ru": "",
+    "inc": 2,
+    "search": "hammer curl neutral dumbbell db biceps",
+    "form": "Ափերը պահիր իրար դիմաց։ Ծալիր արմունկները՝ բազուկները մարմնի կողքերին պահելով։",
+    "mistakes": "Իրանով թափ տալը և դաստակները ծալելը։"
+  },
+  "preacher_curl": {
+    "en": "Preacher Curl (Machine)",
+    "hy": "Բիցեպսի ծալում Սքոթի մեքենայով",
+    "ru": "",
+    "inc": 5,
+    "search": "preacher scott bicep curl machine seated",
+    "form": "Բազուկները հենիր բարձիկին։ Բռնակը սահուն բարձրացրու ու իջեցրու՝ արմունկների դիրքը պահելով։",
+    "mistakes": "Բազուկները հենակից պոկելը և քաշը կտրուկ իջեցնելը։"
+  },
+  "cable_curl": {
+    "en": "Standing Cable Curl",
+    "hy": "Կանգնած՝ բիցեպսի ծալում բլոկով",
+    "ru": "",
+    "inc": 2.5,
+    "search": "low pulley cable bicep curl",
+    "form": "Բռնակը բարձրացրու արմունկները ծալելով։ Բազուկները պահիր մարմնի կողքերին։",
+    "mistakes": "Իրանով հետ թեքվելը և արմունկներն առաջ բերելը։"
+  },
+  "lateral_raise_machine": {
+    "en": "Lateral Raise Machine",
+    "hy": "Ձեռքերի կողային բարձրացում մեքենայով",
+    "ru": "",
+    "inc": 5,
+    "search": "machine lateral raise side delts shoulders",
+    "form": "Նստատեղն այնպես կարգավորիր, որ բարձիկները հարմար հենվեն բազուկներին։ Բարձրացրու բազուկները կողք։",
+    "mistakes": "Ուսերը դեպի ականջները քաշելը և քաշը թափով բարձրացնելը։"
+  },
+  "incline_db_fly": {
+    "en": "Incline Dumbbell Fly",
+    "hy": "Թեք նստարանին ձեռքերի մոտեցում հանտելներով",
+    "ru": "",
+    "inc": 2,
+    "search": "incline bench dumbbell db chest fly",
+    "form": "Արմունկները թեթև ծալած պահիր և հանտելները աղեղով մոտեցրու իրար։",
+    "mistakes": "Շարժումը մամլման վերածելը և ձեռքերը չափազանց խորը իջեցնելը։"
+  },
+  "ez_skullcrusher": {
+    "en": "EZ-Bar Lying Triceps Extension",
+    "hy": "Պառկած՝ տրիցեպսի ուղղում EZ ձողով",
+    "ru": "",
+    "inc": 2.5,
+    "search": "skull crusher skullcrusher lying ez french press triceps",
+    "form": "Պառկիր նստարանին։ Բազուկների դիրքը պահելով՝ ծալիր արմունկները և վերահսկված ուղղիր։",
+    "mistakes": "Արմունկները շատ լայն բացելը և ձողը թափով իջեցնելը։"
+  },
+  "kettlebell_swing": {
+    "en": "Kettlebell Swing",
+    "hy": "Գիրայի ճոճում",
+    "ru": "",
+    "inc": 4,
+    "search": "kettlebell hip hinge swing glutes kettlebell swings",
+    "form": "Կոնքից թեքվիր և գիրան առաջ տար կոնքի արագ ուղղումով։ Ձեռքերը միայն ուղղորդում են գիրան։",
+    "mistakes": "Շարժումը նստվածքի վերածելը և գիրան ձեռքերով բարձրացնելը։"
+  }
+};
+
+for (const [id, {form,mistakes,...info}] of Object.entries(EXTRA_GYM_EXERCISES)) {
+  EX[id] = info;
+  EXERCISE_GUIDES[id] = {frames:[],form,mistakes};
+}
+Object.assign(ALTS, {
+  incline_machine:['incline_db','incline_barbell','smith_incline'],
+  incline_db:[...ALTS.incline_db,'incline_barbell','smith_incline'],
+  incline_barbell:['incline_db','incline_machine','smith_incline'],
+  smith_incline:['incline_db','incline_machine','incline_barbell'],
+  bench:['flat_db','machine_press','smith_flat'],
+  leg_press:[...ALTS.leg_press,'pendulum_squat'],
+  lat_pd:[...ALTS.lat_pd,'pull_up'],
+  cs_row:[...ALTS.cs_row,'plate_tbar'],
+});
+
 const EXERCISE_CATALOGUE = new Map(Object.entries(EX).flatMap(([id, info]) =>
   [[exerciseNameKey(id), id], [exerciseNameKey(info.en), id]]));
 for (const [name, id] of [
   ['forearm plank','plank'], ['incline chest press machine','incline_machine'],
+  ['incline machine press','incline_machine'], ['chest supported t bar row','plate_tbar'],
+  ['barbell bent over row','bent_barbell_row'],
   ['leg press machine','leg_press'], ['standing calf raise machine','calf'],
   ['chest press machine','machine_press'], ['chest fly machine','pec_deck'],
   ['rear delt reverse fly machine','rev_pec'], ['seated shoulder press machine','machine_ohp'],
