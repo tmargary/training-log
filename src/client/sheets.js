@@ -1,5 +1,5 @@
 /* ---------- sheets ---------- */
-function openSheet(html){ $('sheetIn').innerHTML = '<div class="grab"></div>' + html; $('sheet').hidden = false; }
+function openSheet(html){ $('sheetIn').innerHTML = '<div class="grab" data-gesture="dismiss" aria-hidden="true"></div>' + html; $('sheet').hidden = false; }
 function languageSettings(){
   return '<section class="settings-group"><h3>Լեզու</h3><div class="seg" role="group" aria-label="Լեզու">'
     + [['hy','Հայերեն'],['en','English']].map(([value,label]) =>

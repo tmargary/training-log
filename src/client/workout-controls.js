@@ -23,6 +23,22 @@ function renderDock(){
   if (!show) { if (!el.hidden) { el.hidden = true; el.innerHTML = ''; } renderTimer(); return; }
   el.hidden = false; morph(el, dockHtml(d)); renderTimer();
 }
+function moveDockSelection(direction) {
+  const target = dkTarget();
+  if (!target) return;
+  const {d,nx} = target;
+  const open = orderOf(d).filter(({ei,si}) => !d.exercises[ei].sets[si].done);
+  if (open.length < 2) {
+    toast('Սա վերջին բաց սեթն է');
+    return;
+  }
+  const index = open.findIndex(({ei,si}) => ei === nx.ei && si === nx.si);
+  const next = open[(index + direction + open.length) % open.length];
+  d.ptr = {ei:next.ei,si:next.si};
+  saveDraft();
+  render();
+}
+
 function dockHtml(d){
   const nx = nextSet(d), t = S.timer;
   const tbox = t ? '<button class="dk-sm" data-act="timerAdd" aria-label="Ավելացնել 30 վայրկյան">+30</button><button class="tbox' + (t.mode === 'go' ? ' go' : '') + (t.end <= Date.now() ? ' over' : '') + '" data-act="timerStop" aria-label="Անջատել ժամաչափը"><span class="tt">' + timerTxt() + '</span><span class="tm">' + timerLab() + '</span></button>' : '';
@@ -32,7 +48,7 @@ function dockHtml(d){
   const wn = parseNum(st.w), rn = parseNum(timed ? holdSeconds(st) : st.r), wv = isFinite(wn) ? fmt(wn, 2) : '—', rv = isFinite(rn) ? fmt(rn, 0) : '—';
   const tgt = st.drop ? 'drop ↓ ≈ −25% · մինչև RIR 0–1' : 'Սեթ ' + idx + '/' + nReg + ' · ' + rx.lo + '–' + rx.hi + (timed ? ' վրկ' : info.unit === 'm' ? ' մ' : info.unit === 'side' ? '/կողմ' : '') + (rx.rlo != null ? ' · RIR ' + (rx.rlo === rx.rhi ? rx.rlo : rx.rlo + '–' + rx.rhi) : '');
   const rnd = roundOpen(d, nx);
-  let h = '<div class="dock-in"><div class="dk-top"><span class="dk-badge' + (st.drop ? ' drop' : '') + '">' + esc(blockLabel(d, nx.ei)) + '</span><button class="dk-what" data-act="dkGo" aria-label="Ցույց տալ սեթը"><b translate="no">' + esc(workoutExerciseName(e)) + '</b><span>' + esc(tgt) + '</span></button>' + tbox + '</div>';
+  let h = '<div class="dock-in"><div class="dk-top"><span class="dk-badge' + (st.drop ? ' drop' : '') + '">' + esc(blockLabel(d, nx.ei)) + '</span><button class="dk-what" data-gesture="sets" data-act="dkGo" aria-label="Ցույց տալ սեթը"><b translate="no">' + esc(workoutExerciseName(e)) + '</b><span>' + esc(tgt) + '</span></button>' + tbox + '</div>';
   h += '<div class="dk-ctl'+(timed?' timed':'')+'">';
   if(!timed) h += '<div class="stp"><button data-act="dkW" data-d="-1" aria-label="Քաշը պակասեցնել">−</button><span class="v">' + wv + '<small>կգ</small></span><button data-act="dkW" data-d="1" aria-label="Քաշն ավելացնել">+</button></div>';
   h += '<div class="stp"><button data-act="dkR" data-d="-1" aria-label="' + (timed?'Տևողությունը պակասեցնել':'Կրկնությունները պակասեցնել') + '">−</button><span class="v">' + rv + '<small>' + setAmountUnit(info) + '</small></span><button data-act="dkR" data-d="1" aria-label="' + (timed?'Տևողությունն ավելացնել':'Կրկնություններն ավելացնել') + '">+</button></div>';

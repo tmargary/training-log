@@ -362,7 +362,10 @@ button:is(.btn,.dayb,.tab,.icon-btn,.sync,.opt,.chk,.dk-ok,.dk-sm,.dk-rnd):not(:
 .sheet-panel .in{max-width:680px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
 .sheet-start-actions{position:sticky;bottom:0;display:grid;grid-template-columns:minmax(0,1fr) auto;background:var(--surface);padding-block:8px;border-top:1px solid var(--rule)}
 .sheet-start-actions .btn{min-height:48px}
-.sheet-panel .grab{width:40px;height:4px;border-radius:2px;background:var(--rule);margin:0 auto 4px}
+.sheet-panel .grab{position:relative;width:64px;height:28px;margin:-12px auto -8px;touch-action:none;cursor:grab}
+.sheet-panel .grab::after{content:"";position:absolute;inset:12px 12px auto;height:4px;border-radius:2px;background:var(--rule)}
+[data-gesture="sets"],[data-gesture="frames"]{touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
+[data-gesture="frames"] img{pointer-events:none;-webkit-touch-callout:none}
 .opt{display:flex;flex-direction:column;gap:2px;text-align:left;border:1px solid var(--rule);border-radius:10px;background:var(--surface);padding:11px 12px;cursor:pointer;width:100%}
 .opt b{font-size:15px}
 .opt span{font-size:13px;color:var(--ink-3)}

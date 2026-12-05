@@ -48,8 +48,7 @@ const ACT = {
     let miss = null; for (let i = 0; i < items.length; i++) { if (tickSet(items[i].ei, items[i].si, t0 + i)) last = items[i]; else if (!miss) miss = items[i]; }
     if (miss) x.d.ptr = { ei: miss.ei, si: miss.si };   // the dock stays on the set that still needs a number
     if (last) afterTick(last.ei, last.si); else render(); },
-  dkSkip(){ const x = dkTarget(); if (!x) return; const L = orderOf(x.d), pend = o => !x.d.exercises[o.ei].sets[o.si].done, i = L.findIndex(o => o.ei === x.nx.ei && o.si === x.nx.si);
-    const n = L.slice(i + 1).find(pend) || L.slice(0, i).find(pend); if (!n) { toast('Սա վերջին բաց սեթն է'); return; } x.d.ptr = { ei: n.ei, si: n.si }; saveDraft(); render(); },
+  dkSkip(){ moveDockSelection(1); },
   dkAim(b){ const d = S.draft; if (!d || d.status !== 'active') return; const ei = +b.dataset.ei, si = +b.dataset.si, t = d.exercises[ei] && d.exercises[ei].sets[si]; if (!t || t.done) return; d.ptr = { ei, si }; saveDraft(); render(); },
   navToggle(){ const on = document.body.classList.toggle('tabs-on'); clearTimeout(navT); if (on) navT = setTimeout(() => document.body.classList.remove('tabs-on'), 8000); },
   dkW(b){ const x = dkTarget(); if (!x) return; const inc = incOf(x.e.ex, S.settings) || 1, cur = parseNum(x.st.w); let base = isFinite(cur) ? cur : 0;

@@ -975,8 +975,8 @@ function showExerciseGuide(id, historyMode = false){
       + (guide.frames.length>1?'<div class="guide-tabs" role="group" aria-label="Վարժության դիրքեր">'
         +guide.frames.map((_,i)=>'<button type="button" class="btn ghost" data-act="guideFrame" data-frame="'+i+'" aria-pressed="'+String(i===0)+'">Դիրք '+(i+1)+'</button>').join('')
         +'<button type="button" class="btn ghost" data-act="guidePlay" disabled>Նվագարկել</button></div>':'')
-      + '<div class="guide-stage">'+guide.frames.map((url,i)=>'<figure data-guide-frame="'+i+'"'+(i?' hidden':'')+'>'
-        +'<img src="'+esc(url)+'" alt="'+esc(name+' · դիրք '+(i+1))+'" decoding="async"></figure>').join('')
+      + '<div class="guide-stage"' + (guide.frames.length > 1 ? ' data-gesture="frames"' : '') + '>'+guide.frames.map((url,i)=>'<figure data-guide-frame="'+i+'"'+(i?' hidden':'')+'>'
+        +'<img draggable="false" src="'+esc(url)+'" alt="'+esc(name+' · դիրք '+(i+1))+'" decoding="async"></figure>').join('')
       + imageFallback + '</div><p class="guide-credit">'
       + (guide.credit === 'RepDB' ? '<a href="https://repdb.co/" rel="noopener">Exercise data by RepDB (repdb.co)</a>' : esc(guide.credit))
       + '</p></div>'
