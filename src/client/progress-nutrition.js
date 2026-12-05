@@ -1,8 +1,10 @@
 /* ---------- PROGRESS ---------- */
+const BODY_FIELDS = [['bWaist','waist'],['bChest','chest'],['bHips','hips'],['bNeck','neck'],['bArm','arm'],['bThigh','thigh']];
+
 function weightChart(s){
-  const ser = rollingSeries(S.weights); if (!ser.length) return '<div class="empty">Կշիռ դեռ գրանցված չէ։ Գրիր այն մարզման էջում («Կշիռ դահլիճում») կամ «Այսօր» էջից։</div>';
+  const ser = rollingSeries(S.weights).filter(point => point.date <= today()); if (!ser.length) return '<div class="empty">Կշիռ դեռ գրանցված չէ։ Գրիր այն մարզման էջում («Կշիռ դահլիճում») կամ «Այսօր» էջից։</div>';
   const W = 340, H = 180, pl = 34, pr = 10, pt = 10, pb = 22;
-  const start = s.startDate, x0 = Math.min(0, daysBetween(start, ser[0].date)), x1 = Math.max(daysBetween(start, today()), daysBetween(start, ser[ser.length-1].date), 13);
+  const start = personalPlan ? ser[0].date : s.startDate, x0 = Math.min(0, daysBetween(start, ser[0].date)), x1 = Math.max(daysBetween(start, today()), 13);
   const ys = ser.map(p => p.kg); let y0 = Math.floor(Math.min(...ys) - 0.5), y1 = Math.ceil(Math.max(...ys) + 0.5); if (y1 - y0 < 2) { y0 -= 1; y1 += 1; }
   const X = d => pl + (daysBetween(start, d) - x0)/(x1 - x0)*(W - pl - pr), Y = v => pt + (y1 - v)/(y1 - y0)*(H - pt - pb);
   let g = '';
@@ -11,12 +13,19 @@ function weightChart(s){
   const step = (y1 - y0) > 6 ? 2 : 1;
   for (let v = y0; v <= y1; v += step) g += '<line class="grid" x1="' + pl + '" x2="' + (W-pr) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '"/><text class="axis" x="' + (pl-6) + '" y="' + (Y(v)+3).toFixed(1) + '" text-anchor="end">' + v + '</text>';
   const wStep = x1 - x0 > 120 ? 4 : x1 - x0 > 50 ? 2 : 1;
-  for (let w = 1; (w-1)*7 <= x1; w += wStep) { const xd = (w-1)*7; if (xd < x0) continue; const xx = pl + (xd - x0)/(x1-x0)*(W-pl-pr); g += '<text class="axis" x="' + xx.toFixed(1) + '" y="' + (H-6) + '" text-anchor="middle">Շ' + w + '</text>'; }
+  if (personalPlan) {
+    const step = Math.max(7, Math.ceil(x1 / 35) * 7);
+    for (let day = 0; day <= x1; day += step) {
+      const date = addDays(start, day);
+      g += '<text class="axis" x="' + X(date).toFixed(1) + '" y="' + (H-6) + '" text-anchor="middle">' + dShort(date) + '</text>';
+    }
+  } else for (let w = 1; (w-1)*7 <= x1; w += wStep) { const xd = (w-1)*7; if (xd < x0) continue; const xx = pl + (xd - x0)/(x1-x0)*(W-pl-pr); g += '<text class="axis" x="' + xx.toFixed(1) + '" y="' + (H-6) + '" text-anchor="middle">Շ' + w + '</text>'; }
   g += ser.map(p => '<circle class="dot" cx="' + X(p.date).toFixed(1) + '" cy="' + Y(p.kg).toFixed(1) + '" r="2.4"/>').join('');
   const ln = ser.filter(p => p.n >= 3);
   if (ln.length > 1) g += '<polyline class="line" points="' + ln.map(p => X(p.date).toFixed(1) + ',' + Y(p.avg).toFixed(1)).join(' ') + '"/>';
   if (ln.length) { const e = ln[ln.length-1]; g += '<circle class="end" cx="' + X(e.date).toFixed(1) + '" cy="' + Y(e.avg).toFixed(1) + '" r="4"/>'; }
-  return '<div class="chart"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Կշռի գրաֆիկ. կետերը՝ կշռումներ, գիծը՝ 14-օրյա միջին">' + g + '</svg></div><p class="small muted">Կետերը՝ կշռումներ, գիծը՝ 14-օրյա սահող միջին (3+ կշռումից)։ Դեղին գոտին՝ տոների դադարը։</p>';
+  return '<div class="chart"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Կշռի գրաֆիկ. կետերը՝ կշռումներ, գիծը՝ 14-օրյա միջին">' + g + '</svg></div><p class="small muted">Կետերը՝ կշռումներ, գիծը՝ 14-օրյա սահող միջին (3+ կշռումից)։'
+    + (!personalPlan && x1 > 70 && s.decision !== 'B' ? ' Դեղին գոտին՝ տոների դադարը։' : '') + '</p>';
 }
 function smallLine(points, cls){
   if (points.length < 2) return '';
@@ -25,19 +34,41 @@ function smallLine(points, cls){
   const e = points[points.length-1];
   return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true"><polyline class="spark' + (cls||'') + '" points="' + points.map(p => X(p.x).toFixed(1) + ',' + Y(p.y).toFixed(1)).join(' ') + '"/><circle class="sdot" cx="' + X(e.x).toFixed(1) + '" cy="' + Y(e.y).toFixed(1) + '" r="3"/></svg>';
 }
+function personalWeeklyWeight(c){
+  const byWeek = new Map();
+  for (const entry of weightList(S.weights)) {
+    if (entry.date > c.t) break;
+    const week = Math.floor(daysBetween(c.s.startDate, entry.date) / 7) + 1;
+    if (!byWeek.has(week)) byWeek.set(week, []);
+    byWeek.get(week).push(entry.kg);
+  }
+  if (!byWeek.size) return '';
+  const trend = trendWindow(S.weights, c.s, c.t, addDays(c.t, -(TREND.win-1)));
+  return '<div class="scroll"><table class="weekly-weight"><thead><tr><th>Շաբաթ</th><th>Փուլ</th>'
+    + '<th class="n">Կշռ.</th><th class="n">Միջին, կգ</th></tr></thead><tbody>'
+    + [...byWeek].reverse().map(([week, entries]) => {
+      const start = weekStart(week, c.s.startDate), end = addDays(start, 6);
+      return '<tr><td>' + dShort(start) + '–' + dShort(end) + '</td><td>' + esc(personalPhase(week))
+        + '</td><td class="n">' + entries.length + '</td><td class="n">' + fmtF(mean(entries),1) + '</td></tr>';
+    }).join('') + '</tbody></table></div>'
+    + (trend.enough ? '<p class="small muted">28-օրյա միտում · ' + sgn(trend.kgWk,2) + ' կգ/շաբաթ'
+      + (trend.se > TREND.maxSe ? ' · Բարձր տատանում' : '') + '</p>' : '');
+}
+
 function viewProgress(c){
-  const s = c.s, ev = evaluate(s, S.weights, c.t);
+  const s = c.s, ev = personalPlan ? null : evaluate(s, S.weights, c.t);
   let h = '<div class="page">';
   // weight
   h += '<section class="sec"><header><span class="eyebrow">Առաջընթաց</span><h2>Կշիռ և շաբաթական միջիններ</h2></header><div class="card">' + weightChart(s);
-  if (ev.rows.length) {
+  if (personalPlan) h += personalWeeklyWeight(c);
+  else if (ev.rows.length) {
     h += '<div class="scroll"><table class="wide"><thead><tr><th>Շաբ.</th><th>Փուլ</th><th class="n">Կշռ.</th><th class="n">Միջին</th><th class="n">Միտում, %/շաբ</th><th>Գնահատ.</th></tr></thead><tbody>';
     const ST = { ok:['good','թիրախում'], slow:['warn','դանդաղ'], fast:['stop','արագ'], water:['', 'ջուր (չի հաշվվում)'], maint:['slate','պահպանում'], base:['slate','Բլոկ 0'], few:['', 'քիչ տվյալ'], noisy:['', 'աղմկոտ'] };
     h += ev.rows.slice().reverse().map(r => '<tr><td class="n">' + r.w + '</td><td>' + PH[r.phase].s + '</td><td class="n">' + r.nw + '</td><td class="n">' + fmtF(r.mean,1) + '</td><td class="n">' + (r.pct != null && r.n >= 3 ? sgn(r.pct,2) + ' ±' + fmtF(r.se,2) : '—') + '</td><td><span class="chip ' + (ST[r.status]||ST.few)[0] + '">' + (ST[r.status]||ST.few)[1] + '</span></td></tr>').join('');
     h += '</tbody></table></div><p class="small muted">Միտումը՝ վերջին ≤ 28 օրվա կշռումների գծային ռեգրեսիա (առանց դեֆիցիտի առաջին շաբաթի և նշված իրադարձությունների)։ «±»-ը թեքության ստանդարտ սխալն է. «աղմկոտ»՝ եթե այն > 0,30%։</p>';
   }
   const wl = weightList(S.weights).slice(-12).reverse(), wf = weightFlags(S.weights);
-  if (wl.length) h += '<details class="note" data-k="wlist"><summary>Վերջին կշռումները (' + weightList(S.weights).length + ')</summary><div class="list">' + wl.map(e => '<div class="li" data-k="w' + e.date + '"><div class="main"><span class="num">' + fmtF(e.kg,1) + ' կգ</span> <span class="muted small">' + dWd(e.date) + '</span>' + (wf[e.date] != null ? ' <span class="chip warn">' + sgn(wf[e.date],1) + ' կգ հարևաններից. սխա՞լ է</span>' : '') + '</div><button class="btn sm quiet" data-act="delWeight" data-id="' + e.date + '">Ջնջել</button></div>').join('') + '</div></details>';
+  if (wl.length) h += '<details class="note" data-k="wlist"><summary>Վերջին կշռումները (' + wl.length + ')</summary><div class="list">' + wl.map(e => '<div class="li" data-k="w' + e.date + '"><div class="main"><span class="num">' + fmtF(e.kg,1) + ' կգ</span> <span class="muted small">' + dWd(e.date) + '</span>' + (wf[e.date] != null ? ' <span class="chip warn">' + sgn(wf[e.date],1) + ' կգ հարևաններից. սխա՞լ է</span>' : '') + '</div><div class="row weigh-actions"><button class="btn sm ghost" data-act="editWeight" data-id="' + esc(e.date) + '">Խմբագրել</button><button class="btn sm quiet" data-act="delWeight" data-id="' + esc(e.date) + '">Ջնջել</button></div></div>').join('') + '</div></details>';
   h += '</div></section>';
   // measurements
   const bl = Object.values(S.body).filter(Boolean).sort((a,b) => a.date < b.date ? 1 : -1);
@@ -47,12 +78,15 @@ function viewProgress(c){
   if (lastWaist) h += '<div class="stats"><div class="stat"><span class="k">Գոտկատեղ / հասակ</span><span class="v">' + fmtF(lastWaist.waist/s.heightCm, 3) + '</span><span class="d">շեմը՝ 0,500 · ' + dShort(lastWaist.date) + '</span></div><div class="stat"><span class="k">Գոտկատեղ</span><span class="v">' + fmt(lastWaist.waist,1) + ' <small>սմ</small></span><span class="d">գրանցված չափում</span></div></div>';
   const wser = bl.filter(x => x.waist).slice().reverse().map(x => ({ x: daysBetween(s.startDate, x.date), y: x.waist }));
   if (wser.length > 1) h += '<div class="lift"><span class="t">Գոտկատեղի միտում</span>' + smallLine(wser) + '</div>';
-  if (bl.length) h += '<div class="scroll"><table class="wide"><thead><tr><th>Ամսաթիվ</th><th class="n">Գոտկ.</th><th class="n">Կուրծք</th><th class="n">Կոնք</th><th class="n">Պարանոց</th><th class="n">Բազուկ</th><th class="n">Ազդր</th><th></th></tr></thead><tbody>' + bl.map(x => '<tr><td>' + dShort(x.date) + '</td>' + ['waist','chest','hips','neck','arm','thigh'].map(k => '<td class="n">' + fmt(x[k],1) + '</td>').join('') + '<td><button class="btn sm quiet" data-act="delBody" data-id="' + x.date + '">✕</button></td></tr>').join('') + '</tbody></table></div>';
+  if (bl.length) h += '<div class="scroll"><table class="wide"><thead><tr><th>Ամսաթիվ</th><th class="n">Գոտկ.</th><th class="n">Կուրծք</th><th class="n">Կոնք</th><th class="n">Պարանոց</th><th class="n">Բազուկ</th><th class="n">Ազդր</th><th></th></tr></thead><tbody>' + bl.map(x => '<tr><td>' + dShort(x.date) + '</td>' + ['waist','chest','hips','neck','arm','thigh'].map(k => '<td class="n">' + fmt(x[k],1) + '</td>').join('') + '<td><div class="row weigh-actions"><button class="btn sm ghost" data-act="editBody" data-id="' + esc(x.date) + '">Խմբագրել</button><button class="btn sm quiet" data-act="delBody" aria-label="Ջնջել չափումը" data-id="' + esc(x.date) + '">✕</button></div></td></tr>').join('') + '</tbody></table></div>';
   h += '</div></section>';
   // inbody
   const il = Object.values(S.inbody).filter(Boolean).sort((a,b) => a.date < b.date ? 1 : -1);
   h += '<section class="sec"><header><h2>InBody</h2><p class="lede">Գրանցիր, եթե չափել ես։</p></header><div class="card">';
   h += '<div class="fields"><label class="f" for="iDate">Ամսաթիվ<input type="date" id="iDate" value="' + esc(fv('iDate', c.t)) + '"></label><label class="f" for="iW">Քաշ, կգ<input id="iW" inputmode="decimal" value="' + esc(fv('iW')) + '"></label><label class="f" for="iPbf">Ճարպ, %<input id="iPbf" inputmode="decimal" value="' + esc(fv('iPbf')) + '"></label><label class="f" for="iSmm">Կմախքային մկան (SMM), կգ<input id="iSmm" inputmode="decimal" value="' + esc(fv('iSmm')) + '"></label><label class="f" for="iFfm">Ոչ-ճարպային (FFM), կգ<input id="iFfm" inputmode="decimal" value="' + esc(fv('iFfm')) + '"></label></div><button class="btn" data-act="saveInbody">Պահել InBody-ն</button>';
+  if (personalPlan) h += '<div class="weight-form inbody-schedule"><label class="f" for="nextInbodyDate">Հաջորդ InBody-ի ամսաթիվը'
+    + '<input type="date" id="nextInbodyDate" value="' + esc(fv('nextInbodyDate', s.nextInbodyDate)) + '"></label>'
+    + '<button class="btn ghost" data-act="saveInbodyDate">Պահել ամսաթիվը</button></div>';
   if (il.length) h += '<div class="scroll"><table class="wide"><thead><tr><th>Ամսաթիվ</th><th class="n">Շաբ.</th><th class="n">Քաշ</th><th class="n">Ճարպ %</th><th class="n">SMM</th><th class="n">FFM</th><th class="n">Ճարպ, կգ</th><th></th></tr></thead><tbody>' + il.map(x => '<tr><td>' + dShort(x.date) + '</td><td class="n">' + weekOf(x.date, s.startDate) + '</td><td class="n">' + fmt(x.weight,1) + '</td><td class="n">' + fmt(x.pbf,1) + '</td><td class="n">' + fmt(x.smm,1) + '</td><td class="n">' + fmt(x.ffm,1) + '</td><td class="n">' + (x.weight && x.pbf ? fmt(x.weight*x.pbf/100,1) : '—') + '</td><td><button class="btn sm quiet" data-act="delInbody" data-id="' + x.date + '">✕</button></td></tr>').join('') + '</tbody></table></div>';
   else h += '<div class="empty">InBody դեռ գրանցված չէ։</div>';
   h += '</div></section>';

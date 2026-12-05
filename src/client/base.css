@@ -472,3 +472,18 @@ section[id]{scroll-margin-top:76px}
   .por b{font-size:18px}
   .tl{height:26px}
 }
+.today-page {gap:16px}
+.today-plan {padding:16px 4px 8px}
+.today-plan .hero-top .bign {font-size:clamp(54px,19vw,88px)}
+.today-timeline {grid-template-columns:repeat(var(--weeks),minmax(0,1fr));margin-inline:2px}
+.today-workout h2 {overflow-wrap:anywhere}
+.today-page .ringrow {border-top:1px solid var(--rule);padding-top:12px}
+.today-page .ringrow .streak {margin-block:3px}
+.today-milestones .card-h {align-items:baseline}
+.today-milestones .ms-big {margin-block:8px}
+.today-nutrition {gap:12px}
+.nutrition-kcal {display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;color:var(--ink-2)}
+.nutrition-kcal b {font:800 clamp(2rem,12vw,3.5rem)/1 var(--num);color:var(--ink)}
+.weigh-actions {flex:none;gap:4px}
+.weekly-weight {width:100%}
+.inbody-schedule {margin-block:12px;padding-block-start:12px;border-top:1px solid var(--rule)}

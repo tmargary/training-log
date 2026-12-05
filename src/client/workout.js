@@ -93,7 +93,8 @@ function workoutDayButtons(days, layout, settings, week, nextDayId){
   }).join('') + '</div>';
 }
 function viewWorkoutHome(c){
-  const s = c.s, L = layoutOf(s), nd = nextDay(S.sessions, s), ds = doneSessions(S.sessions).reverse(), wk = Math.max(1, c.wk);
+  const s = c.s, L = layoutOf(s), nd = nextDay(S.sessions, s), ds = doneSessions(S.sessions).reverse();
+  const date = fv('startDate', c.t) || c.t, wk = Math.max(1, weekOf(date, s.startDate));
   let h = '<div class="page">';
   const rd = S.remoteDraft && S.sessions[S.remoteDraft];
   if (rd) h += '<div class="alert warn" data-k="remote"><b>Կա չավարտված մարզում՝ այլ սարքից կամ նախորդ բացումից</b><p>' + esc(rd.day) + ' · ' + dWd(rd.date) + ' · նշված է ' + countDone(rd) + ' սեթ։ Ինքնաբերաբար չի բացվում, որ մի սարքի փոփոխությունները չջնջեն մյուսինը։</p><div class="row"><button class="btn sm brass" data-act="adoptRemote">Շարունակել այստեղ</button><button class="btn sm ghost" data-act="closeRemote">Ավարտել գրանցվածով</button></div></div>';
@@ -101,7 +102,8 @@ function viewWorkoutHome(c){
     + (ds.length ? '<button type="button" class="btn sm ghost" data-act="workoutHistory">Պատմություն</button>' : '') + '</header>';
   const days = workoutRoutineIds(L);
   const visibleDays = nd ? [nd,...days.filter(id => id !== nd)] : days;
-  h += workoutDayButtons(visibleDays,L,s,wk,nd);
+  h += workoutDayButtons(visibleDays,L,s,wk,nd)
+    + '<p class="small muted">Տևողությունը մոտավոր է և ներառում է հանգիստը։</p>';
   h += '<label class="f" for="startDate">Ամսաթիվ (եթե գրանցում ես անցյալ մարզում)<input type="date" id="startDate" value="' + esc(fv('startDate', c.t)) + '"></label></section>';
   h += '<section class="sec" id="workoutHistory" data-k="hist"><header><h2 id="workoutHistoryHeading" tabindex="-1">Պատմություն</h2></header>';
   if (!ds.length) h += '<div class="empty">Ավարտված մարզումներ դեռ չկան։ Ընտրիր օրը վերևում. քաշերը կառաջարկվեն երկրորդ մարզումից սկսած, երբ հավելվածն իմանա նախորդ արդյունքը։</div>';

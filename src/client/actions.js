@@ -38,7 +38,7 @@ const ACT = {
   tab(b){ S.tab = b.dataset.tab; lsSet(TAB_KEY, S.tab); document.body.classList.remove('tabs-on'); closeSheet(); render(); window.scrollTo(0, 0); },
   startDay(b){
     if (S.draft) { S.tab = 'workout'; lsSet(TAB_KEY, 'workout'); render(); return; }
-    const dIn = $('startDate'), dv = (dIn && dIn.value) || fv('startDate', today()) || today(), date = /^\d{4}-\d{2}-\d{2}$/.test(dv) ? dv : today();
+    const dIn = $('startDate'), dv = b.dataset.date || dIn?.value || fv('startDate', today()) || today(), date = /^\d{4}-\d{2}-\d{2}$/.test(dv) ? dv : today();
     if(layoutOf(ctx().s)[b.dataset.day])openSheet(startSheet(b.dataset.day, date));
   },
   startDayOk(b){
@@ -142,10 +142,51 @@ const ACT = {
   saveWeight(){ const dIn = $('wDate'), kIn = $('wKg'); const date = (dIn && dIn.value) || today(), kg = parseNum(kIn ? kIn.value : fv('wKg'));
     if (!(kg > 30 && kg < 250)) { toast('Գրիր քաշը կիլոգրամներով, օրինակ՝ 76,4'); return; }
     Store.put('weights', date, { date, kg: Math.round(kg*10)/10, at: Date.now(), src:'gym' }); fclear('wKg', 'wDate'); toast('Պահված է՝ ' + fmtF(kg,1) + ' կգ · ' + dShort(date)); if (kIn) kIn.blur(); render(); },
-  delWeight(b){ Store.del('weights', b.dataset.id); render(); },
-  saveBody(){ const date = $('bDate').value || today(), o = { date }; let any = false; const F = [['bWaist','waist'],['bChest','chest'],['bHips','hips'],['bNeck','neck'],['bArm','arm'],['bThigh','thigh']];
+  editWeight(b){
+    const date = b.dataset.id;
+    if (!S.weights[date]) return;
+    S.form.wDate = date;
+    fclear('wKg');
+    ACT.tab({dataset:{tab:'today'}});
+    $('wKg')?.focus();
+  },
+  delWeight(b){
+    const date = b.dataset.id;
+    openSheet(confirmSheet('Ջնջե՞լ կշռումը', dWd(date), 'delWeightOk', 'Ջնջել', ' data-id="' + esc(date) + '"'));
+  },
+  delWeightOk(b){ Store.del('weights', b.dataset.id); closeSheet(); render(); },
+  saveNutritionTargets(){
+    const values = [...NUTRITION_FIELDS].map(([key]) => {
+      const input = $('nutrition-' + key).value.trim();
+      return [key, input === '' ? null : Number(input.replace(',', '.'))];
+    });
+    if (values.some(([key, value]) => value !== null &&
+      (!Number.isFinite(value) || value <= 0 || (key === 'kcal' && !Number.isInteger(value))))) {
+      toast('Գրիր դրական թվեր։ Կալորիաները՝ ամբողջ թվով։');
+      return;
+    }
+    Store.put('settings', null, {nutritionTargets:Object.fromEntries(values)});
+    fclear(...NUTRITION_FIELDS.map(([key]) => 'nutrition-' + key));
+    toast('Սննդի թիրախները պահված են');
+    render();
+  },
+  saveInbodyDate(){
+    Store.put('settings', null, {nextInbodyDate:$('nextInbodyDate').value || null});
+    fclear('nextInbodyDate');
+    toast('Նշաձողի ամսաթիվը պահված է');
+    render();
+  },
+  saveBody(){ const date = $('bDate').value || today(), o = { date }; let any = false; const F = BODY_FIELDS;
     F.forEach(([id,k]) => { const v = parseNum($(id).value); if (v > 10 && v < 250) { o[k] = Math.round(v*10)/10; any = true; } }); if (!any) { toast('Լրացրու առնվազն գոտկատեղը'); return; }
     Store.put('body', date, Object.assign({}, S.body[date]||{}, o)); fclear('bDate', ...F.map(f => f[0])); toast('Չափումը պահված է'); render(); },
+  editBody(b){
+    const entry = S.body[b.dataset.id];
+    if (!entry) return;
+    S.form.bDate = entry.date;
+    for (const [input,key] of BODY_FIELDS) S.form[input] = entry[key] ?? '';
+    render();
+    $('bDate')?.focus();
+  },
   delBody(b){ Store.del('body', b.dataset.id); render(); },
   saveInbody(){ const date = $('iDate').value || today(), o = { date }; const F = [['iW','weight'],['iPbf','pbf'],['iSmm','smm'],['iFfm','ffm']];
     F.forEach(([id,k]) => { const v = parseNum($(id).value); if (v > 0 && v < 250) o[k] = Math.round(v*10)/10; }); if (o.pbf == null) { toast('Ճարպի տոկոսը պարտադիր է'); return; }
@@ -344,7 +385,7 @@ $('main').addEventListener('input', e => {
     saveDraft(); if (dep || t.tagName === 'SELECT') scheduleRender(); }
   else if (t.dataset.df) { d[t.dataset.df] = t.value; if (t.dataset.df === 'date' && t.value) d.week = weekOf(t.value, d.layout==='personal' ? ctx().s.startDate : S.settings.startDate); saveDraft(); }
 });
-$('main').addEventListener('change', e => { const t = e.target; if (t.id === 'wDate') { scheduleRender(); return; } if (!S.draft) return; if (t.dataset.df === 'date' || (t.dataset.f === 'w' && t.dataset.si === '0')) scheduleRender(); });
+$('main').addEventListener('change', e => { const t = e.target; if (t.id === 'wDate' || t.id === 'startDate') { scheduleRender(); return; } if (!S.draft) return; if (t.dataset.df === 'date' || (t.dataset.f === 'w' && t.dataset.si === '0')) scheduleRender(); });
 $('main').addEventListener('keydown', e => { if (e.key !== 'Enter') return; const t = e.target; if (t.id === 'wKg') { e.preventDefault(); ACT.saveWeight(); } else if (t.tagName === 'INPUT') { e.preventDefault(); t.blur(); } });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (S.draft) lsSet(DRAFT_KEY, S.draft.status === 'active' ? S.draft : null); return; } Store.retry(); renderTimer(); if (S.draft && S.draft.status === 'active') reqWake(); scheduleRender(); });
 window.addEventListener('online', () => Store.retry());
@@ -435,7 +476,14 @@ function makePlan(answers, date){
   const startInput = read('start');
   const start = /^\d{4}-\d{2}-\d{2}$/.test(startInput) && iso(pd(startInput)) === startInput ? startInput : date;
   const end = /^\d{4}-\d{2}-\d{2}$/.test(duration) && iso(pd(duration)) === duration ? duration : '';
-  const weeks = weeksInput >= 1 && weeksInput <= 52 ? weeksInput : end && daysBetween(start,end) >= 0 && daysBetween(start,end) < 364 ? Math.ceil((daysBetween(start,end)+1)/7) : null;
+  const months = Number(duration.match(/^(\d+)\s*(?:ամիս|months?)$/i)?.[1]);
+  let monthWeeks = null;
+  if (months >= 1 && months <= 12) {
+    const startDay = pd(start), year = startDay.getFullYear(), month = startDay.getMonth() + months;
+    const endDay = Math.min(startDay.getDate(), new Date(year, month + 1, 0).getDate());
+    monthWeeks = Math.ceil(daysBetween(start, iso(new Date(year, month, endDay))) / 7);
+  }
+  const weeks = weeksInput >= 1 && weeksInput <= 52 ? weeksInput : end && daysBetween(start,end) >= 0 && daysBetween(start,end) < 364 ? Math.ceil((daysBetween(start,end)+1)/7) : monthWeeks;
   const equipment = read('equipment');
   const gym = /դահլիճ|մեքենա|բլոկ|բոլոր|ամեն ինչ|gym|machine|cable|зал|тренаж/i.test(equipment);
   const dumbbell = gym || /հանտել|dumbbell|гантел/i.test(equipment);
@@ -526,28 +574,125 @@ function applyProfile(profile){
 function profileGate(){
   return '<div class="page"><section class="card"><h2>Անհատական ծրագիր</h2><p>Լրացրու հարցաշարը և պահիր պատասխանները։</p><button class="btn" onclick="document.getElementById(\'openIntake\').click()">Բացել հարցաշարը</button></section></div>';
 }
-function planToday(c){
-  if(!personalPlan)return profileGate();
-  const p=personalPlan, day=nextDay(S.sessions,c.s);
-  const title=S.draft?'Ընթացիկ մարզում':day?'Հաջորդ մարզումը · '+workoutRoutineName(day,p.workoutLayout):'Մարզման ծրագիր';
-  const goal=p.answers.goal||'Մարզման մեկնարկ';
-  const timing=ORDER.length+' մարզում շաբաթական'+(p.weeks?' · '+p.weeks+' շաբաթ':'');
-  const button=S.draft?'<button class="btn block" data-act="tab" data-tab="workout">Շարունակել մարզումը</button>'
-    :day?'<button class="btn block" data-act="startDay" data-day="'+esc(day)+'">Սկսել մարզումը</button>'
-    :'<p class="today-meta">Խմբագրիր սարքավորումներն ու սահմանափակումները՝ մարզման օր ընտրելու համար։</p>';
-  const date=fv('wDate',c.t);
-  const weight=fv('wKg',S.weights[date]?.kg ?? '');
-  return '<div class="page today-page">'
-    + '<section class="card today-workout"><h1>'+esc(title)+'</h1><p class="today-meta">'+esc(goal+' · '+timing)+'</p>'+button+'</section>'
-    + '<section class="card today-weight"><h2>Մարմնի քաշ</h2><div class="weight-form">'
-    + '<label class="f" for="wKg">Քաշ, կգ<input id="wKg" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="'+esc(weight)+'"></label>'
-    + '<label class="f" for="wDate">Ամսաթիվ<input type="date" id="wDate" value="'+esc(date)+'"></label>'
-    + '<button class="btn ghost block" data-act="saveWeight">Պահել քաշը</button></div></section></div>';
+function personalPhase(w){
+  return w < 1 ? PH.pre.s : w <= 3 ? 'Վերաադապտացիա' : 'Ուժային մարզում';
 }
+
+function todayTimeline(c){
+  const {wk, s, t} = c;
+  const weeks = personalPlan.weeks;
+  const total = weeks || Math.max(6, Math.ceil(wk / 6) * 6);
+  const ended = !!weeks && wk > weeks;
+  const inbodyWeek = s.nextInbodyDate ? weekOf(s.nextInbodyDate, s.startDate) : 0;
+  const cells = Array.from({length:total}, (_, index) => {
+    const week = index + 1;
+    const classes = [week <= 3 ? 'base' : 'gain', week === wk ? 'cur' : week < wk ? 'past' : '',
+      isDeload(week, s) ? 'dl' : '', week === inbodyWeek ? 'ib' : ''];
+    return '<i class="' + classes.join(' ') + '" title="Շաբաթ ' + week + ' · ' + esc(personalPhase(week))
+      + (isDeload(week, s) ? ' · Թեթևացում' : '') + (week === inbodyWeek ? ' · InBody' : '') + '"></i>';
+  }).join('');
+  return '<section class="hero today-plan" data-k="today-plan"><div class="hero-top"><div class="bign">'
+    + (weeks ? Math.min(wk, weeks) : wk) + (weeks ? '<small>/' + weeks + '</small>' : '')
+    + '</div><div class="ht"><span class="wk">Շաբաթ</span><span class="when">' + esc(dLong(t))
+    + '</span></div></div><h1>' + esc(ended ? 'Ծրագրի ժամկետն ավարտվել է' : personalPhase(wk))
+    + '</h1>' + (wk >= 1 && !ended && personalPlan.answers.goal
+      ? '<p class="today-meta">' + esc(personalPlan.answers.goal) + '</p>' : '')
+    + '<div class="tl today-timeline" style="--weeks:' + total
+    + '" aria-hidden="true">' + cells + '</div><div class="tl-legend">'
+    + '<span><i class="sw" style="background:var(--steel)"></i>Վերաադապտացիա</span>'
+    + '<span><i class="sw" style="background:var(--blue)"></i>Ուժային մարզում</span>'
+    + '<span>− Թեթևացում</span>' + (inbodyWeek > 0 && inbodyWeek <= total ? '<span>• InBody</span>' : '')
+    + '</div></section>';
+}
+
+function todayMilestones(c){
+  const {s, t, wk} = c, total = personalPlan.weeks;
+  const next = Math.max(1, wk);
+  const last = total || next + 12;
+  const events = [];
+  const add = (date, label) => { if (date >= t) events.push({date, label, days:daysBetween(t,date)}); };
+  if (s.startDate > t) add(s.startDate, 'Ծրագրի մեկնարկ');
+  for (let w = next; w <= last; w++) {
+    if (isDeload(w, s)) add(w === wk ? t : weekStart(w, s.startDate), 'Թեթևացում · շաբաթ ' + w);
+  }
+  if (s.nextInbodyDate) add(s.nextInbodyDate, 'InBody');
+  if (total) add(weekStart(total + 1, s.startDate), 'Ծրագրի ավարտ');
+  events.sort((a,b) => a.days - b.days);
+  const [first, ...later] = events.slice(0, 3);
+  if (!first) return '';
+  return '<section class="card today-milestones" data-k="milestones"><div class="card-h"><h2>Հաջորդ նշաձողը</h2>'
+    + '<span class="muted">' + dShort(first.date) + '</span></div><div class="ms-big"><span class="d">' + first.days
+    + '</span><div><span class="muted">' + (first.days === 0 ? 'Այսօր' : 'օր մինչև') + '</span><br><b>' + esc(first.label)
+    + '</b></div></div><div class="ms-list">' + later.map(event => '<div><span>' + esc(event.label)
+    + '</span><span><b>' + event.days + '</b> օր մնաց</span></div>').join('') + '</div></section>';
+}
+
+function planToday(c){
+  if (!personalPlan) return profileGate();
+  const {s, t, wk} = c, week = Math.max(1, wk);
+  const layout = layoutOf(s), day = nextDay(S.sessions, s);
+  const title = S.draft ? 'Ընթացիկ մարզում' : day ? workoutRoutineName(day,layout) : 'Մարզման ծրագիր';
+  const minutes = day ? estMinutes(day, s, week) : 0;
+  const sets = day ? layout[day].slots.reduce((sum, slot) => sum + rxFor(slot, week, s).sets, 0) : 0;
+  const button = S.draft ? '<button class="btn block" data-act="tab" data-tab="workout">Շարունակել մարզումը</button>'
+    : day ? '<button class="btn block" data-act="startDay" data-day="' + esc(day) + '" data-date="' + esc(t) + '">Սկսել մարզումը</button>'
+    : '<p class="today-meta">Խմբագրիր սարքավորումներն ու սահմանափակումները՝ մարզման օր ընտրելու համար։</p>';
+  const workouts = doneSessions(S.sessions).filter(session => session.date <= t && countDone(session) > 0);
+  const completed = Object.fromEntries(workouts.map(session => [session.id, session]));
+  const last = workouts.at(-1);
+  const done = wk < 1 ? 0 : weekCount(completed, s.startDate, wk), target = weekNeed(week, s);
+  const run = streak(completed, s, t);
+  const weight = fv('wKg', S.weights[fv('wDate', t)]?.kg ?? '');
+  const weighIns = weightList(S.weights).filter(entry => entry.date <= t);
+  const recent = weighIns.filter(entry => daysBetween(entry.date, t) < 14);
+  const means = weeklyMeans(Object.fromEntries(weighIns.map(entry => [entry.date, entry])), s.startDate);
+  const change = means[wk] && means[wk - 1] ? means[wk].mean - means[wk - 1].mean : null;
+  return '<div class="page today-page">' + todayTimeline(c)
+    + (wk >= 1 && isDeload(wk, s) ? '<section class="alert warn" data-k="deload"><b>Թեթևացման շաբաթ</b><p>Այս շաբաթվա մարզումներում սեթերն ու պահուստային կրկնություններն արդեն հարմարեցված են։</p></section>' : '')
+    + '<section class="card today-workout" data-k="today-workout"><div><p class="today-meta">' + (S.draft ? 'Մարզում' : 'Հաջորդ մարզումը')
+    + '</p><h2>' + esc(title) + '</h2></div>'
+    + (!S.draft && day ? '<p class="today-meta">' + sets + ' սեթ · ≈ ' + minutes + ' ր</p>' : '')
+    + (last && !S.draft ? '<p class="today-meta">Վերջին մարզումը · ' + esc(dWd(last.date)) + '</p>' : '') + button
+    + '<div class="ringrow">' + ringSvg(done, target) + '<div><p class="today-meta">Այս շաբաթվա մարզումները</p>'
+    + '<p class="streak">' + done + '/' + target + '</p><p class="small muted">Հաջորդական շաբաթներ · ' + run + '</p></div></div></section>'
+    + todayMilestones(c)
+    + '<section class="card today-weight" data-k="today-weight"><h2>Մարմնի քաշ</h2><div class="weight-form">'
+    + '<label class="f" for="wDate">Ամսաթիվ<input type="date" id="wDate" value="' + esc(fv('wDate', t)) + '"></label>'
+    + '<label class="f" for="wKg">Քաշ, կգ<input id="wKg" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="' + esc(weight) + '"></label>'
+    + '<button class="btn block" data-act="saveWeight">Պահել քաշը</button></div><div class="stats">'
+    + '<div class="stat"><span class="k">14-օրյա միջին</span><span class="v">' + fmtF(mean(recent.map(entry => entry.kg)), 1)
+    + ' <small>կգ</small></span><span class="d">Այս շաբաթվա կշռումները · ' + (means[wk]?.n || 0) + '</span></div>'
+    + '<div class="stat"><span class="k">Նախորդ շաբաթվա համեմատ</span><span class="v">' + sgn(change,1)
+    + ' <small>կգ</small></span>' + (change === null ? '<span class="d">Պետք է կշռում երկու շաբաթում</span>' : '')
+    + '</div></div></section>'
+    + '<section class="card today-nutrition" data-k="today-nutrition"><h2>Այսօրվա սնունդը</h2>'
+    + nutritionSummary(s.nutritionTargets) + '<button class="btn ghost block" data-act="tab" data-tab="food">Ինչպես են սահմանված թիրախները</button></section></div>';
+}
+
+const NUTRITION_FIELDS = [
+  ['kcal','Կալորիաների թիրախ, կկալ'], ['palms','Սպիտակուցային սնունդ, ափ'],
+  ['cups','Ածխաջրային սնունդ, բուռ'], ['thumbs','Ճարպային սնունդ, բութ'], ['fists','Բանջարեղեն, բռունցք'],
+];
+
+function nutritionSummary(targets){
+  const t = targets || {};
+  if (!NUTRITION_FIELDS.some(([key]) => t[key] != null)) return '<p class="muted">Սննդի թիրախները սահմանված չեն։</p>';
+  const portions = NUTRITION_FIELDS.slice(1).filter(([key]) => t[key] != null);
+  return (t.kcal != null ? '<p class="nutrition-kcal"><b>' + fmt(t.kcal,0) + '</b> <span>կկալ թիրախ</span></p>' : '')
+    + (portions.length ? '<div class="por">' + portions.map(([key,label]) => '<div><b>' + fmt(t[key],2)
+      + '</b><span>' + esc(label.split(', ')[1]) + '</span></div>').join('') + '</div>' : '');
+}
+
 function planFood(){
   if(!personalPlan)return profileGate();
   const a=personalPlan.answers;
-  return '<div class="page"><section class="card prose"><h2>Սննդի ուղեցույց</h2><p>Կալորիայի, սպիտակուցի և հեղուկի անհատական թիրախները համաձայնեցրու բուժող բժշկի կամ երիկամային սննդի մասնագետի հետ։ Քաշի միտումից ավտոմատ կալորիական ուղղումներ չեն հաշվարկվում։</p><p>Ընտրիր կանոնավոր սնվելու ձև, որը համապատասխանում է բժշկի ցուցումներին և քո առօրյային։</p><dl><dt>Հետևելու եղանակ</dt><dd>'+esc(a.tracking||'Չի նշվել')+'</dd><dt>Սահմանափակումներ</dt><dd>'+(a.diet ? '<span translate="no">'+esc(a.diet)+'</span>' : 'Չի նշվել')+'</dd><dt>Սնունդ պատրաստելը</dt><dd>'+(a.cooking ? '<span translate="no">'+esc(a.cooking)+'</span>' : 'Չի նշվել')+'</dd><dt>Նշված հավելումները</dt><dd>'+(a.supplements ? '<span translate="no">'+esc(a.supplements)+'</span>' : 'Չի նշվել')+'</dd></dl></section></div>';
+  const targets = S.settings.nutritionTargets || {};
+  return '<div class="page"><section class="card today-nutrition"><h2>Օրական սննդի թիրախներ</h2>'
+    + '<p class="muted">Մուտքագրիր համաձայնեցված թիրախները։ Հավելվածը դրանք ցուցադրում է նաև «Այսօր» էջում։</p>'
+    + '<div class="fields">' + NUTRITION_FIELDS.map(([key,label]) => '<label class="f">' + esc(label)
+      + '<input id="nutrition-' + key + '" inputmode="decimal" value="' + esc(fv('nutrition-' + key, targets[key])) + '"></label>').join('')
+    + '</div><button class="btn block" data-act="saveNutritionTargets">Պահել թիրախները</button></section>'
+    + '<section class="card prose"><h2>Սննդի ուղեցույց</h2><p>Կալորիայի, սպիտակուցի և հեղուկի անհատական թիրախները համաձայնեցրու բուժող բժշկի կամ երիկամային սննդի մասնագետի հետ։ Քաշի միտումից ավտոմատ կալորիական ուղղումներ չեն հաշվարկվում։</p><p>Ընտրիր կանոնավոր սնվելու ձև, որը համապատասխանում է բժշկի ցուցումներին և քո առօրյային։</p><dl><dt>Հետևելու եղանակ</dt><dd>'+esc(a.tracking||'Չի նշվել')+'</dd><dt>Սահմանափակումներ</dt><dd>'+(a.diet ? '<span translate="no">'+esc(a.diet)+'</span>' : 'Չի նշվել')+'</dd><dt>Սնունդ պատրաստելը</dt><dd>'+(a.cooking ? '<span translate="no">'+esc(a.cooking)+'</span>' : 'Չի նշվել')+'</dd><dt>Նշված հավելումները</dt><dd>'+(a.supplements ? '<span translate="no">'+esc(a.supplements)+'</span>' : 'Չի նշվել')+'</dd></dl></section></div>';
 }
 function routineProgram(settings){
   const layout = layoutOf(settings);

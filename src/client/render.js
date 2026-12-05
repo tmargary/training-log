@@ -88,7 +88,7 @@ function render(){
   try {
     c = ctx();
     $('mark').textContent = c.wk >= 1 ? String(c.wk) : '0';
-    $('hdrSub').textContent = c.wk >= 1 ? 'Շ. ' + c.wk + (personalPlan?.weeks ? '/'+personalPlan.weeks : '') + ' · ' + PH[c.phase].s : 'Մեկնարկը՝ ' + dShort(c.s.startDate);
+    $('hdrSub').textContent = c.wk >= 1 ? 'Շ. ' + c.wk + (personalPlan?.weeks ? '/'+personalPlan.weeks : '') + ' · ' + (personalPlan ? personalPhase(c.wk) : PH[c.phase].s) : 'Մեկնարկը՝ ' + dShort(c.s.startDate);
     document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-current', b.dataset.tab === S.tab ? 'page' : 'false'));
     const key = S.tab + (S.tab === 'workout' ? (S.draft ? ':d:' + S.draft.id : ':home') : '');
     const view = S.tab === 'progress' ? viewProgress : viewWorkout;
@@ -124,7 +124,7 @@ function ringSvg(done, total){
   const R0 = 26, C = 36, gap = total > 1 ? 14 : 0; let h = '<svg class="ring" viewBox="0 0 72 72" aria-hidden="true">';
   for (let i = 0; i < total; i++) { const a0 = -90 + i*360/total + gap/2, a1 = -90 + (i+1)*360/total - gap/2, pt = a => [C + R0*Math.cos(a*Math.PI/180), C + R0*Math.sin(a*Math.PI/180)];
     const [x0,y0] = pt(a0), [x1,y1] = pt(a1); h += '<path class="' + (i < done ? 'on' : 'off') + '" d="M' + x0.toFixed(2) + ' ' + y0.toFixed(2) + ' A' + R0 + ' ' + R0 + ' 0 0 1 ' + x1.toFixed(2) + ' ' + y1.toFixed(2) + '"/>'; }
-  return h + '<text x="36" y="42" text-anchor="middle">' + Math.min(done, 9) + '/' + total + '</text></svg>';
+  return h + '<text x="36" y="42" text-anchor="middle">' + done + '/' + total + '</text></svg>';
 }
 function plateStrip(total, exId, s){
   const bar = barOf(exId, s), r = platesFor(total, bar); if (!r) return '';
