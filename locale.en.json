@@ -1,4 +1,10 @@
 {
+  "Տեքստն ընտրված է։ Սեղմիր «Պատճենել» քո սարքի ընտրացանկում։": "The text is selected. Tap Copy in your device’s menu.",
+  "JSON-ը պատճենված է։": "JSON copied.",
+  "Կիսվել չհաջողվեց։ Փորձիր ներբեռնել կամ պատճենել JSON-ը։": "Sharing failed. Try downloading or copying the JSON.",
+  "Եթե ֆայլը չբացվի, սեղմիր «Պատճենել JSON-ը»։": "If no file opens, tap Copy JSON.",
+  "Պատճենել JSON-ը": "Copy JSON",
+  "Կիսվել կամ պահել": "Share or save file",
   "Ներբեռնել JSON": "Download JSON",
   "Ամպի տվյալները թերի են։ Այս սարքի տվյալներն ու հասանելի ամպային գրառումները պատրաստ են։": "Cloud data is incomplete. Device data and available cloud records are ready.",
   "Այս սարքի և ամպի տվյալները պատրաստ են։": "Device and cloud data are ready.",

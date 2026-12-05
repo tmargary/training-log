@@ -355,6 +355,16 @@ button:is(.btn,.dayb,.tab,.icon-btn,.sync,.opt,.chk,.dk-ok,.dk-sm,.dk-rnd):not(:
   #sheet:not([hidden]) .sheet-panel:has(.sheet-start-actions){animation:sheet-enter 210ms var(--ease-sheet)}
 }
 @keyframes sheet-enter{from{opacity:.72;transform:translateY(12px)}}
+#sheet .sheet-panel:has(.recovery-export){
+  top:50%;bottom:auto;transform:translateY(-50%);max-height:80vh;max-height:80dvh;
+  border-radius:16px;margin-inline:12px;max-width:680px;
+}
+@media (min-width:705px){#sheet .sheet-panel:has(.recovery-export){margin-inline:auto}}
+.recovery-export{display:grid;gap:12px}
+.recovery-export .row{margin-block:0}
+.recovery-export .recovery-heading{justify-content:space-between}
+.recovery-export [hidden]{display:none}
+.recovery-export textarea{width:100%;box-sizing:border-box}
 .sheet-panel .in{max-width:680px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
 .sheet-start-actions{position:sticky;bottom:0;display:grid;grid-template-columns:minmax(0,1fr) auto;background:var(--surface);padding-block:8px;border-top:1px solid var(--rule)}
 .sheet-start-actions .btn{min-height:48px}
@@ -2289,6 +2299,9 @@ const ACT = {
     return ACT.exportBackup({settings:S.settings,weights:S.weights,sessions,body:S.body,inbody:S.inbody},'26-shabat-' + today() + '.json');
   },
   async recoveryExport(){
+    openSheet('<section class="recovery-export"><div class="row recovery-heading"><h2>Վերականգնման ֆայլ</h2><button type="button" class="btn quiet" data-act="closeSheet">Փակել</button></div><p id="recoveryStatus" role="status">Հավաքվում են այս սարքի և ամպի տվյալները…</p><div id="recoveryActions" class="row"></div></section>');
+    const status = $('recoveryStatus');
+    const actions = $('recoveryActions');
     const bundle = {
       app:'w26-recovery',version:1,exportedAt:new Date().toISOString(),appVersion:VER,
       browserAtStartup,
@@ -2303,26 +2316,64 @@ const ACT = {
         diagnostics:Diag.ring
       })
     };
-    openSheet('<h2>Վերականգնման ֆայլ</h2><p id="recoveryStatus" role="status">Հավաքվում են այս սարքի և ամպի տվյալները…</p><button class="btn quiet" data-act="closeSheet">Փակել</button>');
-    const status = $('recoveryStatus');
     bundle.cloud = await captureCloudData();
     if (!status.isConnected) return;
 
-    const file = new Blob([JSON.stringify(bundle,null,1)],{type:'application/json'});
+    const text = JSON.stringify(bundle,null,1);
+    const file = new File([text],'training-log-recovery-' + today() + '.json',{type:'application/json'});
     status.textContent = bundle.cloud.status === 'complete'
       ? 'Այս սարքի և ամպի տվյալները պատրաստ են։'
       : 'Ամպի տվյալները թերի են։ Այս սարքի տվյալներն ու հասանելի ամպային գրառումները պատրաստ են։';
-    const download = document.createElement('a');
-    download.className = 'btn';
-    download.download = 'training-log-recovery-' + today() + '.json';
-    download.textContent = 'Ներբեռնել JSON';
-    download.href = URL.createObjectURL(file);
-    const observer = new MutationObserver(() => {
-      if (download.isConnected) return;
-      observer.disconnect();
-      setTimeout(() => URL.revokeObjectURL(download.href),30000);
+    actions.innerHTML = '<button type="button" class="btn" data-recovery-share hidden>Կիսվել կամ պահել</button>'
+      + '<a class="btn ghost" data-recovery-download>Ներբեռնել JSON</a>'
+      + '<button type="button" class="btn ghost" data-recovery-copy>Պատճենել JSON-ը</button>';
+    const share = actions.querySelector('[data-recovery-share]');
+    const download = actions.querySelector('[data-recovery-download]');
+    const copy = actions.querySelector('[data-recovery-copy]');
+    const url = URL.createObjectURL(file);
+    download.download = file.name;
+    download.href = url;
+    download.addEventListener('click', () => {
+      status.textContent = 'Եթե ֆայլը չբացվի, սեղմիր «Պատճենել JSON-ը»։';
     });
-    status.after(download);
+
+    const payload = {files:[file]};
+    if (typeof navigator.share === 'function' && navigator.canShare?.(payload)) {
+      share.hidden = false;
+      share.addEventListener('click', async () => {
+        try {
+          await navigator.share(payload);
+        } catch (error) {
+          if (error.name !== 'AbortError') status.textContent = 'Կիսվել չհաջողվեց։ Փորձիր ներբեռնել կամ պատճենել JSON-ը։';
+        }
+      });
+    }
+    copy.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(text);
+        status.textContent = 'JSON-ը պատճենված է։';
+      } catch {
+        if (!actions.isConnected) return;
+        let field = $('recoveryText');
+        if (!field) {
+          field = document.createElement('textarea');
+          field.id = 'recoveryText';
+          field.readOnly = true;
+          field.rows = 6;
+          field.setAttribute('aria-label',window.trainingLocale.text('Վերականգնման ֆայլ'));
+          field.value = text;
+          actions.after(field);
+        }
+        field.focus();
+        field.select();
+        status.textContent = 'Տեքստն ընտրված է։ Սեղմիր «Պատճենել» քո սարքի ընտրացանկում։';
+      }
+    });
+    const observer = new MutationObserver(() => {
+      if (actions.isConnected) return;
+      observer.disconnect();
+      setTimeout(() => URL.revokeObjectURL(url),30000);
+    });
     observer.observe($('sheetIn'),{childList:true});
   },
   async exportBackup(contents,filename){
