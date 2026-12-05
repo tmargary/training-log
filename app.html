@@ -1104,6 +1104,55 @@ function withTimeout(p, ms){ return new Promise((res, rej) => { const t = setTim
 function closedSet(){ const m = lsGet(CLOSED_KEY, {}) || {}, now = Date.now(); let ch = false; for (const k in m) if (now - m[k] > 21*DAY_MS) { delete m[k]; ch = true; } if (ch) lsSet(CLOSED_KEY, m); return m; }
 function markClosed(id){ const m = closedSet(); m[id] = Date.now(); lsSet(CLOSED_KEY, m); }
 
+const COMPLETION_PREFIX = 'w26.completion.v1.';
+const completions = new Map();
+
+function loadCompletions(){
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (!key.startsWith(COMPLETION_PREFIX)) continue;
+      const id = key.slice(COMPLETION_PREFIX.length), receipt = lsGet(key,null);
+      if (!receipt?.workout || receipt.workout.id !== id || receipt.workout.status !== 'done' || !receipt.workout.saveToken) continue;
+      if (receipt.confirmed && Date.now() - receipt.savedAt > 7 * DAY_MS) {
+        localStorage.removeItem(key);
+        continue;
+      }
+      completions.set(id,{...receipt,local:true});
+    }
+  } catch {}
+}
+
+function persistCompletion(receipt){
+  try {
+    const {local,...data} = receipt;
+    localStorage.setItem(COMPLETION_PREFIX + data.workout.id, JSON.stringify(data));
+    receipt.local = true;
+  } catch {}
+}
+
+function saveCompletedWorkout(workout){
+  workout.saveToken = crypto.randomUUID();
+  const receipt = {workout:clone(workout),savedAt:Date.now(),confirmed:false,seen:false,local:false};
+  completions.set(workout.id,receipt);
+  persistCompletion(receipt);
+  markClosed(workout.id);
+  Store.put('sessions',workout.id,workout);
+}
+
+function completionStatus(id){
+  const receipt = completions.get(id);
+  if (receipt?.confirmed) return 'Ամպում պահպանված է ✓';
+  if (receipt?.local) return 'Մարզումը պահված է այս սարքում։ Ամպային պահպանումը դեռ չի հաստատվել։';
+  return 'Պահպանումը դեռ չի հաստատվել։ Արտահանիր մարզումը՝ պատճեն ունենալու համար։';
+}
+
+function updateCompletionStatus(){
+  for (const el of document.querySelectorAll('[data-completion-status]')) {
+    const next = window.trainingLocale.text(completionStatus(el.dataset.completionStatus));
+    if (el.textContent !== next) el.textContent = next;
+  }
+}
+
 /* diagnostics: last 40 problems, kept on this device and mirrored to data/users/<you>/diag only when something new happened */
 const Diag = {
   ring: lsGet(DIAG_KEY, []) || [], t: 0, dirty: false,
@@ -1134,6 +1183,13 @@ const Store = {
     const q = lsGet(Q_KEY, null);
     if (Array.isArray(q) && q.length) { for (const op of q) if (op && op.c) this.pend[op.c + '/' + (op.id||'')] = { c: op.c, id: op.id || null, data: op.data, v: ++this.seq, tries: 0, next: 0 }; lsSet(Q_KEY, null); this.savePend(); }
     for (const k in this.pend) this.seq = Math.max(this.seq, this.pend[k].v || 0);
+    loadCompletions();
+    for (const [id,receipt] of completions) {
+      const pending = this.pend['sessions/' + id];
+      if (receipt.confirmed || pending?.data === null) continue;
+      S.sessions[id] = receipt.workout;
+      this.enq('sessions',id,receipt.workout);
+    }
     const d = lsGet(DRAFT_KEY, null); if (d && d.status === 'active' && Array.isArray(d.exercises) && !closedSet()[d.id]) S.draft = d;
     if (S.draft && this.emptyOld(S.draft)) { const id = S.draft.id; S.draft = null; lsSet(DRAFT_KEY, null); markClosed(id); this.del('sessions', id); }
     render();
@@ -1175,9 +1231,29 @@ const Store = {
   },
   onColl(c, snap){
     const m = {}; snap.docs.forEach(d => { if (d.exists) m[d.id] = d.data(); });
-    for (const k in this.pend) { const p = this.pend[k]; if (p.c !== c) continue; if (p.data === null) delete m[p.id]; else m[p.id] = p.data; }
     if (c === 'sessions') {
-      if (S.draft && S.draft.status === 'active') m[S.draft.id] = S.draft;
+      for (const [id,receipt] of completions) {
+        const remote = m[id];
+        if (remote?.status === 'done') {
+          if (remote.saveToken === receipt.workout.saveToken && !receipt.seen) {
+            receipt.confirmed = true;
+            receipt.seen = true;
+            persistCompletion(receipt);
+          }
+        } else if (remote?.status === 'active' && receipt.seen) {
+          // A completed workout cannot become a draft again under the same ID.
+          m[id] = receipt.workout;
+          if (!this.pend['sessions/' + id]) this.enq('sessions',id,receipt.workout);
+        } else if (!receipt.seen && (!receipt.confirmed || Date.now() - receipt.savedAt < 60000)) {
+          // An older poll may arrive just after a successful write.
+          m[id] = receipt.workout;
+        }
+      }
+    }
+    for (const k in this.pend) { const p = this.pend[k]; if (p.c !== c) continue; if (p.data === null) delete m[p.id];
+      else if (!(c === 'sessions' && m[p.id]?.status === 'done' && p.data.status === 'active')) m[p.id] = p.data; }
+    if (c === 'sessions') {
+      if (S.draft?.status === 'active' && m[S.draft.id]?.status !== 'done') m[S.draft.id] = S.draft;
       const closed = closedSet();
       for (const x of Object.values(m)) if (this.emptyOld(x) && (!S.draft || x.id !== S.draft.id) && !closed[x.id]) { markClosed(x.id); closed[x.id] = Date.now(); delete m[x.id]; this.enq('sessions', x.id, null); }
       const act = Object.values(m).filter(x => x && x.status === 'active' && (!S.draft || x.id !== S.draft.id) && !closed[x.id]).sort((a,b) => (b.startedAt||0) - (a.startedAt||0))[0];
@@ -1190,7 +1266,14 @@ const Store = {
     saveCache(); this.enq(c, id, clone(c === 'settings' ? S.settings : data));
     return Promise.resolve();
   },
-  del(c, id){ const m = Object.assign({}, S[c]); delete m[id]; S[c] = m; saveCache(); this.enq(c, id, null); return Promise.resolve(); },
+  del(c, id){
+    if (c === 'sessions') {
+      completions.delete(id);
+      lsSet(COMPLETION_PREFIX + id,null);
+    }
+    const m = {...S[c]}; delete m[id]; S[c] = m; saveCache(); this.enq(c,id,null);
+    return Promise.resolve();
+  },
   enq(c, id, data){ const k = c + '/' + (id||''); this.pend[k] = { c, id: id || null, data, v: ++this.seq, tries: 0, next: 0 }; this.savePend(); this.kick(k); updateSync(); },
   savePend(){ lsSet(PEND_KEY, this.pend); },
   kick(k){
@@ -1201,6 +1284,11 @@ const Store = {
     try { ref = this.ref(p.c, p.id); } catch(e){ this.busy[k] = 0; Diag.log('ref ' + k, e); delete this.pend[k]; this.savePend(); return; }
     withTimeout(p.data === null ? ref.delete() : ref.set(p.data), 10000*TS).then(() => {
       this.busy[k] = 0; this.lastOk = Date.now(); this.lastErr = null;
+      const receipt = p.c === 'sessions' && completions.get(p.id);
+      if (receipt && p.data?.saveToken === receipt.workout.saveToken && !receipt.confirmed) {
+        receipt.confirmed = true;
+        persistCompletion(receipt);
+      }
       const cur = this.pend[k]; if (cur && cur.v === p.v) { delete this.pend[k]; this.savePend(); }
       updateSync(); if (this.pend[k]) this.kick(k);
     }, e => {
@@ -1227,7 +1315,7 @@ const Store = {
     return { cls:'ok', txt:'ամպ ✓' };
   }
 };
-function updateSync(){ const el = document.getElementById('sync'); if (!el) return; const st = Store.state(); el.className = 'sync ' + st.cls; const sp = el.querySelector('span'), label = window.trainingLocale.text(st.txt); if (sp && sp.textContent !== label) sp.textContent = label; }
+function updateSync(){ const el = document.getElementById('sync'); if (!el) return; const st = Store.state(); el.className = 'sync ' + st.cls; const sp = el.querySelector('span'), label = window.trainingLocale.text(st.txt); if (sp && sp.textContent !== label) sp.textContent = label; updateCompletionStatus(); }
 
 /* ---------- render engine: keyed DOM morph (keeps focus, typed text, <details> state and the node under the finger) ---------- */
 const $ = id => document.getElementById(id);
@@ -1658,13 +1746,25 @@ function languageSettings(){
       +'" aria-pressed="'+(document.documentElement.lang===value)+'">'+label+'</button>').join('')
     + '</div></section>';
 }
+function workoutBackupsButton(){
+  return completions.size ? '<button class="btn ghost" data-act="workoutBackups">Մարզումների պահուստային պատճեններ</button>' : '';
+}
+function workoutBackupsSheet(){
+  return '<h2>Մարզումների պահուստային պատճեններ</h2><div class="list">'
+    + [...completions.values()].sort((a,b) => b.savedAt - a.savedAt).map(({workout}) =>
+      '<div class="li"><div class="main"><b>' + esc(workoutHistoryTitle(workout)) + '</b>'
+      + '<p class="small muted">' + esc(dWd(workout.date)) + '</p><p class="small" data-completion-status="'
+      + esc(workout.id) + '">' + esc(completionStatus(workout.id)) + '</p></div>'
+      + '<button class="btn sm ghost" data-act="exportWorkout" data-id="' + esc(workout.id) + '">Արտահանել այս մարզումը</button></div>'
+    ).join('') + '</div><button class="btn quiet" data-act="closeSheet">Փակել</button>';
+}
 function settingsSheet(){
   if(personalPlan){
     const checked = S.settings.beep !== false ? ' checked' : '';
     return '<h2>Կարգավորումներ</h2>' + languageSettings()
       + '<section class="settings-group"><h3>Ծրագիր</h3><div><button class="btn ghost" data-act="editIntake">Իմ պատասխանները</button></div></section>'
       + '<section class="settings-group"><h3>Ժամաչափ</h3><label class="settings-check"><input type="checkbox" id="personalBeep"'+checked+'>Հանգստի ազդանշան</label></section>'
-      + '<section class="settings-group"><h3>Տվյալներ</h3><div class="row"><button class="btn ghost" data-act="importPick">Ներմուծել JSON</button><button class="btn ghost" data-act="importHistory">Ներմուծված մարզումներ</button><button class="btn ghost" data-act="export">Արտահանել JSON</button></div></section>'
+      + '<section class="settings-group"><h3>Տվյալներ</h3><div class="row"><button class="btn ghost" data-act="importPick">Ներմուծել JSON</button><button class="btn ghost" data-act="importHistory">Ներմուծված մարզումներ</button><button class="btn ghost" data-act="export">Արտահանել JSON</button>' + workoutBackupsButton() + '</div></section>'
       + '<button class="btn quiet" data-act="closeSheet">Փակել</button>';
   }
   const s = S.settings;
@@ -1675,7 +1775,7 @@ function settingsSheet(){
     + '<button class="btn" data-act="saveSettings">Պահել</button>'
     + '<hr style="border:0;border-top:1px solid var(--rule);width:100%">'
     + '<div class="prose"><p><b>Տվյալներ.</b> ' + (S.mode === 'cloud' ? 'պահվում են ամպում՝ քո անձնական հատվածում. տեսանելի են քո բոլոր սարքերից և քեզ՝ նույն ChatGPT հաշվով մուտք գործելիս։ Այլ դիտողներ դրանք չեն տեսնում։' : 'ամպային պահոցը հասանելի չէ այս դիտման մեջ, ուստի ամեն ինչ պահվում է այս բրաուզերում։ Հաջորդ անգամ հավելվածում բացելիս չուղարկված փոփոխություններն ինքնաբերաբար կուղարկվեն ամպ։') + '</p><p class="small muted">Տարբերակ՝ ' + VER + '</p></div>'
-    + '<div class="row"><button class="btn ghost" data-act="export">Արտահանել (JSON)</button><button class="btn ghost" data-act="importPick">Ներմուծել</button></div>'
+    + '<div class="row"><button class="btn ghost" data-act="export">Արտահանել (JSON)</button><button class="btn ghost" data-act="importPick">Ներմուծել</button>' + workoutBackupsButton() + '</div>'
     + '<button class="btn danger" data-act="wipe1">Ջնջել բոլոր տվյալները…</button>'
     + '<button class="btn quiet" data-act="closeSheet">Փակել</button>';
 }
@@ -1840,7 +1940,9 @@ function summarySheet(d){
   for (const e of d.exercises||[]) { const slot = slotOf(d, e), rx = rxFor(slot, wk + (wk >= 1 ? 0 : 1), s), sg = suggest(e.ex, rx, history(e.ex, S.sessions, { id:'next', date:'9999-12-31', startedAt:0 }), s); if (sg.kind === 'up') ups.push(exInfo(e.ex).en + ' → ' + fmt(sg.load,2) + ' կգ'); }
   if (ups.length) h += '<div class="alert good"><b>Հաջորդ անգամ քաշը բարձրանում է</b><p>' + ups.map(esc).join('<br>') + '</p></div>';
   if (!top && !prs.length) h += '<p class="small muted">Ռեկորդ չկա, և դա նորմալ է։ Դեֆիցիտում նպատակը ուժը պահելն է, ոչ ամեն անգամ աճը։</p>';
-  return h + '<button class="btn block" data-act="closeSheet">Լավ</button>';
+  return h + '<p class="small" role="status" data-completion-status="' + esc(d.id) + '">' + esc(completionStatus(d.id)) + '</p>'
+    + '<button class="btn ghost block" data-act="exportWorkout" data-id="' + esc(d.id) + '">Արտահանել այս մարզումը</button>'
+    + '<button class="btn block" data-act="closeSheet">Լավ</button>';
 }
 function confirmSheet(title, text, act, label, extra){ return '<h2>' + title + '</h2><p>' + text + '</p><div class="row"><button class="btn ghost" data-act="closeSheet">Ոչ</button><button class="btn ' + (/wipe|del|discard/.test(act) ? 'danger' : 'brass') + '" data-act="' + act + '"' + (extra||'') + '>' + label + '</button></div>'; }
 
@@ -1922,12 +2024,12 @@ function afterTick(ei, si){
     if (sameRound) startTimer(nx.ei === ei ? 10 : (b.meta.go || 15), lab, 'go');
     else startTimer(b.members.length > 1 ? b.meta.rest : rxFor(slotOf(d, e), d.week, S.settings).rest, lab, 'rest');
   } else S.timer = null;
-  saveDraft(); render();
+  saveDraft(true); render();
 }
 function markSet(ei, si){
   const d = S.draft; if (!d || !Array.isArray(d.exercises)) return; const e = d.exercises[ei], t = e && e.sets[si]; if (!t) return;
   unlockAudio();
-  if (t.done) { if (Date.now() - (t.at || 0) < 1200) return; t.done = false; delete t.at; delete t.warn; saveDraft(); render(); return; }
+  if (t.done) { if (Date.now() - (t.at || 0) < 1200) return; t.done = false; delete t.at; delete t.warn; saveDraft(true); render(); return; }
   if (tickSet(ei, si)) afterTick(ei, si);
 }
 function dkTarget(){ const d = S.draft, nx = d && nextSet(d); return nx ? { d, nx, e: d.exercises[nx.ei], st: d.exercises[nx.ei].sets[nx.si] } : null; }
@@ -2060,7 +2162,7 @@ const ACT = {
     const d = S.draft; if (!d) { closeSheet(); render(); return; }
     clearTimeout(draftT); finishSession(d, at);
     if (d.bw !== '' && d.bw != null) { const bw = parseNum(d.bw); if (bw > 30 && bw < 250) Store.put('weights', d.date, { date: d.date, kg: Math.round(bw*10)/10, at: Date.now(), src:'gym' }); else toast('Կշիռը (' + d.bw + ') չպահվեց. ստուգիր թիվը'); }
-    markClosed(d.id); Store.put('sessions', d.id, clone(d)); S.draft = null; lsSet(DRAFT_KEY, null); S.timer = null;
+    saveCompletedWorkout(d); S.draft = null; lsSet(DRAFT_KEY, null); S.timer = null;
     closeSheet(); render(); window.scrollTo(0, 0);
     try { openSheet(summarySheet(d)); } catch(err){ Diag.log('summary', err); toast('Մարզումը պահված է'); }
   },
@@ -2069,7 +2171,7 @@ const ACT = {
   discard(){ if (!S.draft) return; openSheet(confirmSheet(S.draft.status === 'done' ? 'Չեղարկե՞լ փոփոխությունները' : 'Ջնջե՞լ այս մարզումը', S.draft.status === 'done' ? 'Պատմության մեջ կմնա նախկին տարբերակը։' : 'Գրանցված սեթերը կջնջվեն։', 'discardOk', 'Այո')); },
   discardOk(){ const d = S.draft; clearTimeout(draftT); if (d) { if (d.status !== 'done') { markClosed(d.id); Store.del('sessions', d.id); } } S.draft = null; lsSet(DRAFT_KEY, null); S.timer = null; closeSheet(); render(); },
   adoptRemote(){ if (S.draft) { toast('Նախ ավարտիր ընթացիկ մարզումը'); return; } const x = S.remoteDraft && S.sessions[S.remoteDraft]; if (!x) return; S.draft = clone(x); S.remoteDraft = null; lsSet(DRAFT_KEY, S.draft); S.tab = 'workout'; render(); },
-  closeRemote(){ const x0 = S.remoteDraft && S.sessions[S.remoteDraft]; if (!x0) return; const x = finishSession(clone(x0), lastActivity(x0)); markClosed(x.id); Store.put('sessions', x.id, x); S.remoteDraft = null; toast('Մարզումը փակված է գրանցված սեթերով'); render(); },
+  closeRemote(){ const x0 = S.remoteDraft && S.sessions[S.remoteDraft]; if (!x0) return; const x = finishSession(clone(x0), lastActivity(x0)); saveCompletedWorkout(x); S.remoteDraft = null; toast('Մարզումը փակված է գրանցված սեթերով'); render(); },
   openSession(b){ if (S.draft) { toast('Նախ ավարտիր ընթացիկ մարզումը'); return; } const x = S.sessions[b.dataset.id]; if (!x) return; S.draft = clone(x); render(); window.scrollTo(0, 0); },
   delSession(b){ openSheet(confirmSheet('Ջնջե՞լ մարզումը', 'Այն կհեռացվի պատմությունից և առաջարկների հաշվարկից։', 'delSessionOk', 'Ջնջել', ' data-id="' + esc(b.dataset.id) + '"')); },
   delSessionOk(b){ markClosed(b.dataset.id); Store.del('sessions', b.dataset.id); S.draft = null; lsSet(DRAFT_KEY, null); closeSheet(); render(); },
@@ -2128,10 +2230,24 @@ const ACT = {
     if (H > 120 && H < 230) patch.heightCm = H; if (M > 1200 && M < 5000) patch.M = Math.round(M); if (Wr > 30 && Wr < 250) patch.Wref = Math.round(Wr*10)/10;
     Store.put('settings', null, patch); closeSheet(); toast('Կարգավորումները պահված են'); render();
   },
-  async export(){
-    const data = JSON.stringify({ app:'w26', version:1, exportedAt:new Date().toISOString(), settings:S.settings, weights:S.weights, sessions:S.sessions, body:S.body, inbody:S.inbody }, null, 1);
+  workoutBackups(){ openSheet(workoutBackupsSheet()); },
+  exportWorkout(b){
+    const id = b.dataset.id;
+    const workout = completions.get(id)?.workout || S.sessions[id];
+    if (workout) return ACT.exportBackup({sessions:{[id]:workout}},'workout-' + workout.date + '.json');
+  },
+  export(){
+    const sessions = {...S.sessions};
+    if (S.draft?.status === 'active' && sessions[S.draft.id]?.status !== 'done') sessions[S.draft.id] = S.draft;
+    for (const [id,receipt] of completions) {
+      if (!receipt.seen && (!receipt.confirmed || sessions[id]) && sessions[id]?.status !== 'done') sessions[id] = receipt.workout;
+    }
+    return ACT.exportBackup({settings:S.settings,weights:S.weights,sessions,body:S.body,inbody:S.inbody},'26-shabat-' + today() + '.json');
+  },
+  async exportBackup(contents,filename){
+    const data = JSON.stringify({app:'w26',version:1,exportedAt:new Date().toISOString(),...contents},null,1);
     let dl = null; try { dl = await window.trainingPlatform.use('downloads'); } catch(e){}
-    if (dl) { try { await dl.save({ filename:'26-shabat-' + today() + '.json', data }); toast('Ֆայլը պահված է'); return; } catch(e){ if (e && e.code === 'declined') return; } }
+    if (dl) { try { await dl.save({ filename, data }); toast('Ֆայլը պահված է'); return; } catch(e){ if (e && e.code === 'declined') return; } }
     openSheet('<h2>Արտահանում</h2><p class="small muted">Ֆայլի ներբեռնումն այստեղ հասանելի չէ. պատճենիր տեքստը և պահիր։</p><textarea id="expTxt" rows="10" readonly>' + esc(data) + '</textarea><div class="row"><button class="btn" data-act="copyExp">Պատճենել</button><button class="btn quiet" data-act="closeSheet">Փակել</button></div>');
   },
   copyExp(){ const t = $('expTxt'); try { navigator.clipboard.writeText(t.value).then(() => toast('Պատճենված է'), () => { t.select(); toast('Ընտրված է. պատճենիր ձեռքով'); }); } catch(e){ t.select(); } },
@@ -2141,6 +2257,8 @@ const ACT = {
   async wipe2(){
     closeSheet(); toast('Ջնջվում է…');
     for (const c of COLLS) for (const id of Object.keys(S[c])) await Store.del(c, id);
+    for (const id of completions.keys()) lsSet(COMPLETION_PREFIX + id,null);
+    completions.clear();
     S.draft = null; lsSet(DRAFT_KEY, null); await Store.put('settings', null, Object.assign({}, DEFAULTS)); toast('Բոլոր տվյալները ջնջված են'); render();
   },
   timerAdd(){ if (S.timer) { S.timer.end = Math.max(S.timer.end, Date.now()) + 30000; S.timer.beeped = false; renderDock(); } },

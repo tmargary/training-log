@@ -1017,5 +1017,9 @@
   "Ոչ-ճարպային (FFM), կգ": "Fat-free mass (FFM), kg",
   "Էջից": "from the page",
   "Մարզման մեկնարկը": "Workout start",
-  "Կատարիր նույն հերթով": "Follow the same order"
+  "Կատարիր նույն հերթով": "Follow the same order",
+  "Մարզումը պահված է այս սարքում։ Ամպային պահպանումը դեռ չի հաստատվել։": "Workout saved on this device. Cloud sync is pending.",
+  "Պահպանումը դեռ չի հաստատվել։ Արտահանիր մարզումը՝ պատճեն ունենալու համար։": "Save is unconfirmed. Export this workout to keep a copy.",
+  "Արտահանել այս մարզումը": "Export this workout",
+  "Մարզումների պահուստային պատճեններ": "Workout backups"
 }
