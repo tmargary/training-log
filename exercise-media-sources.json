@@ -1,41 +1,4 @@
 {
-  "freeExerciseDB": {
-    "source": "https://github.com/yuhonas/free-exercise-db",
-    "license": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md"
-  },
-  "birdDog": {
-    "source": "https://commons.wikimedia.org/wiki/File:Birddog_exercise.svg",
-    "author": "Pk0001",
-    "license": "https://creativecommons.org/licenses/by-sa/4.0/",
-    "changes": "Resized and converted to WebP"
-  },
-  "chairRise": {
-    "source": "https://stacks.cdc.gov/view/cdc/59195",
-    "author": "CDC / National Center for Injury Prevention and Control",
-    "license": "Public domain (US)",
-    "changes": "Cropped illustration, WebP"
-  },
-  "exerciseSources": {
-    "calf": "Standing_Calf_Raises",
-    "hack_squat": "Hack_Squat",
-    "lp_calf": "Calf_Press_On_The_Leg_Press_Machine",
-    "chair_squat": "Chair-rise exercise · CDC STEADI · հանրային սեփականություն",
-    "bw_calf": "Toe stand · CDC Growing Stronger · հանրային սեփականություն",
-    "side_plank": "Side_Bridge"
-  },
-  "inclineMachine": {
-    "exercise": "incline_machine",
-    "author": "Everkinetic",
-    "originalCollection": "https://github.com/everkinetic/data",
-    "adapter": "Brolift",
-    "source": "https://brolift.app/exercises/incline-chest-press",
-    "license": "https://creativecommons.org/licenses/by-sa/4.0/",
-    "changes": "Brolift converted the exercise artwork to line art. The app stores the WebP files as supplied.",
-    "frames": [
-      "https://brolift.app/exercise-art/0084-0.webp",
-      "https://brolift.app/exercise-art/0084-1.webp"
-    ]
-  },
   "repDB": {
     "source": "https://github.com/RepDB/exercise-dataset",
     "revision": "240f80216db18050f19d9cd8402ca126476d2b96",
@@ -114,7 +77,11 @@
       "incline_db_fly": "incline-dumbbell-fly",
       "ez_skullcrusher": "ez-bar-lying-tricep-extension",
       "kettlebell_swing": "kettlebell-swing",
-      "lat_pd": "lat-pulldown"
+      "lat_pd": "lat-pulldown",
+      "calf": "standing-calf-raise",
+      "hack_squat": "hack-squat",
+      "bw_calf": "bodyweight-calf-raise",
+      "side_plank": "side-plank"
     }
   }
 }
