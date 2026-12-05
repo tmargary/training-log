@@ -1,5 +1,5 @@
 <!doctype html><html lang="hy"><head><title>Մարզման օրագիր</title>
-<style>html[lang="en"] .ex-h .ru,html[lang="en"] .ex-h .hy,html[lang="en"] td.ex .ru{display:none}</style>
+<style>.ex-h .ru,td.ex .ru,html[lang="en"] .ex-h .hy{display:none}</style>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1073,15 +1073,15 @@ const PH = {
   gain:{t:'Մկանային փուլ',s:'Մկանային փուլ',d:'Ավելցուկ ≈ +250 կկալ, թիրախ՝ +0,15…0,5% քաշ շաբաթական։ Նույն վարժությունները, ավելացող ծավալ։'}
 };
 const KIND = {
-  first:'Առաջին գրանցումը. ընտրիր քաշ, որով ցածր սահմանը կանես պահեստային կրկնություններով',
-  up:'↑ Բոլոր սեթերը վերին սահմանին են. քաշն ավելանում է',
-  reps:'+1 կրկնություն ամեն սեթում, քաշը նույնն է',
-  hold:'Նախորդ անգամ RIR-ը նախատեսվածից ցածր էր. նույն քաշը, նույն կրկնությունները՝ ավելի մաքուր',
-  repeat:'Նախորդ անգամ ցածր սահմանին չհասար. ևս մեկ փորձ նույն քաշով',
-  reset:'↓ Երկու անգամ անընդմեջ ցածր սահմանից ներքև. քաշը ≈ −7,5% (կլորացված մինչև քայլը)',
-  deload:'Deload. սեթերը կիսված են, քաշը նույնն է, RIR +1',
-  resume:'Deload-ից հետո՝ նախկին քաշը, ցածր սահմանից',
-  harder:'Վերին սահմանին հասար. դժվարացրու շարժումը (3 վրկ իջեցում կամ հավելյալ քաշ)'
+  first:'Ընտրիր քաշ, որով կհասնես կրկնությունների նվազագույն թվին և դեռ մի քանի կրկնություն էլ կկարողանաս անել։',
+  up:'Բոլոր սեթերում հասել ես կրկնությունների առավելագույն թվին։ Ավելացրու քաշը',
+  reps:'Նույն քաշով յուրաքանչյուր սեթում մեկ կրկնություն ավելացրու։',
+  hold:'Նախորդ անգամ պահուստային կրկնությունները նախատեսվածից քիչ էին։ Նույն քաշով արա նույնքան կրկնություն՝ հետևելով կատարման ձևին։',
+  repeat:'Նախորդ անգամ նախատեսվածից քիչ կրկնություն ես արել։ Կրկին փորձիր նույն քաշով։',
+  reset:'Երկու մարզում անընդմեջ չես հասել կրկնությունների նվազագույն թվին։ Քաշը նվազեցրու մոտ 7,5%-ով և կլորացրու ըստ հասանելի քաշերի։',
+  deload:'Թեթևացման շաբաթ է։ Սեթերի թիվը կիսիր, քաշը պահիր և մեկ կրկնություն ավելի թող պահուստում։',
+  resume:'Թեթևացումից հետո վերադարձիր նախկին քաշին և սկսիր կրկնությունների նվազագույն թվից։',
+  harder:'Հասել ես կրկնությունների առավելագույն թվին։ Դանդաղեցրու իջեցումը մինչև 3 վայրկյան կամ ավելացրու քաշը։'
 };
 
 /* ---------- state & storage ---------- */
@@ -1477,8 +1477,8 @@ function exCard(d, ei, label, nx, editing, s, single){
   let prevBest = null; for (const x of hist) { const v = bestE1(x.sets); if (v != null && (prevBest == null || v > prevBest)) prevBest = v; }
   const nowBest = info.noE1 ? null : bestE1(setsOf(e)), isPR = prevBest != null && nowBest != null && nowBest > prevBest + 0.05;
   const rirTxt = rx.rlo == null ? '' : ' · RIR ' + (rx.rlo === rx.rhi ? rx.rlo : rx.rlo + '–' + rx.rhi);
-  const lastTxt = sg.last ? 'Նախորդ (' + dShort(sg.last.date) + ')՝ ' + sg.last.sets.map(t => fmt(t.w,2) + '×' + t.r + (t.rir != null ? '@' + t.rir : '')).join(', ') : '';
-  const loadTxt = sg.load != null ? '<span class="num">' + (sg.load === 0 ? 'սեփական քաշ' : fmt(sg.load, 2) + ' կգ') + '</span> · նպատակ՝ <span class="num">' + sg.reps.join('·') + '</span>' : '';
+  const lastTxt = sg.last ? 'Նախորդ մարզումը (' + dShort(sg.last.date) + ')՝ ' + sg.last.sets.map(t => fmt(t.w,2) + '×' + t.r + (t.rir != null ? '@' + t.rir : '')).join(', ') : '';
+  const loadTxt = sg.load != null ? 'Առաջարկվող քաշը՝ <span class="num">' + (sg.load === 0 ? 'սեփական քաշ' : fmt(sg.load, 2) + ' կգ') + '</span> · Կրկնություններ ըստ սեթերի՝ <span class="num">' + sg.reps.join(', ') + '</span>' : '';
   let h = '<div class="excard' + (isPR ? ' pr' : isCur ? ' cur' : allDone ? ' done' : '') + '" data-k="e' + ei + '-' + esc(e.ex) + '" id="ex' + ei + '"><div class="ex-h"><div class="nm"><b><span class="lbl">' + esc(label) + '</span>' + esc(exerciseDetailName(e.ex)) + '</b><span class="ru">' + esc(info.ru) + '</span><span class="hy">' + esc(info.hy || '') + '</span>';
   const chips = []; if (hasDrop) chips.push('<span class="tech drop">drop-սեթ</span>'); if (slot.ser && e.g) chips.push('<span class="tech ser">սուպերսերիա</span>');
   if (isPR) chips.push('<span class="prchip">Նոր ռեկորդ · e1RM ' + fmt(nowBest,1) + '</span>');
@@ -1503,7 +1503,7 @@ function exCard(d, ei, label, nx, editing, s, single){
     }
     h += '<button class="chk" data-act="setDone" data-ei="' + ei + '" data-si="' + si + '" aria-label="' + nm + ' արված է" aria-pressed="' + (t.done ? 'true' : 'false') + '"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button></div>';
   });
-  h += '</div><div class="ex-f"><button class="btn sm ghost" data-act="addSet" data-ei="' + ei + '">+ սեթ</button><button class="btn sm quiet" data-act="delSet" data-ei="' + ei + '">− սեթ</button>' + (info.noE1 ? '' : '<button class="btn sm quiet" data-act="dropToggle" data-ei="' + ei + '">' + (hasDrop ? '− drop' : '+ drop') + '</button>') + '<span class="spacer"></span></div>';
+  h += '</div><div class="ex-f"><button class="btn sm ghost" data-act="addSet" data-ei="' + ei + '">+ սեթ</button><button class="btn sm quiet" data-act="delSet" data-ei="' + ei + '">− սեթ</button>' + (info.noE1 ? '' : '<button class="btn sm quiet" data-act="dropToggle" data-ei="' + ei + '">' + (hasDrop ? '− թեթևացվող սեթ' : '+ թեթևացվող սեթ') + '</button>') + '<span class="spacer"></span></div>';
   const notes = [info.note, slot.why ? 'Ինչու այստեղ. ' + slot.why : '', hasDrop ? 'Drop-սեթ. վերջին սեթից անմիջապես հետո քաշը ≈ 25%-ով իջեցրու և շարունակիր մինչև RIR 0–1։ Այն չի մտնում քաշի առաջարկի և e1RM-ի հաշվարկի մեջ։' : ''].filter(Boolean);
   if (notes.length) h += '<details class="note"><summary>Տեխնիկա և տրամաբանություն</summary><p>' + notes.map(esc).join('</p><p>') + '</p></details>';
   return h + '</div>';
@@ -1724,7 +1724,7 @@ function beep(mode){
 }
 function startTimer(sec, label, mode){ S.timer = { end: Date.now() + sec*1000, total: sec, label, mode: mode || 'rest', beeped:false }; renderDock(); }
 function timerTxt(){ const t = S.timer; if (!t) return ''; const left = Math.round((t.end - Date.now())/1000), a = Math.abs(left); return (left <= 0 ? '+' : '') + Math.floor(a/60) + ':' + String(a%60).padStart(2,'0'); }
-function timerLab(){ const t = S.timer; if (!t) return ''; const over = t.end <= Date.now(); return over ? (t.mode === 'go' ? 'հիմա' : 'սկսիր') : (t.mode === 'go' ? 'անցում' : 'հանգիստ'); }
+function timerLab(){ const t = S.timer; if (!t) return ''; const over = t.end <= Date.now(); return over ? 'Հաջորդ սեթը' : (t.mode === 'go' ? 'Անցում' : 'Հանգիստ'); }
 function renderTimer(){
   const t = S.timer, tab = document.querySelector('.tab[data-tab="workout"] .tlabel'), txt = timerTxt();
   if (t && t.end <= Date.now() && !t.beeped) { t.beeped = true; beep(t.mode); }
@@ -1746,7 +1746,7 @@ function dockHtml(d){
   const e = d.exercises[nx.ei], st = e.sets[nx.si], info = exInfo(e.ex), timed = info.unit === 's', rx = rxFor(holdPrescription(slotOf(d,e),info),d.week,S.settings);
   const nReg = e.sets.filter(x => !x.drop).length, idx = e.sets.slice(0, nx.si + 1).filter(x => !x.drop).length;
   const wn = parseNum(st.w), rn = parseNum(timed ? holdSeconds(st) : st.r), wv = isFinite(wn) ? fmt(wn, 2) : '—', rv = isFinite(rn) ? fmt(rn, 0) : '—';
-  const tgt = st.drop ? 'drop ↓ ≈ −25% · մինչև RIR 0–1' : 'սեթ ' + idx + '/' + nReg + ' · ' + rx.lo + '–' + rx.hi + (timed ? ' վրկ' : info.unit === 'm' ? ' մ' : info.unit === 'side' ? '/կողմ' : '') + (rx.rlo != null ? ' · RIR ' + (rx.rlo === rx.rhi ? rx.rlo : rx.rlo + '–' + rx.rhi) : '');
+  const tgt = st.drop ? 'drop ↓ ≈ −25% · մինչև RIR 0–1' : 'Սեթ ' + idx + '/' + nReg + ' · ' + rx.lo + '–' + rx.hi + (timed ? ' վրկ' : info.unit === 'm' ? ' մ' : info.unit === 'side' ? '/կողմ' : '') + (rx.rlo != null ? ' · RIR ' + (rx.rlo === rx.rhi ? rx.rlo : rx.rlo + '–' + rx.rhi) : '');
   const rnd = roundOpen(d, nx);
   let h = '<div class="dock-in"><div class="dk-top"><span class="dk-badge' + (st.drop ? ' drop' : '') + '">' + esc(blockLabel(d, nx.ei)) + '</span><button class="dk-what" data-act="dkGo" aria-label="Ցույց տալ սեթը"><b>' + esc(exerciseDetailName(e.ex)) + '</b><span>' + esc(tgt) + '</span></button>' + tbox + '</div>';
   h += '<div class="dk-ctl'+(timed?' timed':'')+'">';
@@ -2714,7 +2714,7 @@ function exerciseNameButton(id, extraClass = ''){
 }
 function formButton(id){
   const guide = exerciseGuideKey(id);
-  const label = guide ? 'Տեխնիկա' : 'Մանրամասներ';
+  const label = guide ? 'Ինչպես կատարել' : 'Մանրամասներ';
   const action = guide ? 'Կատարման ձև' : 'Մանրամասներ';
   return '<button type="button" class="btn sm ghost form-link" data-act="exerciseGuide" data-id="'+esc(id)+'" aria-label="'+esc(exerciseDetailName(id))+' · '+action+'">'+label+'</button>';
 }
@@ -2745,7 +2745,7 @@ function exerciseHistoryIndex(){
 }
 function exerciseHistoryButton(id){
   return '<button type="button" class="btn sm ghost form-link" data-act="exerciseHistory" data-id="'+esc(id)
-    +'" aria-label="'+esc(exerciseDetailName(id))+' · Սեթերի պատմություն">Պատմություն</button>';
+    +'" aria-label="'+esc(exerciseDetailName(id))+' · Սեթերի պատմություն">Սեթերի պատմություն</button>';
 }
 
 const EXERCISE_HISTORY_PAGE_SIZE = 5;
@@ -2912,8 +2912,8 @@ function showExerciseGuide(id, historyMode = false){
   $('exerciseGuideTitle').textContent = name;
   const modes = $('exerciseDetailModes');
   modes.innerHTML = guide ? '<div class="row exercise-modes" role="group" aria-label="Վարժության մանրամասներ">'
-    + '<button type="button" class="btn ghost" data-act="exerciseGuide" data-id="'+esc(id)+'" aria-pressed="'+!showHistory+'">Տեխնիկա</button>'
-    + '<button type="button" class="btn ghost" data-act="exerciseHistory" data-id="'+esc(id)+'" aria-pressed="'+showHistory+'">Պատմություն</button></div>' : '';
+    + '<button type="button" class="btn ghost" data-act="exerciseGuide" data-id="'+esc(id)+'" aria-pressed="'+!showHistory+'">Ինչպես կատարել</button>'
+    + '<button type="button" class="btn ghost" data-act="exerciseHistory" data-id="'+esc(id)+'" aria-pressed="'+showHistory+'">Սեթերի պատմություն</button></div>' : '';
   if (showHistory) {
     openExerciseHistory(id);
     if (!guide && !historyMode) content.insertAdjacentHTML('afterbegin',
