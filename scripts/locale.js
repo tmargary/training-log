@@ -6,7 +6,14 @@
   const original = new WeakMap();
   const escapePattern = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const keys = Object.keys(ENGLISH).sort((a, b) => b.length - a.length);
-  const phrases = new RegExp('(?<![Ա-Ֆա-և])(?:' + keys.map(escapePattern).join('|') + ')(?![Ա-Ֆա-և])', 'g');
+  const wordKeys = keys.filter(key => /^[Ա-Ֆա-և]/.test(key));
+  const otherKeys = keys.filter(key => !/^[Ա-Ֆա-և]/.test(key));
+  const patterns = entries => entries.map(key =>
+    escapePattern(key) + (/[Ա-Ֆա-և]$/.test(key) ? '(?![Ա-Ֆա-և])' : '')
+  ).join('|');
+  const phrases = new RegExp(
+    '(' + patterns(otherKeys) + ')|(^|[^Ա-Ֆա-և])(' + patterns(wordKeys) + ')','g'
+  );
 
   let language = 'hy';
   try {
@@ -15,9 +22,13 @@
   } catch {}
 
   function translate(value) {
-    if (!/[Ա-Ֆա-և]/.test(value)) return value;
-    return value.replace(phrases, match => ENGLISH[match])
-      .replace(/։/g, '.').replace(/՝/g, ':').replace(/[՞՛՜]/g, '');
+    if (!/[Ա-Ֆա-և։՝՞՛՜]/.test(value)) return value;
+    return value.replace(phrases, (_, exact, prefix, word) =>
+      exact ? ENGLISH[exact] : prefix + ENGLISH[word]
+    )
+      .replace(/։/g, '.').replace(/՝/g, ':').replace(/[՞՛՜]/g, '')
+      .replace(/(\b\d+)(\s+)(set|workout)(?:\(s\)|s\b)/g,
+        (_, count, space, unit) => count + space + unit + (Number(count) === 1 ? '' : 's'));
   }
 
   function localizeProperty(node, property) {
