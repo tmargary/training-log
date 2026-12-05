@@ -19,10 +19,22 @@
     "calf": "Standing_Calf_Raises",
     "hack_squat": "Hack_Squat",
     "lp_calf": "Calf_Press_On_The_Leg_Press_Machine",
-    "incline_machine": "Leverage_Incline_Chest_Press",
     "chair_squat": "Chair-rise exercise · CDC STEADI · հանրային սեփականություն",
     "bw_calf": "Toe stand · CDC Growing Stronger · հանրային սեփականություն",
     "side_plank": "Side_Bridge"
+  },
+  "inclineMachine": {
+    "exercise": "incline_machine",
+    "author": "Everkinetic",
+    "originalCollection": "https://github.com/everkinetic/data",
+    "adapter": "Brolift",
+    "source": "https://brolift.app/exercises/incline-chest-press",
+    "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "changes": "Brolift converted the exercise artwork to line art. The app stores the WebP files as supplied.",
+    "frames": [
+      "https://brolift.app/exercise-art/0084-0.webp",
+      "https://brolift.app/exercise-art/0084-1.webp"
+    ]
   },
   "repDB": {
     "source": "https://github.com/RepDB/exercise-dataset",

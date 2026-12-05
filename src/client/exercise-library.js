@@ -204,12 +204,16 @@ const EXERCISE_GUIDES = {
   },
   "incline_machine": {
     "frames": [
-      "/guide-media/incline_machine-0.webp",
-      "/guide-media/incline_machine-1.webp"
+      "/guide-media/brolift-incline-machine-0.webp",
+      "/guide-media/brolift-incline-machine-1.webp"
     ],
     "form": "Բռնակները դիր կրծքի վերին մասի բարձրությանը և մեջքը պահիր հենակին։ Հրիր թեք վեր, ապա սահուն վերադարձիր։ Միևնույն սարքի սեթերը համեմատելու համար գրանցիր երկու կողմերի սկավառակների ընդհանուր քաշը։",
     "mistakes": "Նստատեղի սխալ բարձրությունը, կոնքը բարձրացնելը, բռնակները կտրուկ հետ թողնելը։",
-    "credit": "Free Exercise DB · Unlicense"
+    "credit": [
+      { "label": "Everkinetic", "url": "https://github.com/everkinetic/data" },
+      { "label": "Line art by Brolift", "url": "https://brolift.app/exercises/incline-chest-press" },
+      { "label": "CC BY-SA 4.0", "url": "https://creativecommons.org/licenses/by-sa/4.0/" }
+    ]
   },
   "machine_press": {
     "frames": [],
@@ -978,7 +982,10 @@ function showExerciseGuide(id, historyMode = false){
       + '<div class="guide-stage"' + (guide.frames.length > 1 ? ' data-gesture="frames"' : '') + '>'+guide.frames.map((url,i)=>'<figure data-guide-frame="'+i+'"'+(i?' hidden':'')+'>'
         +'<img draggable="false" src="'+esc(url)+'" alt="'+esc(name+' · դիրք '+(i+1))+'" decoding="async"></figure>').join('')
       + imageFallback + '</div><p class="guide-credit">'
-      + (guide.credit === 'RepDB' ? '<a href="https://repdb.co/" rel="noopener">Exercise data by RepDB (repdb.co)</a>' : esc(guide.credit))
+      + (guide.credit === 'RepDB' ? '<a href="https://repdb.co/" rel="noopener">Exercise data by RepDB (repdb.co)</a>'
+        : Array.isArray(guide.credit) ? guide.credit.map(({label, url}) =>
+          '<a href="'+esc(url)+'" rel="noopener">'+esc(label)+'</a>').join(' · ')
+        : esc(guide.credit))
       + '</p></div>'
     : '<p class="small muted">Այս տարբերակի համար հասանելի է գրավոր ուղեցույցը։</p>';
   content.innerHTML = frames + '<section><h3>Ճիշտ կատարում</h3><p>'+esc(guide.form)+'</p></section>'
