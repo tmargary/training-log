@@ -493,3 +493,5 @@ section[id]{scroll-margin-top:76px}
 .meal-table .n{white-space:nowrap}
 .meal-table tfoot{border-top:1px solid var(--rule)}
 [data-k="program-review"] textarea{min-height:60px}
+.health-instructions{display:grid;gap:8px;margin:0;padding-inline-start:20px;color:var(--ink-2)}
+#healthLinkTemplate{width:100%;min-height:88px;overflow-wrap:anywhere}

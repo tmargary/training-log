@@ -1,7 +1,7 @@
 /* ---------- state & storage ---------- */
-const COLLS = ['weights','sessions','body','inbody'];
+const COLLS = ['weights','sessions','body','inbody','health'];
 const LS_KEY = 'w26.cache.v1', Q_KEY = 'w26.queue.v1', PEND_KEY = 'w26.pend.v2', DRAFT_KEY = 'w26.draft.v1', TAB_KEY = 'w26.tab', CLOSED_KEY = 'w26.closed.v1', DIAG_KEY = 'w26.diag.v1';
-const S = { mode:'loading', settings: Object.assign({}, DEFAULTS), weights:{}, sessions:{}, body:{}, inbody:{}, draft:null, tab:'today', loaded:{}, timer:null, renderPending:false, readonly:false, form:{}, remoteDraft:null, view:'' };
+const S = { mode:'loading', settings: Object.assign({}, DEFAULTS), weights:{}, sessions:{}, body:{}, inbody:{}, health:{}, draft:null, tab:'today', loaded:{}, timer:null, renderPending:false, readonly:false, form:{}, remoteDraft:null, view:'' };
 const TS = (typeof window !== 'undefined' && window.__qaScale) || 1;   // QA only: compresses timeouts
 function lsGet(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e){ return d; } }
 function lsSet(k, v){
@@ -13,7 +13,7 @@ function lsSet(k, v){
     return false;
   }
 }
-function saveCache(){ lsSet(LS_KEY, { settings:S.settings, weights:S.weights, sessions:S.sessions, body:S.body, inbody:S.inbody }); }
+function saveCache(){ lsSet(LS_KEY, { settings:S.settings, weights:S.weights, sessions:S.sessions, body:S.body, inbody:S.inbody, health:S.health }); }
 function today(){ return iso(new Date()); }
 function clone(o){ return JSON.parse(JSON.stringify(o)); }
 function withTimeout(p, ms){ return new Promise((res, rej) => { const t = setTimeout(() => rej({ code:'timeout', message:'no answer in ' + Math.round(ms/1000) + ' s' }), ms); Promise.resolve(p).then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); }); }); }

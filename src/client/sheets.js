@@ -27,6 +27,7 @@ function settingsSheet(){
   if(personalPlan){
     const checked = S.settings.beep !== false ? ' checked' : '';
     return '<h2>Կարգավորումներ</h2>' + languageSettings()
+      + '<section class="settings-group"><h3>Apple Health</h3><button class="btn ghost" data-act="healthSetup">Կարգավորել համաժամացումը</button></section>'
       + '<section class="settings-group"><h3>Ծրագիր</h3><div><button class="btn ghost" data-act="editIntake">Իմ պատասխանները</button></div></section>'
       + '<section class="settings-group"><h3>Ժամաչափ</h3><label class="settings-check"><input type="checkbox" id="personalBeep"'+checked+'>Հանգստի ազդանշան</label></section>'
       + '<section class="settings-group"><h3>Տվյալներ</h3><div class="row"><button class="btn ghost" data-act="importPick">Ներմուծել JSON</button><button class="btn ghost" data-act="importHistory">Ներմուծված մարզումներ</button><button class="btn ghost" data-act="export">Արտահանել JSON</button>' + workoutBackupsButton() + recoveryExportButton() + '</div></section>'
@@ -34,6 +35,7 @@ function settingsSheet(){
   }
   const s = S.settings;
   return '<h2>Կարգավորումներ</h2>' + languageSettings()
+      + '<section class="settings-group"><h3>Apple Health</h3><button class="btn ghost" data-act="healthSetup">Կարգավորել համաժամացումը</button></section>'
     + '<div><span class="small muted">Կատարման ձև (նոր մարզումներից)</span><div class="seg" role="group"><button data-act="setGrouping" data-v="1" aria-pressed="' + (s.grouping !== false) + '">Սուպերսեթ + drop</button><button data-act="setGrouping" data-v="0" aria-pressed="' + (s.grouping === false) + '">Դասական սեթեր</button></div><p class="small muted" style="margin-top:6px">Առաջընթացը պահվում է ըստ վարժության, ուստի փոխելիս ոչինչ չի կորչում։ Դասական սեթերը օգտակար են մարդաշատ ժամին։</p></div>'
     + '<div class="fields"><label class="f" for="sStart">Ծրագրի մեկնարկ<input type="date" id="sStart" value="' + esc(fv('sStart', s.startDate)) + '"></label><label class="f" for="sBed">Քնի ժամ<input type="time" id="sBed" value="' + esc(fv('sBed', s.bedtime)) + '"></label><label class="f" for="sH">Հասակ, սմ<input id="sH" inputmode="decimal" value="' + esc(fv('sH', s.heightCm)) + '"></label><label class="f" for="sM">Պահպանման բազա, կկալ<input id="sM" inputmode="numeric" value="' + esc(fv('sM', s.M)) + '"></label><label class="f" for="sW">Հղման քաշ, կգ<input id="sW" inputmode="decimal" value="' + esc(fv('sW', fmtF(s.Wref,1))) + '"></label></div>'
     + '<label class="row" for="sBeep" style="gap:10px"><input type="checkbox" id="sBeep" style="width:22px;min-height:22px" ' + (fv('sBeep', s.beep) ? 'checked' : '') + '> Ձայն և թրթռոց հանգստի ավարտին</label>'

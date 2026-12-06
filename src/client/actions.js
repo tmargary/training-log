@@ -260,6 +260,14 @@ const ACT = {
   },
   decide(b){ Store.put('settings', null, { decision: b.dataset.v || null }); render(); },
   manualDeload(){ const wk = weekOf(today(), S.settings.startDate), md = (S.settings.manualDeloads||[]).slice(); if (!md.includes(wk)) md.push(wk); Store.put('settings', null, { manualDeloads: md }); toast('Շաբաթ ' + wk + '-ը նշված է որպես deload'); render(); },
+  healthSetup(){ openSheet(appleHealthSetup()); },
+  saveHealthSync,
+  cancelHealthSync(){ pendingAppleHealth = null; closeSheet(); render(); },
+  async copyHealthTemplate(){
+    const field = $('healthLinkTemplate');
+    try { await navigator.clipboard.writeText(field.value); toast('Պատճենված է'); }
+    catch { field.focus(); field.select(); }
+  },
   openSettings(){ openSheet(settingsSheet()); },
   setLanguage(button){
     const language = button.dataset.language;
@@ -296,7 +304,7 @@ const ACT = {
     for (const [id,receipt] of completions) {
       if (!receipt.seen && (!receipt.confirmed || sessions[id]) && sessions[id]?.status !== 'done') sessions[id] = receipt.workout;
     }
-    return ACT.exportBackup({settings:S.settings,weights:S.weights,sessions,body:S.body,inbody:S.inbody},'26-shabat-' + today() + '.json');
+    return ACT.exportBackup({settings:S.settings,weights:S.weights,sessions,body:S.body,inbody:S.inbody,health:S.health},'26-shabat-' + today() + '.json');
   },
   async recoveryExport(){
     openSheet('<section class="recovery-export"><div class="row recovery-heading"><h2>Վերականգնման ֆայլ</h2><button type="button" class="btn quiet" data-act="closeSheet">Փակել</button></div><p id="recoveryStatus" role="status">Հավաքվում են այս սարքի և ամպի տվյալները…</p><div id="recoveryActions" class="row"></div></section>');
@@ -510,7 +518,7 @@ $('importFile').addEventListener('change', async e => {
     e.target.value = '';
   }
 });
-window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (['today','workout','progress','food','program'].includes(h)) { S.tab = h; render(); } });
+window.addEventListener('hashchange', () => { if (routeHealthLink(location.hash)) return; const h = location.hash.slice(1); if (['today','workout','progress','food','program'].includes(h)) { S.tab = h; render(); } });
 
 let personalPlan = null;
 const planMuscles = { push:'Կուրծք', row:'Մեջք', pull:'Մեջք', knee:'Քառագլուխ', hinge:'Ազդրի հետև', calf:'Սրունք', shoulder:'Ուսեր', core:'Կորիզ' };

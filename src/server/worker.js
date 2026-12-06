@@ -57,7 +57,7 @@ async function applyOwnerWeightImport(request, env, base) {
   if (completed) console.info('Owner weight import complete', pending.batch, entries.length, added);
 }
 
-const RECOVERY_PATH = /^(settings|profile|diag|log\/(weights|sessions|body|inbody)\/[^/]+|imports\/[^/]+)$/;
+const RECOVERY_PATH = /^(settings|profile|diag|log\/(weights|sessions|body|inbody|health)\/[^/]+|imports\/[^/]+)$/;
 
 async function recoveryPage(bucket, userId, cursor) {
   const prefix = 'data/users/' + userId + '/';
@@ -157,7 +157,7 @@ async function storeRequest(request, env, url, uid, json) {
   const base = 'data/users/' + uid;
   if (!path.startsWith(base + '/') || path.includes('..') || path.length > 1024) return json({error:'Forbidden'},403);
   const tail = path.slice(base.length + 1);
-  if (!/^(settings|profile|diag|log\/(weights|sessions|body|inbody)\/[^/]{0,200})$/.test(tail)) return json({error:'Invalid path'},400);
+  if (!/^(settings|profile|diag|log\/(weights|sessions|body|inbody|health)\/[^/]{0,200})$/.test(tail)) return json({error:'Invalid path'},400);
 
   const workouts = tail.startsWith('log/sessions/');
   const collection = path.endsWith('/');

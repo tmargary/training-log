@@ -149,6 +149,7 @@ function viewProgress(c){
         + esc(entry.date) + '">Ջնջել</button></div></div>';
     }).join('') + '</div></details>';
   h += '</div></section>';
+  h += healthProgress(c);
   // measurements
   const bl = Object.values(S.body).filter(Boolean).sort((a,b) => a.date < b.date ? 1 : -1);
   const lastWaist = bl.find(x => x.waist);
