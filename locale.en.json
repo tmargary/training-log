@@ -1162,5 +1162,8 @@
   "Մոտավոր կկալ": "Approx. kcal",
   "Օրինակներ": "Examples",
   "Արժեքները մոտավոր են և կախված են սննդից ու չափաբաժնից։": "Estimates vary by food and serving size.",
-  "%/շաբ": "%/week"
+  "%/շաբ": "%/week",
+  "Կշռումների պատմություն": "Weigh-in history",
+  "Ցույց տալ միայն վերջինները": "Show recent weigh-ins",
+  "Ցույց տալ բոլոր կշռումները": "Show all weigh-ins"
 }

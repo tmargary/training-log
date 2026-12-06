@@ -1,4 +1,5 @@
 /* ---------- PROGRESS ---------- */
+let showAllWeighIns = false;
 const BODY_FIELDS = [['bWaist','waist'],['bChest','chest'],['bHips','hips'],['bNeck','neck'],['bArm','arm'],['bThigh','thigh']];
 
 const INBODY_FIELDS = [
@@ -132,8 +133,21 @@ function viewProgress(c){
     h += ev.rows.slice().reverse().map(r => '<tr><td class="n">' + r.w + '</td><td>' + PH[r.phase].s + '</td><td class="n">' + r.nw + '</td><td class="n">' + fmtF(r.mean,1) + '</td><td class="n">' + (r.pct != null && r.n >= 3 ? sgn(r.pct,2) + ' ±' + fmtF(r.se,2) : '—') + '</td><td><span class="chip ' + (ST[r.status]||ST.few)[0] + '">' + (ST[r.status]||ST.few)[1] + '</span></td></tr>').join('');
     h += '</tbody></table></div><p class="small muted">Միտումը՝ վերջին ≤ 28 օրվա կշռումների գծային ռեգրեսիա (առանց դեֆիցիտի առաջին շաբաթի և նշված իրադարձությունների)։ «±»-ը թեքության ստանդարտ սխալն է. «աղմկոտ»՝ եթե այն > 0,30%։</p>';
   }
-  const wl = weightList(S.weights).slice(-12).reverse(), wf = weightFlags(S.weights);
-  if (wl.length) h += '<details class="note" data-k="wlist"><summary>Վերջին կշռումները (' + wl.length + ')</summary><div class="list">' + wl.map(e => '<div class="li" data-k="w' + e.date + '"><div class="main"><span class="num">' + fmtF(e.kg,1) + ' կգ</span> <span class="muted small">' + dWd(e.date) + '</span>' + (wf[e.date] != null ? ' <span class="chip warn">' + sgn(wf[e.date],1) + ' կգ հարևաններից. սխա՞լ է</span>' : '') + '</div><div class="row weigh-actions"><button class="btn sm ghost" data-act="editWeight" data-id="' + esc(e.date) + '">Խմբագրել</button><button class="btn sm quiet" data-act="delWeight" data-id="' + esc(e.date) + '">Ջնջել</button></div></div>').join('') + '</div></details>';
+  const weights = weightList(S.weights).reverse(), wf = weightFlags(S.weights);
+  const visibleWeights = showAllWeighIns ? weights : weights.slice(0, 12);
+  if (visibleWeights.length) h += '<details class="note" data-k="wlist"><summary>Կշռումների պատմություն (' + weights.length + ')</summary>'
+    + (weights.length > 12 ? '<button class="btn ghost" data-act="toggleWeighIns" aria-expanded="' + showAllWeighIns
+      + '">' + (showAllWeighIns ? 'Ցույց տալ միայն վերջինները' : 'Ցույց տալ բոլոր կշռումները') + '</button>' : '')
+    + '<div class="list">' + visibleWeights.map(entry => {
+      const source = S.weights[entry.date];
+      const stamp = source.localTime ? entry.date + ' · ' + source.localTime : dWd(entry.date);
+      return '<div class="li" data-k="w' + esc(entry.date) + '"><div class="main"><span class="num">'
+        + fmt(entry.kg,2) + ' կգ</span> <span class="muted small">' + esc(stamp) + '</span>'
+        + (wf[entry.date] != null ? ' <span class="chip warn">' + sgn(wf[entry.date],1) + ' կգ հարևաններից. սխա՞լ է</span>' : '')
+        + '</div><div class="row weigh-actions"><button class="btn sm ghost" data-act="editWeight" data-id="'
+        + esc(entry.date) + '">Խմբագրել</button><button class="btn sm quiet" data-act="delWeight" data-id="'
+        + esc(entry.date) + '">Ջնջել</button></div></div>';
+    }).join('') + '</div></details>';
   h += '</div></section>';
   // measurements
   const bl = Object.values(S.body).filter(Boolean).sort((a,b) => a.date < b.date ? 1 : -1);

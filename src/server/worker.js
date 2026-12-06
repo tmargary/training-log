@@ -24,6 +24,39 @@ async function applyOwnerWorkoutImport(request, env, base) {
   await env.BUCKET.put(marker, JSON.stringify({workouts:entries.length}), {onlyIf});
 }
 
+// Load the staged batch once, using the owner's signed-in storage namespace.
+async function applyOwnerWeightImport(request, env, base) {
+  const email = request.headers.get('oai-authenticated-user-email')?.toLowerCase();
+  if (!email || !env.OWNER_WEIGHT_IMPORT) return;
+  const pending = JSON.parse(env.OWNER_WEIGHT_IMPORT);
+  if (email !== pending.owner || !/^[a-z0-9-]{1,80}$/.test(pending.batch)) return;
+  const marker = base + '/imports/' + pending.batch;
+  if (await env.BUCKET.head(marker)) return;
+
+  const compressed = Uint8Array.from(atob(pending.data), char => char.charCodeAt(0));
+  const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
+  const backup = await new Response(stream).json();
+  if (backup.app !== 'w26' || !backup.weights || typeof backup.weights !== 'object'
+    || Array.isArray(backup.weights)) throw new Error('Invalid weight backup');
+  const entries = Object.entries(backup.weights);
+  if (!entries.length || entries.length > 250 || entries.some(([date, entry]) =>
+    !/^\d{4}-\d{2}-\d{2}$/.test(date) || !entry || entry.date !== date
+      || !Number.isFinite(entry.kg) || entry.kg <= 0 || !Number.isFinite(entry.at)
+      || !/^([01]\d|2[0-3]):[0-5]\d$/.test(entry.localTime))) {
+    throw new Error('Invalid weight entry');
+  }
+
+  const onlyIf = new Headers({'If-None-Match':'*'});
+  let added = 0;
+  for (let offset = 0; offset < entries.length; offset += 5) {
+    const saved = await Promise.all(entries.slice(offset, offset + 5).map(([date, entry]) =>
+      env.BUCKET.put(base + '/log/weights/' + date, JSON.stringify(entry), {onlyIf})));
+    added += saved.filter(Boolean).length;
+  }
+  const completed = await env.BUCKET.put(marker, JSON.stringify({weights:entries.length}), {onlyIf});
+  if (completed) console.info('Owner weight import complete', pending.batch, entries.length, added);
+}
+
 const RECOVERY_PATH = /^(settings|profile|diag|log\/(weights|sessions|body|inbody)\/[^/]+|imports\/[^/]+)$/;
 
 async function recoveryPage(bucket, userId, cursor) {
@@ -132,6 +165,10 @@ async function storeRequest(request, env, url, uid, json) {
     if (workouts && collection) {
       try { await applyOwnerWorkoutImport(request,env,base); }
       catch { console.error('Pending workout import could not be applied'); }
+    }
+    if (tail === 'log/weights/') {
+      try { await applyOwnerWeightImport(request,env,base); }
+      catch { console.error('Pending weight import could not be applied'); }
     }
     if (collection) return await readCollection(env.BUCKET,path,workouts,request);
     const object = await env.BUCKET.get(path);

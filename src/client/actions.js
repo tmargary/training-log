@@ -141,7 +141,10 @@ const ACT = {
   delSessionOk(b){ markClosed(b.dataset.id); Store.del('sessions', b.dataset.id); S.draft = null; lsSet(DRAFT_KEY, null); closeSheet(); render(); },
   saveWeight(){ const dIn = $('wDate'), kIn = $('wKg'); const date = (dIn && dIn.value) || today(), kg = parseNum(kIn ? kIn.value : fv('wKg'));
     if (!(kg > 30 && kg < 250)) { toast('Գրիր քաշը կիլոգրամներով, օրինակ՝ 76,4'); return; }
-    Store.put('weights', date, { date, kg: Math.round(kg*10)/10, at: Date.now(), src:'gym' }); fclear('wKg', 'wDate'); toast('Պահված է՝ ' + fmtF(kg,1) + ' կգ · ' + dShort(date)); if (kIn) kIn.blur(); render(); },
+    const entry = S.weights[date] || {at:Date.now(),src:'gym'};
+    Store.put('weights', date, {...entry,date,kg:Math.round(kg*100)/100});
+    fclear('wKg', 'wDate'); toast('Պահված է՝ ' + fmt(kg,2) + ' կգ · ' + dShort(date)); if (kIn) kIn.blur(); render(); },
+  toggleWeighIns(){ showAllWeighIns = !showAllWeighIns; render(); },
   editWeight(b){
     const date = b.dataset.id;
     if (!S.weights[date]) return;
