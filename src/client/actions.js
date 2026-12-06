@@ -1,5 +1,4 @@
 /* ---------- actions ---------- */
-let navT = 0;
 function startSheet(day, date){
   const s = ctx().s, D = layoutOf(s)[day], wk = Math.max(1, weekOf(date, s.startDate)), em = estMinutes(day, s, wk);
   const same = doneSessions(S.sessions).filter(x => x.date === date);
@@ -21,12 +20,6 @@ function finishSession(d, at){
   return d;
 }
 const ACT = {
-  workoutHistory(){
-    $('workoutHistory')?.scrollIntoView({
-      block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-    });
-    $('workoutHistoryHeading')?.focus({preventScroll:true});
-  },
   exerciseGuide(b){ showExerciseGuide(b.dataset.id); },
   exerciseHistory(b){ showExerciseGuide(b.dataset.id, true); },
   historyMetric(b){ exerciseHistoryView.metric = b.dataset.metric; renderExerciseHistory(b); },
@@ -35,18 +28,23 @@ const ACT = {
   guideFrame(b){ stopGuidePlayback(); selectGuideFrame(b); },
   guidePlay(b){ if (guidePlayback) stopGuidePlayback(); else startGuidePlayback(b); },
   closeGuide(){ stopGuidePlayback(); $('exerciseGuide').close(); },
-  tab(b){ S.tab = b.dataset.tab; lsSet(TAB_KEY, S.tab); document.body.classList.remove('tabs-on'); closeSheet(); render(); window.scrollTo(0, 0); },
+  tab(b){
+    const {tab, pane} = b.dataset;
+    const resume = tab === 'workout' && S.tab !== 'workout' && S.draft?.status === 'active' && b.classList.contains('tab');
+    showRoute(tab, pane || (resume ? 'train' : undefined));
+  },
+  pane(b){ showRoute(S.tab, b.dataset.pane); },
   startDay(b){
-    if (S.draft) { S.tab = 'workout'; lsSet(TAB_KEY, 'workout'); render(); return; }
+    if (S.draft) { showRoute('workout', 'train'); return; }
     const dIn = $('startDate'), dv = b.dataset.date || dIn?.value || fv('startDate', today()) || today(), date = /^\d{4}-\d{2}-\d{2}$/.test(dv) ? dv : today();
     if(layoutOf(ctx().s)[b.dataset.day])openSheet(startSheet(b.dataset.day, date));
   },
   startDayOk(b){
-    if (S.draft) { closeSheet(); S.tab = 'workout'; render(); return; }
+    if (S.draft) { showRoute('workout', 'train'); return; }
     const date = b.dataset.date || today();
     if(!layoutOf(ctx().s)[b.dataset.day]){closeSheet();return;}
     S.draft = newDraft(b.dataset.day, date); fclear('startDate'); closeSheet(); saveDraft(true);
-    S.tab = 'workout'; lsSet(TAB_KEY, 'workout'); reqWake(); unlockAudio(); render(); window.scrollTo(0, 0);
+    reqWake(); unlockAudio(); showRoute('workout', 'train', {reset:true});
   },
   setDone(b){ markSet(+b.dataset.ei, +b.dataset.si); },
   dkDone(){ const x = dkTarget(); if (x) markSet(x.nx.ei, x.nx.si); },
@@ -56,7 +54,6 @@ const ACT = {
     if (last) afterTick(last.ei, last.si); else render(); },
   dkSkip(){ moveDockSelection(1); },
   dkAim(b){ const d = S.draft; if (!d || d.status !== 'active') return; const ei = +b.dataset.ei, si = +b.dataset.si, t = d.exercises[ei] && d.exercises[ei].sets[si]; if (!t || t.done) return; d.ptr = { ei, si }; saveDraft(); render(); },
-  navToggle(){ const on = document.body.classList.toggle('tabs-on'); clearTimeout(navT); if (on) navT = setTimeout(() => document.body.classList.remove('tabs-on'), 8000); },
   dkW(b){ const x = dkTarget(); if (!x) return; const inc = incOf(x.e.ex, S.settings) || 1, cur = parseNum(x.st.w); let base = isFinite(cur) ? cur : 0;
     const nw = Math.max(0, Math.round((base + (+b.dataset.d)*inc)*100)/100); setWeight(x.e, x.nx.si, nw); saveDraft(); render(); },
   dkR(b){ const x = dkTarget(); if (!x) return;
@@ -134,9 +131,15 @@ const ACT = {
   staleKeep(){ if (S.draft) { S.draft.staleOk = Date.now(); saveDraft(); render(); } },
   discard(){ if (!S.draft) return; openSheet(confirmSheet(S.draft.status === 'done' ? 'Չեղարկե՞լ փոփոխությունները' : 'Ջնջե՞լ այս մարզումը', S.draft.status === 'done' ? 'Պատմության մեջ կմնա նախկին տարբերակը։' : 'Մարզումը կհեռացվի ցուցակից։ Ամպ հասած մարզումը կմնա վերականգնման ֆայլում։', 'discardOk', 'Այո')); },
   discardOk(){ const d = S.draft; clearTimeout(draftT); if (d) { if (d.status !== 'done') { markClosed(d.id); Store.del('sessions', d.id); } } S.draft = null; lsSet(DRAFT_KEY, null); S.timer = null; closeSheet(); render(); },
-  adoptRemote(){ if (S.draft) { toast('Նախ ավարտիր ընթացիկ մարզումը'); return; } const x = S.remoteDraft && S.sessions[S.remoteDraft]; if (!x) return; S.draft = clone(x); S.remoteDraft = null; lsSet(DRAFT_KEY, S.draft); S.tab = 'workout'; render(); },
+  adoptRemote(){ if (S.draft) { toast('Նախ ավարտիր ընթացիկ մարզումը'); return; } const x = S.remoteDraft && S.sessions[S.remoteDraft]; if (!x) return; S.draft = clone(x); S.remoteDraft = null; lsSet(DRAFT_KEY, S.draft); showRoute('workout', 'train', {reset:true}); },
   closeRemote(){ const x0 = S.remoteDraft && S.sessions[S.remoteDraft]; if (!x0) return; const x = finishSession(clone(x0), lastActivity(x0)); saveCompletedWorkout(x); S.remoteDraft = null; toast('Մարզումը փակված է գրանցված սեթերով'); render(); },
-  openSession(b){ if (S.draft) { toast('Նախ ավարտիր ընթացիկ մարզումը'); return; } const x = S.sessions[b.dataset.id]; if (!x) return; S.draft = clone(x); render(); window.scrollTo(0, 0); },
+  openSession(b){
+    const session = S.sessions[b.dataset.id];
+    if (!session) return;
+    if (S.draft) { openSheet(workoutHistoryPreview(session)); return; }
+    S.draft = clone(session);
+    showRoute('workout', 'train', {reset:true});
+  },
   delSession(b){ openSheet(confirmSheet('Ջնջե՞լ մարզումը', 'Մարզումը կհեռացվի պատմությունից և հաշվարկներից։ Պատճենը կմնա վերականգնման ֆայլում։', 'delSessionOk', 'Ջնջել', ' data-id="' + esc(b.dataset.id) + '"')); },
   delSessionOk(b){ markClosed(b.dataset.id); Store.del('sessions', b.dataset.id); S.draft = null; lsSet(DRAFT_KEY, null); closeSheet(); render(); },
   saveWeight(){ const dIn = $('wDate'), kIn = $('wKg'); const date = (dIn && dIn.value) || today(), kg = parseNum(kIn ? kIn.value : fv('wKg'));
@@ -145,13 +148,16 @@ const ACT = {
     Store.put('weights', date, {...entry,date,kg:Math.round(kg*100)/100});
     fclear('wKg', 'wDate'); toast('Պահված է՝ ' + fmt(kg,2) + ' կգ · ' + dShort(date)); if (kIn) kIn.blur(); render(); },
   toggleWeighIns(){ showAllWeighIns = !showAllWeighIns; render(); },
+  logWeight(){
+    showRoute('today');
+    $('wKg')?.focus();
+  },
   editWeight(b){
     const date = b.dataset.id;
     if (!S.weights[date]) return;
     S.form.wDate = date;
     fclear('wKg');
-    ACT.tab({dataset:{tab:'today'}});
-    $('wKg')?.focus();
+    ACT.logWeight();
   },
   delWeight(b){
     const date = b.dataset.id;
@@ -460,20 +466,31 @@ function importHistorySheet(receipt){
   if (!items.length) h += '<p>Ներմուծված մարզումներ չկան։</p>';
   else {
     h += '<div class="import-history">' + items.map(session => {
-      const exercises = session.exercises.map(exercise => {
-        const sets = exercise.sets.filter(set => set.done).map(set => {
-          const seconds = holdSeconds(set);
-          if (seconds !== '') return esc(seconds) + ' վրկ';
-          const weight = set.w === '' || set.w == null ? '' : esc(set.w) + ' կգ × ';
-          return weight + esc(set.r) + ' կրկն.';
-        });
-        return '<dt>' + exerciseNameButton(exercise.ex,'',workoutExerciseName(exercise)) + '</dt><dd>' + sets.join(' · ') + '</dd>';
-      }).join('');
+      const exercises = completedSessionDetails(session);
       return '<details><summary>' + esc(workoutHistoryTitle(session)) + ' · ' + esc(session.date) + ' · ' + countDone(session)
-        + ' սեթ</summary><dl>' + exercises + '</dl>' + (session.note ? '<p class="small" translate="no">' + esc(session.note) + '</p>' : '') + '</details>';
+        + ' սեթ</summary>' + exercises + '</details>';
     }).join('') + '</div>';
   }
   return h + '<div class="row"><button class="btn quiet" data-act="closeSheet">Փակել</button></div>';
+}
+
+function workoutHistoryPreview(session){
+  return '<h2>' + esc(workoutHistoryTitle(session)) + '</h2><p class="muted">' + dWd(session.date)
+    + '</p><div class="import-history">' + completedSessionDetails(session)
+    + '</div><button class="btn quiet" data-act="closeSheet">Փակել</button>';
+}
+
+function completedSessionDetails(session){
+  const exercises = (session.exercises || []).map(exercise => {
+    const sets = exercise.sets.filter(set => set.done).map(set => {
+      const seconds = holdSeconds(set);
+      if (seconds !== '') return esc(seconds) + ' վրկ';
+      const weight = set.w === '' || set.w == null ? '' : esc(set.w) + ' կգ × ';
+      return weight + esc(set.r) + ' կրկն.';
+    });
+    return '<dt>' + exerciseNameButton(exercise.ex,'',workoutExerciseName(exercise)) + '</dt><dd>' + sets.join(' · ') + '</dd>';
+  }).join('');
+  return '<dl>' + exercises + '</dl>' + (session.note ? '<p class="small" translate="no">' + esc(session.note) + '</p>' : '');
 }
 async function importBackup(j){
   if (!j || j.app !== 'w26') throw new Error('Սա այս հավելվածի JSON ֆայլ չէ');
@@ -518,7 +535,13 @@ $('importFile').addEventListener('change', async e => {
     e.target.value = '';
   }
 });
-window.addEventListener('hashchange', () => { if (routeHealthLink(location.hash)) return; const h = location.hash.slice(1); if (['today','workout','progress','food','program'].includes(h)) { S.tab = h; render(); } });
+window.addEventListener('hashchange', () => {
+  if (routeHealthLink(location.hash)) return;
+  const route = readRoute(location.hash);
+  if (route && (route.tab !== S.tab || route.pane !== currentPane())) {
+    showRoute(route.tab, route.pane, {write:false});
+  }
+});
 
 let personalPlan = null;
 const planMuscles = { push:'Կուրծք', row:'Մեջք', pull:'Մեջք', knee:'Քառագլուխ', hinge:'Ազդրի հետև', calf:'Սրունք', shoulder:'Ուսեր', core:'Կորիզ' };
@@ -693,7 +716,7 @@ function planToday(c){
   const title = S.draft ? 'Ընթացիկ մարզում' : day ? workoutRoutineName(day,layout) : 'Մարզման ծրագիր';
   const minutes = day ? estMinutes(day, s, week) : 0;
   const sets = day ? layout[day].slots.reduce((sum, slot) => sum + rxFor(slot, week, s).sets, 0) : 0;
-  const button = S.draft ? '<button class="btn block" data-act="tab" data-tab="workout">Շարունակել մարզումը</button>'
+  const button = S.draft ? '<button class="btn block" data-act="tab" data-tab="workout" data-pane="train">Շարունակել մարզումը</button>'
     : day ? '<button class="btn block" data-act="startDay" data-day="' + esc(day) + '" data-date="' + esc(t) + '">Սկսել մարզումը</button>'
     : '<p class="today-meta">Խմբագրիր սարքավորումներն ու սահմանափակումները՝ մարզման օր ընտրելու համար։</p>';
   const workouts = doneSessions(S.sessions).filter(session => session.date <= t && countDone(session) > 0);
@@ -706,7 +729,7 @@ function planToday(c){
   const recent = weighIns.filter(entry => daysBetween(entry.date, t) < 14);
   const means = weeklyMeans(Object.fromEntries(weighIns.map(entry => [entry.date, entry])), s.startDate);
   const change = means[wk] && means[wk - 1] ? means[wk].mean - means[wk - 1].mean : null;
-  return '<div class="page today-page">' + todayTimeline(c)
+  return '<div class="page today-page">'
     + (wk >= 1 && isDeload(wk, s) ? '<section class="alert warn" data-k="deload"><b>Թեթևացման շաբաթ</b><p>Այս շաբաթվա մարզումներում սեթերն ու պահուստային կրկնություններն արդեն հարմարեցված են։</p></section>' : '')
     + '<section class="card today-workout" data-k="today-workout"><div><p class="today-meta">' + (S.draft ? 'Մարզում' : 'Հաջորդ մարզումը')
     + '</p><h2>' + esc(title) + '</h2></div>'
@@ -714,8 +737,9 @@ function planToday(c){
     + (last && !S.draft ? '<p class="today-meta">Վերջին մարզումը · ' + esc(dWd(last.date)) + '</p>' : '') + button
     + '<div class="ringrow">' + ringSvg(done, target) + '<div><p class="today-meta">Այս շաբաթվա մարզումները</p>'
     + '<p class="streak">' + done + '/' + target + '</p><p class="small muted">Հաջորդական շաբաթներ · ' + run + '</p></div></div></section>'
-    + todayMilestones(c)
-    + '<section class="card today-weight" data-k="today-weight"><h2>Մարմնի քաշ</h2><div class="weight-form">'
+    + '<div class="route-links"><button class="btn ghost" data-act="tab" data-tab="workout" data-pane="history">Մարզումների պատմություն</button>'
+    + '<button class="btn ghost" data-act="tab" data-tab="progress" data-pane="health">Apple Health</button></div>'
+    + '<section class="card today-weight" data-k="today-weight"><div class="card-h"><h2>Մարմնի քաշ</h2><button class="btn ghost" data-act="tab" data-tab="progress" data-pane="weight">Քաշի միտում</button></div><div class="weight-form">'
     + '<label class="f" for="wDate">Ամսաթիվ<input type="date" id="wDate" value="' + esc(fv('wDate', t)) + '"></label>'
     + '<label class="f" for="wKg">Քաշ, կգ<input id="wKg" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="' + esc(weight) + '"></label>'
     + '<button class="btn block" data-act="saveWeight">Պահել քաշը</button></div><div class="stats">'
@@ -725,7 +749,7 @@ function planToday(c){
     + ' <small>կգ</small></span>' + (change === null ? '<span class="d">Պետք է կշռում երկու շաբաթում</span>' : '')
     + '</div></div></section>'
     + '<section class="card today-nutrition" data-k="today-nutrition"><h2>Այսօրվա սնունդը</h2>'
-    + nutritionSummary(s.nutritionTargets) + '<button class="btn ghost block" data-act="tab" data-tab="food">Ինչպես են սահմանված թիրախները</button></section></div>';
+    + nutritionSummary(s.nutritionTargets) + '<button class="btn ghost block" data-act="tab" data-tab="food" data-pane="meals">Օրվա սննդի բաշխումը</button></section>' + todayTimeline(c) + todayMilestones(c) + '</div>';
 }
 
 const NUTRITION_FIELDS = [
@@ -747,12 +771,15 @@ function planFood(c){
   if(!personalPlan)return profileGate();
   const a=personalPlan.answers;
   const targets = S.settings.nutritionTargets || {};
-  return '<div class="page"><section class="card today-nutrition"><h2>Օրական սննդի թիրախներ</h2>'
+  const pane = currentPane();
+  const targetForm = '<section class="card today-nutrition"><h2>Օրական սննդի թիրախներ</h2>'
     + '<p class="muted">Մուտքագրիր համաձայնեցված թիրախները։ Հավելվածը դրանք ցուցադրում է նաև «Այսօր» էջում։</p>'
     + '<div class="fields">' + NUTRITION_FIELDS.map(([key,label]) => '<label class="f">' + esc(label)
       + '<input id="nutrition-' + key + '" inputmode="decimal" value="' + esc(fv('nutrition-' + key, targets[key])) + '"></label>').join('')
-    + '</div><button class="btn block" data-act="saveNutritionTargets">Պահել թիրախները</button></section>'
-    + foodDetails(c, targets) + '<section class="card prose"><h2>Սննդի ուղեցույց</h2><p>Կալորիայի, սպիտակուցի և հեղուկի անհատական թիրախները համաձայնեցրու բուժող բժշկի կամ երիկամային սննդի մասնագետի հետ։ Քաշի միտումից ավտոմատ կալորիական ուղղումներ չեն հաշվարկվում։</p><p>Ընտրիր կանոնավոր սնվելու ձև, որը համապատասխանում է բժշկի ցուցումներին և քո առօրյային։</p><dl><dt>Հետևելու եղանակ</dt><dd>'+esc(a.tracking||'Չի նշվել')+'</dd><dt>Սահմանափակումներ</dt><dd>'+(a.diet ? '<span translate="no">'+esc(a.diet)+'</span>' : 'Չի նշվել')+'</dd><dt>Սնունդ պատրաստելը</dt><dd>'+(a.cooking ? '<span translate="no">'+esc(a.cooking)+'</span>' : 'Չի նշվել')+'</dd><dt>Նշված հավելումները</dt><dd>'+(a.supplements ? '<span translate="no">'+esc(a.supplements)+'</span>' : 'Չի նշվել')+'</dd></dl></section></div>';
+    + '</div><button class="btn block" data-act="saveNutritionTargets">Պահել թիրախները</button></section>';
+  const guide = '<section class="card prose"><h2>Սննդի ուղեցույց</h2><p>Կալորիայի, սպիտակուցի և հեղուկի անհատական թիրախները համաձայնեցրու բուժող բժշկի կամ երիկամային սննդի մասնագետի հետ։ Քաշի միտումից ավտոմատ կալորիական ուղղումներ չեն հաշվարկվում։</p><p>Ընտրիր կանոնավոր սնվելու ձև, որը համապատասխանում է բժշկի ցուցումներին և քո առօրյային։</p><dl><dt>Հետևելու եղանակ</dt><dd>'+esc(a.tracking||'Չի նշվել')+'</dd><dt>Սահմանափակումներ</dt><dd>'+(a.diet ? '<span translate="no">'+esc(a.diet)+'</span>' : 'Չի նշվել')+'</dd><dt>Սնունդ պատրաստելը</dt><dd>'+(a.cooking ? '<span translate="no">'+esc(a.cooking)+'</span>' : 'Չի նշվել')+'</dd><dt>Նշված հավելումները</dt><dd>'+(a.supplements ? '<span translate="no">'+esc(a.supplements)+'</span>' : 'Չի նշվել')+'</dd></dl></section>';
+  return '<div class="page">' + (pane === 'targets' ? targetForm : '') + foodDetails(c, targets, pane)
+    + (pane === 'meals' ? guide : '') + '</div>';
 }
 function routineProgram(settings){
   const layout = layoutOf(settings);
@@ -765,13 +792,18 @@ function routineProgram(settings){
 }
 function planProgram(c){
   if(!personalPlan)return profileGate();
+  const pane = currentPane();
+  if (pane === 'review') return '<div class="page">' + programReview(c, inBodyEntries(), strengthProgress(c)) + '</div>';
   const p=personalPlan,a=p.answers,counts={};
   ORDER.forEach(d=>p.layout[d].slots.forEach(slot=>{const group=planMuscles[slot.muscle]; counts[group]=(counts[group]||0)+slot.sets;}));
   const dates=p.startKnown?'Մեկնարկը՝ '+p.start+'։':'Մեկնարկի օրը չի նշվել։ Հավելվածն օգտագործում է հարցաշարի վերջին պահպանման օրը։';
   const time=p.minutes?'Նշված ժամանակը՝ '+p.minutes+' րոպե։':'Մարզման տևողությունը չի նշվել։';
   const schedule=p.requestedDays===5?'Հինգ օրվա ցանկության դեպքում ծրագիրը սկսում է չորս ուժային օրից։':!p.requestedDays?'Օրերի թիվը չի նշվել, առաջարկվում է երկու օր։':'';
   const duration=p.weeks?p.weeks+' շաբաթ։':p.duration?'Քո նշած ժամկետը՝ '+'<span translate="no">'+esc(p.duration)+'</span>։':'Ծրագրի ժամկետը չի նշվել։';
-  return '<div class="page"><section class="card prose"><h2>Քո մարզման ծրագիրը</h2><p>'+esc(a.goal||'Նպատակը չի նշվել')+' · '+ORDER.length+' մարզում շաբաթական։ '+duration+'</p><p>'+dates+' '+schedule+' '+time+'</p><p><span>Առաջնահերթություններ՝</span> '+(a.priorities ? '<span translate="no">'+esc(a.priorities)+'</span>' : 'չեն նշվել')+'։ <span>Ընդհատումներ՝</span> '+(a.breaks ? '<span translate="no">'+esc(a.breaks)+'</span>' : 'չեն նշվել')+'։ <span>Ընդհատումից հետո շարունակիր հերթական օրից։</span></p><p>Առաջին երեք շաբաթը՝ տեխնիկա և վերահսկելի աշխատանք։ Հետո ամեն վեցերորդ շաբաթը թեթև է։ Սեթերի և հանգստի թվերը մեկնարկային ընտրություններ են։ Եթե տեխնիկան կայուն է, նախ ավելացրու կրկնությունները, հետո՝ փոքր քայլով քաշը։</p><p>Մարզման սահմանափակումները և ծանրությունների անվտանգ միջակայքը համաձայնեցրու բուժող բժշկի հետ։ Առաջին մարզմանը աշխատանքային կգ ընտրիր թեթև փորձնական սեթերից։</p></section>'+routineProgram(c.s)+'<section class="card"><h2>Սեթերի շաբաթական ծավալ</h2><table><thead><tr><th>Մկանախումբ</th><th>Ուղիղ սեթ</th></tr></thead><tbody>'+Object.entries(counts).map(([group,n])=>'<tr><td>'+group+'</td><td>'+n+'</td></tr>').join('')+'</tbody></table><p>Աղյուսակը սկզբնական մարզումների օրինակելի շաբաթվա համար է։ Իրական ծավալը կախված է ընտրած մարզումներից։</p></section><section class="card prose"><h2>Աղբյուրներ</h2><p>Ստուգվել են 04.12.2026-ին։</p><ul><li><a href="https://pubmed.ncbi.nlm.nih.gov/19204579/">ACSM</a>՝ ուժային մարզման կառուցվածք և առաջընթաց։</li><li><a href="https://kdigo.org/wp-content/uploads/2025/01/KDIGO-2025-ADPKD-Guideline.pdf">KDIGO 2025, գլուխ 7</a>՝ ակտիվության և սննդի անհատական սահմաններ։</li></ul></section></div>';
+  const overview = '<section class="card prose"><h2>Քո մարզման ծրագիրը</h2><p>'+esc(a.goal||'Նպատակը չի նշվել')+' · '+ORDER.length+' մարզում շաբաթական։ '+duration+'</p><p>'+dates+' '+schedule+' '+time+'</p><p><span>Առաջնահերթություններ՝</span> '+(a.priorities ? '<span translate="no">'+esc(a.priorities)+'</span>' : 'չեն նշվել')+'։ <span>Ընդհատումներ՝</span> '+(a.breaks ? '<span translate="no">'+esc(a.breaks)+'</span>' : 'չեն նշվել')+'։ <span>Ընդհատումից հետո շարունակիր հերթական օրից։</span></p><p>Առաջին երեք շաբաթը՝ տեխնիկա և վերահսկելի աշխատանք։ Հետո ամեն վեցերորդ շաբաթը թեթև է։ Սեթերի և հանգստի թվերը մեկնարկային ընտրություններ են։ Եթե տեխնիկան կայուն է, նախ ավելացրու կրկնությունները, հետո՝ փոքր քայլով քաշը։</p><p>Մարզման սահմանափակումները և ծանրությունների անվտանգ միջակայքը համաձայնեցրու բուժող բժշկի հետ։ Առաջին մարզմանը աշխատանքային կգ ընտրիր թեթև փորձնական սեթերից։</p><button class="btn ghost" data-act="editIntake">Խմբագրել պրոֆիլը</button></section>';
+  const routines = routineProgram(c.s)+'<section class="card"><h2>Սեթերի շաբաթական ծավալ</h2><table><thead><tr><th>Մկանախումբ</th><th>Ուղիղ սեթ</th></tr></thead><tbody>'+Object.entries(counts).map(([group,n])=>'<tr><td>'+group+'</td><td>'+n+'</td></tr>').join('')+'</tbody></table><p>Աղյուսակը սկզբնական մարզումների օրինակելի շաբաթվա համար է։ Իրական ծավալը կախված է ընտրած մարզումներից։</p></section>';
+  const sources = '<section class="card prose"><h2>Աղբյուրներ</h2><p>Ստուգվել են 04.12.2026-ին։</p><ul><li><a href="https://pubmed.ncbi.nlm.nih.gov/19204579/">ACSM</a>՝ ուժային մարզման կառուցվածք և առաջընթաց։</li><li><a href="https://kdigo.org/wp-content/uploads/2025/01/KDIGO-2025-ADPKD-Guideline.pdf">KDIGO 2025, գլուխ 7</a>՝ ակտիվության և սննդի անհատական սահմաններ։</li></ul></section>';
+  return '<div class="page">' + (pane === 'routines' ? routines : overview + sources) + '</div>';
 }
 
 

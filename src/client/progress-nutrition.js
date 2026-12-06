@@ -122,10 +122,12 @@ function personalWeeklyWeight(c){
 }
 
 function viewProgress(c){
+  const views = {weight:progressWeight, strength:progressStrength, measurements:progressMeasurements, health:healthProgress};
+  return '<div class="page">' + views[currentPane()](c) + '</div>';
+}
+function progressWeight(c){
   const s = c.s, ev = personalPlan ? null : evaluate(s, S.weights, c.t);
-  let h = '<div class="page">';
-  // weight
-  h += '<section class="sec"><header><span class="eyebrow">Առաջընթաց</span><h2>Կշիռ և շաբաթական միջիններ</h2></header><div class="card">' + weightChart(s);
+  let h = '<section class="sec"><header><div class="card-h"><h2>Կշիռ և շաբաթական միջիններ</h2><button class="btn ghost" data-act="logWeight">Գրանցել քաշը</button></div></header><div class="card">' + weightChart(s);
   if (personalPlan) h += personalWeeklyWeight(c);
   else if (ev.rows.length) {
     h += '<div class="scroll"><table class="wide"><thead><tr><th>Շաբ.</th><th>Փուլ</th><th class="n">Կշռ.</th><th class="n">Միջին</th><th class="n">Միտում, %/շաբ</th><th>Գնահատ.</th></tr></thead><tbody>';
@@ -149,8 +151,14 @@ function viewProgress(c){
         + esc(entry.date) + '">Ջնջել</button></div></div>';
     }).join('') + '</div></details>';
   h += '</div></section>';
-  h += healthProgress(c);
-  // measurements
+  return h;
+}
+function inBodyEntries(){
+  return Object.values(S.inbody).filter(Boolean).sort((a,b) => b.date.localeCompare(a.date));
+}
+function progressMeasurements(c){
+  const s = c.s;
+  let h = '';
   const bl = Object.values(S.body).filter(Boolean).sort((a,b) => a.date < b.date ? 1 : -1);
   const lastWaist = bl.find(x => x.waist);
   h += '<section class="sec"><header><h2>Գոտկատեղ և չափումներ</h2><p class="lede">Գոտկատեղը՝ ամեն շաբաթ նույն առավոտ, պորտի մակարդակում, հանգիստ արտաշնչման վերջում։ Մնացածը՝ InBody-ի շաբաթներին։</p></header><div class="card">';
@@ -161,7 +169,7 @@ function viewProgress(c){
   if (bl.length) h += '<div class="scroll"><table class="wide"><thead><tr><th>Ամսաթիվ</th><th class="n">Գոտկ.</th><th class="n">Կուրծք</th><th class="n">Կոնք</th><th class="n">Պարանոց</th><th class="n">Բազուկ</th><th class="n">Ազդր</th><th></th></tr></thead><tbody>' + bl.map(x => '<tr><td>' + dShort(x.date) + '</td>' + ['waist','chest','hips','neck','arm','thigh'].map(k => '<td class="n">' + fmt(x[k],1) + '</td>').join('') + '<td><div class="row weigh-actions"><button class="btn sm ghost" data-act="editBody" data-id="' + esc(x.date) + '">Խմբագրել</button><button class="btn sm quiet" data-act="delBody" aria-label="Ջնջել չափումը" data-id="' + esc(x.date) + '">✕</button></div></td></tr>').join('') + '</tbody></table></div>';
   h += '</div></section>';
   // inbody
-  const il = Object.values(S.inbody).filter(Boolean).sort((a,b) => a.date < b.date ? 1 : -1);
+  const il = inBodyEntries();
   h += '<section class="sec" id="inbody"><header><h2>InBody</h2><p class="lede">Համեմատիր մի քանի չափումների միտումը։</p></header><div class="card">';
   h += '<div class="fields"><label class="f" for="iDate">Ամսաթիվ<input type="date" id="iDate" value="'
     + esc(fv('iDate', c.t)) + '"></label>' + INBODY_FIELDS.map(([id,,label]) =>
@@ -181,8 +189,10 @@ function viewProgress(c){
     '<div class="lift"><b>' + label + '</b><span class="v">' + fmt(points.at(-1).y,1) + ' · '
     + sgn(points.at(-1).y - points[0].y,1) + ' սկզբից</span>' + smallLine(points) + '</div>').join('') + '</div>';
   h += '</div></section>';
-  // strength
-  h += '<section class="sec"><header><h2>Ուժ (e1RM)</h2><p class="lede">Յուրաքանչյուր մարզման լավագույն գնահատված 1 կրկնության առավելագույնը (Epley + RIR)։</p></header>';
+  return h;
+}
+function progressStrength(c){
+  let h = '<section class="sec"><header><h2>Ուժ (e1RM)</h2><p class="lede">Յուրաքանչյուր մարզման լավագույն գնահատված 1 կրկնության առավելագույնը (Epley + RIR)։</p></header>';
   const recs = strengthProgress(c);
   const lifts = recs.filter(lift => lift.ser.length > 1).sort((a,b) =>
     Number(MAIN_LIFTS.includes(b.id)) - Number(MAIN_LIFTS.includes(a.id)) || b.ser.length - a.ser.length);
@@ -208,7 +218,7 @@ function viewProgress(c){
     }
     h += '</section>';
   }
-  return h + programReview(c,il,lifts) + '</div>';
+  return h;
 }
 /* ---------- FOOD ---------- */
 const PORTION_GUIDE = [
@@ -240,7 +250,7 @@ function mealSplit(targets){
   return meals;
 }
 
-function foodDetails(c, targets){
+function foodDetails(c, targets, pane){
   const weighIns = weightList(S.weights).filter(entry => entry.date <= c.t && daysBetween(entry.date,c.t) < 14);
   const average = mean(weighIns.map(entry => entry.kg));
   const delta = targets.kcal != null && targets.maintenance != null ? targets.kcal - targets.maintenance : null;
@@ -267,12 +277,13 @@ function foodDetails(c, targets){
         + fmt(targets[key],2) + '</td>').join('') + '</tr></tfoot></table></div>';
   const changes = (c.s.nutritionChanges || []).slice().reverse();
   const evt = eventsOf(c.s);
-  return '<section class="card today-nutrition" data-k="food-summary"><h2>Սննդի ամփոփում</h2>' + nutritionSummary(targets)
+  const meals = '<section class="card today-nutrition" data-k="food-summary"><h2>Սննդի ամփոփում</h2>' + nutritionSummary(targets)
     + (macros ? '<p class="small muted">Չափաբաժիններով մոտավոր հաշվարկ · ' + macros[0] + ' կկալ · '
       + macros[1] + ' գ սպիտակուց · ' + macros[2] + ' գ ածխաջուր · ' + macros[3] + ' գ ճարպ</p>' : '')
     + stats + '</section><section class="card" data-k="meal-split"><h2>Օրվա սննդի բաշխումը</h2>'
     + '<p class="small muted">Մուտքագրված չափաբաժինների օրինակային բաշխում։</p>' + mealTable
-    + '</section><section class="card" data-k="food-check"><h2>Շաբաթական ստուգում</h2><b>' + status + '</b>'
+    + '</section>';
+  const check = '<section class="card" data-k="food-check"><h2>Շաբաթական ստուգում</h2><b>' + status + '</b>'
     + (trend ? '<p class="small muted">Շաբաթ ' + reviewWeek + ' · ' + trend.n + ' կշռում'
       + (trend.enough ? ' · ' + sgn(trend.pct,2) + ' ± ' + fmtF(trend.se,2) + ' %/շաբ' : '')
       + (trend.excl ? ' · Բաց թողնված կշռումներ · ' + trend.excl : '') + '</p>' : '')
@@ -286,19 +297,20 @@ function foodDetails(c, targets){
     + '"></label></div><button class="btn ghost" data-act="addEvent">Նշել իրադարձությունը</button>'
     + (evt.length ? '<div class="list">' + evt.map((event,index) => '<div class="li"><span>' + EVENT_LABELS[event.type]
       + ' · ' + dShort(event.date) + '</span><button class="btn sm quiet" data-act="delEvent" data-i="' + index
-      + '">Ջնջել</button></div>').join('') + '</div>' : '') + '</section>'
-    + '<details class="card" data-k="target-history"><summary>Թիրախների փոփոխությունների պատմություն</summary>'
+      + '">Ջնջել</button></div>').join('') + '</div>' : '') + '</section>';
+  const targetHistory = '<details class="card" data-k="target-history"><summary>Թիրախների փոփոխությունների պատմություն</summary>'
     + (changes.length ? '<div class="scroll"><table><thead><tr><th>Ամսաթիվ</th>'
       + NUTRITION_FIELDS.map(([,label]) => '<th class="n">' + label + '</th>').join('') + '</tr></thead><tbody>'
       + changes.map(entry => '<tr><td>' + esc(entry.date) + '</td>' + NUTRITION_FIELDS.map(([key]) =>
         '<td class="n">' + fmt(entry.targets?.[key],2) + '</td>').join('') + '</tr>').join('')
-      + '</tbody></table></div>' : '<p class="muted">Փոփոխություններ դեռ չկան։</p>') + '</details>'
-    + '<details class="card" data-k="portion-guide"><summary>Ձեռքով չափաբաժինների ուղեցույց</summary>'
+      + '</tbody></table></div>' : '<p class="muted">Փոփոխություններ դեռ չկան։</p>') + '</details>';
+  const portionGuide = '<details class="card" data-k="portion-guide"><summary>Ձեռքով չափաբաժինների ուղեցույց</summary>'
     + '<div class="scroll"><table><thead><tr><th>Չափաբաժին</th><th class="n">Մոտավոր կկալ</th><th>Օրինակներ</th></tr></thead><tbody>'
     + PORTION_GUIDE.map(([,portion,label,group,examples]) => '<tr><th scope="row">' + label + ' · ' + group
       + '</th><td class="n">' + PN[portion].k + '</td><td>' + examples + '</td></tr>').join('')
     + '</tbody></table></div><p class="small muted">Արժեքները մոտավոր են և կախված են սննդից ու չափաբաժնից։</p>'
     + '<a href="https://www.precisionnutrition.com/hand-portion-faq" rel="noopener">Precision Nutrition</a></details>';
+  return pane === 'targets' ? targetHistory : pane === 'checkin' ? check : meals + portionGuide;
 }
 /* ---------- PROGRAM ---------- */
 function dayTable(k, L, s, showHeading = true){

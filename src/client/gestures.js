@@ -1,5 +1,5 @@
 function swipeDirection(kind, dx, dy) {
-  const horizontal = kind === 'sets' || kind === 'frames';
+  const horizontal = ['sets','frames','sections','areas'].includes(kind);
   if (horizontal && Math.abs(dx) >= 44 && Math.abs(dx) >= Math.abs(dy) * 1.5) {
     return dx < 0 ? 1 : -1;
   }
@@ -8,6 +8,10 @@ function swipeDirection(kind, dx, dy) {
 }
 
 function useSwipe({kind,surface}, direction) {
+  if (kind === 'sections' || kind === 'areas') {
+    if ($('sheet').hidden && !$('exerciseGuide').open && !$('intake').open) routeNext(kind, direction);
+    return;
+  }
   if (kind === 'sets' && $('sheet').hidden && !$('exerciseGuide').open && !$('intake').open) {
     moveDockSelection(direction);
     return;
@@ -36,6 +40,8 @@ function useSwipe({kind,surface}, direction) {
     if (!event.isPrimary || event.button !== 0) return;
     const surface = event.target.closest?.('[data-gesture]');
     if (!surface) return;
+    if (['sections','areas'].includes(surface.dataset.gesture) &&
+        (event.pointerType !== 'touch' || event.clientX < 24 || event.clientX > window.innerWidth - 24)) return;
     gesture = {surface,kind:surface.dataset.gesture,id:event.pointerId,x:event.clientX,y:event.clientY};
   },true);
 

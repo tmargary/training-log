@@ -12,7 +12,6 @@
       <div class="t">Մարզման օրագիր</div>
       <div class="s" id="hdrSub">Բեռնվում է…</div>
     </div>
-    <button class="icon-btn navbtn" data-act="navToggle" aria-label="Բաժիններ"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <button id="sync" class="sync" data-act="syncInfo" aria-label="Պահպանման կարգավիճակ"><i></i><span>կապ…</span></button>
     <button class="icon-btn" data-act="openSettings" aria-label="Կարգավորումներ">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg>
@@ -40,10 +39,10 @@
 
 <div id="dock" hidden></div>
 
-<nav class="tabs" aria-label="Բաժիններ">
+<nav class="tabs" data-gesture="areas" aria-label="Բաժիններ">
   <div class="row">
     <button class="tab" data-act="tab" data-tab="today"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><circle cx="12" cy="14.5" r="1.6"/></svg>Այսօր</button>
-    <button class="tab" data-act="tab" data-tab="workout"><svg viewBox="0 0 24 24"><path d="M6.5 12h11M3 9.5v5M6.5 7v10M17.5 7v10M21 9.5v5"/></svg><span class="tlabel">Մարզում</span></button>
+    <button class="tab" data-act="tab" data-tab="workout"><svg viewBox="0 0 24 24"><path d="M6.5 12h11M3 9.5v5M6.5 7v10M17.5 7v10M21 9.5v5"/></svg><span>Մարզում</span><span class="tab-timer" aria-hidden="true" hidden></span></button>
     <button class="tab" data-act="tab" data-tab="progress"><svg viewBox="0 0 24 24"><path d="M3.5 19.5h17"/><path d="M5 15.5l4.5-4.5 3.5 3 6-7"/><path d="M15 7h4v4"/></svg>Առաջընթաց</button>
     <button class="tab" data-act="tab" data-tab="food"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/></svg>Սնունդ</button>
     <button class="tab" data-act="tab" data-tab="program"><svg viewBox="0 0 24 24"><path d="M5 4.5h10.5a3 3 0 013 3v12H8a3 3 0 01-3-3z"/><path d="M5 16.5a3 3 0 013-3h10.5M9 8h6"/></svg>Ծրագիր</button>
@@ -58,6 +57,7 @@
 <!-- inline:src/client/platform.js -->
 <!-- inline:src/client/training-domain.js -->
 <!-- inline:src/client/store.js -->
+<!-- inline:src/client/navigation.js -->
 <!-- inline:src/client/render.js -->
 <!-- inline:src/client/workout.js -->
 <!-- inline:src/client/progress-nutrition.js -->

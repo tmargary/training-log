@@ -203,7 +203,6 @@ table.wide{min-width:560px}
 .routine-detail[open]>summary{margin-bottom:12px}
 .routine-detail>.small{margin-top:8px}
 .sec>.workout-picker-heading{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-#workoutHistory{scroll-margin-top:5rem}
 .start-days{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:8px}
 .dayb{border:1px solid var(--rule);background:var(--surface);border-radius:12px;padding:9px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;cursor:pointer;text-align:left;min-width:0;min-height:52px}
 .dayb .n{display:grid;gap:2px;font-size:13px;color:var(--ink-2);line-height:1.4;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
@@ -285,13 +284,7 @@ details.note summary{cursor:pointer;color:var(--ink-3);font-size:13px}
 .rir button[aria-pressed="true"]{background:var(--slate-soft);border-color:var(--slate);color:var(--ink);font-weight:700}
 .dk-sm{font-family:var(--sans);font-weight:700;color:var(--ink)}
 .dk-done{display:flex;gap:8px;align-items:center}
-body.has-dock{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 200px)}
-/* during a workout the tab bar is hidden: a slightly low tap on the dock must never land on a tab */
-body.has-dock .tabs{display:none}
-body.has-dock #dock{bottom:0;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
-body.has-dock.tabs-on .tabs{display:block}
-body.has-dock.tabs-on #dock{bottom:calc(var(--nav) + env(safe-area-inset-bottom,0px));padding-bottom:8px}
-.navbtn{display:none} body.has-dock .navbtn{display:grid}
+body.has-dock{--nav:52px;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 248px)}
 button.tbox{border:0;cursor:pointer;font:inherit}
 .tbox .tm::after{content:' ✕'}
 .dk-rnd{border:0;border-radius:8px;background:var(--yellow);color:var(--on-yellow);min-height:36px;padding:0 9px;font-weight:800;font-size:12.5px;cursor:pointer;white-space:nowrap}
@@ -495,3 +488,17 @@ section[id]{scroll-margin-top:76px}
 [data-k="program-review"] textarea{min-height:60px}
 .health-instructions{display:grid;gap:8px;margin:0;padding-inline-start:20px;color:var(--ink-2)}
 #healthLinkTemplate{width:100%;min-height:88px;overflow-wrap:anywhere}
+
+/* Section shortcuts and permanent bottom navigation */
+.tabs,.section-nav{touch-action:pan-y pinch-zoom}
+.section-nav{position:sticky;top:calc(63px + env(safe-area-inset-top,0px));z-index:15;display:flex;gap:3px;padding:4px;background:var(--surface);border:1px solid var(--rule);border-radius:12px;margin:0 0 12px}
+.section-nav button{flex:1;min-width:0;min-height:44px;padding:5px 2px;border:0;border-radius:8px;background:transparent;color:var(--ink-2);font:inherit;font-size:clamp(11px,2.9vw,14px);font-weight:600;line-height:1.2;cursor:pointer;overflow-wrap:anywhere}
+.section-nav button[aria-current="page"]{background:var(--ink);color:var(--surface)}
+.section-nav button:focus-visible,.tab:focus-visible{outline:2px solid var(--red);outline-offset:-2px}
+.route-links{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.route-links .btn{min-height:44px;white-space:normal}
+.tab[data-tab="workout"]{position:relative}
+.tab.has-session::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--good);position:absolute;top:8px;left:calc(50% + 13px)}
+.tab-timer{position:absolute;top:4px;left:calc(50% + 11px);z-index:1;padding:0 3px;border-radius:4px;background:var(--surface-2);color:var(--ink);font:600 10px/1.4 var(--mono)}
+body.has-dock .tab{gap:1px}
+body.has-dock .tab svg{width:19px;height:19px}

@@ -360,7 +360,7 @@ function holdPrescription(slot, info){
 function setAmountUnit(info){ return info.unit === 's' ? 'վրկ' : info.unit === 'm' ? 'մետր' : 'կրկն.'; }
 function incOf(id, s){ const v = s.inc && s.inc[id]; return typeof v === 'number' && isFinite(v) ? v : exInfo(id).inc; }
 function sessKey(x){ return (x.date||'') + '|' + String(x.startedAt||0).padStart(15,'0'); }
-function history(exId, sessions, cur){
+function exerciseWorkoutHistory(exId, sessions, cur){
   const curKey = cur ? sessKey(cur) : '9999';
   return Object.values(sessions||{}).filter(x => x && x.status === 'done' && (!cur || x.id !== cur.id) && sessKey(x) < curKey && Array.isArray(x.exercises))
     .map(x => {
@@ -401,7 +401,7 @@ function perfIndex(sess, sessions){
     if (exInfo(e.ex).noE1) continue;
     const now = bestE1(setsOf(e));
     if (now == null) continue;
-    const h = history(e.ex, sessions, sess); if (!h.length || h[0].deload) continue;
+    const h = exerciseWorkoutHistory(e.ex, sessions, sess); if (!h.length || h[0].deload) continue;
     const prev = bestE1(h[0].sets); if (prev) ch.push((now/prev - 1)*100);
   }
   return ch.length >= 2 ? median(ch) : null;
@@ -465,7 +465,7 @@ function streak(sessions, s, today){
 // working sets only: drop sets are logged and counted in tonnage, but excluded from progression, e1RM and records
 function num(v){ const x = parseNum(v); return isFinite(x) ? x : 0; }
 function setsOf(e){ if(exInfo(e.ex).unit==='s')return []; return (e.sets||[]).filter(t => t && t.done && !t.drop && num(t.r) > 0).map(t => ({ w: num(t.w), r: num(t.r), rir: t.rir==null||t.rir===''?null:+t.rir })); }
-function bestBefore(exId, sessions, cur){ let b = null; for (const x of history(exId, sessions, cur)) { const v = bestE1(x.sets); if (v != null && (b == null || v > b)) b = v; } return b; }
+function bestBefore(exId, sessions, cur){ let b = null; for (const x of exerciseWorkoutHistory(exId, sessions, cur)) { const v = bestE1(x.sets); if (v != null && (b == null || v > b)) b = v; } return b; }
 function tonnage(sess){ let t = 0; for (const e of sess.exercises||[]) { if (exInfo(e.ex).unit === 'm') continue; for (const z of e.sets||[]) if (z && z.done) t += num(z.w)*num(z.r); } return Math.round(t); }
 function sessionPRs(sess, sessions){
   const out = [];

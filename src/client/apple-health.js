@@ -31,9 +31,8 @@ function readHealthLink(hash, currentDate){
 function routeHealthLink(hash){
   if (!hash.startsWith('#health-sync?')) return false;
   pendingAppleHealth = readHealthLink(hash, today());
-  location.replace(location.pathname + location.search + '#progress');
-  S.tab = 'progress';
-  render();
+  location.replace(location.pathname + location.search + '#progress/health');
+  showRoute('progress', 'health', {write:false, reset:true});
   openHealthReview();
   return true;
 }

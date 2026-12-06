@@ -90,12 +90,13 @@ function render(){
     $('mark').textContent = c.wk >= 1 ? String(c.wk) : '0';
     $('hdrSub').textContent = c.wk >= 1 ? 'Շ. ' + c.wk + (personalPlan?.weeks ? '/'+personalPlan.weeks : '') + ' · ' + (personalPlan ? personalPhase(c.wk) : PH[c.phase].s) : 'Մեկնարկը՝ ' + dShort(c.s.startDate);
     document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-current', b.dataset.tab === S.tab ? 'page' : 'false'));
-    const key = S.tab + (S.tab === 'workout' ? (S.draft ? ':d:' + S.draft.id : ':home') : '');
+    const key = S.tab + '/' + currentPane() + (S.tab === 'workout' ? (S.draft ? ':d:' + S.draft.id : ':home') : '');
     const view = S.tab === 'progress' ? viewProgress : viewWorkout;
-    const html = S.tab === 'today' ? planToday(c) : S.tab === 'food' ? planFood(c) : S.tab === 'program' ? planProgram(c) : S.tab === 'workout' && !personalPlan && !S.draft ? profileGate() : view(c);
-    if (key !== S.view) { $('main').innerHTML = html; S.view = key; } else morph($('main'), html);
+    const html = S.tab === 'today' ? planToday(c) : S.tab === 'food' ? planFood(c) : S.tab === 'program' ? planProgram(c) : view(c);
+    morph($('main'), (currentPane() ? sectionNav(S.tab) : '') + '<div data-k="view-' + esc(key) + '">' + html + '</div>');
+    S.view = key;
   } catch (err) {
-    console.error(err); Diag.log('render ' + S.tab, err); S.view = 'crash'; document.body.classList.remove('tabs-on');
+    console.error(err); Diag.log('render ' + S.tab, err); S.view = 'crash';
     $('main').innerHTML = '<div class="page"><div class="crash"><b>Այս էջը ցուցադրելիս սխալ առաջացավ</b><p class="small">Տվյալները չեն կորել. դրանք պահված են այս սարքում' + (S.mode === 'cloud' ? ' և ամպում' : '') + '։ Փորձիր մյուս բաժինները կամ թարմացրու էջը։</p><pre>' + esc(String((err && err.stack) || err).slice(0, 600)) + '</pre><div class="row"><button class="btn sm ghost" data-act="tab" data-tab="today">Այսօր</button>' + (S.draft ? '<button class="btn sm danger" data-act="discard">Փակել ընթացիկ մարզումը…</button>' : '') + '</div></div></div>';
   }
   try { renderDock(); } catch (err) { Diag.log('dock', err); $('dock').hidden = true; document.body.classList.remove('has-dock'); }

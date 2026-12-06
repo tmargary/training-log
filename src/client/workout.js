@@ -9,7 +9,7 @@ function newDraft(day, date){
 function buildEx(slot, exId, d){
   const info = exInfo(exId), timed = info.unit === 's';
   slot = holdPrescription(slot, info);
-  const s = d.layout === 'personal' ? {...S.settings,grouping:false} : S.settings, rx = rxFor(slot, d.week, s), sg = timed ? null : suggest(exId, rx, history(exId, S.sessions, d), s);
+  const s = d.layout === 'personal' ? {...S.settings,grouping:false} : S.settings, rx = rxFor(slot, d.week, s), sg = timed ? null : suggest(exId, rx, exerciseWorkoutHistory(exId, S.sessions, d), s);
   const sets = []; for (let i = 0; i < rx.sets; i++) sets.push(timed ? {seconds:'',w:'',r:'',rir:null,done:false} : {w:sg.load != null ? String(sg.load) : '',r:String(sg.reps[i] ?? rx.lo),rir:null,done:false});
   if (rx.drop) sets.push({ w: sg.load != null ? String(dropLoad(sg.load, incOf(exId, s))) : '', r: String(Math.max(6, rx.lo - 2)), rir: null, done: false, drop: true, auto: true });
   const e = { slot: slot.id, ex: exId, sets, ...(d.layout === 'personal' ? { prescription:slot } : {}) }, D = (LAYOUTS[d.layout] || {})[d.day];
@@ -80,7 +80,11 @@ function workoutHistoryTitle(session){
   return Object.hasOwn(HISTORY_TITLES, session.id) ? HISTORY_TITLES[session.id]
     : Object.hasOwn(FOCUS_ROUTINES, session.day) ? FOCUS_ROUTINES[session.day].name : session.day;
 }
-function viewWorkout(c){ return S.draft && Array.isArray(S.draft.exercises) ? viewLogger(c) : viewWorkoutHome(c); }
+function viewWorkout(c){
+  if (currentPane() === 'history') return viewWorkoutHistory();
+  if (S.draft && Array.isArray(S.draft.exercises)) return viewLogger(c);
+  return personalPlan ? viewWorkoutHome(c) : profileGate();
+}
 function workoutDayButtons(days, layout, settings, week, nextDayId){
   return '<div class="start-days">' + days.map(id => {
     const minutes = estMinutes(id, settings, week);
@@ -93,27 +97,31 @@ function workoutDayButtons(days, layout, settings, week, nextDayId){
   }).join('') + '</div>';
 }
 function viewWorkoutHome(c){
-  const s = c.s, L = layoutOf(s), nd = nextDay(S.sessions, s), ds = doneSessions(S.sessions).reverse();
+  const s = c.s, L = layoutOf(s), nd = nextDay(S.sessions, s);
   const date = fv('startDate', c.t) || c.t, wk = Math.max(1, weekOf(date, s.startDate));
   let h = '<div class="page">';
   const rd = S.remoteDraft && S.sessions[S.remoteDraft];
   if (rd) h += '<div class="alert warn" data-k="remote"><b>Կա չավարտված մարզում՝ այլ սարքից կամ նախորդ բացումից</b><p>' + esc(rd.day) + ' · ' + dWd(rd.date) + ' · նշված է ' + countDone(rd) + ' սեթ։ Ինքնաբերաբար չի բացվում, որ մի սարքի փոփոխությունները չջնջեն մյուսինը։</p><div class="row"><button class="btn sm brass" data-act="adoptRemote">Շարունակել այստեղ</button><button class="btn sm ghost" data-act="closeRemote">Ավարտել գրանցվածով</button></div></div>';
   h += '<section class="sec" data-k="pick"><header class="workout-picker-heading"><h2>Ընտրիր մարզումը</h2>'
-    + (ds.length ? '<button type="button" class="btn sm ghost" data-act="workoutHistory">Պատմություն</button>' : '') + '</header>';
+    + '</header>';
   const days = workoutRoutineIds(L);
   const visibleDays = nd ? [nd,...days.filter(id => id !== nd)] : days;
   h += workoutDayButtons(visibleDays,L,s,wk,nd)
     + '<p class="small muted">Տևողությունը մոտավոր է և ներառում է հանգիստը։</p>';
   h += '<label class="f" for="startDate">Ամսաթիվ (եթե գրանցում ես անցյալ մարզում)<input type="date" id="startDate" value="' + esc(fv('startDate', c.t)) + '"></label></section>';
-  h += '<section class="sec" id="workoutHistory" data-k="hist"><header><h2 id="workoutHistoryHeading" tabindex="-1">Պատմություն</h2></header>';
-  if (!ds.length) h += '<div class="empty">Ավարտված մարզումներ դեռ չկան։ Ընտրիր օրը վերևում. քաշերը կառաջարկվեն երկրորդ մարզումից սկսած, երբ հավելվածն իմանա նախորդ արդյունքը։</div>';
+  return h + '</div>';
+}
+function viewWorkoutHistory(){
+  const ds = doneSessions(S.sessions).reverse();
+  let h = '<div class="page"><section class="sec" data-k="hist"><header><h2>Մարզումների պատմություն</h2></header>';
+  if (!ds.length) h += '<div class="empty">Ավարտված մարզումներ դեռ չկան։ Ընտրիր օրը «Մարզում» բաժնում. քաշերը կառաջարկվեն երկրորդ մարզումից սկսած, երբ հավելվածն իմանա նախորդ արդյունքը։</div>';
   else { h += '<div class="card flat"><div class="list">' + ds.slice(0, 40).map(x => { const n = countDone(x), pi = perfIndex(x, S.sessions), mins = sessMinutes(x);
       return '<div class="li" data-k="h' + esc(x.id) + '"><div class="main"><div class="t">' + esc(workoutHistoryTitle(x)) + (x.deload ? ' <span class="chip brass">deload</span>' : '') + '</div><div class="s">' + dWd(x.date) + (x.week > 0 ? ' · Շաբաթ ' + x.week : '') + ' · ' + n + ' սեթ' + (mins ? ' · ' + mins + ' ր' : '') + (pi != null ? ' · e1RM ' + sgn(pi,1) + '%' : '') + (x.sleep ? ' · քուն ' + esc(x.sleep) + ' ժ' : '') + '</div></div><button class="btn sm ghost" data-act="openSession" data-id="' + esc(x.id) + '">Բացել</button></div>'; }).join('') + '</div></div>'; }
   h += '</section></div>';
   return h;
 }
 function exCard(d, ei, label, nx, editing, s, single){
-  const e = d.exercises[ei], info = exInfo(e.ex), slot = holdPrescription(slotOf(d,e),info), rx = rxFor(slot, d.week, s), hist = history(e.ex, S.sessions, d), sg = suggest(e.ex, rx, hist, s);
+  const e = d.exercises[ei], info = exInfo(e.ex), slot = holdPrescription(slotOf(d,e),info), rx = rxFor(slot, d.week, s), hist = exerciseWorkoutHistory(e.ex, S.sessions, d), sg = suggest(e.ex, rx, hist, s);
   const timed = info.unit === 's', regularSets = e.sets.filter(set => !set.drop).length;
   const allDone = e.sets.length && e.sets.every(t => t.done), isCur = !!nx && nx.ei === ei, hasDrop = e.sets.some(t => t.drop);
   let prevBest = null; for (const x of hist) { const v = bestE1(x.sets); if (v != null && (prevBest == null || v > prevBest)) prevBest = v; }

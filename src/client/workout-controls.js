@@ -10,16 +10,20 @@ function startTimer(sec, label, mode){ S.timer = { end: Date.now() + sec*1000, t
 function timerTxt(){ const t = S.timer; if (!t) return ''; const left = Math.round((t.end - Date.now())/1000), a = Math.abs(left); return (left <= 0 ? '+' : '') + Math.floor(a/60) + ':' + String(a%60).padStart(2,'0'); }
 function timerLab(){ const t = S.timer; if (!t) return ''; const over = t.end <= Date.now(); return over ? 'Հաջորդ սեթը' : (t.mode === 'go' ? 'Անցում' : 'Հանգիստ'); }
 function renderTimer(){
-  const t = S.timer, tab = document.querySelector('.tab[data-tab="workout"] .tlabel'), txt = timerTxt();
+  const t = S.timer, tab = document.querySelector('.tab[data-tab="workout"] .tab-timer'), txt = timerTxt();
   if (t && t.end <= Date.now() && !t.beeped) { t.beeped = true; beep(t.mode); }
   const box = document.querySelector('#dock .tbox');
   if (box && t) { box.classList.toggle('over', t.end <= Date.now()); const tt = box.querySelector('.tt'), tm = box.querySelector('.tm'), lab = window.trainingLocale.text(timerLab()); if (tt && tt.textContent !== txt) tt.textContent = txt; if (tm && tm.textContent !== lab) tm.textContent = lab; }
-  const lt = t ? txt : window.trainingLocale.text('Մարզում'); if (tab && tab.textContent !== lt) tab.textContent = lt;
+  if (tab) {
+    tab.hidden = !t || (S.tab === 'workout' && currentPane() === 'train');
+    if (tab.textContent !== txt) tab.textContent = txt;
+    tab.closest('.tab').classList.toggle('has-session', S.draft?.status === 'active');
+  }
 }
 setInterval(() => { const t = S.timer; if (t && Date.now() - t.end > (t.mode === 'go' ? 6000 : 180000)) { S.timer = null; renderDock(); } renderTimer(); }, 500);
 function renderDock(){
-  const el = $('dock'), d = S.draft, show = !!(d && d.status === 'active' && Array.isArray(d.exercises) && S.tab === 'workout' && S.view !== 'crash');
-  document.body.classList.toggle('has-dock', show); if (!show) document.body.classList.remove('tabs-on');
+  const el = $('dock'), d = S.draft, show = !!(d && d.status === 'active' && Array.isArray(d.exercises) && S.tab === 'workout' && currentPane() === 'train' && S.view !== 'crash');
+  document.body.classList.toggle('has-dock', show);
   if (!show) { if (!el.hidden) { el.hidden = true; el.innerHTML = ''; } renderTimer(); return; }
   el.hidden = false; morph(el, dockHtml(d)); renderTimer();
 }
@@ -78,7 +82,7 @@ function tickSet(ei, si, stamp){
   if (t.w === '' || t.w == null || !isFinite(w)) { if (incOf(e.ex, S.settings) > 0 && !info.noE1) { toast(lab + 'նշիր քաշը (առանց քաշի՝ 0)'); return false; } w = 0; }
   if (w < 0 || w > 400) { toast(lab + 'քաշ՝ ' + t.w + '։ Ստուգիր թիվը'); return false; }
   t.w = String(w); t.r = String(r); delete t.warn;
-  if (!t.drop && w > 0) { const h = history(e.ex, S.sessions, d), ref = h.length ? modeLoad(h[0].sets) : null;
+  if (!t.drop && w > 0) { const h = exerciseWorkoutHistory(e.ex, S.sessions, d), ref = h.length ? modeLoad(h[0].sets) : null;
     if (ref > 0 && Math.abs(w/ref - 1) > 0.6) { t.warn = true; toast(lab + 'քաշը նախորդից (' + fmt(ref, 2) + ' կգ) տարբերվում է ' + sgn((w/ref - 1)*100, 0) + '%-ով։ Եթե սխալ է, ուղղիր դաշտում'); } }
   t.done = true; t.at = stamp || Date.now(); delete d.ptr;
   if (!info.noE1 && !t.drop && !e.prToast && !t.warn) { const prev = bestBefore(e.ex, S.sessions, d), v = e1rm({ w, r, rir: t.rir }, 2);
