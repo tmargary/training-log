@@ -6,16 +6,25 @@ const HEALTH_FIELDS = [
   ['sleep','sleepDate','Քուն, րոպե',0,1440,true],
 ];
 
+function validHealthDate(date, currentDate){
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) && iso(pd(date)) === date
+    && date >= '1900-01-01' && date <= currentDate;
+}
+
 function readHealthLink(hash, currentDate){
-  if (!hash.startsWith('#health-sync?') || hash.length > 512) return [];
+  if (!hash.startsWith('#health-sync?') || hash.length > 1024) return [];
   const params = new URLSearchParams(hash.slice('#health-sync?'.length));
   return HEALTH_FIELDS.flatMap(([key,dateKey,label,min,max,whole]) => {
-    const raw = params.get(key), date = params.get(dateKey);
-    if (!raw || !date || !/^\d{4}-\d{2}-\d{2}$/.test(date)
-      || iso(pd(date)) !== date || date > currentDate || date < '1900-01-01'
-      || !/^\d+(?:[.,]\d{1,2})?$/.test(raw)) return [];
-    const value = Number(raw.replace(',','.'));
-    return value < min || value > max || (whole && !Number.isInteger(value)) ? [] : [{key,date,label,value}];
+    const raw = params.get(key)?.trim();
+    if (!raw) return [];
+    const parts = raw.match(/^(\d+(?:[.,]\d+)?)\s*(kg|kilograms?|lbs?|pounds?)?$/i);
+    const unit = parts?.[2]?.toLowerCase();
+    const parsed = parts && (!unit || key === 'weight') ? Number(parts[1].replace(',','.')) : NaN;
+    const quantity = unit && /^(lb|pound)/.test(unit) ? parsed * 0.45359237 : parsed;
+    const value = Number.isFinite(quantity) && quantity >= min && quantity <= max
+      && (!whole || Number.isInteger(quantity)) ? Math.round(quantity * 100) / 100 : null;
+    const date = params.get(dateKey)?.trim().match(/^(\d{4}-\d{2}-\d{2})(?:$|[T ]\d{2}:\d{2})/)?.[1];
+    return [{key,date:validHealthDate(date,currentDate) ? date : null,label,value}];
   });
 }
 
@@ -31,26 +40,45 @@ function routeHealthLink(hash){
 
 function openHealthReview(){
   const samples = pendingAppleHealth || [];
+  const usable = samples.some(sample => sample.value !== null);
+  const rows = samples.map(({key,label,date,value}) => {
+    if (value === null) return '<div class="li"><span>' + esc(label)
+      + '</span><p class="small muted">Shortcuts-ից թիվ չի ստացվել։</p></div>';
+    if (date) return '<div class="li"><span>' + esc(label) + ' · ' + esc(date)
+      + '</span><b>' + fmt(value,2) + '</b></div>';
+    return '<div class="li"><div class="main"><b>' + esc(label) + ' · ' + fmt(value,2)
+      + '</b><label class="f">Ընտրիր չափման ամսաթիվը<input id="health-date-' + key
+      + '" type="date" max="' + today() + '"></label></div></div>';
+  }).join('');
   openSheet('<h2>Apple Health</h2>' + (samples.length
-    ? '<p>Ստուգիր Shortcuts-ից ստացված գրառումները։</p><div class="list">'
-      + samples.map(({label,date,value}) => '<div class="li"><span>' + esc(label) + ' · ' + esc(date)
-        + '</span><b>' + fmt(value,2) + '</b></div>').join('') + '</div>'
-      + '<p class="small muted">Նույն ամսաթվի գրանցված քաշը կպահպանվի։ Քայլերն ու քունը կթարմացվեն ըստ ամսաթվի։</p>'
-      + '<div class="row"><button class="btn" data-act="saveHealthSync">Պահել տվյալները</button>'
-      + '<button class="btn quiet" data-act="cancelHealthSync">Չեղարկել</button></div>'
-    : '<p>Հղումից վավեր գրառում չի ստացվել։</p><button class="btn quiet" data-act="closeSheet">Փակել</button>'));
+    ? '<p>Ստուգիր Shortcuts-ից ստացված գրառումները։</p><div class="list">' + rows + '</div>'
+      + (usable
+        ? '<p class="small muted">Նույն ամսաթվի գրանցված քաշը կպահպանվի։ Քայլերն ու քունը կթարմացվեն ըստ ամսաթվի։</p>'
+          + '<div class="row"><button class="btn" data-act="saveHealthSync">Պահել տվյալները</button>'
+          + '<button class="btn quiet" data-act="cancelHealthSync">Չեղարկել</button></div>'
+        : '<p class="small muted">Քաշի համար ընտրիր Get Value գործողության արդյունքը և ստուգիր Health-ի թույլտվությունը։</p>'
+          + '<button class="btn quiet" data-act="closeSheet">Փակել</button>')
+    : '<p>Հղումից վավեր գրառում չի ստացվել։</p><p class="small muted">Ստուգիր Health-ի թույլտվությունը և վերջին 7 օրվա քաշի գրառումները։</p>'
+      + '<button class="btn quiet" data-act="closeSheet">Փակել</button>'));
 }
 
 function saveHealthSync(){
-  if (!pendingAppleHealth?.length) return;
-  if (S.mode === 'loading' || (S.mode === 'cloud' && !S.loaded.weights && pendingAppleHealth.some(s => s.key === 'weight'))
-    || (S.mode === 'cloud' && !S.loaded.health && pendingAppleHealth.some(s => s.key !== 'weight'))) {
+  const samples = (pendingAppleHealth || []).filter(sample => sample.value !== null).map(sample => ({
+    ...sample, date:sample.date || $('health-date-' + sample.key)?.value,
+  }));
+  if (!samples.length) return;
+  if (samples.some(sample => !validHealthDate(sample.date,today()))) {
+    toast('Ընտրիր չափման ամսաթիվը');
+    return;
+  }
+  if (S.mode === 'loading' || (S.mode === 'cloud' && !S.loaded.weights && samples.some(s => s.key === 'weight'))
+    || (S.mode === 'cloud' && !S.loaded.health && samples.some(s => s.key !== 'weight'))) {
     toast('Սպասիր տվյալների բեռնմանը և փորձիր նորից։');
     return;
   }
   const days = new Map();
   let written = 0;
-  for (const {key,date,value} of pendingAppleHealth) {
+  for (const {key,date,value} of samples) {
     if (key === 'weight') {
       if (S.weights[date]) continue;
       Store.put('weights',date,{date,kg:value,src:'apple_health_shortcut',at:Date.now()});

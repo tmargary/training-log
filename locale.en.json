@@ -1186,5 +1186,9 @@
   "Կարգավորել համաժամացումը": "Set up sync",
   "Քնի տևողություն": "Sleep duration",
   "Քայլերի և քնի պատմություն": "Steps and sleep history",
-  "Քայլերն ու քնի տևողությունը այստեղ կերևան առաջին համաժամացումից հետո։": "Steps and sleep duration will appear here after the first sync."
+  "Քայլերն ու քնի տևողությունը այստեղ կերևան առաջին համաժամացումից հետո։": "Steps and sleep duration will appear here after the first sync.",
+  "Shortcuts-ից թիվ չի ստացվել։": "Shortcuts did not send a usable number.",
+  "Ընտրիր չափման ամսաթիվը": "Choose the measurement date",
+  "Քաշի համար ընտրիր Get Value գործողության արդյունքը և ստուգիր Health-ի թույլտվությունը։": "Use the output of Get Value for weight and check Health permissions.",
+  "Ստուգիր Health-ի թույլտվությունը և վերջին 7 օրվա քաշի գրառումները։": "Check Health permissions and that there is a weigh-in within your shortcut’s date filter."
 }
