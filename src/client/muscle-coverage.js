@@ -44,25 +44,93 @@ function exerciseMuscles(id){
   return MUSCLES_BY_EXERCISE.get(canonical || id) || [];
 }
 
-function muscleCoverage(sessions, draft){
-  const end = draft.date || today(), start = addDays(end,-6);
-  const days = new Map(Object.keys(MUSCLE_LABELS).map(id => [id,new Set()]));
-  const queued = new Set(), unmapped = new Set();
-  const recent = doneSessions(sessions).filter(session =>
-    session.id !== draft.id && session.date >= start && session.date <= end);
-  for (const session of [...recent,draft]) {
-    const isCurrent = session === draft;
-    for (const exercise of session.exercises || []) {
-      const groups = exerciseMuscles(exercise.ex);
-      if (!exercise.sets?.some(set => set?.done)) {
-        if (isCurrent && exercise.sets?.length) groups.forEach(id => queued.add(id));
-        continue;
-      }
-      if (!groups.length) unmapped.add(exerciseNameKey(exercise.ex));
-      for (const id of groups) days.get(id).add(session.date || end);
-    }
+const EXPOSURE_TARGET = 2;
+const COVERAGE_HOURS = 168;
+const SECONDARY_MUSCLES = [
+  ['triceps shoulders','incline_db flat_db incline_machine machine_press bench incline_barbell smith_incline smith_flat decline_bench push_up wall_push'],
+  ['triceps','db_ohp machine_ohp'],
+  ['biceps forearms','cs_row sa_row seated_row machine_row plate_tbar bent_barbell_row lat_pd neutral_pd pull_up'],
+  ['biceps','chin_up'], ['shoulders','dip'], ['adductors','squat goblet bss smith_squat lunge reverse_lunge'],
+  ['forearms','rdl db_rdl conv_dl trap_dl'],
+];
+const SECONDARY_BY_EXERCISE = new Map(SECONDARY_MUSCLES.flatMap(([groups,ids]) =>
+  ids.split(' ').map(id => [id,groups.split(' ')])));
+
+function canonicalMuscleExerciseId(id){
+  const key = exerciseNameKey(id);
+  return EXERCISE_CATALOGUE.get(key) || MUSCLE_IMPORT_ALIASES.get(key) || id;
+}
+function muscleRoles(id){
+  const canonical = canonicalMuscleExerciseId(id);
+  const primary = exerciseMuscles(canonical);
+  return Object.fromEntries([...(SECONDARY_BY_EXERCISE.get(canonical) || []).map(group => [group,0.5]),
+    ...primary.map(group => [group,1])]);
+}
+
+function completedWork(set){
+  return !!set?.done && !set.warmup && !set.warmUp && !set.isWarmup
+    && ![set.type,set.kind,set.setType,set.source?.['Set Type'],set.source?.['Set type']]
+      .some(type => typeof type === 'string' && /^warm[ -]?up$/i.test(type.trim()));
+}
+
+function coverageTime(set, workout, now){
+  const startsOnDate = Number.isFinite(workout.startedAt) && iso(new Date(workout.startedAt)) === workout.date;
+  const candidates = [set.at, workout.lastAt, workout.finishedAt, workout.startedAt];
+  for (const stamp of candidates) {
+    if (!Number.isFinite(stamp) || stamp <= 0) continue;
+    const sameDay = iso(new Date(stamp)) === workout.date;
+    const crossesMidnight = stamp === set.at && startsOnDate && stamp >= workout.startedAt
+      && stamp - workout.startedAt <= 12 * 3600000;
+    if (sameDay || crossesMidnight) return stamp;
   }
-  return {start,end,days,queued,unmapped};
+  return null;
+}
+
+function muscleCoverage(sessions, draft = null, now = Date.now()){
+  const end = iso(new Date(now)), start = addDays(end,-6);
+  const groups = Object.keys(MUSCLE_LABELS);
+  const credits = Object.fromEntries(groups.map(id => [id,0]));
+  const workSets = Object.fromEntries(groups.map(id => [id,0]));
+  const queued = new Set(), loggedInDraft = new Set(), unmapped = new Set(), records = new Map(), evidence = [];
+  const cutoff = now - COVERAGE_HOURS * 3600000;
+  let nextChange = pd(addDays(end,1)).getTime();
+  let usable = 0;
+  for (const session of Object.values(sessions || {})) {
+    if (!session?.id || !['active','done'].includes(session.status)) continue;
+    const previous = records.get(session.id);
+    if (!previous || (previous.status !== 'done' && session.status === 'done')) records.set(session.id,session);
+  }
+  if (draft?.id && draft.status === 'active') records.set(draft.id,draft);
+
+  for (const workout of records.values()) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(workout.date || '') || workout.date > end || workout.date < addDays(end,-7)) continue;
+    const strongest = {};
+    for (const exercise of workout.exercises || []) {
+      const roles = muscleRoles(exercise.ex);
+      if (workout === draft && exercise.sets?.some(set => !set?.done))
+        Object.keys(roles).forEach(id => queued.add(id));
+      for (const set of exercise.sets || []) {
+        if (!completedWork(set)) continue;
+        const stamp = coverageTime(set,workout,now);
+        if (stamp == null ? workout.date < start : stamp > now || stamp <= cutoff) continue;
+        if (stamp != null) nextChange = Math.min(nextChange,stamp + COVERAGE_HOURS * 3600000);
+        const ids = Object.keys(roles);
+        if (!ids.length) { unmapped.add(exerciseNameKey(exercise.ex)); continue; }
+        usable++;
+        const rir = set.rir == null || set.rir === '' ? null : Number(set.rir);
+        evidence.push({id:canonicalMuscleExerciseId(exercise.ex),roles,workoutId:workout.id,stamp:stamp ?? Math.min(now,pd(addDays(workout.date,1)).getTime()-1),
+          effort:Number.isFinite(rir) && rir >= 0 ? rir : null});
+        for (const id of ids) {
+          strongest[id] = Math.max(strongest[id] || 0,roles[id]);
+          workSets[id]++;
+          if (workout === draft) loggedInDraft.add(id);
+        }
+      }
+    }
+    for (const [id,credit] of Object.entries(strongest)) credits[id] += credit;
+  }
+  const gaps = Object.fromEntries(groups.map(id => [id,Math.max(0,EXPOSURE_TARGET - credits[id])]));
+  return {start,end,credits,gaps,workSets,evidence,queued,loggedInDraft,unmapped,usable,nextChange};
 }
 
 // Regions and counter positions use the same 112 × 236 coordinate space.
@@ -98,30 +166,30 @@ function muscleFigure(coverage, back, female){
     .replace('Q93 43 83 43','Q92 45 79 45') : outline;
   const paths = regions.map(([id,path,,,mirror]) => {
     const shape = '<path d="' + path + '"/>';
-    return '<g class="muscle-region n' + Math.min(coverage.days.get(id).size,2) + '" data-muscle-shape="' + id + '" data-act="filterExerciseMuscle" data-muscle="' + id + '">'
+    return '<g class="muscle-region n' + (coverage.credits[id] >= EXPOSURE_TARGET ? 2 : Number(coverage.credits[id] > 0)) + '" data-muscle-shape="' + id + '" data-act="filterExerciseMuscle" data-muscle="' + id + '">'
       + shape + (mirror ? '<g transform="translate(112 0) scale(-1 1)">' + shape + '</g>' : '') + '</g>';
   }).join('');
   const counters = regions.filter(([, , , , ,show]) => show !== false).map(([id,,x,y]) =>
-    '<text x="' + x + '" y="' + y + '">' + coverage.days.get(id).size + '×</text>').join('');
+    '<text x="' + x + '" y="' + y + '">' + coverage.credits[id] + '×</text>').join('');
   return '<figure><svg viewBox="0 0 112 236" aria-hidden="true" class="muscle-figure' + (female ? ' female' : '') + '">'
     + '<g class="muscle-anatomy"><path class="muscle-outline" d="' + silhouette + '"/>' + paths + '</g>'
     + counters + '</svg><figcaption>' + (back ? 'Հետևից' : 'Առջևից') + '</figcaption></figure>';
 }
 
 function muscleCoveragePanel(coverage, female){
-  const filters = Object.entries(MUSCLE_LABELS).sort(([a],[b]) => coverage.days.get(a).size - coverage.days.get(b).size);
+  const filters = Object.entries(MUSCLE_LABELS).sort(([a],[b]) => coverage.credits[a] - coverage.credits[b]);
   const buttons = filters.map(([id,label]) => {
-    const count = coverage.days.get(id).size;
+    const count = coverage.credits[id];
     return '<button type="button" class="muscle-filter" data-act="filterExerciseMuscle" data-muscle="' + id
-      + '" data-count="' + Math.min(count,2) + '" aria-pressed="false"><span>' + label + '</span><b>' + count + '×</b></button>';
+      + '" data-count="' + (count >= EXPOSURE_TARGET ? 2 : Number(count > 0)) + '" aria-pressed="false"><span>' + label + '</span><b>' + count + '×</b></button>';
   }).join('');
-  const planned = [...coverage.queued].filter(id => !coverage.days.get(id).has(coverage.end));
+  const planned = [...coverage.queued].filter(id => !coverage.loggedInDraft.has(id));
   return '<section class="muscle-coverage" aria-label="Մկանային խմբերի մարզումների հաճախականություն">'
     + '<div class="muscle-coverage-head"><h3>Մկանային խմբեր · վերջին 7 օրը</h3><span class="small muted num">'
     + dShort(coverage.start) + '–' + dShort(coverage.end) + '</span></div>'
     + '<div class="muscle-maps">' + muscleFigure(coverage,false,female) + muscleFigure(coverage,true,female) + '</div>'
-    + '<p class="small muted">Կանաչ · 2× կամ ավելի</p>'
-    + '<p class="small muted">Ուղիղ մարզման օրեր՝ ներառյալ այս մարզման ավարտված սեթերը։ Սեղմիր մկանի վրա՝ վարժությունները զտելու համար։</p>'
+    + '<p class="small muted">Կանաչ · թիրախին հասել է</p>'
+    + '<p class="small muted">Մարզման միավորներ · հիմնական մկան՝ 1, օժանդակ՝ ½։ Հաշվվում են միայն ավարտված աշխատանքային սեթերը։ Սեղմիր մկանի վրա՝ վարժությունները զտելու համար։</p>'
     + '<div class="muscle-filters">' + buttons + '</div>'
     + (planned.length ? '<p class="small muted"><b>Այս մարզման պլանում · </b>' + planned.map(id => MUSCLE_LABELS[id]).join(' · ') + '</p>' : '')
     + (coverage.unmapped.size ? '<p class="small muted">Չդասակարգված վարժություններ · ' + coverage.unmapped.size + '</p>' : '')

@@ -1,9 +1,18 @@
 /* ---------- TODAY ---------- */
 /* ---------- WORKOUT ---------- */
-function newDraft(day, date){
+function newDraft(day, date, adaptive = null){
   const s = ctx().s, L = layoutOf(s), wk = weekOf(date, s.startDate);
-  const d = { id: 's-' + crypto.randomUUID(), date, day, week: wk, status:'active', startedAt: Date.now(), layout: personalPlan ? 'personal' : s.layout, deload: isDeload(Math.max(1,wk), s), sleep:'', note:'', bw:'', ver:5, exercises: [] };
-  for (const slot of L[day].slots) d.exercises.push(buildEx(slot, effId(slot.id, s), d));
+  const d = { id: 's-' + crypto.randomUUID(), date, day, week: wk, status:'active', startedAt: Date.now(), layout: adaptive || personalPlan ? 'personal' : s.layout, deload: isDeload(Math.max(1,wk), s), sleep:'', note:'', bw:'', ver:5, exercises: [] };
+  if (adaptive) {
+    d.estimatedMinutes = adaptive.minutes;
+    for (const item of adaptive.items) {
+      const exercise = buildEx(item.slot,item.id,d);
+      if (item.bonus) exercise.optional = true;
+      d.exercises.push(exercise);
+    }
+  } else {
+    for (const slot of L[day].slots) d.exercises.push(buildEx(slot,effId(slot.id,s),d));
+  }
   return d;
 }
 function buildEx(slot, exId, d){
@@ -77,13 +86,14 @@ const HISTORY_TITLES = {
   'notion-422503b1fce98187aa09d88f924f981d':'Full Body'
 };
 function workoutHistoryTitle(session){
+  if (session.day === 'adaptive') return 'Առաջարկվող մարզում';
   return Object.hasOwn(HISTORY_TITLES, session.id) ? HISTORY_TITLES[session.id]
     : Object.hasOwn(FOCUS_ROUTINES, session.day) ? FOCUS_ROUTINES[session.day].name : session.day;
 }
 function viewWorkout(c){
   if (currentPane() === 'history') return viewWorkoutHistory();
   if (S.draft && Array.isArray(S.draft.exercises)) return viewLogger(c);
-  return personalPlan ? viewWorkoutHome(c) : profileGate();
+  return viewWorkoutHome(c);
 }
 function workoutDayButtons(days, layout, settings, week, nextDayId){
   return '<div class="start-days">' + days.map(id => {
@@ -102,6 +112,7 @@ function viewWorkoutHome(c){
   let h = '<div class="page">';
   const rd = S.remoteDraft && S.sessions[S.remoteDraft];
   if (rd) h += '<div class="alert warn" data-k="remote"><b>Կա չավարտված մարզում՝ այլ սարքից կամ նախորդ բացումից</b><p>' + esc(rd.day) + ' · ' + dWd(rd.date) + ' · նշված է ' + countDone(rd) + ' սեթ։ Ինքնաբերաբար չի բացվում, որ մի սարքի փոփոխությունները չջնջեն մյուսինը։</p><div class="row"><button class="btn sm brass" data-act="adoptRemote">Շարունակել այստեղ</button><button class="btn sm ghost" data-act="closeRemote">Ավարտել գրանցվածով</button></div></div>';
+  h += '<button class="btn block" data-act="adaptiveOpen">Սկսել առաջարկվող մարզումը</button>';
   h += '<section class="sec" data-k="pick"><header class="workout-picker-heading"><h2>Ընտրիր մարզումը</h2>'
     + '</header>';
   const days = workoutRoutineIds(L);
@@ -139,7 +150,7 @@ function exCard(d, ei, label, nx, editing, s, single){
   const lastTxt = sg.last ? 'Նախորդ մարզումը (' + dShort(sg.last.date) + ')՝ ' + sg.last.sets.map(t => fmt(t.w,2) + '×' + t.r + (t.rir != null ? '@' + t.rir : '')).join(', ') : '';
   const loadTxt = sg.load != null ? 'Առաջարկվող քաշը՝ <span class="num">' + (sg.load === 0 ? 'սեփական քաշ' : fmt(sg.load, 2) + ' կգ') + '</span> · Կրկնություններ ըստ սեթերի՝ <span class="num">' + sg.reps.slice(0,regularSets).join(', ') + '</span>' : '';
   let h = '<div class="excard' + (isPR ? ' pr' : isCur ? ' cur' : allDone ? ' done' : '') + '" data-k="e' + ei + '-' + esc(e.ex) + '" id="ex' + ei + '"><div class="ex-h"><div class="nm"><b><span class="lbl">' + esc(label) + '</span><span translate="no">' + esc(workoutExerciseName(e)) + '</span></b><span class="ru">' + esc(info.ru) + '</span><span class="hy">' + esc(info.hy || '') + '</span>';
-  const chips = []; if (hasDrop) chips.push('<span class="tech drop">drop-սեթ</span>'); if (slot.ser && e.g) chips.push('<span class="tech ser">սուպերսերիա</span>');
+  const chips = []; if (e.optional) chips.push('<span class="chip">Ըստ ցանկության</span>'); if (hasDrop) chips.push('<span class="tech drop">drop-սեթ</span>'); if (slot.ser && e.g) chips.push('<span class="tech ser">սուպերսերիա</span>');
   if (isPR) chips.push('<span class="prchip">Նոր ռեկորդ · e1RM ' + fmt(nowBest,1) + '</span>');
   if (chips.length) h += '<span class="row" style="margin-top:6px;gap:6px">' + chips.join('') + '</span>';
   h += '</div><div class="ex-actions">' + formButton(e.ex) + exerciseHistoryButton(e.ex) + '<button class="btn sm ghost" data-act="swapOpen" data-ei="' + ei + '" aria-label="Խմբագրել վարժությունը">Խմբագրել</button></div></div>';
@@ -169,10 +180,10 @@ function exCard(d, ei, label, nx, editing, s, single){
 }
 function viewLogger(c){
   const d = S.draft, s = c.s, editing = d.status === 'done', D = (LAYOUTS[d.layout] || layoutOf(s))[d.day] || { name: d.day };
-  const title = editing && Object.hasOwn(HISTORY_TITLES, d.id) ? workoutHistoryTitle(d)
+  const title = d.day === 'adaptive' || (editing && Object.hasOwn(HISTORY_TITLES, d.id)) ? workoutHistoryTitle(d)
     : d.day === D.name ? d.day : d.day + ' · ' + D.name;
   const flags = []; if (d.week >= 1 && d.week <= 3) flags.push('<span class="chip">վերաադապտացիա · RIR +1</span>'); if (d.deload) flags.push('<span class="chip brass">deload</span>');
-  const nx = editing ? null : nextSet(d), em = estMinutes(d.day, s, Math.max(1, d.week || 1));
+  const nx = editing ? null : nextSet(d), em = d.estimatedMinutes || estMinutes(d.day, s, Math.max(1, d.week || 1));
   let h = '<div class="page">';
   if (!editing && isStale(d)) { const la = lastActivity(d); h += '<div class="alert warn" data-k="stale"><b>Այս մարզումը բաց է ' + hoursOpen(d) + ' ժամ</b><p>Վերջին գործողությունը՝ ' + dWd(iso(new Date(la))) + ', ' + hhmm(la) + '։ Եթե մարզումն արդեն ավարտվել է, փակիր այն գրանցված սեթերով. տևողությունը կհաշվվի մինչև վերջին նշված սեթը։</p><div class="row"><button class="btn sm brass" data-act="staleFinish">Ավարտել գրանցվածով</button><button class="btn sm ghost" data-act="staleKeep">Շարունակել</button><button class="btn sm quiet" data-act="discard">Ջնջել</button></div></div>'; }
   h += '<section class="sess-head" data-k="head"><span class="eyebrow">' + (editing ? 'Խմբագրում' : 'Ընթացիկ մարզում') + '</span><h2>' + esc(title) + '</h2><div class="row">' + flags.join('') + (d.week>0?'<span class="chip">Շաբաթ '+d.week+'</span>':'') + (em && !editing ? '<span class="chip">≈ ' + em + ' ր</span>' : '') + '<span class="chip">' + countDone(d) + ' սեթ նշված</span></div><button class="btn sm ghost" data-act="exerciseOrder">Վարժությունների հերթը</button>';

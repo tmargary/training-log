@@ -43,8 +43,32 @@ const ACT = {
     if (S.draft) { showRoute('workout', 'train'); return; }
     const date = b.dataset.date || today();
     if(!layoutOf(ctx().s)[b.dataset.day]){closeSheet();return;}
-    S.draft = newDraft(b.dataset.day, date); fclear('startDate'); closeSheet(); saveDraft(true);
-    reqWake(); unlockAudio(); showRoute('workout', 'train', {reset:true});
+    activateWorkout(newDraft(b.dataset.day,date));
+  },
+  adaptiveOpen(){ openAdaptiveStart(); },
+  adaptiveManual(){ showRoute('workout','train',{reset:true}); },
+  adaptiveMinutes(button){
+    const field = $('sheetIn').querySelector('[name="adaptive-minutes"]');
+    if (!field) return;
+    field.value = button.dataset.minutes;
+    plannerInputsChanged();
+  },
+  adaptiveSore(button){
+    if (!adaptiveStart) return;
+    const id = button.dataset.muscle, selected = adaptiveStart.sore;
+    if (!id) selected.clear();
+    else if (selected.has(id)) selected.delete(id);
+    else selected.add(id);
+    adaptiveStart.swaps.clear();
+    refreshAdaptivePreview(true);
+  },
+  adaptiveBegin(){
+    if (S.draft) { showRoute('workout','train'); return; }
+    if (S.remoteDraft && S.sessions[S.remoteDraft]) { showRoute('workout','train'); return; }
+    refreshAdaptivePreview();
+    const plan = adaptiveStart?.plan;
+    if (!plan?.items.length) return;
+    activateWorkout(newDraft('adaptive',today(),plan));
   },
   setDone(b){ markSet(+b.dataset.ei, +b.dataset.si); },
   dkDone(){ const x = dkTarget(); if (x) markSet(x.nx.ei, x.nx.si); },
@@ -423,7 +447,7 @@ const ACT = {
   timerAdd(){ if (S.timer) { S.timer.end = Math.max(S.timer.end, Date.now()) + 30000; S.timer.beeped = false; renderDock(); } },
   timerStop(){ S.timer = null; renderDock(); }
 };
-function closeSheet(){ exercisePicker = null; $('sheet').hidden = true; $('sheetIn').innerHTML = ''; fclear('sStart','sBed','sH','sM','sW','sBeep'); }
+function closeSheet(){ adaptiveStart = null; clearTimeout(coverageTimer); exercisePicker = null; $('sheet').hidden = true; $('sheetIn').innerHTML = ''; fclear('sStart','sBed','sH','sM','sW','sBeep'); }
 function handleAction(e){
   const b = e.target.closest?.('[data-act]');
   if (!b || b.disabled) return;
@@ -440,6 +464,16 @@ for (const root of [document.body, $('sheet'), $('exerciseGuide')]) {
 }
 $('sheetIn').addEventListener('input', e => {
   if (e.target.name === 'exerciseSearch') renderExerciseChoices(e.target.value);
+  if (e.target.name === 'adaptive-minutes') plannerInputsChanged();
+});
+$('sheetIn').addEventListener('change', e => {
+  const field = e.target;
+  if (field.name === 'adaptive-energy') plannerInputsChanged();
+  if (field.name === 'adaptive-swap' && adaptiveStart && field.value) {
+    adaptiveStart.swaps.set(field.dataset.original,field.value);
+    field.value = '';
+    refreshAdaptivePreview(true);
+  }
 });
 $('sheetIn').addEventListener('submit', e => {
   if (!e.target.matches('[data-exercise-rename]')) return;
@@ -500,7 +534,8 @@ $('main').addEventListener('keydown', e => {
   input.blur();
 });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (S.draft) lsSet(DRAFT_KEY, S.draft.status === 'active' ? S.draft : null); return; } Store.retry(); renderTimer(); if (S.draft && S.draft.status === 'active') reqWake(); scheduleRender(); });
-window.addEventListener('online', () => Store.retry());
+window.addEventListener('online', () => { Store.retry(); scheduleRender(); });
+window.addEventListener('offline', scheduleRender);
 window.addEventListener('pageshow', () => Store.retry());
 function importHistorySheet(receipt){
   const items = doneSessions(S.sessions).reverse().filter(session =>
@@ -654,7 +689,7 @@ function makePlan(answers, date){
       sub:'Դասական սեթեր',groups:{},slots,
     };
   });
-  return {answers,layout,days,requestedDays,minutes,start,weeks,duration,startKnown:start===startInput,gym,dumbbell};
+  return {answers,layout,days,requestedDays,minutes,start,weeks,duration,startKnown:start===startInput,gym,dumbbell,isExcluded};
 }
 Object.assign(EX,{
   wall_push:{en:'Wall Push-Up',hy:'Հրում պատից',ru:'',inc:0,noE1:true},
@@ -759,15 +794,11 @@ function todayMilestones(c){
 }
 
 function planToday(c){
-  if (!personalPlan) return profileGate();
+  if (!personalPlan && !S.draft) return profileGate() + '<div class="page wrap"><button class="btn" data-act="adaptiveOpen">Սկսել մարզումը</button></div>';
   const {s, t, wk} = c, week = Math.max(1, wk);
-  const layout = layoutOf(s), day = nextDay(S.sessions, s);
-  const title = S.draft ? 'Ընթացիկ մարզում' : day ? workoutRoutineName(day,layout) : 'Մարզման ծրագիր';
-  const minutes = day ? estMinutes(day, s, week) : 0;
-  const sets = day ? layout[day].slots.reduce((sum, slot) => sum + rxFor(slot, week, s).sets, 0) : 0;
+  const title = S.draft ? 'Ընթացիկ մարզում' : 'Առաջարկվող հաջորդ մարզումը';
   const button = S.draft ? '<button class="btn block" data-act="tab" data-tab="workout" data-pane="train">Շարունակել մարզումը</button>'
-    : day ? '<button class="btn block" data-act="startDay" data-day="' + esc(day) + '" data-date="' + esc(t) + '">Սկսել մարզումը</button>'
-    : '<p class="today-meta">Խմբագրիր սարքավորումներն ու սահմանափակումները՝ մարզման օր ընտրելու համար։</p>';
+    : '<button class="btn block" data-act="adaptiveOpen">Սկսել մարզումը</button>';
   const workouts = doneSessions(S.sessions).filter(session => session.date <= t && countDone(session) > 0);
   const completed = Object.fromEntries(workouts.map(session => [session.id, session]));
   const last = workouts.at(-1);
@@ -783,7 +814,7 @@ function planToday(c){
     + (wk >= 1 && isDeload(wk, s) ? '<section class="alert warn" data-k="deload"><b>Թեթևացման շաբաթ</b><p>Այս շաբաթվա մարզումներում սեթերն ու պահուստային կրկնություններն արդեն հարմարեցված են։</p></section>' : '')
     + '<section class="card today-workout" data-k="today-workout"><div class="workout-heading"><p class="today-meta">' + (S.draft ? 'Մարզում' : 'Հաջորդ մարզումը')
     + '</p><h2>' + esc(title) + '</h2>'
-    + (!S.draft && day ? '<p class="today-meta">' + sets + ' սեթ · ≈ ' + minutes + ' ր</p>' : '')
+
     + '</div>' + button
     + (last && !S.draft ? '<p class="last-workout small muted">Վերջին մարզումը · ' + esc(dWd(last.date)) + '</p>' : '')
     + '<div class="ringrow">' + ringSvg(done, target) + '<div><p class="today-meta">Այս շաբաթվա մարզումները</p>'
@@ -800,7 +831,7 @@ function planToday(c){
     + ' <small>կգ</small></span>' + (change === null ? '<span class="d">Պետք է կշռում երկու շաբաթում</span>' : '')
     + '</div></div></section>'
     + '<section class="card today-nutrition" data-k="today-nutrition"><h2>Այսօրվա սնունդը</h2>'
-    + nutritionSummary(s.nutritionTargets) + '<button class="btn ghost block" data-act="tab" data-tab="food" data-pane="meals">Օրվա սննդի բաշխումը</button></section>' + todayTimeline(c) + todayMilestones(c) + '</div>';
+    + nutritionSummary(s.nutritionTargets) + '<button class="btn ghost block" data-act="tab" data-tab="food" data-pane="meals">Օրվա սննդի բաշխումը</button></section>' + (personalPlan ? todayTimeline(c) + todayMilestones(c) : '') + '</div>';
 }
 
 const NUTRITION_FIELDS = [

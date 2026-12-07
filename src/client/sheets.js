@@ -128,12 +128,30 @@ function openExercisePicker(button, replacing){
     + (!e ? exercisePositionField(d) : '')
     + (canSaveDefault ? '<label class="row"><input type="checkbox" name="saveExerciseDefault" style="width:22px;min-height:22px"> Օգտագործել նաև հետագա մարզումներում</label>' : '')
     + '<label class="f">Որոնել վարժություն<input type="search" name="exerciseSearch" autocomplete="off" placeholder="Անուն կամ սարքավորում"></label>'
-    + (!e ? muscleCoveragePanel(muscleCoverage(S.sessions,d),female) : '')
+    + (!e ? '<div id="exercise-coverage">' + muscleCoveragePanel(muscleCoverage(S.sessions,d),female) + '</div>' : '')
     + '<div class="exercise-picker-list" aria-label="Վարժություններ"></div>'
     + '<button class="btn quiet" data-act="closeSheet">Փակել</button>');
   const position = $('sheetIn').querySelector('[name="exercisePosition"]');
   if (position) position.value = String(d.exercises.length - 1);
   renderExerciseChoices('');
+  if (!e) refreshPickerCoverage(true);
+}
+function refreshPickerCoverage(force = false){
+  const el = $('exercise-coverage');
+  if (!el || !exercisePicker) return;
+  const picker = exercisePicker, now = Date.now();
+  if (!force && picker.coverage?.sessions === S.sessions && now < picker.coverage.nextChange) return;
+  const coverage = muscleCoverage(S.sessions,picker.draft,now);
+  picker.coverage = {sessions:S.sessions,nextChange:coverage.nextChange};
+  const female = /^(կին|female|woman)$/i.test(personalPlan?.answers?.sex || '');
+  morph(el,muscleCoveragePanel(coverage,female));
+  const query = $('sheetIn').querySelector('[name="exerciseSearch"]').value.trim();
+  el.firstElementChild.hidden = !!query;
+  for (const button of el.querySelectorAll('.muscle-filter'))
+    button.setAttribute('aria-pressed',String(button.dataset.muscle === picker.muscle));
+  for (const region of el.querySelectorAll('[data-muscle-shape]'))
+    region.classList.toggle('selected',region.dataset.muscle === picker.muscle);
+  scheduleCoverageRefresh(coverage.nextChange);
 }
 function renderExerciseChoices(query){
   const list = $('sheetIn').querySelector('.exercise-picker-list');
@@ -198,13 +216,13 @@ function applyExerciseChoice(id){
   render();
 }
 function summarySheet(d){
-  const s = S.settings, prs = sessionPRs(d, S.sessions), ton = tonnage(d), nSets = (d.exercises||[]).reduce((t,e) => t + (e.sets||[]).filter(z => z.done).length, 0);
+  const s = d.day === 'adaptive' ? ctx().s : S.settings, prs = sessionPRs(d, S.sessions), ton = tonnage(d), nSets = (d.exercises||[]).reduce((t,e) => t + (e.sets||[]).filter(z => z.done).length, 0);
   const prevSame = doneSessions(S.sessions).filter(x => x.id !== d.id && x.day === d.day && sessKey(x) < sessKey(d)).pop();
-  const tonPrev = prevSame ? tonnage(prevSame) : null, mins = sessMinutes(d), em = estMinutes(d.day, s, Math.max(1, d.week || 1));
+  const tonPrev = prevSame ? tonnage(prevSame) : null, mins = sessMinutes(d), em = d.estimatedMinutes || estMinutes(d.day, s, Math.max(1, d.week || 1));
   const wk = weekOf(d.date, s.startDate), wc = weekCount(S.sessions, s.startDate, wk), need = weekNeed(Math.max(1,wk), s), stk = streak(S.sessions, s, today());
   const top = prs[0];
   let h = '<p class="small" role="status" data-completion-status="' + esc(d.id) + '">' + esc(completionStatus(d.id)) + '</p>'
-    + '<div class="poster"><span class="tag">' + esc(d.day) + ' · շաբաթ ' + (wk||'—') + ' · ' + dShort(d.date) + '</span>';
+    + '<div class="poster"><span class="tag">' + esc(d.day === 'adaptive' ? workoutHistoryTitle(d) : d.day) + ' · շաբաթ ' + (wk||'—') + ' · ' + dShort(d.date) + '</span>';
   if (top) h += '<div class="pz">Նոր ռեկորդ</div><div class="giant">' + fmt(top.now,1) + '<small> կգ</small></div><div class="sub">' + esc(exInfo(top.ex).en) + ' · e1RM ' + sgn(top.pct,1) + '%</div>';
   else h += '<div class="pz">Մարզումն ավարտված է</div><div class="giant">' + ton + '<small> կգ</small></div><div class="sub">ընդհանուր տոննաժ</div>';
   h += '<div class="bar"><span>' + nSets + ' սեթ' + (mins ? ' · ' + mins + ' րոպե' : '') + '</span><span>' + wc + '/' + need + ' այս շաբաթ</span></div></div>';

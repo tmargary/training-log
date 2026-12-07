@@ -131,6 +131,8 @@ function render(){
     $('main').innerHTML = '<div class="page"><div class="crash"><b>Այս էջը ցուցադրելիս սխալ առաջացավ</b><p class="small">Տվյալները չեն կորել. դրանք պահված են այս սարքում' + (S.mode === 'cloud' ? ' և ամպում' : '') + '։ Փորձիր մյուս բաժինները կամ թարմացրու էջը։</p><pre>' + esc(String((err && err.stack) || err).slice(0, 600)) + '</pre><div class="row"><button class="btn sm ghost" data-act="tab" data-tab="today">Այսօր</button>' + (S.draft ? '<button class="btn sm danger" data-act="discard">Փակել ընթացիկ մարզումը…</button>' : '') + '</div></div></div>';
   }
   try { renderDock(); } catch (err) { Diag.log('dock', err); $('dock').hidden = true; document.body.classList.remove('has-dock'); }
+  if (adaptiveStart) refreshAdaptivePreview();
+  else if (exercisePicker?.coverage) refreshPickerCoverage();
   updateSync();
 }
 
