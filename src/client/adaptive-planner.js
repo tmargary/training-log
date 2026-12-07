@@ -1,11 +1,11 @@
 const PLANNER = Object.freeze({
   defaultMinutes:60, minMinutes:10, maxMinutes:180, warmupSeconds:480, transitionSeconds:75,
   fatigueHours:48, hardRir:1, difficultThreshold:1.25, moderateThreshold:2.1,
-  starterExercises:5, maxExercises:8,
+  maxExercises:10, followUpLoadLimit:1.6,
 });
 
 const ADAPTIVE_MOVEMENTS = {
-  push: ['upper','wall_push push_up machine_press incline_db flat_db bench incline_barbell incline_machine smith_incline smith_flat decline_bench dip'],
+  push: ['upper','wall_push push_up db_floor_press machine_press incline_db flat_db bench incline_barbell incline_machine smith_incline smith_flat decline_bench dip'],
   pull: ['upper','lat_pd neutral_pd pull_up chin_up'],
   row: ['upper','prone_w sa_row seated_row machine_row cs_row plate_tbar bent_barbell_row'],
   knee: ['lower','chair_squat goblet leg_press single_leg_press squat hack_squat smith_squat pendulum_squat bss lunge reverse_lunge'],
@@ -17,17 +17,19 @@ const ADAPTIVE_MOVEMENTS = {
   triceps: ['upper','pushdown oh_ext db_oh_ext ez_skullcrusher'],
   lats: ['upper','straight_arm_pd'],
   calves: ['lower','bw_calf calf seated_calf lp_calf'],
-  hamstrings: ['lower','leg_curl lying_curl'],
+  hamstrings: ['lower','leg_curl lying_curl heel_dig_bridge'],
   quads: ['lower','leg_extension'],
-  hips: ['lower','hip_abduction hip_adduction cable_kickback'],
+  adductors: ['lower','hip_adduction side_lying_adduction'],
+  hips: ['lower','hip_abduction cable_kickback'],
+  forearms: ['upper','db_reverse_curl db_wrist_curl'],
   trunk: ['core','dead_bug hyper_bw plank side_plank pallof knee_raise captain hollow_hold cable_crunch ab_crunch_machine'],
   carry: ['core','carry farmer'],
-  lowerBack: ['lower','back_ext'],
+  lowerBack: ['lower','back_ext prone_back_extension'],
 };
 const MOVEMENT_BY_ID = new Map(Object.entries(ADAPTIVE_MOVEMENTS).flatMap(([pattern,[area,ids]]) =>
   ids.split(' ').map(id => [id,{pattern,area}])));
-const ADAPTIVE_BODYWEIGHT = new Set('wall_push push_up prone_w chair_squat glute_bridge bw_calf dead_bug hyper_bw plank side_plank hollow_hold'.split(' '));
-const ADAPTIVE_DUMBBELL = new Set('flat_db sa_row goblet db_rdl db_ohp db_lat_raise db_curl incline_db_curl hammer_curl db_oh_ext carry farmer'.split(' '));
+const ADAPTIVE_BODYWEIGHT = new Set('wall_push push_up prone_w chair_squat glute_bridge bw_calf dead_bug hyper_bw plank side_plank hollow_hold heel_dig_bridge side_lying_adduction prone_back_extension'.split(' '));
+const ADAPTIVE_DUMBBELL = new Set('db_floor_press flat_db incline_db incline_db_fly db_reverse_curl db_wrist_curl sa_row goblet db_rdl db_ohp db_lat_raise db_curl incline_db_curl hammer_curl db_oh_ext carry farmer'.split(' '));
 const ADAPTIVE_HEAVY = new Set('bench incline_barbell decline_bench squat hack_squat smith_squat pendulum_squat rdl db_rdl trap_dl conv_dl bent_barbell_row bss pull_up chin_up plate_tbar kettlebell_swing'.split(' '));
 const COMPOUND_PATTERNS = new Set(['push','pull','row','knee','hinge','press']);
 
@@ -79,7 +81,7 @@ function evaluatePlannerCandidate(item, recovery, checkIn){
   const blocked = (item.demand >= 2 && (soreOverlap === 1 || sore.length > 1)) || (item.demand === 3 && soreOverlap > 0)
     ? 'sore' : item.demand >= 2 && load >= (item.demand === 3 ? PLANNER.difficultThreshold : PLANNER.moderateThreshold)
       ? 'recovery' : '';
-  return {...item,blocked,sore:sore.map(([id]) => id),penalty:load * (0.35 + item.demand * 0.19) + soreOverlap * item.demand * 3.3};
+  return {...item,blocked,load,sore:sore.map(([id]) => id),penalty:load * (0.35 + item.demand * 0.19) + soreOverlap * item.demand * 3.3};
 }
 
 function adaptiveSeconds(items){
@@ -94,34 +96,64 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = []}){
   const usable = assessed.filter(item => !item.blocked);
   const selected = [], areas = new Set(), patterns = new Set(), projected = {};
   const starter = !coverage.usable;
-  const requiredAreas = new Set(usable.map(item => item.area));
-  const fits = item => adaptiveSeconds([...selected,item]) <= prefs.minutes*60;
-  while (selected.length < PLANNER.maxExercises) {
-    const candidates = usable.filter(item => !patterns.has(item.pattern) && fits(item)).map(item => {
-      const gap = Object.entries(item.roles).reduce((sum,[id,credit]) =>
-        sum + Math.max(0,Math.min(coverage.gaps[id],credit)-Math.min(coverage.gaps[id],projected[id]||0)),0);
-      const breadth = !areas.has(item.area) && (item.area !== 'core' || starter) ? 1.8 : 0;
-      const energy = prefs.energy === 'low' ? -0.7*(item.demand-1) : prefs.energy === 'high' && item.compound ? 0.22*(item.demand-1) : 0;
-      const preference = (Object.keys(item.roles).some(id => priorities.includes(id)) ? 0.07 : 0) + (item.preferred ? 0.05 : 0);
-      const starterValue = starter && item.compound ? 0.7 : 0;
-      return {item,gap,score:(gap*3 + breadth + energy + starterValue + preference - item.penalty)/(1+item.seconds/390)};
-    }).filter(({item,gap}) => gap > 0 || (!areas.has(item.area) && item.area !== 'core'));
-    candidates.sort((a,b) => b.score - a.score || (a.item.id < b.item.id ? -1 : 1));
-    const unusedAreas = [...requiredAreas].filter(area => area !== 'core' && !areas.has(area));
-    const balanced = candidates.find(({item}) => unusedAreas.includes(item.area) && item.penalty < 2);
-    const choice = (selected.length < 2 && balanced) || candidates[0];
-    if (!choice || choice.score <= 0 || (starter && selected.length >= PLANNER.starterExercises)) break;
-    const {item} = choice;
+  const volume = coverage.workSets || {};
+  const lastWorked = {};
+  for (const set of coverage.evidence) {
+    for (const id of Object.keys(set.roles))
+      lastWorked[id] = Math.max(lastWorked[id] || 0, set.stamp);
+  }
+  const focusAreas = starter ? ['upper','lower'] : [];
+  const record = item => {
     selected.push({...item,bonus:false});
     areas.add(item.area);
     patterns.add(item.pattern);
-    for (const [id,role] of Object.entries(item.roles)) projected[id] = Math.max(projected[id]||0,role);
+    for (const [id,role] of Object.entries(item.roles)) projected[id] = Math.max(projected[id] || 0,role);
+  };
+  const fits = item => adaptiveSeconds([...selected,item]) <= prefs.minutes*60;
+  while (selected.length < PLANNER.maxExercises) {
+    const candidates = usable.filter(item => !patterns.has(item.pattern) && fits(item)).map(item => {
+      const roles = Object.entries(item.roles);
+      const gap = roles.reduce((sum,[id,credit]) =>
+        sum + Math.max(0,Math.min(coverage.gaps[id],credit)-Math.min(coverage.gaps[id],projected[id]||0)),0);
+      const newArea = !areas.has(item.area);
+      const breadth = newArea && item.area !== 'core' ? 1.8 : 0;
+      const energy = prefs.energy === 'low' ? -0.7*(item.demand-1) : prefs.energy === 'high' && item.compound ? 0.22*(item.demand-1) : 0;
+      const preference = (roles.some(([id]) => priorities.includes(id)) ? 0.07 : 0) + (item.preferred ? 0.05 : 0);
+      const primary = roles.filter(([,credit]) => credit === 1);
+      const freshness = Math.max(0,...primary.map(([id]) => {
+        const days = (now - (lastWorked[id] || 0))/86400000;
+        return Math.min(1,days/4) + 1/(1+(volume[id]||0)/4);
+      }));
+      const newWork = primary.some(([id]) => (projected[id] || 0) < 1);
+      const usefulFollowUp = newWork && !item.sore.length && item.load < PLANNER.followUpLoadLimit;
+      const value = (item.compound ? 0.65 : 0) + (newArea ? 0.7 : 0) + freshness;
+      const cost = 1 + item.seconds/390;
+      return {item,gap,
+        score:(gap*3 + breadth + energy + preference - item.penalty)/cost,
+        followUp:usefulFollowUp ? (value + energy + preference - item.penalty)/cost : 0,
+      };
+    });
+    const compare = key => (a,b) => b[key] - a[key] || (a.item.id < b.item.id ? -1 : 1);
+    const gaps = candidates.filter(entry => entry.score > 0 && (entry.gap > 0 || focusAreas.some(area =>
+      area === entry.item.area && !areas.has(area)))).sort(compare('score'));
+    const balanced = selected.length < 2 && gaps.find(({item}) => item.area !== 'core'
+      && !areas.has(item.area) && item.penalty < 2);
+    const followUps = candidates.filter(entry => entry.followUp > 0).sort(compare('followUp'));
+    const choice = balanced || gaps[0] || followUps[0];
+    if (!choice) break;
+    record(choice.item);
   }
-  const priorityBonus = coverage.usable && selected.length >= 3 && prefs.energy !== 'low' && usable
-    .filter(item => item.demand === 1 && !item.compound && item.penalty < 0.3 && !patterns.has(item.pattern) && fits(item))
-    .find(item => priorities.some(id => item.roles[id] === 1 && !projected[id] && coverage.gaps[id] === 0));
-  if (priorityBonus) selected.push({...priorityBonus,bonus:true});
-  return describeAdaptivePlan(orderAdaptiveItems(selected),coverage,assessed,prefs);
+  orderAdaptiveItems(selected);
+  // When useful distinct work is exhausted, use spare time for a modest third set.
+  if (prefs.energy !== 'low' && selected.length >= 3) {
+    const expandable = selected.filter(item => item.extension && !item.sore.length && item.load < 1
+      && Object.entries(item.roles).some(([id,credit]) => credit === 1 && (volume[id] || 0) < 8));
+    for (const item of expandable.slice(0,3)) {
+      if (adaptiveSeconds(selected) + item.extension.seconds - item.seconds <= prefs.minutes*60)
+        Object.assign(item,item.extension);
+    }
+  }
+  return describeAdaptivePlan(selected,coverage,assessed,prefs);
 }
 
 function orderAdaptiveItems(items){
@@ -134,12 +166,12 @@ function describeAdaptivePlan(items,coverage,assessed,prefs){
   for (const item of items.filter(item => !item.bonus))
     for (const [id,credit] of Object.entries(item.roles)) projected[id] = Math.max(projected[id]||0,credit);
   const covered = Object.keys(projected).filter(id => coverage.gaps[id] > 0);
-  const deferred = Object.entries(coverage.gaps).filter(([id,gap]) => gap > (projected[id]||0)).map(([id]) => {
-    const options = assessed.filter(item => item.roles[id] >= 1);
+  // A single session can add at most one exposure per muscle, even when its rolling gap is larger.
+  const deferred = Object.entries(coverage.gaps).filter(([id,gap]) => gap > 0 && !projected[id]).map(([id]) => {
+    const options = assessed.filter(item => item.roles[id] > 0);
     const workable = options.filter(item => !item.blocked && item.penalty < 3);
-    const hasSore = options.some(item => item.blocked === 'sore' || item.sore.length);
-    const reason = !options.length ? 'equipment' : prefs.sore.has(id) && !workable.length ? 'sore'
-      : !workable.length && hasSore ? 'sore' : !workable.length ? 'recovery' : 'time';
+    const reason = !options.length ? 'equipment' : workable.length ? 'time'
+      : options.some(item => item.blocked === 'sore' || item.sore.length) ? 'sore' : 'recovery';
     return {id,reason};
   });
   return {items,minutes:Math.ceil(adaptiveSeconds(items)/60),covered,deferred,projected,

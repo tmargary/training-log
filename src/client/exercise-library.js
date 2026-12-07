@@ -222,6 +222,42 @@ const EXERCISE_GUIDES = {
 };
 
 const EXTRA_GYM_EXERCISES = {
+  db_floor_press: {
+    en:'Dumbbell Floor Press', hy:'Հանտելներով հրում՝ հատակին պառկած', ru:'', inc:2.5,
+    search:'chest press dumbbells floor no bench',
+    form:'Պառկիր մեջքի վրա՝ ծնկները ծալած։ Հանտելներն իջեցրու մինչև բազուկները թեթև դիպչեն հատակին, ապա հրիր վեր։',
+    mistakes:'Արմունկները հատակին հարվածելը և դաստակները հետ ծալելը։',
+  },
+  db_reverse_curl: {
+    en:'Dumbbell Reverse Curl', hy:'Հանտելներով ծալում՝ վերևից բռնած', ru:'', inc:1,
+    search:'forearms brachioradialis reverse grip curl dumbbells',
+    form:'Հանտելները բռնիր ափերը դեպի ներքև։ Արմունկները կողքերիդ մոտ պահելով՝ բարձրացրու և վերահսկված իջեցրու։',
+    mistakes:'Իրանով թափ տալը և դաստակները ծալելը։',
+  },
+  db_wrist_curl: {
+    en:'Dumbbell Wrist Curl', hy:'Դաստակների ծալում հանտելներով', ru:'', inc:1,
+    search:'forearms wrist flexion curl dumbbells',
+    form:'Նախաբազուկները հենիր ազդրերիդ՝ ափերը վեր։ Միայն դաստակներով բարձրացրու և դանդաղ իջեցրու հանտելները։',
+    mistakes:'Նախաբազուկները հենարանից բարձրացնելը և թափով շարժվելը։',
+  },
+  heel_dig_bridge: {
+    en:'Heel-Dig Bridge', hy:'Կոնքի բարձրացում՝ կրունկների հենումով', ru:'', inc:0, noE1:true,
+    search:'bodyweight hamstring long lever heel dig bridge posterior thigh',
+    form:'Պառկիր մեջքի վրա, կրունկները դիր ծնկներից մի փոքր առաջ։ Սեղմիր կրունկները հատակին և բարձրացրու կոնքը։',
+    mistakes:'Գոտկատեղը չափից կորացնելը և կրունկները հատակից կտրելը։',
+  },
+  side_lying_adduction: {
+    en:'Side-Lying Hip Adduction', hy:'Ազդրի մոտեցում՝ կողքի պառկած', ru:'', inc:0, noE1:true, unit:'side',
+    search:'bodyweight side lying hip adduction inner thigh adductors',
+    form:'Պառկիր կողքի վրա, վերևի ոտքը դիր ներքևինի դիմաց։ Ներքևի ուղիղ ոտքը բարձրացրու և դանդաղ իջեցրու։',
+    mistakes:'Կոնքը հետ շրջելը և ոտքը թափով բարձրացնելը։',
+  },
+  prone_back_extension: {
+    en:'Prone Floor Back Extension', hy:'Մեջքի ուղղում՝ հատակին պառկած', ru:'', inc:0, noE1:true,
+    search:'bodyweight floor back extension lower back spinal erectors',
+    form:'Պառկիր փորի վրա։ Ոտքերը թող հատակին, հայացքը՝ ներքև։ Կուրծքը մի փոքր բարձրացրու և դանդաղ իջեցրու։',
+    mistakes:'Պարանոցը հետ գցելը և կուրծքը չափազանց բարձր բարձրացնելը։',
+  },
   "incline_barbell": {
     "en": "Incline Barbell Bench Press",
     "hy": "Թեք նստարանին ձողով մամլում",

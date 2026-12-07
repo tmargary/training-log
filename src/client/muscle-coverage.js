@@ -6,22 +6,22 @@ const MUSCLE_LABELS = {
 };
 
 const MUSCLE_EXERCISES = [
-  ['chest', 'incline_db flat_db incline_machine machine_press bench incline_barbell smith_incline smith_flat decline_bench push_up wall_push dip cable_fly pec_deck incline_db_fly'],
+  ['chest', 'incline_db flat_db db_floor_press incline_machine machine_press bench incline_barbell smith_incline smith_flat decline_bench push_up wall_push dip cable_fly pec_deck incline_db_fly'],
   ['shoulders', 'db_ohp machine_ohp lat_raise db_lat_raise lateral_raise_machine'],
   ['shoulders upperBack', 'face_pull rev_pec prone_w'],
   ['upperBack lats', 'cs_row sa_row seated_row machine_row plate_tbar bent_barbell_row'],
   ['lats', 'lat_pd neutral_pd pull_up chin_up straight_arm_pd'],
   ['biceps', 'ez_curl db_curl incline_db_curl hammer_curl preacher_curl cable_curl'],
   ['triceps', 'pushdown oh_ext db_oh_ext ez_skullcrusher dip'],
-  ['forearms', 'hammer_curl carry farmer'],
+  ['forearms', 'hammer_curl carry farmer db_reverse_curl db_wrist_curl'],
   ['core', 'plank side_plank pallof dead_bug knee_raise captain hyper_bw carry cable_crunch ab_crunch_machine hollow_hold'],
-  ['lowerBack', 'back_ext conv_dl trap_dl'],
+  ['lowerBack', 'back_ext prone_back_extension conv_dl trap_dl'],
   ['quads glutes', 'squat leg_press lunge hack_squat goblet bss reverse_lunge chair_squat single_leg_press pendulum_squat smith_squat trap_dl'],
   ['quads', 'leg_extension'],
-  ['hamstrings', 'leg_curl lying_curl'],
+  ['hamstrings', 'leg_curl lying_curl heel_dig_bridge'],
   ['hamstrings glutes', 'rdl db_rdl kettlebell_swing'],
   ['glutes', 'conv_dl glute_bridge hip_thrust hip_thrust_machine hip_abduction cable_kickback'],
-  ['adductors', 'hip_adduction'],
+  ['adductors', 'hip_adduction side_lying_adduction'],
   ['calves', 'calf seated_calf lp_calf bw_calf'],
 ];
 
@@ -36,6 +36,9 @@ const MUSCLE_IMPORT_ALIASES = new Map([
   ['single arm rope tricep extension','oh_ext'], ['single leg extensions','leg_extension'],
   ['hack leg press dual','leg_press'], ['seated leg curl machine','leg_curl'],
   ['single arm cable tricep extension','oh_ext'], ['seated calf raise machine','seated_calf'],
+  ['hyperextension','back_ext'], ['45 degree back extension','back_ext'],
+  ['lying hamstring curl','lying_curl'], ['seated hamstring curl','leg_curl'],
+  ['hip adductor machine','hip_adduction'], ['dumbbell wrist curls','db_wrist_curl'],
 ]);
 
 function exerciseMuscles(id){
@@ -47,10 +50,11 @@ function exerciseMuscles(id){
 const EXPOSURE_TARGET = 2;
 const COVERAGE_HOURS = 168;
 const SECONDARY_MUSCLES = [
-  ['triceps shoulders','incline_db flat_db incline_machine machine_press bench incline_barbell smith_incline smith_flat decline_bench push_up wall_push'],
+  ['triceps shoulders','incline_db flat_db db_floor_press incline_machine machine_press bench incline_barbell smith_incline smith_flat decline_bench push_up wall_push'],
   ['triceps','db_ohp machine_ohp'],
   ['biceps forearms','cs_row sa_row seated_row machine_row plate_tbar bent_barbell_row lat_pd neutral_pd pull_up'],
   ['biceps','chin_up'], ['shoulders','dip'], ['adductors','squat goblet bss smith_squat lunge reverse_lunge'],
+  ['biceps','db_reverse_curl'], ['glutes','heel_dig_bridge'],
   ['forearms','rdl db_rdl conv_dl trap_dl'],
 ];
 const SECONDARY_BY_EXERCISE = new Map(SECONDARY_MUSCLES.flatMap(([groups,ids]) =>

@@ -12,7 +12,7 @@ const domain = vm.runInContext([
   actions.slice(actions.indexOf('Object.assign(EX,{'),actions.indexOf('function applyProfile')),
   library.slice(0,library.indexOf('function exerciseGuideKey')),
   read('muscle-coverage'),read('adaptive-planner'),read('adaptive-start'),
-  '({iso,addDays,muscleCoverage,muscleRoles,adaptiveWorkout,checkInValues,workoutRecovery,evaluatePlannerCandidate,adaptiveCatalogue,availableAdaptiveExercises,MUSCLE_LABELS})',
+  '({iso,addDays,muscleCoverage,muscleRoles,adaptiveWorkout,checkInValues,workoutRecovery,evaluatePlannerCandidate,adaptiveCatalogue,availableAdaptiveExercises,adaptivePreviewMarkup,MUSCLE_LABELS})',
 ].join('\n'),context);
 const now = new Date(2026,11,8,12).getTime();
 const hour = 3600000;
@@ -67,7 +67,7 @@ const catalog = [
 ];
 const compute = (coverage,checkIn={}, candidates=catalog) => domain.adaptiveWorkout({now,coverage,checkIn,catalog:candidates});
 
-test('selection: balanced starter, compound ordering, time caps, deterministic, and no fillers when covered',()=>{
+test('selection: balanced starter, compound ordering, time caps, deterministic, and meaningful work when covered',()=>{
   const blank = domain.muscleCoverage({},null,now);
   const starter = compute(blank);
   assert.deepEqual(plain(starter),plain(compute(blank)));
@@ -78,7 +78,10 @@ test('selection: balanced starter, compound ordering, time caps, deterministic, 
   assert.equal(compute(blank,{minutes:10}).items.length,0);
   assert.equal(compute(blank,{},[]).items.length,0);
   const covered = {...blank,usable:1,gaps:Object.fromEntries(Object.keys(domain.MUSCLE_LABELS).map(id=>[id,0]))};
-  assert.equal(compute(covered).items.some(item=>item.bonus),false);
+  const followUp = compute(covered);
+  assert.ok(followUp.items.length >= 5);
+  assert.equal(new Set(followUp.items.map(i=>i.pattern)).size,followUp.items.length);
+  assert.equal(followUp.covered.length,0);
 });
 
 test('recent hard bench affects another press, and missing effort is handled conservatively',()=>{
@@ -121,6 +124,50 @@ test('equipment limits keep narrow catalogues useful without recommending unavai
   const noProfile = domain.availableAdaptiveExercises(null,new Set());
   assert.equal(noProfile('wall_push'),true);
   assert.equal(noProfile('machine_press'),false);
+  const dumbbells = domain.availableAdaptiveExercises({gym:false,answers:{equipment:'Dumbbells only'}},new Set());
+  for (const id of ['db_floor_press','db_wrist_curl','db_reverse_curl','heel_dig_bridge','side_lying_adduction','prone_back_extension'])
+    assert.ok(dumbbells(id),id);
+  for (const id of ['flat_db','hip_adduction','leg_curl','back_ext'])
+    assert.ok(!dumbbells(id),id);
+  const listed = domain.availableAdaptiveExercises({gym:true,answers:{equipment:'Dumbbells, cable, bench'}},new Set());
+  assert.ok(listed('flat_db'));
+  assert.ok(listed('lat_pd'));
+  assert.ok(!listed('leg_curl'));
+});
+
+test('a mostly covered week still yields a useful hour-long gym suggestion',()=>{
+  const empty = domain.muscleCoverage({},null,now);
+  const credits = {...empty.credits,chest:3,shoulders:1.5,upperBack:2,lats:2,biceps:2,triceps:2,
+    forearms:1,core:2,glutes:3,quads:3,hamstrings:1,calves:2};
+  const gaps = Object.fromEntries(Object.entries(credits).map(([id,value])=>[id,Math.max(0,2-value)]));
+  const recent = session('upper',23,{bench:[set(stamp(23),{rir:0}),set(stamp(23),{rir:0}),set(stamp(23),{rir:0})]});
+  const coverage = {...domain.muscleCoverage({recent},null,now),credits,gaps};
+  vm.runInContext("personalPlan = {gym:true, answers:{equipment:'Full gym'},isExcluded:()=>false};",context);
+  const options = domain.adaptiveCatalogue({s:{},wk:1});
+  const plan = compute(coverage,{minutes:60},options);
+  const short = compute(coverage,{minutes:30},options);
+  assert.ok(plan.minutes >= 48 && plan.minutes <= 60, String(plan.minutes));
+  assert.ok(plan.items.length >= 6 && plan.items.length > short.items.length);
+  assert.ok(!plan.items.some(item=>item.id==='bench'));
+  assert.equal(new Set(plan.items.map(i=>i.pattern)).size,plan.items.length);
+  for (const id of ['forearms','hamstrings','lowerBack','adductors'])
+    assert.ok(plan.covered.includes(id), id);
+  assert.equal(coverage.credits.lowerBack,0);
+  assert.equal(coverage.credits.adductors,0);
+  console.log('Mostly covered week:',plan.minutes,'minutes;',plan.items.map(i=>i.id).join(', '));
+  vm.runInContext("personalPlan = null;",context);
+});
+
+test('new library entries and legacy names contribute to the appropriate coverage groups',()=>{
+  const a = session('a',100,{hyperextension:[set(stamp(100))],'Dumbbell Wrist Curl':[set(stamp(100))]});
+  const b = session('b',101,{heel_dig_bridge:[set(stamp(101))],'Side-Lying Hip Adduction':[set(stamp(101))]});
+  const coverage = domain.muscleCoverage({a,b},null,now);
+  assert.equal(coverage.credits.lowerBack,1);
+  assert.equal(coverage.credits.forearms,1);
+  assert.equal(coverage.credits.hamstrings,1);
+  assert.equal(coverage.credits.glutes,0.5);
+  assert.equal(coverage.credits.adductors,1);
+  assert.equal(coverage.credits.core,0);
 });
 
 test('selector exceptions expose the manual fallback and never enable starting a phantom plan',()=>{

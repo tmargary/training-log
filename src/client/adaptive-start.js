@@ -3,20 +3,23 @@ let coverageTimer = 0;
 
 const PLANNER_MESSAGES = {
   sore:'Նշված մկանային ցավոտություն', recovery:'Վերջին մարզումից հետո վերականգնում',
-  equipment:'Հարմար վարժություն չկա', time:'Այս մարզման մեջ ամբողջությամբ չի տեղավորվել',
+  equipment:'Առկա սարքավորմամբ տարբերակ չկա', time:'Մնում է հաջորդ մարզումներին',
 };
 
 const ADAPTIVE_GEAR = [
   [/cables?|բլոկ|кроссовер/i,'lat_pd neutral_pd seated_row cable_fly lat_raise face_pull pushdown oh_ext straight_arm_pd cable_curl pallof cable_crunch cable_kickback'],
   [/barbells?|ձող|штанг/i,'bench incline_barbell decline_bench squat rdl conv_dl bent_barbell_row ez_curl ez_skullcrusher hip_thrust'],
-  [/machines?|մեքենա|тренаж/i,'machine_press incline_machine machine_row cs_row machine_ohp leg_press single_leg_press hack_squat pendulum_squat smith_squat leg_extension leg_curl lying_curl seated_calf calf lp_calf pec_deck rev_pec lateral_raise_machine ab_crunch_machine hip_abduction hip_adduction hip_thrust_machine'],
+  [/machines?|մեքենա|тренаж/i,'machine_press incline_machine machine_row cs_row machine_ohp leg_press single_leg_press hack_squat pendulum_squat smith_squat leg_extension leg_curl lying_curl seated_calf calf lp_calf pec_deck rev_pec lateral_raise_machine ab_crunch_machine hip_abduction hip_adduction hip_thrust_machine back_ext'],
   [/dumbbells?|հանտել|гантел/i,[...ADAPTIVE_DUMBBELL].join(' ')],
+  [/kettlebells?|գիրա|гир[яи]/i,'kettlebell_swing'],
+  [/back extension bench|roman chair|hyperextension bench/i,'back_ext'],
   [/pull.?up|ձգաձող|турник/i,'pull_up chin_up knee_raise'],
 ];
 const BENCH_GEAR = new Set('bench incline_barbell decline_bench incline_db flat_db incline_db_curl incline_db_fly cs_row preacher_curl'.split(' '));
 
 function availableAdaptiveExercises(profile, approved){
   const text = profile?.answers?.equipment || '';
+  const unrestricted = /\b(?:gym|all equipment)\b|դահլիճ|բոլոր սարք|\bзал\b/i.test(text);
   const explicitOnly = /\bonly\b|\bjust\b|միայն|только/i.test(text)
     && !/\bgym only\b|միայն դահլիճ|только зал/i.test(text);
   const missing = text.split(/[,;.]|\band\b/i).filter(part => /\bno\b|\bwithout\b|don't have|do not have|չկա|առանց|\bбез\b/i.test(part));
@@ -24,14 +27,17 @@ function availableAdaptiveExercises(profile, approved){
   const compatible = new Set(named.flatMap(([,ids]) => ids.split(' ')));
   const forbidden = new Set(ADAPTIVE_GEAR.filter(([pattern]) => missing.some(part => pattern.test(part)))
     .flatMap(([,ids]) => ids.split(' ')));
-  if (missing.some(part => /bench|նստարան|скамь/i.test(part))) for (const id of BENCH_GEAR) forbidden.add(id);
+  const lacksBench = missing.some(part => /bench|նստարան|скамь/i.test(part));
+  const hasBench = unrestricted || (/bench|նստարան|скамь/i.test(text) && !lacksBench);
+  const bounded = explicitOnly || (named.length > 0 && !unrestricted);
+  if (lacksBench || (bounded && !hasBench)) for (const id of BENCH_GEAR) forbidden.add(id);
   return id => !forbidden.has(id) && (ADAPTIVE_BODYWEIGHT.has(id) || compatible.has(id)
-    || (!explicitOnly && (profile?.gym || (profile?.dumbbell && ADAPTIVE_DUMBBELL.has(id)) || approved.has(id))));
+    || (!bounded && (profile?.gym || (profile?.dumbbell && ADAPTIVE_DUMBBELL.has(id)) || approved.has(id))));
 }
 
 function adaptiveCatalogue(c){
   const slots = Object.values(layoutOf(c.s)).flatMap(routine => routine.slots);
-  const approved = new Set(Object.values(personalPlan?.layout || {}).flatMap(routine => routine.slots.map(slot => slot.id)));
+  const approved = new Set(slots.map(slot => slot.id));
   const substitutions = new Map(slots.map(slot => [slot.id,effId(slot.id,c.s)]));
   const permitted = availableAdaptiveExercises(personalPlan,approved);
   const candidates = [];
@@ -45,8 +51,14 @@ function adaptiveCatalogue(c){
     const slot = holdPrescription({...base,id,g:undefined,drop:false,ser:false},exInfo(id));
     const ready = rxFor(slot,c.wk,c.s);
     const work = exInfo(id).unit === 's' ? Math.max(workSec(id),slot.hi) : workSec(id);
+    const setup = demand === 3 ? 90 : demand === 2 ? 45 : 15;
+    const seconds = ready.sets*work + Math.max(0,ready.sets-1)*ready.rest + setup;
+    const extendedSlot = {...slot,sets:slot.sets+1};
+    const extended = rxFor(extendedSlot,c.wk,c.s);
+    const extension = ready.sets < 3 && extended.sets === ready.sets+1 && !ready.flags?.includes('deload')
+      ? {slot:extendedSlot,sets:extended.sets,seconds:seconds+work+ready.rest} : null;
     candidates.push({id,...movement,compound,demand,roles:muscleRoles(id),slot,sets:ready.sets,
-      seconds:ready.sets*work + Math.max(0,ready.sets-1)*ready.rest,
+      seconds,extension,
       preferred:slots.some(entry => entry.id !== id && substitutions.get(entry.id) === id)});
   }
   return candidates;
@@ -140,7 +152,7 @@ function refreshAdaptivePreview(force = false){
 }
 
 function adaptivePreviewMarkup(plan,assessed,prefs,partial,coverage){
-  if (!plan.items.length) return '<p role="status">Հարմար վարժություններ չեն տեղավորվել։ Փոխիր այսօրվա տվյալները կամ ընտրիր պատրաստի մարզում։</p>';
+
   const names = ids => ids.map(id => MUSCLE_LABELS[id]).join(' · ');
   const ids = new Set(plan.items.map(item => item.id));
   const rows = plan.items.map((item,index) => {
@@ -152,22 +164,25 @@ function adaptivePreviewMarkup(plan,assessed,prefs,partial,coverage){
         + '<option value="">Փոխարինել</option>' + alternatives.map(other =>
           '<option value="' + esc(other.id) + '" translate="no">' + esc(exerciseDetailName(other.id)) + '</option>').join('') + '</select>' : '') + '</li>';
   }).join('');
-  const reasons = plan.deferred.filter(item => item.reason === 'sore' || item.reason === 'recovery');
-  const other = plan.deferred.filter(item => item.reason !== 'sore' && item.reason !== 'recovery');
+  const deferred = Object.entries(PLANNER_MESSAGES).map(([reason,label]) => {
+    const groups = plan.deferred.filter(item => item.reason === reason).map(item => item.id);
+    return groups.length ? '<li><b>' + label + '</b><span>' + names(groups) + '</span></li>' : '';
+  }).join('');
   const held = assessed.filter(item => item.compound && item.blocked
     && Object.keys(item.roles).some(id => coverage.gaps[id] > 0));
-  const logged = Object.entries(coverage.credits).filter(([,credit]) => credit > 0).map(([id,credit]) =>
+  const logged = Object.entries(coverage.credits).map(([id,credit]) =>
     '<span>' + MUSCLE_LABELS[id] + ' <b>' + credit + '/' + EXPOSURE_TARGET + '</b></span>');
   return '<p class="adaptive-estimate" role="status"><b>≈ ' + plan.minutes + ' ր</b><span> / ' + prefs.minutes + ' ր հասանելի</span></p>'
     + (partial ? '<p class="small muted">Առաջարկը հիմնված է այս սարքում առկա մարզումների վրա։</p>' : '')
     + (plan.starter ? '<p class="small muted">Մեկնարկային մարզում՝ բավարար գրանցումներ դեռ չկան։</p>' : '')
-    + '<ol class="adaptive-exercises">' + rows + '</ol>'
+    + (rows ? '<ol class="adaptive-exercises">' + rows + '</ol>'
+      : '<p role="status">Հարմար վարժություններ չեն տեղավորվել։ Փոխիր այսօրվա տվյալները կամ ընտրիր պատրաստի մարզում։</p>')
+    + (rows && prefs.minutes - plan.minutes >= 10 ? '<p class="small muted">Մնացած ժամանակի համար պլանը հաշվի է առել առկա սարքավորումը, կրկնվող շարժումները և վերականգնումը։</p>' : '')
     + (plan.covered.length ? '<p class="small">Պլանով լրացվող բացեր · ' + names(plan.covered) + '</p>' : '')
-    + reasons.reduce((html,row) => html + '<p class="small">' + MUSCLE_LABELS[row.id] + ' · ' + PLANNER_MESSAGES[row.reason] + '</p>','')
     + '<details class="adaptive-why" data-k="adaptive-why"><summary>Ինչո՞ւ այս մարզումը</summary>'
     + '<p class="small muted">Գրանցված միավորներ · վերջին 7 օրը</p>'
-    + (logged.length ? '<div class="adaptive-credits small">' + logged.join('') + '</div>' : '<p class="small muted">Այս պատուհանում միավորներ չկան։</p>')
-    + (other.length ? '<p class="small muted">' + other.map(row => MUSCLE_LABELS[row.id] + ' · ' + PLANNER_MESSAGES[row.reason]).join(' · ') + '</p>' : '')
+    + '<div class="adaptive-credits small">' + logged.join('') + '</div>'
+    + (deferred ? '<ul class="adaptive-deferred small">' + deferred + '</ul>' : '')
     + ['sore','recovery'].map(reason => {
       const names = held.filter(item => item.blocked === reason).slice(0,3).map(item =>
         '<span translate="no">' + esc(exerciseDetailName(item.id)) + '</span>');

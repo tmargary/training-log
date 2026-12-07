@@ -13,3 +13,6 @@
 .adaptive-actions{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:6px;padding:6px 0;background:var(--surface)}
 .adaptive-actions .btn:first-child{flex:1 0 100%}
 .adaptive-credits{display:flex;gap:4px 12px;flex-wrap:wrap}
+.adaptive-deferred{list-style:none;padding:0;margin:8px 0}
+.adaptive-deferred li{display:grid;gap:2px;padding:6px 0;border-top:1px solid var(--rule)}
+.adaptive-deferred li span{color:var(--ink-2)}
