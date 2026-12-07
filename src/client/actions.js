@@ -114,6 +114,20 @@ const ACT = {
   saveInc(b){ const v = parseNum($('incIn').value); if (!(v >= 0 && v <= 20)) { toast('Քայլը պետք է լինի 0–20 կգ'); return; } const inc = Object.assign({}, S.settings.inc, { [b.dataset.id]: v }); Store.put('settings', null, { inc }); closeSheet(); toast('Քայլը պահված է'); render(); },
   saveBar(b){ const v = parseNum($('barIn').value); if (!(v >= 5 && v <= 40)) { toast('Ձողի քաշը՝ 5–40 կգ'); return; } const bar = Object.assign({}, S.settings.bar, { [b.dataset.id]: v }); Store.put('settings', null, { bar }); closeSheet(); toast('Ձողի քաշը պահված է'); render(); },
   addExOpen(b){ openExercisePicker(b,false); },
+  filterExerciseMuscle(button){
+    if (!exercisePicker) return;
+    const id = button.dataset.muscle;
+    exercisePicker.muscle = exercisePicker.muscle === id ? null : id;
+    const sheet = $('sheetIn');
+    sheet.querySelectorAll('.muscle-filter').forEach(filter => {
+      filter.setAttribute('aria-pressed', String(filter.dataset.muscle === exercisePicker.muscle));
+    });
+    sheet.querySelectorAll('[data-muscle-shape]').forEach(region => {
+      region.classList.toggle('selected', region.dataset.muscle === exercisePicker.muscle);
+    });
+    renderExerciseChoices(sheet.querySelector('[name="exerciseSearch"]').value);
+    if (exercisePicker.muscle) sheet.querySelector('.exercise-picker-list').scrollIntoView({block:'nearest'});
+  },
   finish(){
     const d = S.draft; if (!d) return; const open = d.exercises.reduce((t,e) => t + e.sets.filter(x => !x.done).length, 0);
     if (open) openSheet(confirmSheet('Ավարտե՞լ', open + ' սեթ նշված չէ որպես արված. դրանք չեն մտնի պատմության և առաջարկների մեջ։', 'finishOk', 'Ավարտել'));

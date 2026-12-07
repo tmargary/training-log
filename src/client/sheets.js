@@ -112,7 +112,7 @@ function workoutExerciseCatalogue(d, exercise){
     const aliases = d.exercises
       .filter(entry => entry.displayName && (EXERCISE_CATALOGUE.get(exerciseNameKey(entry.ex)) ?? entry.ex) === id)
       .map(entry => entry.displayName);
-    return {id,name,hy:info.hy,preferred:preferred.includes(id),
+    return {id,name,hy:info.hy,muscles:exerciseMuscles(id),preferred:preferred.includes(id),
       search:exerciseSearchKey([id,name,info.hy,info.ru,info.search,EXERCISE_SEARCH_ALIASES[id],...aliases].join(' '))};
   }).sort((a,b) => Number(b.preferred) - Number(a.preferred) || a.name.localeCompare(b.name));
 }
@@ -121,12 +121,14 @@ function openExercisePicker(button, replacing){
   const d = S.draft, index = replacing ? +button.dataset.ei : -1, e = d.exercises[index];
   const hasDone = e?.sets.some(set => set.done);
   const canSaveDefault = e && !e.added && d.status === 'active' && Object.hasOwn(EX,e.slot);
-  exercisePicker = {draft:d,exercise:e,items:workoutExerciseCatalogue(d,e)};
+  exercisePicker = {draft:d,exercise:e,muscle:null,items:workoutExerciseCatalogue(d,e)};
+  const female = /^(կին|female|woman)$/i.test(personalPlan?.answers?.sex || '');
   openSheet('<h2>' + (e ? 'Փոխարինել վարժությունը' : 'Ավելացնել վարժություն') + '</h2>'
     + (hasDone ? '<p class="small muted">Արդեն գրանցված սեթերը կմնան այս վարժության տակ։ Փոխարինողը կհայտնվի հաջորդ առանձին քարտում։</p>' : '')
     + (!e ? exercisePositionField(d) : '')
     + (canSaveDefault ? '<label class="row"><input type="checkbox" name="saveExerciseDefault" style="width:22px;min-height:22px"> Օգտագործել նաև հետագա մարզումներում</label>' : '')
     + '<label class="f">Որոնել վարժություն<input type="search" name="exerciseSearch" autocomplete="off" placeholder="Անուն կամ սարքավորում"></label>'
+    + (!e ? muscleCoveragePanel(muscleCoverage(S.sessions,d),female) : '')
     + '<div class="exercise-picker-list" aria-label="Վարժություններ"></div>'
     + '<button class="btn quiet" data-act="closeSheet">Փակել</button>');
   const position = $('sheetIn').querySelector('[name="exercisePosition"]');
@@ -138,12 +140,17 @@ function renderExerciseChoices(query){
   if (!list || !exercisePicker) return;
   const words = exerciseSearchKey(query).split(' ').filter(Boolean);
   const current = exercisePicker.exercise?.ex;
-  const items = exercisePicker.items.filter(item => words.every(word => item.search.includes(word)));
+  const muscle = exercisePicker.muscle;
+  const panel = $('sheetIn').querySelector('.muscle-coverage');
+  if (panel) panel.hidden = words.length > 0;
+  const items = exercisePicker.items.filter(item =>
+    (!muscle || item.muscles.includes(muscle)) && words.every(word => item.search.includes(word)));
   list.innerHTML = items.map(item => {
     const same = current != null && (EXERCISE_CATALOGUE.get(exerciseNameKey(current)) ?? current) === item.id;
     return '<div class="exercise-picker-row"><button class="opt' + (same ? ' cur' : '')
       + '" data-act="chooseExercise" data-id="' + esc(item.id) + '"' + (same ? ' disabled' : '')
       + '><b translate="no">' + esc(item.name) + '</b>'
+      + (item.muscles.length ? '<span>' + item.muscles.map(id => MUSCLE_LABELS[id]).join(' · ') + '</span>' : '')
       + (item.hy ? '<span lang="hy" translate="no">' + esc(item.hy) + '</span>' : '')
       + (same ? '<span>Ընթացիկ վարժությունը</span>' : item.preferred ? '<span>Առաջարկվող փոխարինող</span>' : '')
       + '</button>' + formButton(item.id) + '</div>';
