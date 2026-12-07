@@ -89,5 +89,16 @@
       "decline_bench": "decline-bench-press-barbell",
       "lateral_raise_machine": "plate-loaded-lateral-raise"
     }
+  },
+  "openExerciseIllustrations": {
+    "source": "https://github.com/hitmanrepo/open-exercise-illustrations",
+    "revision": "2786aefa4b36a08faeca8114e0d1eb0af3ef6732",
+    "license": "https://github.com/hitmanrepo/open-exercise-illustrations/blob/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/LICENSE",
+    "endFrames": {
+      "lp_calf": "images/leg-press-calf-raise/end.webp",
+      "incline_machine": "images/plate-loaded-incline-chest-press/end.webp",
+      "plate_tbar": "images/chest-supported-t-bar-row/end.webp",
+      "pendulum_squat": "images/pendulum-squat/end.webp"
+    }
   }
 }

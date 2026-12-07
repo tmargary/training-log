@@ -649,6 +649,13 @@ const REPDB_FRAMES = {
   lat_pd:["/guide-media/repdb-240f8021-lat_pd-0.webp","/guide-media/repdb-240f8021-lat_pd-1.webp"]
 };
 
+const GYM_THUMBNAILS = {
+  "lp_calf": "/guide-media/oei-2786aefa-lp_calf-end.webp",
+  "incline_machine": "/guide-media/oei-2786aefa-incline_machine-end.webp",
+  "plate_tbar": "/guide-media/oei-2786aefa-plate_tbar-end.webp",
+  "pendulum_squat": "/guide-media/oei-2786aefa-pendulum_squat-end.webp"
+};
+
 const EXERCISE_CATALOGUE = new Map(Object.entries(EX).flatMap(([id, info]) =>
   [[exerciseNameKey(id), id], [exerciseNameKey(info.en), id]]));
 for (const [name, id] of [
@@ -675,8 +682,9 @@ function exerciseMediaCredit(){
 
 function exerciseThumbnail(id){
   const key = EXERCISE_CATALOGUE.get(exerciseNameKey(id)) || MUSCLE_IMPORT_ALIASES.get(exerciseNameKey(id));
-  const frame = Object.hasOwn(REPDB_FRAMES,key) ? REPDB_FRAMES[key].at(-1) : '';
-  return '<span class="exercise-thumb' + (frame ? ' has-frame' : '') + '" aria-hidden="true">'
+  const alternative = Object.hasOwn(GYM_THUMBNAILS,key) ? GYM_THUMBNAILS[key] : '';
+  const frame = Object.hasOwn(REPDB_FRAMES,key) ? REPDB_FRAMES[key].at(-1) : alternative;
+  return '<span class="exercise-thumb' + (frame ? ' has-frame' : '') + (alternative ? ' gym-frame' : '') + '" aria-hidden="true">'
     + (frame ? '<img src="' + esc(frame) + '" alt="" width="48" height="48" loading="lazy" decoding="async" draggable="false">' : '')
     + '</span>';
 }

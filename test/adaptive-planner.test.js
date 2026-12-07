@@ -144,8 +144,9 @@ test('a mostly covered week still yields a useful hour-long gym suggestion',()=>
   const coverage = {...domain.muscleCoverage({recent},null,now),credits,gaps};
   vm.runInContext("personalPlan = {gym:true, answers:{equipment:'Full gym'},isExcluded:()=>false};",context);
   const options = domain.adaptiveCatalogue({s:{},wk:1});
-  const plan = compute(coverage,{minutes:60},options);
-  const short = compute(coverage,{minutes:30},options);
+  const plan = domain.adaptiveWorkout({now,coverage,catalog:options,checkIn:{minutes:60},preferGym:true});
+  const short = domain.adaptiveWorkout({now,coverage,catalog:options,checkIn:{minutes:30},preferGym:true});
+  assert.ok(plan.items.every(item=>item.id !== 'chair_squat'));
   assert.ok(plan.minutes >= 48 && plan.minutes <= 60, String(plan.minutes));
   assert.ok(plan.items.length >= 6 && plan.items.length > short.items.length);
   assert.ok(!plan.items.some(item=>item.id==='bench'));
@@ -202,4 +203,40 @@ test('exercise thumbnails choose the final bundled frame and keep unknown varian
   assert.match(domain.exerciseThumbnail('plank'),/plank-0\.webp/);
   assert.doesNotMatch(domain.exerciseThumbnail('unmatched custom variant'),/<img/);
   assert.match(domain.exerciseIdentity('bench','<custom>'),/&lt;custom&gt;/);
+});
+
+test('full gym plans choose ready equipment exercises ahead of lighter fallbacks',()=>{
+  const empty = domain.muscleCoverage({},null,now);
+  const pairs = [
+    ['chair_squat','leg_press','knee','lower'],
+    ['prone_w','rev_pec','row','upper'],
+    ['heel_dig_bridge','leg_curl','hamstrings','lower'],
+    ['prone_back_extension','back_ext','lowerBack','lower'],
+  ];
+  for (const [bodyweight,equipment,pattern,area] of pairs) {
+    const lighter = item(bodyweight,pattern,area,1,140);
+    const choice = item(equipment,pattern,area,2,270);
+    const plan = (candidates,checkIn={}) => domain.adaptiveWorkout({now,coverage:empty,checkIn,catalog:candidates,preferGym:true});
+    assert.equal(plan([lighter,choice]).items[0].id,equipment);
+    assert.equal(plan([lighter]).items[0].id,bodyweight);
+    assert.equal(plan([lighter,choice],{minutes:11}).items[0].id,bodyweight);
+  }
+  const lighter = item('chair_squat','knee','lower',1,140);
+  const choice = item('leg_press','knee','lower',2,270);
+  const recent = session('recent',4,{leg_press:[set(stamp(4),{rir:0}),set(stamp(4),{rir:0}),set(stamp(4),{rir:0})]});
+  const coverage = domain.muscleCoverage({recent},null,now);
+  const cautious = domain.adaptiveWorkout({now,coverage,catalog:[lighter,choice],preferGym:true});
+  assert.ok(cautious.items.every(item=>item.id !== 'leg_press'));
+  const sore = domain.adaptiveWorkout({now,coverage:empty,catalog:[lighter,choice],checkIn:{sore:['quads']},preferGym:true});
+  assert.ok(sore.items.every(item=>item.id !== 'leg_press'));
+});
+
+test('all four equipment variants show their own bundled end pose',()=>{
+  const media = JSON.parse(readFileSync(new URL('../src/server/guide-media.json',import.meta.url),'utf8'));
+  for (const id of ['lp_calf','incline_machine','plate_tbar','pendulum_squat']) {
+    const match = domain.exerciseThumbnail(id).match(/src="([^"]+)"/);
+    assert.ok(match,id);
+    assert.ok(match[1].endsWith(id+'-end.webp'));
+    assert.equal(Buffer.from(media[match[1]],'base64').toString('ascii',8,12),'WEBP');
+  }
 });

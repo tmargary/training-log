@@ -55,6 +55,7 @@
   clip-path:polygon(0 30%,12% 30%,12% 0,32% 0,32% 43%,68% 43%,68% 0,88% 0,88% 30%,100% 30%,100% 70%,88% 70%,88% 100%,68% 100%,68% 57%,32% 57%,32% 100%,12% 100%,12% 70%,0 70%)
 }
 .exercise-thumb.has-frame{background:#f4f4f6}
+.exercise-thumb.has-frame.gym-frame{background:#17191d}
 .exercise-thumb.has-frame::before{display:none}
 .exercise-thumb img,#exerciseGuide .exercise-thumb img:not([hidden]){
   inline-size:100%;block-size:100%;aspect-ratio:1;object-fit:contain;border-radius:0;background:none

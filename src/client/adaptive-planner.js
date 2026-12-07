@@ -31,6 +31,12 @@ const MOVEMENT_BY_ID = new Map(Object.entries(ADAPTIVE_MOVEMENTS).flatMap(([patt
 const ADAPTIVE_BODYWEIGHT = new Set('wall_push push_up prone_w chair_squat glute_bridge bw_calf dead_bug hyper_bw plank side_plank hollow_hold heel_dig_bridge side_lying_adduction prone_back_extension'.split(' '));
 const ADAPTIVE_DUMBBELL = new Set('db_floor_press flat_db incline_db incline_db_fly db_reverse_curl db_wrist_curl sa_row goblet db_rdl db_ohp db_lat_raise db_curl incline_db_curl hammer_curl db_oh_ext carry farmer'.split(' '));
 const ADAPTIVE_HEAVY = new Set('bench incline_barbell decline_bench squat hack_squat smith_squat pendulum_squat rdl db_rdl trap_dl conv_dl bent_barbell_row bss pull_up chin_up plate_tbar kettlebell_swing'.split(' '));
+const GYM_ALTERNATIVES = {
+  chair_squat:['leg_press','goblet','squat','hack_squat','smith_squat','pendulum_squat','single_leg_press'],
+  prone_w:['face_pull','rev_pec','cs_row','seated_row','machine_row','sa_row','plate_tbar','bent_barbell_row'],
+  heel_dig_bridge:['leg_curl','lying_curl'],
+  prone_back_extension:['back_ext'],
+};
 const COMPOUND_PATTERNS = new Set(['push','pull','row','knee','hinge','press']);
 
 function checkInValues({energy, minutes, sore} = {}){
@@ -89,7 +95,7 @@ function adaptiveSeconds(items){
     + (items.length-1)*PLANNER.transitionSeconds : 0;
 }
 
-function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = []}){
+function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], preferGym = false}){
   const prefs = checkInValues(checkIn);
   const recovery = workoutRecovery(coverage.evidence,now);
   const assessed = catalog.map(item => evaluatePlannerCandidate(item,recovery,prefs));
@@ -134,11 +140,19 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = []}){
       };
     });
     const compare = key => (a,b) => b[key] - a[key] || (a.item.id < b.item.id ? -1 : 1);
-    const gaps = candidates.filter(entry => entry.score > 0 && (entry.gap > 0 || focusAreas.some(area =>
-      area === entry.item.area && !areas.has(area)))).sort(compare('score'));
+    const hasGymAlternative = (entry,pool) => preferGym && !entry.item.preferred
+      && Object.hasOwn(GYM_ALTERNATIVES,entry.item.id) && pool.some(other =>
+        GYM_ALTERNATIVES[entry.item.id].includes(other.item.id)
+        && !other.item.sore.length && other.item.load < PLANNER.followUpLoadLimit
+        && Object.entries(entry.item.roles).every(([id,credit]) => credit < 1 || other.item.roles[id] === 1
+          || projected[id] === 1 || (entry.gap > 0 && coverage.gaps[id] === 0)));
+    const gapChoices = candidates.filter(entry => entry.score > 0 && (entry.gap > 0 || focusAreas.some(area =>
+      area === entry.item.area && !areas.has(area))));
+    const gaps = gapChoices.filter(entry => !hasGymAlternative(entry,gapChoices)).sort(compare('score'));
     const balanced = selected.length < 2 && gaps.find(({item}) => item.area !== 'core'
       && !areas.has(item.area) && item.penalty < 2);
-    const followUps = candidates.filter(entry => entry.followUp > 0).sort(compare('followUp'));
+    const followUpChoices = candidates.filter(entry => entry.followUp > 0);
+    const followUps = followUpChoices.filter(entry => !hasGymAlternative(entry,followUpChoices)).sort(compare('followUp'));
     const choice = balanced || gaps[0] || followUps[0];
     if (!choice) break;
     record(choice.item);
