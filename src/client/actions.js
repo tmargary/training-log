@@ -278,8 +278,7 @@ const ACT = {
   setLanguage(button){
     const language = button.dataset.language;
     window.trainingLocale.setLanguage(language);
-    updateSync();
-    renderTimer();
+    render();
     openSheet(settingsSheet());
     $('sheetIn').querySelector('[data-language="'+language+'"]')?.focus({preventScroll:true});
   },
@@ -449,7 +448,7 @@ $('main').addEventListener('input', e => {
   else if (t.dataset.df) { d[t.dataset.df] = t.value; if (t.dataset.df === 'date' && t.value) d.week = weekOf(t.value, d.layout==='personal' ? ctx().s.startDate : S.settings.startDate); saveDraft(); }
 });
 $('main').addEventListener('change', e => { const t = e.target; if (t.id === 'wDate' || t.id === 'startDate') { scheduleRender(); return; } if (!S.draft) return; if (t.dataset.df === 'date' || (t.dataset.f === 'w' && t.dataset.si === '0')) scheduleRender(); });
-$('main').addEventListener('keydown', e => { if (e.key !== 'Enter') return; const t = e.target; if (t.id === 'wKg') { e.preventDefault(); ACT.saveWeight(); } else if (t.tagName === 'INPUT') { e.preventDefault(); t.blur(); } });
+$('main').addEventListener('keydown', e => { if (e.key !== 'Enter') return; const t = e.target; if (t.id === 'wKg') { e.preventDefault(); ACT.saveWeight(); } else if (t.tagName === 'INPUT' && !['date','time'].includes(t.type)) { e.preventDefault(); t.blur(); } });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (S.draft) lsSet(DRAFT_KEY, S.draft.status === 'active' ? S.draft : null); return; } Store.retry(); renderTimer(); if (S.draft && S.draft.status === 'active') reqWake(); scheduleRender(); });
 window.addEventListener('online', () => Store.retry());
 window.addEventListener('pageshow', () => Store.retry());
@@ -724,23 +723,26 @@ function planToday(c){
   const last = workouts.at(-1);
   const done = wk < 1 ? 0 : weekCount(completed, s.startDate, wk), target = weekNeed(week, s);
   const run = streak(completed, s, t);
-  const weight = fv('wKg', S.weights[fv('wDate', t)]?.kg ?? '');
+  const weightDate = fv('wDate', t);
+  const weight = fv('wKg', S.weights[weightDate]?.kg ?? '');
   const weighIns = weightList(S.weights).filter(entry => entry.date <= t);
   const recent = weighIns.filter(entry => daysBetween(entry.date, t) < 14);
   const means = weeklyMeans(Object.fromEntries(weighIns.map(entry => [entry.date, entry])), s.startDate);
   const change = means[wk] && means[wk - 1] ? means[wk].mean - means[wk - 1].mean : null;
   return '<div class="page today-page">'
     + (wk >= 1 && isDeload(wk, s) ? '<section class="alert warn" data-k="deload"><b>Թեթևացման շաբաթ</b><p>Այս շաբաթվա մարզումներում սեթերն ու պահուստային կրկնություններն արդեն հարմարեցված են։</p></section>' : '')
-    + '<section class="card today-workout" data-k="today-workout"><div><p class="today-meta">' + (S.draft ? 'Մարզում' : 'Հաջորդ մարզումը')
-    + '</p><h2>' + esc(title) + '</h2></div>'
+    + '<section class="card today-workout" data-k="today-workout"><div class="workout-heading"><p class="today-meta">' + (S.draft ? 'Մարզում' : 'Հաջորդ մարզումը')
+    + '</p><h2>' + esc(title) + '</h2>'
     + (!S.draft && day ? '<p class="today-meta">' + sets + ' սեթ · ≈ ' + minutes + ' ր</p>' : '')
-    + (last && !S.draft ? '<p class="today-meta">Վերջին մարզումը · ' + esc(dWd(last.date)) + '</p>' : '') + button
+    + '</div>' + button
+    + (last && !S.draft ? '<p class="last-workout small muted">Վերջին մարզումը · ' + esc(dWd(last.date)) + '</p>' : '')
     + '<div class="ringrow">' + ringSvg(done, target) + '<div><p class="today-meta">Այս շաբաթվա մարզումները</p>'
-    + '<p class="streak">' + done + '/' + target + '</p><p class="small muted">Հաջորդական շաբաթներ · ' + run + '</p></div></div></section>'
+    + (run ? '<p class="small muted">Հաջորդական շաբաթներ · ' + run + '</p>' : '') + '</div></div></section>'
     + '<div class="route-links"><button class="btn ghost" data-act="tab" data-tab="workout" data-pane="history">Մարզումների պատմություն</button>'
     + '<button class="btn ghost" data-act="tab" data-tab="progress" data-pane="health">Apple Health</button></div>'
-    + '<section class="card today-weight" data-k="today-weight"><div class="card-h"><h2>Մարմնի քաշ</h2><button class="btn ghost" data-act="tab" data-tab="progress" data-pane="weight">Քաշի միտում</button></div><div class="weight-form">'
-    + '<label class="f" for="wDate">Ամսաթիվ<input type="date" id="wDate" value="' + esc(fv('wDate', t)) + '"></label>'
+    + '<section class="card today-weight" data-k="today-weight"><div class="card-h"><h2>Մարմնի քաշ</h2><button class="btn quiet trend-link" data-act="tab" data-tab="progress" data-pane="weight">Քաշի միտում</button></div><div class="weight-form">'
+    + '<label class="f" for="wDate">Ամսաթիվ<span class="date-field"><span id="wDateText" aria-hidden="true">'
+    + esc(weighInDateLabel(weightDate)) + '</span><input type="date" id="wDate" value="' + esc(weightDate) + '"></span></label>'
     + '<label class="f" for="wKg">Քաշ, կգ<input id="wKg" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="' + esc(weight) + '"></label>'
     + '<button class="btn block" data-act="saveWeight">Պահել քաշը</button></div><div class="stats">'
     + '<div class="stat"><span class="k">14-օրյա միջին</span><span class="v">' + fmtF(mean(recent.map(entry => entry.kg)), 1)

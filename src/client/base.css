@@ -117,22 +117,32 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--
 input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--sunk);border:1px solid var(--rule);border-radius:9px;padding:9px 10px;min-height:44px;width:100%;min-width:0}
 label.f>input,label.f>select,label.f>textarea{display:block;max-inline-size:100%}
 input[type="date"],input[type="time"]{-webkit-appearance:none;appearance:none;box-sizing:border-box;display:block;inline-size:100%;max-inline-size:100%;min-inline-size:0;margin:0;text-align:start}
-input::-webkit-date-and-time-value{text-align:start;min-height:0;margin:0}
+input::-webkit-date-and-time-value{text-align:start;min-height:1.25em;margin:0}
 input::-webkit-datetime-edit{min-inline-size:0;padding:0}
 input:focus,select:focus,textarea:focus{border-color:var(--slate);outline:none;box-shadow:0 0 0 3px var(--slate-soft)}
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px}
-.today-page{gap:14px}
 .today-workout,.today-weight{gap:12px}
-.today-workout{padding:clamp(16px,5vw,24px);border-color:#573035;background:var(--surface);box-shadow:inset 0 2px 0 var(--red),var(--shadow)}
-.today-workout h1{font-size:clamp(1.5rem,5.5vw,2rem);line-height:1.17;letter-spacing:-.02em;margin:0;overflow-wrap:anywhere}
-.today-workout .btn{margin-top:4px;min-height:48px}
+.today-workout{padding:clamp(16px,5vw,24px);box-shadow:var(--shadow)}
+.today-workout h2{font-size:clamp(1.6rem,6vw,2rem);line-height:1.12;letter-spacing:-.025em;overflow-wrap:anywhere}
+.today-workout .btn{min-height:48px}
+.workout-heading{display:grid;gap:4px}
+.last-workout{font-variant-numeric:tabular-nums}
 .today-weight h2{font-size:1.1rem;margin:0}
 .today-meta{color:var(--ink-2);font-size:14px}
 .weight-form{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .weight-form>.f{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;font-size:14px}
 .weight-form input{box-sizing:border-box;display:block;width:100%;min-width:0;max-width:100%;height:46px;padding:0 12px}
-.weight-form input[type="date"]{-webkit-appearance:none;appearance:none}
-.weight-form input::-webkit-date-and-time-value{margin:0;min-height:0}
+.date-field{position:relative;display:flex;align-items:center;min-height:46px;padding:0 30px 0 11px;border:1px solid var(--rule);border-radius:9px;background:var(--sunk);color:var(--ink);font-size:16px;font-variant-numeric:tabular-nums;line-height:1.2}
+.date-field::after{content:"";position:absolute;inset-inline-end:12px;top:50%;width:7px;height:7px;border:solid var(--ink-2);border-width:0 1.5px 1.5px 0;transform:translateY(-70%) rotate(45deg);pointer-events:none}
+.date-field input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.date-field:focus-within{border-color:var(--slate);box-shadow:0 0 0 3px var(--slate-soft)}
+.date-field input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:auto;height:auto;margin:0;padding:0;cursor:pointer}
+.today-weight .card-h{align-items:center}
+.today-weight .trend-link{padding-inline:8px 0;font-size:14px}
+@media (min-width:360px){
+  .today-weight .weight-form{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+  .today-weight .weight-form>.btn{grid-column:1/-1}
+}
 @media (min-width:480px){
   .weight-form{grid-template-columns:repeat(2,minmax(0,1fr))}
   .weight-form>.btn{grid-column:1/-1}
@@ -339,9 +349,11 @@ button:is(.btn,.dayb,.tab,.icon-btn,.sync,.opt,.chk,.dk-ok,.dk-sm,.dk-rnd):not(:
 .sheet-panel{position:absolute;left:0;right:0;bottom:0;max-height:88vh;max-height:88dvh;overflow:auto;overscroll-behavior:contain;background:var(--surface);border-radius:16px 16px 0 0;
   padding-top:18px;padding-bottom:calc(18px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 @media (prefers-reduced-motion:no-preference){
-  #sheet:not([hidden]) .sheet-panel:has(.sheet-start-actions){animation:sheet-enter 210ms var(--ease-sheet)}
+  #sheet:not([hidden]) .sheet-panel:not(:has(.recovery-export)){animation:sheet-enter 210ms var(--ease-sheet)}
+  #sheet:not([hidden]) .sheet-bg{animation:sheet-backdrop-enter 150ms ease-out}
 }
-@keyframes sheet-enter{from{opacity:.72;transform:translateY(12px)}}
+@keyframes sheet-enter{from{opacity:.8;transform:translateY(12px)}}
+@keyframes sheet-backdrop-enter{from{opacity:0}}
 #sheet .sheet-panel:has(.recovery-export){
   top:50%;bottom:auto;transform:translateY(-50%);max-height:80vh;max-height:80dvh;
   border-radius:16px;margin-inline:12px;max-width:680px;
@@ -469,9 +481,8 @@ section[id]{scroll-margin-top:76px}
 .today-plan {padding:16px 4px 8px}
 .today-plan .hero-top .bign {font-size:clamp(54px,19vw,88px)}
 .today-timeline {grid-template-columns:repeat(var(--weeks),minmax(0,1fr));margin-inline:2px}
-.today-workout h2 {overflow-wrap:anywhere}
 .today-page .ringrow {border-top:1px solid var(--rule);padding-top:12px}
-.today-page .ringrow .streak {margin-block:3px}
+.today-page .ring {width:56px;height:56px}
 .today-milestones .card-h {align-items:baseline}
 .today-milestones .ms-big {margin-block:8px}
 .today-nutrition {gap:12px}
@@ -495,8 +506,9 @@ section[id]{scroll-margin-top:76px}
 .section-nav button{flex:1;min-width:0;min-height:44px;padding:5px 2px;border:0;border-radius:8px;background:transparent;color:var(--ink-2);font:inherit;font-size:clamp(11px,2.9vw,14px);font-weight:600;line-height:1.2;cursor:pointer;overflow-wrap:anywhere}
 .section-nav button[aria-current="page"]{background:var(--ink);color:var(--surface)}
 .section-nav button:focus-visible,.tab:focus-visible{outline:2px solid var(--red);outline-offset:-2px}
-.route-links{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.route-links .btn{min-height:44px;white-space:normal}
+.route-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.route-links .btn{min-height:44px;padding:6px 8px;font-size:14px;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+.section-nav button:active,.tab:active{background:var(--surface-2);color:var(--ink)}
 .tab[data-tab="workout"]{position:relative}
 .tab.has-session::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--good);position:absolute;top:8px;left:calc(50% + 13px)}
 .tab-timer{position:absolute;top:4px;left:calc(50% + 11px);z-index:1;padding:0 3px;border-radius:4px;background:var(--surface-2);color:var(--ink);font:600 10px/1.4 var(--mono)}

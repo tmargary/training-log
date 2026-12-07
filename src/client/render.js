@@ -41,6 +41,27 @@ function fclear(){ for (const id of arguments) delete S.form[id]; }
 function trackField(e){ const t = e.target; if (!t || !t.id || (t.dataset && (t.dataset.f || t.dataset.df))) return; S.form[t.id] = t.type === 'checkbox' ? t.checked : t.value; }
 document.addEventListener('input', trackField, true);
 document.addEventListener('change', trackField, true);
+
+function weighInDateLabel(value){
+  if (!value) return '—';
+  const date = new Date(value + 'T12:00:00');
+  if (!Number.isFinite(date.getTime())) return '—';
+  return new Intl.DateTimeFormat(document.documentElement.lang === 'hy' ? 'hy-AM' : 'en-GB', {
+    day:'numeric', month:'short', year:'numeric',
+  }).format(date);
+}
+
+const weighInDateFormat = event => {
+  if (event.target.id === 'wDate') $('wDateText').textContent = weighInDateLabel(event.target.value);
+};
+$('main').addEventListener('input', weighInDateFormat);
+$('main').addEventListener('change', weighInDateFormat);
+$('main').addEventListener('click', event => {
+  const input = event.target;
+  if (input.id === 'wDate' && typeof input.showPicker === 'function') {
+    try { input.showPicker(); } catch {}
+  }
+});
 $('sheetIn').addEventListener('change', e => {
   if(e.target.id === 'personalBeep') Store.put('settings', null, {beep:e.target.checked});
 });
@@ -71,7 +92,7 @@ function scheduleRender(){
     if (!ptrDown && S.renderPending) render();
   });
 }
-const isTextField = el => !!el && ((el.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|range|color|file)$/i.test(el.type)) || el.tagName === 'TEXTAREA');
+const isTextField = el => !!el && ((el.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|range|color|file|date|time|month|week)$/i.test(el.type)) || el.tagName === 'TEXTAREA');
 document.addEventListener('focusin', () => { if (!ptrDown) updateKeyboardLayout(); });
 document.addEventListener('focusout', () => setTimeout(() => { if (!ptrDown) updateKeyboardLayout(); }, 120));
 let toastT = 0;
@@ -122,7 +143,7 @@ function porBlock(tg){
 }
 
 function ringSvg(done, total){
-  const R0 = 26, C = 36, gap = total > 1 ? 14 : 0; let h = '<svg class="ring" viewBox="0 0 72 72" aria-hidden="true">';
+  const R0 = 26, C = 36, gap = total > 1 ? 14 : 0; let h = '<svg class="ring" viewBox="0 0 72 72" role="img" aria-label="' + done + '/' + total + '">';
   for (let i = 0; i < total; i++) { const a0 = -90 + i*360/total + gap/2, a1 = -90 + (i+1)*360/total - gap/2, pt = a => [C + R0*Math.cos(a*Math.PI/180), C + R0*Math.sin(a*Math.PI/180)];
     const [x0,y0] = pt(a0), [x1,y1] = pt(a1); h += '<path class="' + (i < done ? 'on' : 'off') + '" d="M' + x0.toFixed(2) + ' ' + y0.toFixed(2) + ' A' + R0 + ' ' + R0 + ' 0 0 1 ' + x1.toFixed(2) + ' ' + y1.toFixed(2) + '"/>'; }
   return h + '<text x="36" y="42" text-anchor="middle">' + done + '/' + total + '</text></svg>';
