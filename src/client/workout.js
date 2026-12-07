@@ -108,7 +108,7 @@ function viewWorkoutHome(c){
   const visibleDays = nd ? [nd,...days.filter(id => id !== nd)] : days;
   h += workoutDayButtons(visibleDays,L,s,wk,nd)
     + '<p class="small muted">Տևողությունը մոտավոր է և ներառում է հանգիստը։</p>';
-  h += '<label class="f" for="startDate">Ամսաթիվ (եթե գրանցում ես անցյալ մարզում)<input type="date" id="startDate" value="' + esc(fv('startDate', c.t)) + '"></label></section>';
+  h += '<label class="f" for="startDate">Ամսաթիվ (եթե գրանցում ես անցյալ մարզում)' + dateField('startDate',fv('startDate', c.t)) + '</label></section>';
   return h + '</div>';
 }
 function viewWorkoutHistory(){
@@ -167,7 +167,7 @@ function viewLogger(c){
   let h = '<div class="page">';
   if (!editing && isStale(d)) { const la = lastActivity(d); h += '<div class="alert warn" data-k="stale"><b>Այս մարզումը բաց է ' + hoursOpen(d) + ' ժամ</b><p>Վերջին գործողությունը՝ ' + dWd(iso(new Date(la))) + ', ' + hhmm(la) + '։ Եթե մարզումն արդեն ավարտվել է, փակիր այն գրանցված սեթերով. տևողությունը կհաշվվի մինչև վերջին նշված սեթը։</p><div class="row"><button class="btn sm brass" data-act="staleFinish">Ավարտել գրանցվածով</button><button class="btn sm ghost" data-act="staleKeep">Շարունակել</button><button class="btn sm quiet" data-act="discard">Ջնջել</button></div></div>'; }
   h += '<section class="sess-head" data-k="head"><span class="eyebrow">' + (editing ? 'Խմբագրում' : 'Ընթացիկ մարզում') + '</span><h2>' + esc(title) + '</h2><div class="row">' + flags.join('') + (d.week>0?'<span class="chip">Շաբաթ '+d.week+'</span>':'') + (em && !editing ? '<span class="chip">≈ ' + em + ' ր</span>' : '') + '<span class="chip">' + countDone(d) + ' սեթ նշված</span></div><button class="btn sm ghost" data-act="exerciseOrder">Վարժությունների հերթը</button>';
-  h += '<div class="sess-meta"><label class="f" for="dDate">Ամսաթիվ<input type="date" id="dDate" data-df="date" value="' + esc(d.date) + '"></label><label class="f" for="dBw">Մարմնի քաշ, կգ<input id="dBw" data-df="bw" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="' + (c.Wt ? fmtF(c.Wt,1) : '—') + '" value="' + esc(d.bw||'') + '"></label><label class="f" for="dSleep">Քուն, ժամ<input id="dSleep" data-df="sleep" inputmode="decimal" enterkeyhint="done" placeholder="—" value="' + esc(d.sleep||'') + '"></label></div></section>';
+  h += '<div class="sess-meta"><label class="f" for="dDate">Ամսաթիվ' + dateField('dDate',d.date,{draftField:'date'}) + '</label><label class="f" for="dBw">Մարմնի քաշ, կգ<input id="dBw" data-df="bw" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="' + (c.Wt ? fmtF(c.Wt,1) : '—') + '" value="' + esc(d.bw||'') + '"></label><label class="f" for="dSleep">Քուն, ժամ<input id="dSleep" data-df="sleep" inputmode="decimal" enterkeyhint="done" placeholder="—" value="' + esc(d.sleep||'') + '"></label></div></section>';
   sessBlocks(d).forEach((b, bi) => {
     const multi = b.members.length > 1;
     if (multi) { const R = Math.max(...b.members.map(ei => d.exercises[ei].sets.filter(t => !t.drop).length));

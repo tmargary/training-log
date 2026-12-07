@@ -741,8 +741,7 @@ function planToday(c){
     + '<div class="route-links"><button class="btn ghost" data-act="tab" data-tab="workout" data-pane="history">Մարզումների պատմություն</button>'
     + '<button class="btn ghost" data-act="tab" data-tab="progress" data-pane="health">Apple Health</button></div>'
     + '<section class="card today-weight" data-k="today-weight"><div class="card-h"><h2>Մարմնի քաշ</h2><button class="btn quiet trend-link" data-act="tab" data-tab="progress" data-pane="weight">Քաշի միտում</button></div><div class="weight-form">'
-    + '<label class="f" for="wDate">Ամսաթիվ<span class="date-field"><span id="wDateText" aria-hidden="true">'
-    + esc(weighInDateLabel(weightDate)) + '</span><input type="date" id="wDate" value="' + esc(weightDate) + '"></span></label>'
+    + '<label class="f" for="wDate">Ամսաթիվ' + dateField('wDate',weightDate) + '</label>'
     + '<label class="f" for="wKg">Քաշ, կգ<input id="wKg" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="' + esc(weight) + '"></label>'
     + '<button class="btn block" data-act="saveWeight">Պահել քաշը</button></div><div class="stats">'
     + '<div class="stat"><span class="k">14-օրյա միջին</span><span class="v">' + fmtF(mean(recent.map(entry => entry.kg)), 1)

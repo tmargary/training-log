@@ -38,11 +38,11 @@ function morphNode(a, b){
 /* form state: every uncontrolled field keeps its typed text in S.form, so a re-render never wipes it */
 function fv(id, def){ return S.form[id] != null ? S.form[id] : (def == null ? '' : def); }
 function fclear(){ for (const id of arguments) delete S.form[id]; }
-function trackField(e){ const t = e.target; if (!t || !t.id || (t.dataset && (t.dataset.f || t.dataset.df))) return; S.form[t.id] = t.type === 'checkbox' ? t.checked : t.value; }
+function trackField(e){ const t = e.target; if (!t || !t.id || (t.dataset && (t.dataset.f || t.dataset.df || t.dataset.answer))) return; S.form[t.id] = t.type === 'checkbox' ? t.checked : t.value; }
 document.addEventListener('input', trackField, true);
 document.addEventListener('change', trackField, true);
 
-function weighInDateLabel(value){
+function dateFieldLabel(value){
   if (!value) return '—';
   const date = new Date(value + 'T12:00:00');
   if (!Number.isFinite(date.getTime())) return '—';
@@ -51,14 +51,24 @@ function weighInDateLabel(value){
   }).format(date);
 }
 
-const weighInDateFormat = event => {
-  if (event.target.id === 'wDate') $('wDateText').textContent = weighInDateLabel(event.target.value);
-};
-$('main').addEventListener('input', weighInDateFormat);
-$('main').addEventListener('change', weighInDateFormat);
-$('main').addEventListener('click', event => {
+function dateField(id, value, {max, draftField, answer} = {}){
+  return '<span class="date-field"><span aria-hidden="true">' + esc(dateFieldLabel(value))
+    + '</span><input type="date" id="' + esc(id) + '" value="' + esc(value) + '"'
+    + (max ? ' max="' + esc(max) + '"' : '')
+    + (draftField ? ' data-df="' + esc(draftField) + '"' : '')
+    + (answer ? ' data-answer="' + esc(answer) + '"' : '') + '></span>';
+}
+
+function refreshDateField(event){
   const input = event.target;
-  if (input.id === 'wDate' && typeof input.showPicker === 'function') {
+  if (!input.matches('.date-field > input')) return;
+  input.previousElementSibling.textContent = dateFieldLabel(input.value);
+}
+document.addEventListener('input', refreshDateField, true);
+document.addEventListener('change', refreshDateField, true);
+document.addEventListener('click', event => {
+  const input = event.target;
+  if (input.matches('.date-field > input') && typeof input.showPicker === 'function') {
     try { input.showPicker(); } catch {}
   }
 });

@@ -162,7 +162,7 @@ function progressMeasurements(c){
   const bl = Object.values(S.body).filter(Boolean).sort((a,b) => a.date < b.date ? 1 : -1);
   const lastWaist = bl.find(x => x.waist);
   h += '<section class="sec"><header><h2>Գոտկատեղ և չափումներ</h2><p class="lede">Գոտկատեղը՝ ամեն շաբաթ նույն առավոտ, պորտի մակարդակում, հանգիստ արտաշնչման վերջում։ Մնացածը՝ InBody-ի շաբաթներին։</p></header><div class="card">';
-  h += '<div class="fields"><label class="f" for="bDate">Ամսաթիվ<input type="date" id="bDate" value="' + esc(fv('bDate', c.t)) + '"></label>' + [['bWaist','Գոտկատեղ'],['bChest','Կուրծք'],['bHips','Կոնք'],['bNeck','Պարանոց'],['bArm','Բազուկ'],['bThigh','Ազդր']].map(([id,l]) => '<label class="f" for="' + id + '">' + l + ', սմ<input id="' + id + '" inputmode="decimal" autocomplete="off" value="' + esc(fv(id)) + '"></label>').join('') + '</div><button class="btn" data-act="saveBody">Պահել չափումը</button>';
+  h += '<div class="fields"><label class="f" for="bDate">Ամսաթիվ' + dateField('bDate',fv('bDate', c.t)) + '</label>' + [['bWaist','Գոտկատեղ'],['bChest','Կուրծք'],['bHips','Կոնք'],['bNeck','Պարանոց'],['bArm','Բազուկ'],['bThigh','Ազդր']].map(([id,l]) => '<label class="f" for="' + id + '">' + l + ', սմ<input id="' + id + '" inputmode="decimal" autocomplete="off" value="' + esc(fv(id)) + '"></label>').join('') + '</div><button class="btn" data-act="saveBody">Պահել չափումը</button>';
   if (lastWaist) h += '<div class="stats"><div class="stat"><span class="k">Գոտկատեղ / հասակ</span><span class="v">' + fmtF(lastWaist.waist/s.heightCm, 3) + '</span><span class="d">շեմը՝ 0,500 · ' + dShort(lastWaist.date) + '</span></div><div class="stat"><span class="k">Գոտկատեղ</span><span class="v">' + fmt(lastWaist.waist,1) + ' <small>սմ</small></span><span class="d">գրանցված չափում</span></div></div>';
   const wser = bl.filter(x => x.waist).slice().reverse().map(x => ({ x: daysBetween(s.startDate, x.date), y: x.waist }));
   if (wser.length > 1) h += '<div class="lift"><span class="t">Գոտկատեղի միտում</span>' + smallLine(wser) + '</div>';
@@ -171,12 +171,12 @@ function progressMeasurements(c){
   // inbody
   const il = inBodyEntries();
   h += '<section class="sec" id="inbody"><header><h2>InBody</h2><p class="lede">Համեմատիր մի քանի չափումների միտումը։</p></header><div class="card">';
-  h += '<div class="fields"><label class="f" for="iDate">Ամսաթիվ<input type="date" id="iDate" value="'
-    + esc(fv('iDate', c.t)) + '"></label>' + INBODY_FIELDS.map(([id,,label]) =>
+  h += '<div class="fields"><label class="f" for="iDate">Ամսաթիվ'
+    + dateField('iDate',fv('iDate', c.t)) + '</label>' + INBODY_FIELDS.map(([id,,label]) =>
       '<label class="f" for="' + id + '">' + label + '<input id="' + id + '" inputmode="decimal" value="'
       + esc(fv(id)) + '"></label>').join('') + '</div><button class="btn" data-act="saveInbody">Պահել InBody-ն</button>';
   if (personalPlan) h += '<div class="weight-form inbody-schedule"><label class="f" for="nextInbodyDate">Հաջորդ InBody-ի ամսաթիվը'
-    + '<input type="date" id="nextInbodyDate" value="' + esc(fv('nextInbodyDate', s.nextInbodyDate)) + '"></label>'
+    + dateField('nextInbodyDate',fv('nextInbodyDate', s.nextInbodyDate)) + '</label>'
     + '<button class="btn ghost" data-act="saveInbodyDate">Պահել ամսաթիվը</button></div>';
   if (il.length) h += '<div class="scroll"><table class="wide"><thead><tr><th>Ամսաթիվ</th><th class="n">Շաբ.</th><th class="n">Քաշ</th><th class="n">Ճարպ %</th><th class="n">SMM</th><th class="n">FFM</th><th class="n">Ճարպ, կգ</th><th></th></tr></thead><tbody>' + il.map(x => '<tr><td>' + dShort(x.date) + '</td><td class="n">' + weekOf(x.date, s.startDate) + '</td><td class="n">' + fmt(x.weight,1) + '</td><td class="n">' + fmt(x.pbf,1) + '</td><td class="n">' + fmt(x.smm,1) + '</td><td class="n">' + fmt(x.ffm,1) + '</td><td class="n">' + (x.weight != null && x.pbf != null ? fmt(x.weight*x.pbf/100,1) : '—') + '</td><td><div class="row weigh-actions"><button class="btn sm ghost" data-act="editInbody" data-id="' + esc(x.date)
     + '">Խմբագրել</button><button class="btn sm quiet" data-act="delInbody" data-id="' + esc(x.date) + '" aria-label="Ջնջել InBody-ի գրառումը">✕</button></div></td></tr>').join('') + '</tbody></table></div>';
@@ -293,8 +293,8 @@ function foodDetails(c, targets, pane){
     + '<section class="card" data-k="food-events"><h2>Կշռումների վրա ազդող իրադարձություններ</h2><div class="fields">'
     + '<label class="f">Տեսակ<select id="evType">' + Object.entries(EVENT_LABELS).map(([key,label]) =>
       '<option value="' + key + '"' + (fv('evType','sick') === key ? ' selected' : '') + '>' + label + '</option>').join('')
-    + '</select></label><label class="f">Ամսաթիվ<input type="date" id="evDate" value="' + esc(fv('evDate',c.t))
-    + '"></label></div><button class="btn ghost" data-act="addEvent">Նշել իրադարձությունը</button>'
+    + '</select></label><label class="f" for="evDate">Ամսաթիվ' + dateField('evDate',fv('evDate',c.t))
+    + '</label></div><button class="btn ghost" data-act="addEvent">Նշել իրադարձությունը</button>'
     + (evt.length ? '<div class="list">' + evt.map((event,index) => '<div class="li"><span>' + EVENT_LABELS[event.type]
       + ' · ' + dShort(event.date) + '</span><button class="btn sm quiet" data-act="delEvent" data-i="' + index
       + '">Ջնջել</button></div>').join('') + '</div>' : '') + '</section>';

@@ -46,8 +46,8 @@ function openHealthReview(){
     if (date) return '<div class="li"><span>' + esc(label) + ' · ' + esc(date)
       + '</span><b>' + fmt(value,2) + '</b></div>';
     return '<div class="li"><div class="main"><b>' + esc(label) + ' · ' + fmt(value,2)
-      + '</b><label class="f">Ընտրիր չափման ամսաթիվը<input id="health-date-' + key
-      + '" type="date" max="' + today() + '"></label></div></div>';
+      + '</b><label class="f">Ընտրիր չափման ամսաթիվը'
+      + dateField('health-date-' + key,'',{max:today()}) + '</label></div></div>';
   }).join('');
   openSheet('<h2>Apple Health</h2>' + (samples.length
     ? '<p>Ստուգիր Shortcuts-ից ստացված գրառումները։</p><div class="list">' + rows + '</div>'
