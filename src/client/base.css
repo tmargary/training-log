@@ -255,6 +255,7 @@ html[lang="en"] .ex-h .nm :is(.ru,.hy),html[lang="en"] td.ex .ru{display:none}
 .set.hdr{font-size:11.5px;color:var(--ink-3);font-weight:600}
 .set .i{font-family:var(--mono);font-size:13px;color:var(--ink-3);text-align:center}
 .set input,.set select{min-height:44px;padding:8px 8px;font-family:var(--mono);text-align:center}
+.set input[data-suggestion]::placeholder{color:var(--ink-3);opacity:1}
 .set.pending input,.set.pending select{color:var(--ink-3)}
 .set.ok input,.set.ok select{background:var(--good-soft);border-color:transparent;color:var(--ink)}
 .chk{width:46px;height:44px;border-radius:9px;border:1px solid var(--rule);background:var(--surface);display:grid;place-items:center;cursor:pointer}

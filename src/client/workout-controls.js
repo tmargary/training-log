@@ -72,7 +72,7 @@ function tickSet(ei, si, stamp){
   if(info.unit==='s'){
     const seconds=Number(holdSeconds(t));
     if(!Number.isInteger(seconds)||seconds<1||seconds>999){toast(lab+'նշիր տևողությունը վայրկյաններով (1–999)');return false;}
-    t.seconds=seconds; t.done=true; t.at=stamp||Date.now(); delete t.warn; delete d.ptr;
+    enterSetValue(t,'seconds',seconds); t.done=true; t.at=stamp||Date.now(); delete t.warn; delete d.ptr;
     return true;
   }
   if (!(r > 0)) { toast(lab + 'նշիր կրկնությունների քանակը'); return false; }
@@ -81,7 +81,7 @@ function tickSet(ei, si, stamp){
   let w = parseNum(t.w);
   if (t.w === '' || t.w == null || !isFinite(w)) { if (incOf(e.ex, S.settings) > 0 && !info.noE1) { toast(lab + 'նշիր քաշը (առանց քաշի՝ 0)'); return false; } w = 0; }
   if (w < 0 || w > 400) { toast(lab + 'քաշ՝ ' + t.w + '։ Ստուգիր թիվը'); return false; }
-  t.w = String(w); t.r = String(r); delete t.warn;
+  enterSetValue(t,'w',String(w)); enterSetValue(t,'r',String(r)); delete t.warn;
   if (!t.drop && w > 0) { const h = exerciseWorkoutHistory(e.ex, S.sessions, d), ref = h.length ? modeLoad(h[0].sets) : null;
     if (ref > 0 && Math.abs(w/ref - 1) > 0.6) { t.warn = true; toast(lab + 'քաշը նախորդից (' + fmt(ref, 2) + ' կգ) տարբերվում է ' + sgn((w/ref - 1)*100, 0) + '%-ով։ Եթե սխալ է, ուղղիր դաշտում'); } }
   t.done = true; t.at = stamp || Date.now(); delete d.ptr;
@@ -105,9 +105,13 @@ function markSet(ei, si){
   if (tickSet(ei, si)) afterTick(ei, si);
 }
 function dkTarget(){ const d = S.draft, nx = d && nextSet(d); return nx ? { d, nx, e: d.exercises[nx.ei], st: d.exercises[nx.ei].sets[nx.si] } : null; }
+function enterSetValue(set, field, value){
+  set[field] = value;
+  (set.entered ||= {})[field] = true;
+}
 function setWeight(e, si, nw){
-  const st = e.sets[si], old = st.w; st.w = String(nw);
+  const st = e.sets[si], old = st.w; enterSetValue(st,'w',String(nw));
   if (st.drop) { st.auto = false; return; }
-  for (let k = si + 1; k < e.sets.length; k++) { const x = e.sets[k]; if (x.done) continue; if (x.drop) { if (x.auto !== false) x.w = String(dropLoad(nw, incOf(e.ex, S.settings))); } else if (x.w === old) x.w = String(nw); }
+  for (let k = si + 1; k < e.sets.length; k++) { const x = e.sets[k]; if (x.done) continue; if (x.drop) { if (x.auto !== false) x.w = String(dropLoad(nw, incOf(e.ex, S.settings))); } else if (!x.entered?.w && x.w === old) x.w = String(nw); }
 }
 

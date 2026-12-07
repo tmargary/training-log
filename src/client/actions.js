@@ -16,7 +16,7 @@ function finishSession(d, at){
   const ats = []; (d.exercises||[]).forEach(e => (e.sets||[]).forEach(t => { if (t.done && t.at) ats.push(t.at); }));
   d.status = 'done'; d.finishedAt = at || d.finishedAt || Date.now(); if (ats.length) { d.firstAt = Math.min(...ats); d.lastAt = Math.max(...ats); }
   if(d.layout!=='personal'){d.week = weekOf(d.date, S.settings.startDate); d.deload = isDeload(Math.max(1, d.week), S.settings);}
-  (d.exercises||[]).forEach(e => { delete e.prToast; (e.sets||[]).forEach(t => { delete t.auto; }); });
+  (d.exercises||[]).forEach(e => { delete e.prToast; (e.sets||[]).forEach(t => { delete t.auto; delete t.entered; }); });
   return d;
 }
 const ACT = {
@@ -58,11 +58,11 @@ const ACT = {
     const nw = Math.max(0, Math.round((base + (+b.dataset.d)*inc)*100)/100); setWeight(x.e, x.nx.si, nw); saveDraft(); render(); },
   dkR(b){ const x = dkTarget(); if (!x) return;
     if(exInfo(x.e.ex).unit==='s'){
-      x.st.seconds=String(clamp((Number(holdSeconds(x.st))||0)+(+b.dataset.d)*5,0,999)||'');
+      enterSetValue(x.st,'seconds',String(clamp((Number(holdSeconds(x.st))||0)+(+b.dataset.d)*5,0,999)||''));
       saveDraft(); render(); return;
     }
     const m = exInfo(x.e.ex).unit === 'm', cur = parseNum(x.st.r), step = m ? 5 : 1;
-    x.st.r = String(clamp((isFinite(cur) ? cur : 0) + (+b.dataset.d)*step, 0, m ? 200 : 30)); saveDraft(); render(); },
+    enterSetValue(x.st,'r',String(clamp((isFinite(cur) ? cur : 0) + (+b.dataset.d)*step, 0, m ? 200 : 30))); saveDraft(); render(); },
   dkRir(b){ const x = dkTarget(); if (!x) return; const v = +b.dataset.v; x.st.rir = x.st.rir === v ? null : v; saveDraft(); render(); },
   dkGo(){ const x = dkTarget(); if (!x) return; const el = document.querySelector('#ex' + x.nx.ei + ' [data-k="r' + x.nx.si + (x.st.drop ? 'd' : '') + '"]'); if (el) el.scrollIntoView({ block:'center', behavior:'smooth' }); },
   addSet(b){ const e = S.draft.exercises[+b.dataset.ei], regs = e.sets.filter(t => !t.drop), l = regs[regs.length-1] || { w:'', r:'' }, di = e.sets.findIndex(t => t.drop);
@@ -453,16 +453,52 @@ $('sheetIn').addEventListener('submit', e => {
   closeSheet();
   render();
 });
+function saveSetInput(input, immediate = false){
+  const {ei, si, f:field} = input.dataset;
+  const exercise = S.draft?.exercises[+ei], set = exercise?.sets[+si];
+  if (!set) return;
+  if (field === 'rir') set.rir = input.value === '' ? null : +input.value;
+  else {
+    enterSetValue(set,field,input.value);
+    if (input.hasAttribute('data-suggestion')) {
+      input.removeAttribute('data-suggestion');
+      input.placeholder = field === 'w' ? window.trainingLocale.text(set.drop ? '≈75%' : 'կգ')
+        : field === 'seconds' ? window.trainingLocale.text('վրկ') : '';
+    }
+  }
+  let dropUpdated = false;
+  if (field === 'w') {
+    if (set.drop) set.auto = false;
+    else {
+      const drop = exercise.sets.find(next => next.drop && !next.done && next.auto !== false);
+      const weight = parseNum(input.value);
+      if (drop && Number.isFinite(weight)) {
+        drop.w = String(dropLoad(weight,incOf(exercise.ex,S.settings)));
+        dropUpdated = true;
+      }
+    }
+  }
+  saveDraft(immediate);
+  if (immediate || dropUpdated || input.tagName === 'SELECT') scheduleRender();
+}
 $('main').addEventListener('input', e => {
   const t = e.target, d = S.draft; if (!d) return;
-  if (t.dataset.f) { const ex = d.exercises[+t.dataset.ei], st = ex && ex.sets[+t.dataset.si]; if (!st) return;
-    if (t.dataset.f === 'rir') st.rir = t.value === '' ? null : +t.value; else st[t.dataset.f] = t.value;
-    let dep = false; if (t.dataset.f === 'w') { if (st.drop) st.auto = false; else { const dr = ex.sets.find(x => x.drop && !x.done && x.auto !== false), w = parseNum(t.value); if (dr && isFinite(w)) { dr.w = String(dropLoad(w, incOf(ex.ex, S.settings))); dep = true; } } }
-    saveDraft(); if (dep || t.tagName === 'SELECT') scheduleRender(); }
+  if (t.dataset.f) saveSetInput(t);
   else if (t.dataset.df) { d[t.dataset.df] = t.value; if (t.dataset.df === 'date' && t.value) d.week = weekOf(t.value, d.layout==='personal' ? ctx().s.startDate : S.settings.startDate); saveDraft(); }
 });
 $('main').addEventListener('change', e => { const t = e.target; if (t.id === 'wDate' || t.id === 'startDate') { scheduleRender(); return; } if (!S.draft) return; if (t.dataset.df === 'date' || (t.dataset.f === 'w' && t.dataset.si === '0')) scheduleRender(); });
-$('main').addEventListener('keydown', e => { if (e.key !== 'Enter') return; const t = e.target; if (t.id === 'wKg') { e.preventDefault(); ACT.saveWeight(); } else if (t.tagName === 'INPUT' && !['date','time'].includes(t.type)) { e.preventDefault(); t.blur(); } });
+$('main').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.isComposing) return;
+  const input = e.target;
+  if (input.id === 'wKg') { e.preventDefault(); ACT.saveWeight(); return; }
+  if (input.tagName !== 'INPUT' || ['date','time'].includes(input.type)) return;
+  e.preventDefault();
+  if (input.dataset.f) {
+    if (input.value === '' && input.hasAttribute('data-suggestion')) input.value = input.dataset.suggestion;
+    saveSetInput(input,true);
+  }
+  input.blur();
+});
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (S.draft) lsSet(DRAFT_KEY, S.draft.status === 'active' ? S.draft : null); return; } Store.retry(); renderTimer(); if (S.draft && S.draft.status === 'active') reqWake(); scheduleRender(); });
 window.addEventListener('online', () => Store.retry());
 window.addEventListener('pageshow', () => Store.retry());

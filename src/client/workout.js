@@ -120,6 +120,15 @@ function viewWorkoutHistory(){
   h += '</section></div>';
   return h;
 }
+function setNumberInput(field, value, set, editing, ei, si, label, placeholder = ''){
+  const proposed = !editing && !set.done && !set.entered?.[field] && value != null && value !== '';
+  const weight = field === 'w';
+  return '<input aria-label="' + esc(label) + '" inputmode="' + (weight ? 'decimal' : 'numeric')
+    + '" enterkeyhint="done" maxlength="' + (weight ? 6 : 3) + '" data-f="' + field
+    + '" data-ei="' + ei + '" data-si="' + si + '" value="' + esc(proposed ? '' : value) + '"'
+    + ' placeholder="' + esc(proposed ? value : placeholder) + '"'
+    + (proposed ? ' data-suggestion="' + esc(value) + '"' : '') + '>';
+}
 function exCard(d, ei, label, nx, editing, s, single){
   const e = d.exercises[ei], info = exInfo(e.ex), slot = holdPrescription(slotOf(d,e),info), rx = rxFor(slot, d.week, s), hist = exerciseWorkoutHistory(e.ex, S.sessions, d), sg = suggest(e.ex, rx, hist, s);
   const timed = info.unit === 's', regularSets = e.sets.filter(set => !set.drop).length;
@@ -145,10 +154,10 @@ function exCard(d, ei, label, nx, editing, s, single){
     const isNext = isCur && nx.si === si, lab = t.drop ? '↓' : String(reg), nm = t.drop ? 'Drop-սեթ' : 'Սեթ ' + reg;
     h += '<div class="set ' + (timed?'timed ':'') + (t.done ? 'ok' : 'pending') + (t.drop ? ' drop' : '') + (isNext ? ' next' : '') + (t.warn ? ' warn' : '') + '" data-k="r' + si + (t.drop ? 'd' : '') + '"><button class="i" data-act="dkAim" data-ei="' + ei + '" data-si="' + si + '" aria-label="' + nm + '. ուղղել վահանակն այստեղ">' + lab + '</button>';
     if(timed){
-      h += '<input aria-label="'+nm+' տևողությունը, վայրկյան" inputmode="numeric" enterkeyhint="done" maxlength="3" data-f="seconds" data-ei="'+ei+'" data-si="'+si+'" value="'+esc(holdSeconds(t))+'" placeholder="վրկ">';
+      h += setNumberInput('seconds',holdSeconds(t),t,editing,ei,si,nm + ' տևողությունը, վայրկյան','վրկ');
     } else {
-      h += '<input aria-label="' + nm + ' քաշ" inputmode="decimal" enterkeyhint="next" maxlength="6" data-f="w" data-ei="' + ei + '" data-si="' + si + '" value="' + esc(t.w) + '" placeholder="' + (t.drop ? '≈75%' : 'կգ') + '">';
-      h += '<input aria-label="' + nm + ' կրկնություն" inputmode="numeric" enterkeyhint="done" maxlength="3" data-f="r" data-ei="' + ei + '" data-si="' + si + '" value="' + esc(t.r) + '">';
+      h += setNumberInput('w',t.w,t,editing,ei,si,nm + ' քաշ',t.drop ? '≈75%' : 'կգ');
+      h += setNumberInput('r',t.r,t,editing,ei,si,nm + ' կրկնություն');
       h += '<select aria-label="' + nm + ' RIR" data-f="rir" data-ei="' + ei + '" data-si="' + si + '"><option value=""' + (t.rir == null ? ' selected' : '') + '>' + (rx.rlo == null ? '—' : 'RIR') + '</option>' + [0,1,2,3,4].map(v => '<option value="' + v + '"' + (t.rir === v ? ' selected' : '') + '>' + (v === 4 ? '4+' : v) + '</option>').join('') + '</select>';
     }
     h += '<button class="chk" data-act="setDone" data-ei="' + ei + '" data-si="' + si + '" aria-label="' + nm + ' արված է" aria-pressed="' + (t.done ? 'true' : 'false') + '"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button></div>';
