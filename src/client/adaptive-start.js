@@ -158,11 +158,14 @@ function adaptivePreviewMarkup(plan,assessed,prefs,partial,coverage){
   const rows = plan.items.map((item,index) => {
     const alternatives = assessed.filter(other => !other.blocked && other.penalty < 3 && !ids.has(other.id)
       && other.area === item.area && !plan.items.some(entry => entry !== item && entry.pattern === other.pattern) && adaptiveSeconds(plan.items.map((current,i) => i === index ? other : current)) <= prefs.minutes*60);
-    return '<li data-k="' + esc(item.original) + '"><div><b translate="no">' + esc(exerciseDetailName(item.id)) + '</b><p class="small muted">'
-      + item.sets + ' սեթ' + (item.bonus ? ' · Ըստ ցանկության' : '') + ' · ' + names(Object.keys(item.roles)) + '</p></div>'
-      + (alternatives.length ? '<select name="adaptive-swap" aria-label="Փոխարինել վարժությունը" data-original="' + esc(item.original) + '">'
-        + '<option value="">Փոխարինել</option>' + alternatives.map(other =>
-          '<option value="' + esc(other.id) + '" translate="no">' + esc(exerciseDetailName(other.id)) + '</option>').join('') + '</select>' : '') + '</li>';
+    return '<li data-k="' + esc(item.original) + '" data-original="' + esc(item.original) + '"><div class="adaptive-exercise-head">'
+      + '<div><b translate="no">' + esc(exerciseDetailName(item.id)) + '</b><p class="small muted">'
+      + item.sets + ' սեթ' + (item.bonus ? ' · Ըստ ցանկության' : '') + ' · ' + names(Object.keys(item.roles))
+      + '</p></div>' + exerciseThumbnail(item.id) + '</div>'
+      + (alternatives.length ? '<details class="adaptive-swap"><summary>Փոխարինել</summary><ul>'
+        + alternatives.map(other => '<li><button type="button" class="opt" data-act="adaptiveSwap" data-id="' + esc(other.id)
+          + '" data-original="' + esc(item.original) + '">' + exerciseIdentity(other.id) + '</button></li>').join('')
+        + '</ul></details>' : '') + '</li>';
   }).join('');
   const deferred = Object.entries(PLANNER_MESSAGES).map(([reason,label]) => {
     const groups = plan.deferred.filter(item => item.reason === reason).map(item => item.id);
@@ -185,7 +188,7 @@ function adaptivePreviewMarkup(plan,assessed,prefs,partial,coverage){
     + (deferred ? '<ul class="adaptive-deferred small">' + deferred + '</ul>' : '')
     + ['sore','recovery'].map(reason => {
       const names = held.filter(item => item.blocked === reason).slice(0,3).map(item =>
-        '<span translate="no">' + esc(exerciseDetailName(item.id)) + '</span>');
+        exerciseIdentity(item.id));
       return names.length ? '<p class="small muted">' + PLANNER_MESSAGES[reason] + ' · ' + names.join(', ') + '</p>' : '';
     }).join('')
     + (plan.unknownEffort ? '<p class="small muted">Որոշ սեթերի RIR-ը բացակայում է. հաշվի են առնվել ժամանակը և ավարտված սեթերը։</p>' : '')

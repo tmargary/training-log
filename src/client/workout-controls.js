@@ -52,7 +52,7 @@ function dockHtml(d){
   const wn = parseNum(st.w), rn = parseNum(timed ? holdSeconds(st) : st.r), wv = isFinite(wn) ? fmt(wn, 2) : '—', rv = isFinite(rn) ? fmt(rn, 0) : '—';
   const tgt = st.drop ? 'drop ↓ ≈ −25% · մինչև RIR 0–1' : 'Սեթ ' + idx + '/' + nReg + ' · ' + rx.lo + '–' + rx.hi + (timed ? ' վրկ' : info.unit === 'm' ? ' մ' : info.unit === 'side' ? '/կողմ' : '') + (rx.rlo != null ? ' · RIR ' + (rx.rlo === rx.rhi ? rx.rlo : rx.rlo + '–' + rx.rhi) : '');
   const rnd = roundOpen(d, nx);
-  let h = '<div class="dock-in"><div class="dk-top"><span class="dk-badge' + (st.drop ? ' drop' : '') + '">' + esc(blockLabel(d, nx.ei)) + '</span><button class="dk-what" data-gesture="sets" data-act="dkGo" aria-label="Ցույց տալ սեթը"><b translate="no">' + esc(workoutExerciseName(e)) + '</b><span>' + esc(tgt) + '</span></button>' + tbox + '</div>';
+  let h = '<div class="dock-in"><div class="dk-top"><span class="dk-badge' + (st.drop ? ' drop' : '') + '">' + esc(blockLabel(d, nx.ei)) + '</span><button class="dk-what" data-gesture="sets" data-act="dkGo" aria-label="Ցույց տալ սեթը"><span class="exercise-identity">' + exerciseThumbnail(e.ex) + '<span class="exercise-name"><b translate="no">' + esc(workoutExerciseName(e)) + '</b><span>' + esc(tgt) + '</span></span></span></button>' + tbox + '</div>';
   h += '<div class="dk-ctl'+(timed?' timed':'')+'">';
   if(!timed) h += '<div class="stp"><button data-act="dkW" data-d="-1" aria-label="Քաշը պակասեցնել">−</button><span class="v">' + wv + '<small>կգ</small></span><button data-act="dkW" data-d="1" aria-label="Քաշն ավելացնել">+</button></div>';
   h += '<div class="stp"><button data-act="dkR" data-d="-1" aria-label="' + (timed?'Տևողությունը պակասեցնել':'Կրկնությունները պակասեցնել') + '">−</button><span class="v">' + rv + '<small>' + setAmountUnit(info) + '</small></span><button data-act="dkR" data-d="1" aria-label="' + (timed?'Տևողությունն ավելացնել':'Կրկնություններն ավելացնել') + '">+</button></div>';
@@ -68,25 +68,26 @@ function roundOpen(d, nx){ return orderOf(d).filter(o => o.bi === nx.bi && o.rou
 /* ---------- marking a set: validation, timer, records ---------- */
 function tickSet(ei, si, stamp){
   const d = S.draft, e = d.exercises[ei], t = e && e.sets[si]; if (!t || t.done) return false;
-  const info = exInfo(e.ex), r = parseNum(t.r), lab = blockLabel(d, ei) + ' ' + info.en + '. ';
+  const info = exInfo(e.ex), r = parseNum(t.r), lab = blockLabel(d, ei) + ' ' + workoutExerciseName(e) + '. ';
+  const exerciseToast = msg => toast(msg,e.ex);
   if(info.unit==='s'){
     const seconds=Number(holdSeconds(t));
-    if(!Number.isInteger(seconds)||seconds<1||seconds>999){toast(lab+'նշիր տևողությունը վայրկյաններով (1–999)');return false;}
+    if(!Number.isInteger(seconds)||seconds<1||seconds>999){exerciseToast(lab+'նշիր տևողությունը վայրկյաններով (1–999)');return false;}
     enterSetValue(t,'seconds',seconds); t.done=true; t.at=stamp||Date.now(); delete t.warn; delete d.ptr;
     return true;
   }
-  if (!(r > 0)) { toast(lab + 'նշիր կրկնությունների քանակը'); return false; }
-  if (info.unit !== 'm' && r > 30) { toast(lab + 'կրկնություններ՝ ' + fmt(r, 0) + '։ Ստուգիր թիվը. 30-ից ավելին այստեղ անհավանական է'); return false; }
-  if (info.unit === 'm' && r > 200) { toast(lab + 'մետրեր՝ ' + fmt(r, 0) + '։ Ստուգիր թիվը'); return false; }
+  if (!(r > 0)) { exerciseToast(lab + 'նշիր կրկնությունների քանակը'); return false; }
+  if (info.unit !== 'm' && r > 30) { exerciseToast(lab + 'կրկնություններ՝ ' + fmt(r, 0) + '։ Ստուգիր թիվը. 30-ից ավելին այստեղ անհավանական է'); return false; }
+  if (info.unit === 'm' && r > 200) { exerciseToast(lab + 'մետրեր՝ ' + fmt(r, 0) + '։ Ստուգիր թիվը'); return false; }
   let w = parseNum(t.w);
-  if (t.w === '' || t.w == null || !isFinite(w)) { if (incOf(e.ex, S.settings) > 0 && !info.noE1) { toast(lab + 'նշիր քաշը (առանց քաշի՝ 0)'); return false; } w = 0; }
-  if (w < 0 || w > 400) { toast(lab + 'քաշ՝ ' + t.w + '։ Ստուգիր թիվը'); return false; }
+  if (t.w === '' || t.w == null || !isFinite(w)) { if (incOf(e.ex, S.settings) > 0 && !info.noE1) { exerciseToast(lab + 'նշիր քաշը (առանց քաշի՝ 0)'); return false; } w = 0; }
+  if (w < 0 || w > 400) { exerciseToast(lab + 'քաշ՝ ' + t.w + '։ Ստուգիր թիվը'); return false; }
   enterSetValue(t,'w',String(w)); enterSetValue(t,'r',String(r)); delete t.warn;
   if (!t.drop && w > 0) { const h = exerciseWorkoutHistory(e.ex, S.sessions, d), ref = h.length ? modeLoad(h[0].sets) : null;
-    if (ref > 0 && Math.abs(w/ref - 1) > 0.6) { t.warn = true; toast(lab + 'քաշը նախորդից (' + fmt(ref, 2) + ' կգ) տարբերվում է ' + sgn((w/ref - 1)*100, 0) + '%-ով։ Եթե սխալ է, ուղղիր դաշտում'); } }
+    if (ref > 0 && Math.abs(w/ref - 1) > 0.6) { t.warn = true; exerciseToast(lab + 'քաշը նախորդից (' + fmt(ref, 2) + ' կգ) տարբերվում է ' + sgn((w/ref - 1)*100, 0) + '%-ով։ Եթե սխալ է, ուղղիր դաշտում'); } }
   t.done = true; t.at = stamp || Date.now(); delete d.ptr;
   if (!info.noE1 && !t.drop && !e.prToast && !t.warn) { const prev = bestBefore(e.ex, S.sessions, d), v = e1rm({ w, r, rir: t.rir }, 2);
-    if (prev != null && v != null && v > prev + 0.05) { e.prToast = true; toast('Նոր ռեկորդ · ' + info.en + ' · e1RM ' + fmt(v,1) + ' կգ (' + sgn((v/prev-1)*100,1) + '%)'); } }
+    if (prev != null && v != null && v > prev + 0.05) { e.prToast = true; exerciseToast('Նոր ռեկորդ · ' + workoutExerciseName(e) + ' · e1RM ' + fmt(v,1) + ' կգ (' + sgn((v/prev-1)*100,1) + '%)'); } }
   return true;
 }
 function afterTick(ei, si){

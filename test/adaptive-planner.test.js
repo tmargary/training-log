@@ -10,9 +10,9 @@ const context = vm.createContext({});
 const domain = vm.runInContext([
   read('training-domain'),
   actions.slice(actions.indexOf('Object.assign(EX,{'),actions.indexOf('function applyProfile')),
-  library.slice(0,library.indexOf('function exerciseGuideKey')),
+  library.slice(0,library.indexOf('function formButton')),
   read('muscle-coverage'),read('adaptive-planner'),read('adaptive-start'),
-  '({iso,addDays,muscleCoverage,muscleRoles,adaptiveWorkout,checkInValues,workoutRecovery,evaluatePlannerCandidate,adaptiveCatalogue,availableAdaptiveExercises,adaptivePreviewMarkup,MUSCLE_LABELS})',
+  '({iso,addDays,muscleCoverage,muscleRoles,adaptiveWorkout,checkInValues,workoutRecovery,evaluatePlannerCandidate,adaptiveCatalogue,availableAdaptiveExercises,adaptivePreviewMarkup,exerciseThumbnail,exerciseIdentity,REPDB_FRAMES,MUSCLE_LABELS})',
 ].join('\n'),context);
 const now = new Date(2026,11,8,12).getTime();
 const hour = 3600000;
@@ -186,4 +186,20 @@ test('selector exceptions expose the manual fallback and never enable starting a
   assert.equal(button.disabled,true);
   assert.equal(sandbox.assertEmpty,true);
   assert.match(preview.innerHTML,/role="status"/);
+});
+
+test('exercise thumbnails choose the final bundled frame and keep unknown variants distinct',()=>{
+  const media = JSON.parse(readFileSync(new URL('../src/server/guide-media.json',import.meta.url),'utf8'));
+  for (const frames of Object.values(domain.REPDB_FRAMES)) {
+    assert.ok(frames.length);
+    for (const path of frames) {
+      const bytes = Buffer.from(media[path],'base64');
+      assert.equal(bytes.toString('ascii',8,12),'WEBP');
+    }
+  }
+  assert.match(domain.exerciseThumbnail('Barbell Bent-Over Row'),/bent_barbell_row-1\.webp/);
+  assert.match(domain.exerciseThumbnail('dumbbell floor press'),/db_floor_press-1\.webp/);
+  assert.match(domain.exerciseThumbnail('plank'),/plank-0\.webp/);
+  assert.doesNotMatch(domain.exerciseThumbnail('unmatched custom variant'),/<img/);
+  assert.match(domain.exerciseIdentity('bench','<custom>'),/&lt;custom&gt;/);
 });

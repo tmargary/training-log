@@ -31,7 +31,7 @@ function settingsSheet(){
       + '<section class="settings-group"><h3>Ծրագիր</h3><div><button class="btn ghost" data-act="editIntake">Իմ պատասխանները</button></div></section>'
       + '<section class="settings-group"><h3>Ժամաչափ</h3><label class="settings-check"><input type="checkbox" id="personalBeep"'+checked+'>Հանգստի ազդանշան</label></section>'
       + '<section class="settings-group"><h3>Տվյալներ</h3><div class="row"><button class="btn ghost" data-act="importPick">Ներմուծել JSON</button><button class="btn ghost" data-act="importHistory">Ներմուծված մարզումներ</button><button class="btn ghost" data-act="export">Արտահանել JSON</button>' + workoutBackupsButton() + recoveryExportButton() + '</div></section>'
-      + '<button class="btn quiet" data-act="closeSheet">Փակել</button>';
+      + exerciseMediaCredit() + '<button class="btn quiet" data-act="closeSheet">Փակել</button>';
   }
   const s = S.settings;
   return '<h2>Կարգավորումներ</h2>' + languageSettings()
@@ -44,7 +44,7 @@ function settingsSheet(){
     + '<div class="prose"><p><b>Տվյալներ.</b> ' + (S.mode === 'cloud' ? 'պահվում են ամպում՝ քո անձնական հատվածում. տեսանելի են քո բոլոր սարքերից և քեզ՝ նույն ChatGPT հաշվով մուտք գործելիս։ Այլ դիտողներ դրանք չեն տեսնում։' : 'ամպային պահոցը հասանելի չէ այս դիտման մեջ, ուստի ամեն ինչ պահվում է այս բրաուզերում։ Հաջորդ անգամ հավելվածում բացելիս չուղարկված փոփոխություններն ինքնաբերաբար կուղարկվեն ամպ։') + '</p><p class="small muted">Տարբերակ՝ ' + VER + '</p></div>'
     + '<div class="row"><button class="btn ghost" data-act="export">Արտահանել (JSON)</button><button class="btn ghost" data-act="importPick">Ներմուծել</button>' + workoutBackupsButton() + recoveryExportButton() + '</div>'
     + '<button class="btn danger" data-act="wipe1">Ջնջել բոլոր տվյալները…</button>'
-    + '<button class="btn quiet" data-act="closeSheet">Փակել</button>';
+    + exerciseMediaCredit() + '<button class="btn quiet" data-act="closeSheet">Փակել</button>';
 }
 function syncSheet(){
   const st = Store.state(), keys = Object.keys(Store.pend), e = Store.lastErr, ago = t => t ? Math.max(0, Math.round((Date.now() - t)/1000)) + ' վ առաջ' : '—';
@@ -59,9 +59,9 @@ function workoutExerciseName(exercise){
 }
 function exerciseOrderSheet(d){
   return '<h2>Վարժությունների հերթը</h2><div class="exercise-order-list">'
-    + d.exercises.map((exercise, index) => '<div class="exercise-order-row"><span><b class="num">'
+    + d.exercises.map((exercise, index) => '<div class="exercise-order-row"><span class="exercise-identity">' + exerciseThumbnail(exercise.ex) + '<span class="exercise-name"><b class="num">'
       + blockLabel(d,index) + '</b> <span translate="no">' + esc(workoutExerciseName(exercise))
-      + '</span></span><button class="btn sm ghost" data-act="moveExerciseOpen" data-ei="' + index
+      + '</span></span></span><button class="btn sm ghost" data-act="moveExerciseOpen" data-ei="' + index
       + '" aria-label="Տեղափոխել · ' + esc(workoutExerciseName(exercise)) + '">Տեղափոխել</button></div>').join('')
     + '</div><button class="btn ghost" data-act="addExOpen">Ավելացնել վարժություն</button>'
     + '<button class="btn quiet" data-act="closeSheet">Փակել</button>';
@@ -69,16 +69,23 @@ function exerciseOrderSheet(d){
 function exercisePositions(d, moving = -1){
   const after = sessBlocks(d).map(block => block.members.filter(index => index !== moving)).filter(members => members.length);
   return '<option value="-1">Մարզման սկզբում</option>' + after.map(members => '<option value="'
-    + members.at(-1) + '">Հետո՝ ' + members.map(index => esc(workoutExerciseName(d.exercises[index]))).join(' + ')
+    + members.at(-1) + '" data-exercises="' + members.join(',') + '">Հետո՝ ' + members.map(index => esc(workoutExerciseName(d.exercises[index]))).join(' + ')
     + '</option>').join('');
 }
 function exercisePositionField(d, moving = -1){
-  return '<label class="f">Դիրքը մարզման մեջ<select name="exercisePosition" aria-label="Դիրքը մարզման մեջ">'
-    + exercisePositions(d,moving) + '</select></label>';
+  return '<label class="f">Դիրքը մարզման մեջ<span class="exercise-position-field">'
+    + '<select name="exercisePosition" aria-label="Դիրքը մարզման մեջ">' + exercisePositions(d,moving) + '</select>'
+    + '<span class="exercise-position-images" aria-hidden="true"></span></span></label>';
+}
+
+function updatePositionImages(field,draft){
+  const members = field.selectedOptions[0]?.dataset.exercises;
+  field.nextElementSibling.innerHTML = members && draft
+    ? members.split(',').map(index => exerciseThumbnail(draft.exercises[index].ex)).join('') : '';
 }
 function exerciseMenu(ei){
   const d = S.draft, e = d.exercises[ei], id = esc(e.ex);
-  return '<h2 translate="no">' + esc(workoutExerciseName(e)) + '</h2><div class="exercise-options">'
+  return '<h2>' + exerciseIdentity(e.ex,workoutExerciseName(e)) + '</h2><div class="exercise-options">'
     + '<button class="btn ghost" data-act="swapSearch" data-ei="' + ei + '">Փոխարինել վարժությունը</button>'
     + '<button class="btn ghost" data-act="moveExerciseOpen" data-ei="' + ei + '">Տեղափոխել</button>'
     + '<button class="btn ghost" data-act="renameExerciseOpen" data-ei="' + ei + '">Վերանվանել</button></div>'
@@ -132,7 +139,10 @@ function openExercisePicker(button, replacing){
     + '<div class="exercise-picker-list" aria-label="Վարժություններ"></div>'
     + '<button class="btn quiet" data-act="closeSheet">Փակել</button>');
   const position = $('sheetIn').querySelector('[name="exercisePosition"]');
-  if (position) position.value = String(d.exercises.length - 1);
+  if (position) {
+    position.value = String(d.exercises.length - 1);
+    updatePositionImages(position,d);
+  }
   renderExerciseChoices('');
   if (!e) refreshPickerCoverage(true);
 }
@@ -167,11 +177,11 @@ function renderExerciseChoices(query){
     const same = current != null && (EXERCISE_CATALOGUE.get(exerciseNameKey(current)) ?? current) === item.id;
     return '<div class="exercise-picker-row"><button class="opt' + (same ? ' cur' : '')
       + '" data-act="chooseExercise" data-id="' + esc(item.id) + '"' + (same ? ' disabled' : '')
-      + '><b translate="no">' + esc(item.name) + '</b>'
+      + '><span class="exercise-identity">' + exerciseThumbnail(item.id) + '<span class="exercise-name"><b translate="no">' + esc(item.name) + '</b>'
       + (item.muscles.length ? '<span>' + item.muscles.map(id => MUSCLE_LABELS[id]).join(' · ') + '</span>' : '')
       + (item.hy ? '<span lang="hy" translate="no">' + esc(item.hy) + '</span>' : '')
       + (same ? '<span>Ընթացիկ վարժությունը</span>' : item.preferred ? '<span>Առաջարկվող փոխարինող</span>' : '')
-      + '</button>' + formButton(item.id) + '</div>';
+      + '</span></span></button>' + formButton(item.id) + '</div>';
   }).join('') || '<p class="empty" role="status">Վարժություն չի գտնվել։</p>';
 }
 function applyExerciseChoice(id){
@@ -223,15 +233,15 @@ function summarySheet(d){
   const top = prs[0];
   let h = '<p class="small" role="status" data-completion-status="' + esc(d.id) + '">' + esc(completionStatus(d.id)) + '</p>'
     + '<div class="poster"><span class="tag">' + esc(d.day === 'adaptive' ? workoutHistoryTitle(d) : d.day) + ' · շաբաթ ' + (wk||'—') + ' · ' + dShort(d.date) + '</span>';
-  if (top) h += '<div class="pz">Նոր ռեկորդ</div><div class="giant">' + fmt(top.now,1) + '<small> կգ</small></div><div class="sub">' + esc(exInfo(top.ex).en) + ' · e1RM ' + sgn(top.pct,1) + '%</div>';
+  if (top) h += '<div class="pz">Նոր ռեկորդ</div><div class="giant">' + fmt(top.now,1) + '<small> կգ</small></div><div class="sub">' + exerciseIdentity(top.ex) + ' · e1RM ' + sgn(top.pct,1) + '%</div>';
   else h += '<div class="pz">Մարզումն ավարտված է</div><div class="giant">' + ton + '<small> կգ</small></div><div class="sub">ընդհանուր տոննաժ</div>';
   h += '<div class="bar"><span>' + nSets + ' սեթ' + (mins ? ' · ' + mins + ' րոպե' : '') + '</span><span>' + wc + '/' + need + ' այս շաբաթ</span></div></div>';
   if (mins && em) h += '<p class="small muted">Առաջին ✓-ից վերջինը՝ ' + mins + ' րոպե (գնահատականը՝ ≈ ' + Math.max(1, em - 8) + ' առանց տաքացման)։' + (mins > em + 5 ? ' Տարբերությունը սովորաբար երկար հանգիստն է. ժամաչափը հուշում է ճիշտ պահը։' : '') + '</p>';
   h += '<div class="stats"><div class="stat"><span class="k">Տոննաժ</span><span class="v">' + ton + ' <small>կգ</small></span><span class="d">' + (tonPrev ? 'նախորդ ' + esc(d.day) + '-ի համեմատ ' + sgn((ton/tonPrev - 1)*100, 0) + '%' : 'առաջին ' + esc(d.day) + ' օրը') + '</span></div><div class="stat"><span class="k">Շարք</span><span class="v">' + stk + ' <small>շաբ.</small></span><span class="d">' + (wc >= need ? 'շաբաթը փակված է' : 'մնաց ' + (need - wc) + ' մարզում') + '</span></div></div>';
-  if (prs.length > 1) h += '<div class="card flat"><h3>Մնացած ռեկորդները</h3><div class="list">' + prs.slice(1).map(p => '<div class="li"><div class="main"><div class="t">' + esc(exInfo(p.ex).en) + '</div><div class="s">e1RM ' + fmt(p.prev,1) + ' → ' + fmt(p.now,1) + ' կգ</div></div><span class="prchip">' + sgn(p.pct,1) + '%</span></div>').join('') + '</div></div>';
+  if (prs.length > 1) h += '<div class="card flat"><h3>Մնացած ռեկորդները</h3><div class="list">' + prs.slice(1).map(p => '<div class="li"><div class="main"><div class="t">' + exerciseIdentity(p.ex) + '</div><div class="s">e1RM ' + fmt(p.prev,1) + ' → ' + fmt(p.now,1) + ' կգ</div></div><span class="prchip">' + sgn(p.pct,1) + '%</span></div>').join('') + '</div></div>';
   const ups = [];
-  for (const e of d.exercises||[]) { const slot = slotOf(d, e), rx = rxFor(slot, wk + (wk >= 1 ? 0 : 1), s), sg = suggest(e.ex, rx, exerciseWorkoutHistory(e.ex, S.sessions, { id:'next', date:'9999-12-31', startedAt:0 }), s); if (sg.kind === 'up') ups.push(exInfo(e.ex).en + ' → ' + fmt(sg.load,2) + ' կգ'); }
-  if (ups.length) h += '<div class="alert good"><b>Հաջորդ անգամ քաշը բարձրանում է</b><p>' + ups.map(esc).join('<br>') + '</p></div>';
+  for (const e of d.exercises||[]) { const slot = slotOf(d, e), rx = rxFor(slot, wk + (wk >= 1 ? 0 : 1), s), sg = suggest(e.ex, rx, exerciseWorkoutHistory(e.ex, S.sessions, { id:'next', date:'9999-12-31', startedAt:0 }), s); if (sg.kind === 'up') ups.push(exerciseIdentity(e.ex,workoutExerciseName(e)) + ' → ' + fmt(sg.load,2) + ' կգ'); }
+  if (ups.length) h += '<div class="alert good"><b>Հաջորդ անգամ քաշը բարձրանում է</b><p>' + ups.join('<br>') + '</p></div>';
   if (!top && !prs.length) h += '<p class="small muted">Ռեկորդ չկա, և դա նորմալ է։ Դեֆիցիտում նպատակը ուժը պահելն է, ոչ ամեն անգամ աճը։</p>';
   return h + '<button class="btn ghost block" data-act="exportWorkout" data-id="' + esc(d.id) + '">Արտահանել այս մարզումը</button>'
     + '<button class="btn block" data-act="closeSheet">Լավ</button>';

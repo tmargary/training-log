@@ -563,6 +563,12 @@ Object.assign(ALTS, {
 });
 
 const REPDB_FRAMES = {
+  db_floor_press:["/guide-media/repdb-240f8021-db_floor_press-0.webp","/guide-media/repdb-240f8021-db_floor_press-1.webp"],
+  db_reverse_curl:["/guide-media/repdb-240f8021-db_reverse_curl-0.webp","/guide-media/repdb-240f8021-db_reverse_curl-1.webp"],
+  db_wrist_curl:["/guide-media/repdb-240f8021-db_wrist_curl-0.webp","/guide-media/repdb-240f8021-db_wrist_curl-1.webp"],
+  side_lying_adduction:["/guide-media/repdb-240f8021-side_lying_adduction-0.webp","/guide-media/repdb-240f8021-side_lying_adduction-1.webp"],
+  decline_bench:["/guide-media/repdb-240f8021-decline_bench-0.webp","/guide-media/repdb-240f8021-decline_bench-1.webp"],
+  lateral_raise_machine:["/guide-media/repdb-240f8021-lateral_raise_machine-0.webp","/guide-media/repdb-240f8021-lateral_raise_machine-1.webp"],
   calf:["/guide-media/repdb-240f8021-calf-0.webp","/guide-media/repdb-240f8021-calf-1.webp"],
   hack_squat:["/guide-media/repdb-240f8021-hack_squat-0.webp","/guide-media/repdb-240f8021-hack_squat-1.webp"],
   bw_calf:["/guide-media/repdb-240f8021-bw_calf-0.webp","/guide-media/repdb-240f8021-bw_calf-1.webp"],
@@ -663,8 +669,25 @@ function exerciseDetailName(id){
   const catalogueId = EXERCISE_CATALOGUE.get(exerciseNameKey(id));
   return exInfo(catalogueId ?? id).en;
 }
+function exerciseMediaCredit(){
+  return '<p class="small muted guide-credit"><a href="https://repdb.co/" rel="noopener">Exercise data by RepDB (repdb.co)</a></p>';
+}
+
+function exerciseThumbnail(id){
+  const key = EXERCISE_CATALOGUE.get(exerciseNameKey(id)) || MUSCLE_IMPORT_ALIASES.get(exerciseNameKey(id));
+  const frame = Object.hasOwn(REPDB_FRAMES,key) ? REPDB_FRAMES[key].at(-1) : '';
+  return '<span class="exercise-thumb' + (frame ? ' has-frame' : '') + '" aria-hidden="true">'
+    + (frame ? '<img src="' + esc(frame) + '" alt="" width="48" height="48" loading="lazy" decoding="async" draggable="false">' : '')
+    + '</span>';
+}
+
+function exerciseIdentity(id, name = exerciseDetailName(id)){
+  return '<span class="exercise-identity">' + exerciseThumbnail(id)
+    + '<span class="exercise-name" translate="no">' + esc(name) + '</span></span>';
+}
+
 function exerciseNameButton(id, extraClass = '', name = exerciseDetailName(id)){
-  return '<button type="button" class="exercise-link '+extraClass+'" data-act="exerciseGuide" data-id="'+esc(id)+'" translate="no">'+esc(name)+'</button>';
+  return '<button type="button" class="exercise-link '+extraClass+'" data-act="exerciseGuide" data-id="'+esc(id)+'">'+exerciseIdentity(id,name)+'</button>';
 }
 function formButton(id){
   const guide = exerciseGuideKey(id);
@@ -851,6 +874,13 @@ function startGuidePlayback(button){
   advance();
 }
 
+document.addEventListener('error', event => {
+  const thumb = event.target.closest?.('.exercise-thumb');
+  if (!thumb) return;
+  thumb.classList.remove('has-frame');
+  event.target.hidden = true;
+},true);
+
 $('exerciseGuide').addEventListener('close', stopGuidePlayback);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) stopGuidePlayback();
@@ -863,7 +893,7 @@ function showExerciseGuide(id, historyMode = false){
   stopGuidePlayback();
   const showHistory = historyMode || !guide;
   const wasOpen = dialog.open;
-  $('exerciseGuideTitle').textContent = name;
+  $('exerciseGuideTitle').innerHTML = exerciseIdentity(id,name);
   const modes = $('exerciseDetailModes');
   modes.innerHTML = guide ? '<div class="row exercise-modes" role="group" aria-label="Վարժության մանրամասներ">'
     + '<button type="button" class="btn ghost" data-act="exerciseGuide" data-id="'+esc(id)+'" aria-pressed="'+!showHistory+'">Ինչպես կատարել</button>'
@@ -887,7 +917,7 @@ function showExerciseGuide(id, historyMode = false){
         +'<button type="button" class="btn ghost" data-act="guidePlay" disabled>Նվագարկել</button></div>':'')
       + '<div class="guide-stage"' + (repDbFrames.length > 1 ? ' data-gesture="frames"' : '') + '>'+repDbFrames.map((url,i)=>'<figure data-guide-frame="'+i+'"'+(i?' hidden':'')+'>'
         +'<img draggable="false" src="'+esc(url)+'" alt="'+esc(name+' · դիրք '+(i+1))+'" decoding="async"></figure>').join('')
-      + imageFallback + '</div><p class="guide-credit"><a href="https://repdb.co/" rel="noopener">Exercise data by RepDB (repdb.co)</a></p></div>'
+      + imageFallback + '</div>' + exerciseMediaCredit() + '</div>'
     : '<p class="small muted">Այս տարբերակի համար հասանելի է գրավոր ուղեցույցը։</p>';
   content.innerHTML = frames + '<section><h3>Ճիշտ կատարում</h3><p>'+esc(guide.form)+'</p></section>'
     + '<section><h3>Տարածված սխալներ</h3><p>'+esc(guide.mistakes)+'</p></section>';

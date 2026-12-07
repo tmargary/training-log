@@ -42,3 +42,45 @@
 #exerciseGuide figure{margin:0;min-width:0}
 #exerciseGuide img:not([hidden]){display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:contain;background:#f4f4f6;border-radius:8px}
 #exerciseGuide figcaption{margin-top:4px;color:var(--ink-2);font-size:14px}
+
+.exercise-identity{display:inline-flex;align-items:center;gap:8px;max-inline-size:100%;min-inline-size:0;vertical-align:middle}
+.exercise-name{min-inline-size:0;overflow-wrap:anywhere}
+.exercise-thumb{
+  position:relative;display:inline-grid;place-items:center;flex:none;
+  inline-size:var(--exercise-thumb-size,42px);aspect-ratio:1;vertical-align:middle;
+  border:1px solid var(--rule);border-radius:50%;overflow:hidden;background:var(--surface-2);color:var(--ink-3)
+}
+.exercise-thumb::before{
+  content:"";inline-size:48%;block-size:42%;background:currentColor;
+  clip-path:polygon(0 30%,12% 30%,12% 0,32% 0,32% 43%,68% 43%,68% 0,88% 0,88% 30%,100% 30%,100% 70%,88% 70%,88% 100%,68% 100%,68% 57%,32% 57%,32% 100%,12% 100%,12% 70%,0 70%)
+}
+.exercise-thumb.has-frame{background:#f4f4f6}
+.exercise-thumb.has-frame::before{display:none}
+.exercise-thumb img,#exerciseGuide .exercise-thumb img:not([hidden]){
+  inline-size:100%;block-size:100%;aspect-ratio:1;object-fit:contain;border-radius:0;background:none
+}
+#exerciseGuide .exercise-thumb img[hidden],.exercise-thumb img[hidden]{display:none}
+.ex-h .exercise-identity{--exercise-thumb-size:48px}
+.startlist-row>span:first-child{flex:1}
+.startlist-row>.exercise-thumb{flex:none}
+.dk-what .exercise-identity{display:flex;--exercise-thumb-size:32px}
+.dk-what .exercise-identity .exercise-thumb{display:inline-grid}
+.dk-what .exercise-name{flex:1}
+.exercise-picker-row .opt>.exercise-identity{display:flex;--exercise-thumb-size:46px}
+.exercise-picker-row .opt .exercise-name b{color:var(--ink)}
+.exercise-record .main{flex:1}
+td.ex{--exercise-thumb-size:34px}
+td.ex small{--exercise-thumb-size:26px}
+td.ex .exercise-identity{margin-inline-end:6px}
+.adaptive-swap,.adaptive-deferred,#toast{--exercise-thumb-size:32px}
+@media (max-width:360px){
+  .startlist-row{--exercise-thumb-size:34px}
+  .exercise-picker-row .opt>.exercise-identity{--exercise-thumb-size:38px}
+}
+
+.exercise-position-field{display:flex;align-items:center;gap:6px}
+.exercise-position-field select{flex:1;min-width:0}
+.exercise-position-images{display:flex;align-items:center;gap:2px;--exercise-thumb-size:28px}
+.exercise-position-images:empty{display:none}
+.adaptive-swap .opt .exercise-name{color:var(--ink);font-size:inherit}
+.exercise-picker-row .opt .exercise-name>span{display:block}

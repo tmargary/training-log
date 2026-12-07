@@ -106,7 +106,15 @@ const isTextField = el => !!el && ((el.tagName === 'INPUT' && !/^(checkbox|radio
 document.addEventListener('focusin', () => { if (!ptrDown) updateKeyboardLayout(); });
 document.addEventListener('focusout', () => setTimeout(() => { if (!ptrDown) updateKeyboardLayout(); }, 120));
 let toastT = 0;
-function toast(msg){ const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3800); }
+function toast(msg, exerciseId){
+  const t = $('toast');
+  if (exerciseId) t.innerHTML = '<span class="exercise-identity">' + exerciseThumbnail(exerciseId)
+    + '<span class="exercise-name">' + esc(msg) + '</span></span>';
+  else t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toastT);
+  toastT = setTimeout(() => { t.hidden = true; }, 3800);
+}
 
 function ctx(){
   if(personalPlan){const s={...S.settings,startDate:personalPlan.start,grouping:false,decision:null},t=today(),wk=weekOf(t,s.startDate);return {s,t,wk,phase:phaseOf(wk,null),Wt:trendWeight(S.weights,t)};}

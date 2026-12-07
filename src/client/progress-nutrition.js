@@ -210,7 +210,7 @@ function progressStrength(c){
     if (recs.length) {
       h += '<p class="lede">Լավագույն e1RM-ը յուրաքանչյուր վարժությունում։</p></header><div class="card flat"><div class="list">'
         + recs.sort((a,b) => b.best.v - a.best.v).map(r =>
-          '<button type="button" class="li exercise-record" data-act="exerciseHistory" data-id="' + esc(r.id) + '"><span class="main"><span class="t">'
+          '<button type="button" class="li exercise-record" data-act="exerciseHistory" data-id="' + esc(r.id) + '">' + exerciseThumbnail(r.id) + '<span class="main"><span class="t" translate="no">'
           + esc(exerciseDetailName(r.id)) + '</span><span class="s">' + dShort(r.best.date) + ' · ' + r.ser.length + ' մարզում</span></span>'
           + '<span class="record-value">' + fmt(r.best.v,1) + ' կգ</span></button>').join('') + '</div></div>';
     } else {
@@ -322,7 +322,7 @@ function dayTable(k, L, s, showHeading = true){
       if (multi && mi === 0) tech.push('<span class="tech ' + (b.meta.t === 'superset' ? 'ss' : 'tri') + '">' + GT[b.meta.t] + '</span>');
       if (x.drop && s.grouping !== false) tech.push('<span class="tech drop">drop</span>'); if (x.ser && multi) tech.push('<span class="tech ser">սուպերսերիա</span>');
       const from = '';
-      h += '<tr><td class="n" style="text-align:left;color:var(--ink);font-weight:700">' + b.letter + (multi ? (mi + 1) : '') + '</td><td class="ex">' + esc(i.en) + formButton(id) + from + (tech.length ? ' ' + tech.join(' ') : '') + '<small class="ru">' + esc(i.ru) + '</small>' + (sw ? '<small>Փոխարինում է ' + esc(exInfo(x.id).en) + '</small>' : '') + (x.why ? '<small>' + esc(x.why) + '</small>' : '') + ((ALTS[x.id]||[]).length ? '<small>Փոխարինողներ՝ ' + ALTS[x.id].map(a => esc(exInfo(a).en)).join(', ') + '</small>' : '') + '</td><td class="n">' + x.sets + ' × ' + x.lo + '–' + x.hi + (i.unit === 'm' ? ' մ' : '') + '</td><td class="n">' + (x.rir ? (x.rir[0] === x.rir[1] ? x.rir[0] : x.rir[0] + '–' + x.rir[1]) : '—') + '</td><td class="n">' + (multi ? (mi === b.members.length - 1 ? restTxt(b.meta.rest) : '→ ' + b.meta.go + ' վ') : restTxt(x.rest)) + '</td></tr>';
+      h += '<tr><td class="n" style="text-align:left;color:var(--ink);font-weight:700">' + b.letter + (multi ? (mi + 1) : '') + '</td><td class="ex">' + exerciseIdentity(id) + formButton(id) + from + (tech.length ? ' ' + tech.join(' ') : '') + '<small class="ru">' + esc(i.ru) + '</small>' + (sw ? '<small>Փոխարինում է ' + exerciseIdentity(x.id) + '</small>' : '') + (x.why ? '<small>' + esc(x.why) + '</small>' : '') + ((ALTS[x.id]||[]).length ? '<small>Փոխարինողներ՝ ' + ALTS[x.id].map(a => exerciseIdentity(a)).join(' · ') + '</small>' : '') + '</td><td class="n">' + x.sets + ' × ' + x.lo + '–' + x.hi + (i.unit === 'm' ? ' մ' : '') + '</td><td class="n">' + (x.rir ? (x.rir[0] === x.rir[1] ? x.rir[0] : x.rir[0] + '–' + x.rir[1]) : '—') + '</td><td class="n">' + (multi ? (mi === b.members.length - 1 ? restTxt(b.meta.rest) : '→ ' + b.meta.go + ' վ') : restTxt(x.rest)) + '</td></tr>';
     }); });
   return h + '</tbody></table></div></div>';
 }

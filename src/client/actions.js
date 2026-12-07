@@ -7,7 +7,8 @@ function startSheet(day, date){
   h += '<div class="startlist">' + planBlocks(D, s).map(b => b.members.map((slot, i) => {
     const id = effId(slot.id, s);
     const label = b.letter + (b.members.length > 1 ? i + 1 : '');
-    return '<div class="startlist-row"><span><b>' + label + '</b>' + esc(exInfo(id).en) + '</span>' + formButton(id) + '</div>';
+    return '<div class="startlist-row"><span><b>' + label + '</b><span translate="no">' + esc(exerciseDetailName(id)) + '</span></span>'
+      + formButton(id) + exerciseThumbnail(id) + '</div>';
   }).join('')).join('') + '</div>';
   return h + '<div class="row sheet-start-actions"><button type="button" class="btn brass" data-act="startDayOk" data-day="' + esc(day) + '" data-date="' + esc(date) + '">Սկսել մարզումը</button><button class="btn quiet" data-act="closeSheet">Չեղարկել</button></div>';
 }
@@ -62,6 +63,15 @@ const ACT = {
     adaptiveStart.swaps.clear();
     refreshAdaptivePreview(true);
   },
+  adaptiveSwap(button){
+    if (!adaptiveStart) return;
+    const { original, id } = button.dataset;
+    adaptiveStart.swaps.set(original,id);
+    button.closest('details').open = false;
+    refreshAdaptivePreview(true);
+    [...$('adaptive-preview').querySelectorAll('[data-original]')].find(row => row.dataset.original === original)
+      ?.querySelector('summary')?.focus({preventScroll:true});
+  },
   adaptiveBegin(){
     if (S.draft) { showRoute('workout','train'); return; }
     if (S.remoteDraft && S.sessions[S.remoteDraft]) { showRoute('workout','train'); return; }
@@ -104,13 +114,14 @@ const ACT = {
   exerciseOrder(){ openSheet(exerciseOrderSheet(S.draft)); },
   moveExerciseOpen(b){
     const d = S.draft, i = +b.dataset.ei, e = d.exercises[i];
-    openSheet('<h2>Տեղափոխել վարժությունը</h2><p translate="no">' + esc(workoutExerciseName(e)) + '</p>'
+    openSheet('<h2>Տեղափոխել վարժությունը</h2><p>' + exerciseIdentity(e.ex,workoutExerciseName(e)) + '</p>'
       + exercisePositionField(d,i)
       + (e.g ? '<p class="small muted">Տեղափոխված վարժությունն առանձին կկատարվի։</p>' : '')
       + '<button class="btn" data-act="moveExercise" data-ei="' + i + '">Տեղափոխել</button>'
       + '<button class="btn quiet" data-act="exerciseOrder">Վարժությունների հերթը</button>');
     const position = $('sheetIn').querySelector('[name="exercisePosition"]');
     if ([...position.options].some(option => option.value === String(i-1))) position.value = String(i-1);
+    updatePositionImages(position,d);
   },
   moveExercise(b){
     const d = S.draft, from = +b.dataset.ei;
@@ -129,7 +140,7 @@ const ACT = {
   },
   renameExerciseOpen(b){
     const i = +b.dataset.ei, e = S.draft.exercises[i];
-    openSheet('<h2>Վերանվանել վարժությունը</h2><form class="exercise-options" data-exercise-rename="' + i + '">'
+    openSheet('<h2>Վերանվանել վարժությունը</h2><p>' + exerciseIdentity(e.ex,workoutExerciseName(e)) + '</p><form class="exercise-options" data-exercise-rename="' + i + '">'
       + '<label class="f">Ցուցադրվող անունը<input type="text" name="exerciseName" maxlength="80" value="'
       + esc(e.displayName || '') + '" placeholder="' + esc(exerciseDetailName(e.ex)) + '"></label>'
       + '<p class="small muted">Անունը կպահվի այս մարզման համար։ Դատարկ թողնելիս կերևա սկզբնական անունը։</p>'
@@ -469,11 +480,7 @@ $('sheetIn').addEventListener('input', e => {
 $('sheetIn').addEventListener('change', e => {
   const field = e.target;
   if (field.name === 'adaptive-energy') plannerInputsChanged();
-  if (field.name === 'adaptive-swap' && adaptiveStart && field.value) {
-    adaptiveStart.swaps.set(field.dataset.original,field.value);
-    field.value = '';
-    refreshAdaptivePreview(true);
-  }
+  if (field.name === 'exercisePosition') updatePositionImages(field,S.draft);
 });
 $('sheetIn').addEventListener('submit', e => {
   if (!e.target.matches('[data-exercise-rename]')) return;
