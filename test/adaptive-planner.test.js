@@ -12,7 +12,7 @@ const domain = vm.runInContext([
   actions.slice(actions.indexOf('Object.assign(EX,{'),actions.indexOf('function applyProfile')),
   library.slice(0,library.indexOf('function formButton')),
   read('muscle-coverage'),read('adaptive-planner'),read('adaptive-start'),
-  '({iso,addDays,muscleCoverage,muscleRoles,adaptiveWorkout,checkInValues,workoutRecovery,evaluatePlannerCandidate,adaptiveCatalogue,availableAdaptiveExercises,adaptivePreviewMarkup,exerciseThumbnail,exerciseIdentity,REPDB_FRAMES,MUSCLE_LABELS})',
+  '({iso,addDays,muscleCoverage,muscleRoles,adaptiveWorkout,checkInValues,workoutRecovery,evaluatePlannerCandidate,adaptiveCatalogue,availableAdaptiveExercises,adaptivePreviewMarkup,exerciseThumbnail,exerciseIdentity,REPDB_FRAMES,EXERCISE_GUIDES,MUSCLE_LABELS})',
 ].join('\n'),context);
 const now = new Date(2026,11,8,12).getTime();
 const hour = 3600000;
@@ -238,5 +238,17 @@ test('all four equipment variants show their own bundled end pose',()=>{
     assert.ok(match,id);
     assert.ok(match[1].endsWith(id+'-end.webp'));
     assert.equal(Buffer.from(media[match[1]],'base64').toString('ascii',8,12),'WEBP');
+  }
+});
+
+
+test('every built-in exercise card has English instructions in the translation table',()=>{
+  const english = JSON.parse(readFileSync(new URL('../locale.en.json',import.meta.url),'utf8'));
+  for (const [id,guide] of Object.entries(domain.EXERCISE_GUIDES)) {
+    for (const field of ['form','mistakes']) {
+      if (!guide[field]) continue;
+      assert.ok(english[guide[field]],id+' '+field);
+      assert.doesNotMatch(english[guide[field]],/[Ա-Ֆա-և]/,id+' '+field);
+    }
   }
 });

@@ -57,7 +57,7 @@ async function applyOwnerWeightImport(request, env, base) {
   if (completed) console.info('Owner weight import complete', pending.batch, entries.length, added);
 }
 
-const RECOVERY_PATH = /^(settings|profile|diag|log\/(weights|sessions|body|inbody|health)\/[^/]+|imports\/[^/]+)$/;
+const RECOVERY_PATH = /^(settings|profile|diag|log\/(weights|sessions|body|inbody|health|exercises)\/[^/]+|imports\/[^/]+)$/;
 
 async function recoveryPage(bucket, userId, cursor) {
   const prefix = 'data/users/' + userId + '/';
@@ -157,7 +157,7 @@ async function storeRequest(request, env, url, uid, json) {
   const base = 'data/users/' + uid;
   if (!path.startsWith(base + '/') || path.includes('..') || path.length > 1024) return json({error:'Forbidden'},403);
   const tail = path.slice(base.length + 1);
-  if (!/^(settings|profile|diag|log\/(weights|sessions|body|inbody|health)\/[^/]{0,200})$/.test(tail)) return json({error:'Invalid path'},400);
+  if (!/^(settings|profile|diag|log\/(weights|sessions|body|inbody|health|exercises)\/[^/]{0,200})$/.test(tail)) return json({error:'Invalid path'},400);
 
   const workouts = tail.startsWith('log/sessions/');
   const collection = path.endsWith('/');
@@ -184,6 +184,12 @@ async function storeRequest(request, env, url, uid, json) {
       if (!validWorkout(data,tail.slice('log/sessions/'.length))) return json({error:'Invalid workout record',code:'invalid_argument'},400);
       const {_workoutJournal:ignored,...workout} = data;
       return workoutResult(await changeStoredWorkout(env.BUCKET,path,{workout,baseToken}),json);
+    }
+    if (tail.startsWith('log/exercises/') && (data.id !== tail.slice('log/exercises/'.length)
+      || !/^custom-[0-9a-f-]{36}$/.test(data.id) || typeof data.name !== 'string'
+      || !data.name.trim() || data.name.length > 80
+      || ['form','mistakes'].some(key => typeof data[key] !== 'string' || data[key].length > 2000))) {
+      return json({error:'Invalid custom exercise',code:'invalid_argument'},400);
     }
     await env.BUCKET.put(path,JSON.stringify(data),{httpMetadata:{contentType:'application/json'}});
     return json({ok:true});

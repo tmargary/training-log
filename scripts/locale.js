@@ -71,7 +71,7 @@
     localizeTree(document.body);
   }
 
-  window.trainingLocale = {setLanguage, text: value => language === 'en' ? translate(value) : value};
+  window.trainingLocale = {setLanguage, entries:Object.entries(ENGLISH).sort(([a],[b]) => a.localeCompare(b,'hy')), text: value => language === 'en' ? translate(value) : value};
   setLanguage(language);
   const observer = new MutationObserver(records => {
     if (language !== 'en') return;

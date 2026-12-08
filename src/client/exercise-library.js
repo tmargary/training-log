@@ -699,7 +699,7 @@ function exerciseNameButton(id, extraClass = '', name = exerciseDetailName(id)){
 }
 function formButton(id){
   const guide = exerciseGuideKey(id);
-  const label = guide ? 'Ինչպես կատարել' : 'Մանրամասներ';
+  const label = Object.hasOwn(S.exercises,id) ? 'Վարժության քարտ' : guide ? 'Ինչպես կատարել' : 'Մանրամասներ';
   const action = guide ? 'Կատարման ձև' : 'Մանրամասներ';
   return '<button type="button" class="btn sm ghost form-link" data-act="exerciseGuide" data-id="'+esc(id)+'" aria-label="'+esc(exerciseDetailName(id))+' · '+action+'">'+label+'</button>';
 }
@@ -895,7 +895,8 @@ document.addEventListener('visibilitychange', () => {
 });
 function showExerciseGuide(id, historyMode = false){
   const key=exerciseGuideKey(id);
-  const guide = key ? EXERCISE_GUIDES[key] : null;
+  const custom = Object.hasOwn(S.exercises,id) ? S.exercises[id] : null;
+  const guide = custom || (key ? EXERCISE_GUIDES[key] : null);
   const name = exerciseDetailName(id);
   const dialog=$('exerciseGuide'), content=$('exerciseGuideContent');
   stopGuidePlayback();
@@ -913,6 +914,18 @@ function showExerciseGuide(id, historyMode = false){
     if (!wasOpen) dialog.showModal();
     else modes.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
     content.scrollTop=0;
+    return;
+  }
+
+  if (custom) {
+    content.innerHTML = (!custom.form && !custom.mistakes ? '<p class="small muted">Վարժության քարտը դեռ դատարկ է։</p>' : '')
+      + '<div class="exercise-options"><label class="f">Ճիշտ կատարում<textarea name="exerciseCardForm" maxlength="2000" rows="3" translate="no">'
+      + esc(custom.form) + '</textarea></label><label class="f">Տարածված սխալներ<textarea name="exerciseCardMistakes" maxlength="2000" rows="3" translate="no">'
+      + esc(custom.mistakes) + '</textarea></label>'
+      + '<button type="button" class="btn" data-act="saveExerciseCard" data-id="' + esc(id) + '">Պահել վարժության քարտը</button></div>';
+    if (!wasOpen) dialog.showModal();
+    else modes.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+    content.scrollTop = 0;
     return;
   }
 

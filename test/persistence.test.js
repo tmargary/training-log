@@ -112,3 +112,20 @@ test('validates writes, isolates accounts, and emits syntactically valid fronten
   for (const [,source] of scripts) new Script(source);
   assert.ok(!html.includes('<!-- inline:'));
 });
+
+test('custom exercise cards sync independently and retain their key through later edits',async () => {
+  const {store,request,exported} = setup();
+  const id = 'custom-12345678-1234-4abc-a123-123456789abc';
+  const path = base + 'log/exercises/' + id;
+  const blank = {id,name:'Cable Y Raise',form:'',mistakes:''};
+  assert.equal((await store('PUT',path,blank)).status,200);
+  const workout = {...original,exercises:[{ex:id,displayName:blank.name,sets:[{w:'5',r:'10',done:true}]}]};
+  assert.equal((await store('PUT',workoutPath,workout)).status,200);
+  const card = {...blank,form:'A form cue.'};
+  assert.equal((await store('PUT',path,card)).status,200);
+  assert.deepEqual((await (await store('GET',base+'log/exercises/')).json())[0].data,card);
+  assert.equal((await (await store('GET',workoutPath)).json()).exercises[0].ex,id);
+  assert.equal((await exported()).find(record=>record.path==='log/exercises/'+id).data.form,card.form);
+  assert.equal((await store('PUT',path,{...card,name:''})).status,400);
+  assert.equal((await request('GET','/api/store?path='+encodeURIComponent(path),undefined,{},'other')).status,403);
+});

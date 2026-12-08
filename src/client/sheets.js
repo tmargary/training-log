@@ -5,7 +5,21 @@ function languageSettings(){
     + [['hy','Հայերեն'],['en','English']].map(([value,label]) =>
       '<button type="button" lang="'+value+'" translate="no" data-act="setLanguage" data-language="'+value
       +'" aria-pressed="'+(document.documentElement.lang===value)+'">'+label+'</button>').join('')
-    + '</div></section>';
+    + '</div><button class="btn ghost" data-act="translationTable">Թարգմանությունների աղյուսակ</button></section>';
+}
+function translationTableSheet(){
+  return '<h2>Թարգմանությունների աղյուսակ</h2>'
+    + '<label class="f">Որոնել թարգմանություն<input type="search" name="translationSearch" autocomplete="off"></label>'
+    + '<div class="translation-table"><table><thead><tr><th scope="col">Հայերեն</th><th scope="col">Անգլերեն</th></tr></thead>'
+    + '<tbody id="translationRows"></tbody></table></div><p id="translationEmpty" role="status" hidden>Թարգմանություն չի գտնվել։</p>'
+    + '<button class="btn quiet" data-act="closeSheet">Փակել</button>';
+}
+function renderTranslationRows(query){
+  const term = query.trim().toLocaleLowerCase();
+  const entries = window.trainingLocale.entries.filter(row => row.some(text => text.toLocaleLowerCase().includes(term)));
+  $('translationRows').innerHTML = entries.map(([hy,en]) =>
+    '<tr><td lang="hy" translate="no">' + esc(hy) + '</td><td lang="en" translate="no">' + esc(en) + '</td></tr>').join('');
+  $('translationEmpty').hidden = entries.length > 0;
 }
 function workoutBackupsButton(){
   return completions.size ? '<button class="btn ghost" data-act="workoutBackups">Մարզումների պահուստային պատճեններ</button>' : '';
@@ -107,7 +121,7 @@ function exerciseSearchKey(value){
 }
 function workoutExerciseCatalogue(d, exercise){
   const preferred = exercise ? [exercise.slot, ...(ALTS[exercise.slot] || [])] : [];
-  const ids = new Set(Object.keys(EX));
+  const ids = new Set([...Object.keys(EX),...Object.keys(S.exercises)]);
   for (const session of [...doneSessions(S.sessions),d]) {
     for (const entry of session.exercises || []) {
       const key = exerciseNameKey(entry.ex);
@@ -166,13 +180,15 @@ function refreshPickerCoverage(force = false){
 function renderExerciseChoices(query){
   const list = $('sheetIn').querySelector('.exercise-picker-list');
   if (!list || !exercisePicker) return;
+  exercisePicker.items = workoutExerciseCatalogue(exercisePicker.draft,exercisePicker.exercise);
   const words = exerciseSearchKey(query).split(' ').filter(Boolean);
   const current = exercisePicker.exercise?.ex;
   const muscle = exercisePicker.muscle;
   const panel = $('sheetIn').querySelector('.muscle-coverage');
   if (panel) panel.hidden = words.length > 0;
-  const items = exercisePicker.items.filter(item =>
-    (!muscle || item.muscles.includes(muscle)) && words.every(word => item.search.includes(word)));
+  const matches = exercisePicker.items.filter(item => words.every(word => item.search.includes(word)));
+  const items = matches.filter(item => !muscle || item.muscles.includes(muscle));
+  const name = customExerciseName(query);
   list.innerHTML = items.map(item => {
     const same = current != null && (EXERCISE_CATALOGUE.get(exerciseNameKey(current)) ?? current) === item.id;
     return '<div class="exercise-picker-row"><button class="opt' + (same ? ' cur' : '')
@@ -182,7 +198,32 @@ function renderExerciseChoices(query){
       + (item.hy ? '<span lang="hy" translate="no">' + esc(item.hy) + '</span>' : '')
       + (same ? '<span>Ընթացիկ վարժությունը</span>' : item.preferred ? '<span>Առաջարկվող փոխարինող</span>' : '')
       + '</span></span></button>' + formButton(item.id) + '</div>';
-  }).join('') || '<p class="empty" role="status">Վարժություն չի գտնվել։</p>';
+  }).join('') || '<p class="empty" role="status">Վարժություն չի գտնվել։</p>'
+    + (words.length && matches.length ? '<button class="btn ghost" data-act="clearExerciseFilter">Ցույց տալ բոլոր համապատասխան վարժությունները</button>'
+      : name ? '<button class="btn" data-act="createExercise">Ստեղծել վարժություն <span translate="no">' + esc(name) + '</span></button>' : '');
+}
+
+function customExerciseName(value){
+  const name = value.trim().replace(/\s+/g,' ');
+  return name.length <= 80 && /[\p{L}\p{N}]/u.test(name) ? name : '';
+}
+
+function createCustomExercise(){
+  if (!exercisePicker || exercisePicker.draft !== S.draft) return;
+  const name = customExerciseName($('sheetIn').querySelector('[name="exerciseSearch"]').value);
+  if (!name) return;
+  const key = exerciseSearchKey(name);
+  const existing = workoutExerciseCatalogue(S.draft,exercisePicker.exercise)
+    .find(item => exerciseSearchKey(item.name) === key || exerciseSearchKey(item.id) === key);
+  if (existing) {
+    exercisePicker.items = [existing,...exercisePicker.items];
+    applyExerciseChoice(existing.id);
+    return;
+  }
+  const id = 'custom-' + crypto.randomUUID();
+  Store.put('exercises',id,{id,name,form:'',mistakes:''});
+  exercisePicker.items = workoutExerciseCatalogue(S.draft,exercisePicker.exercise);
+  applyExerciseChoice(id);
 }
 function applyExerciseChoice(id){
   const picker = exercisePicker, d = S.draft;
@@ -196,6 +237,7 @@ function applyExerciseChoice(id){
   const slot = e && sameUnit ? {...slotOf(d,e),why:''} : {...(matching || fallback),id,why:'',g:undefined,drop:false};
   const next = buildEx(slot,id,d);
   next.prescription = holdPrescription(slot,exInfo(id));
+  if (Object.hasOwn(S.exercises,id)) next.displayName = S.exercises[id].name;
   next.added = !e || !!e.added || completed.length > 0;
   if (e && $('sheetIn').querySelector('[name="saveExerciseDefault"]')?.checked) {
     const swaps = {...S.settings.swaps};

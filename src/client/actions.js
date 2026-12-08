@@ -21,6 +21,23 @@ function finishSession(d, at){
   return d;
 }
 const ACT = {
+  translationTable(){ openSheet(translationTableSheet()); renderTranslationRows(''); },
+  createExercise(){ createCustomExercise(); },
+  clearExerciseFilter(){
+    if (!exercisePicker) return;
+    exercisePicker.muscle = null;
+    refreshPickerCoverage(true);
+    renderExerciseChoices($('sheetIn').querySelector('[name="exerciseSearch"]').value);
+  },
+  saveExerciseCard(button){
+    const id = button.dataset.id;
+    if (!Object.hasOwn(S.exercises,id)) return;
+    const content = $('exerciseGuideContent');
+    const form = content.querySelector('[name="exerciseCardForm"]').value.trim().slice(0,2000);
+    const mistakes = content.querySelector('[name="exerciseCardMistakes"]').value.trim().slice(0,2000);
+    Store.put('exercises',id,{...S.exercises[id],form,mistakes});
+    showExerciseGuide(id);
+  },
   exerciseGuide(b){ showExerciseGuide(b.dataset.id); },
   exerciseHistory(b){ showExerciseGuide(b.dataset.id, true); },
   historyMetric(b){ exerciseHistoryView.metric = b.dataset.metric; renderExerciseHistory(b); },
@@ -358,7 +375,7 @@ const ACT = {
     for (const [id,receipt] of completions) {
       if (!receipt.seen && (!receipt.confirmed || sessions[id]) && sessions[id]?.status !== 'done') sessions[id] = receipt.workout;
     }
-    return ACT.exportBackup({settings:S.settings,weights:S.weights,sessions,body:S.body,inbody:S.inbody,health:S.health},'26-shabat-' + today() + '.json');
+    return ACT.exportBackup({settings:S.settings,weights:S.weights,sessions,body:S.body,inbody:S.inbody,health:S.health,exercises:S.exercises},'26-shabat-' + today() + '.json');
   },
   async recoveryExport(){
     openSheet('<section class="recovery-export"><div class="row recovery-heading"><h2>Վերականգնման ֆայլ</h2><button type="button" class="btn quiet" data-act="closeSheet">Փակել</button></div><p id="recoveryStatus" role="status">Հավաքվում են այս սարքի և ամպի տվյալները…</p><div id="recoveryActions" class="row"></div></section>');
@@ -474,6 +491,7 @@ for (const root of [document.body, $('sheet'), $('exerciseGuide')]) {
   });
 }
 $('sheetIn').addEventListener('input', e => {
+  if (e.target.name === 'translationSearch') renderTranslationRows(e.target.value);
   if (e.target.name === 'exerciseSearch') renderExerciseChoices(e.target.value);
   if (e.target.name === 'adaptive-minutes') plannerInputsChanged();
 });

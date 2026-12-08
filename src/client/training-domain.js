@@ -324,6 +324,8 @@ function rxFor(slot, week, s){
 }
 function effId(slotId, s){ return (s.swaps && s.swaps[slotId]) || slotId; }
 function exInfo(id){
+  if (typeof id === 'string' && id.startsWith('custom-') && Object.hasOwn(S.exercises,id))
+    return {en:S.exercises[id].name,ru:'',hy:'',inc:2.5};
   const key = typeof id === 'string' ? id.trim().toLowerCase().replace(/[\s-]+/g,'_') : '';
   return EX[id] || (key === 'plank' || key === 'forearm_plank' ? EX.plank : key === 'side_plank' ? EX.side_plank : { en:formatImportedExerciseName(id), ru:'', hy:'', inc:2.5 });
 }
