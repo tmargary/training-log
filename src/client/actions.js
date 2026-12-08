@@ -118,7 +118,16 @@ const ACT = {
     const m = exInfo(x.e.ex).unit === 'm', cur = parseNum(x.st.r), step = m ? 5 : 1;
     enterSetValue(x.st,'r',String(clamp((isFinite(cur) ? cur : 0) + (+b.dataset.d)*step, 0, m ? 200 : 30))); saveDraft(); render(); },
   dkRir(b){ const x = dkTarget(); if (!x) return; const v = +b.dataset.v; x.st.rir = x.st.rir === v ? null : v; saveDraft(); render(); },
-  dkGo(){ const x = dkTarget(); if (!x) return; const el = document.querySelector('#ex' + x.nx.ei + ' [data-k="r' + x.nx.si + (x.st.drop ? 'd' : '') + '"]'); if (el) el.scrollIntoView({ block:'center', behavior:'smooth' }); },
+  dkGo(){
+    const target = dkTarget();
+    if (!target) return;
+    const row = document.querySelector('#ex' + target.nx.ei + ' [data-k="r' + target.nx.si + (target.st.drop ? 'd' : '') + '"]');
+    if (!row) return;
+    const main = $('main');
+    const rowRect = row.getBoundingClientRect();
+    const top = main.scrollTop + rowRect.top - main.getBoundingClientRect().top - (main.clientHeight - rowRect.height) / 2;
+    main.scrollTo({top, behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+  },
   addSet(b){ const e = S.draft.exercises[+b.dataset.ei], regs = e.sets.filter(t => !t.drop), l = regs[regs.length-1] || { w:'', r:'' }, di = e.sets.findIndex(t => t.drop);
     e.sets.splice(di >= 0 ? di : e.sets.length, 0, { w:l.w, r:l.r, ...(exInfo(e.ex).unit==='s'?{seconds:holdSeconds(l)}:{}), rir:null, done:false }); saveDraft(); render(); },
   delSet(b){ const e = S.draft.exercises[+b.dataset.ei], idx = []; e.sets.forEach((t, i) => { if (!t.drop) idx.push(i); });
@@ -193,7 +202,7 @@ const ACT = {
     clearTimeout(draftT); finishSession(d, at);
     if (d.bw !== '' && d.bw != null) { const bw = parseNum(d.bw); if (bw > 30 && bw < 250) Store.put('weights', d.date, { date: d.date, kg: Math.round(bw*10)/10, at: Date.now(), src:'gym' }); else toast('Կշիռը (' + d.bw + ') չպահվեց. ստուգիր թիվը'); }
     saveCompletedWorkout(d); S.draft = null; lsSet(DRAFT_KEY, null); S.timer = null;
-    closeSheet(); render(); window.scrollTo(0, 0);
+    closeSheet(); render(); $('main').scrollTop = 0;
     try { openSheet(summarySheet(d)); } catch(err){ Diag.log('summary', err); toast(completionStatus(d.id)); }
   },
   staleFinish(){ const d = S.draft; if (d) ACT.finishOk(null, null, lastActivity(d)); },

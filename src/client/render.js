@@ -82,27 +82,6 @@ document.addEventListener('pointerdown', e => {
   ptrDown = true;
   clearTimeout(ptrT);
 }, true);
-const workoutFooter = $('workout-footer');
-const viewport = window.visualViewport;
-let footerPositionFrame = 0;
-function positionWorkoutFooter(){
-  if (footerPositionFrame) return;
-  footerPositionFrame = requestAnimationFrame(() => {
-    footerPositionFrame = 0;
-    const bottom = viewport && Math.abs(viewport.scale - 1) < 0.01
-      ? Math.round(document.documentElement.clientHeight - viewport.offsetTop - viewport.height) : 0;
-    workoutFooter.style.setProperty('--viewport-bottom', bottom + 'px');
-  });
-}
-window.addEventListener('resize', positionWorkoutFooter);
-viewport?.addEventListener('resize', positionWorkoutFooter);
-viewport?.addEventListener('scroll', positionWorkoutFooter);
-new ResizeObserver(() => {
-  const height = workoutFooter.offsetHeight;
-  if (height) document.body.style.setProperty('--footer-height',height + 'px');
-}).observe(workoutFooter);
-positionWorkoutFooter();
-
 function updateKeyboardLayout(){ document.body.classList.toggle('kbd', isTextField(document.activeElement)); }
 function ptrUp(e){
   if (!e.isPrimary) return;

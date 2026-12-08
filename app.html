@@ -6,7 +6,11 @@
 <!-- inline:src/client/base.css -->
 <!-- inline:src/client/muscle-coverage.css -->
 <!-- inline:src/client/adaptive-start.css -->
-
+<!-- inline:src/client/intake.css -->
+<!-- inline:src/client/exercise-guides.css -->
+</head>
+<body>
+<div class="app-shell">
 <header class="top">
   <div class="wrap">
     <div class="mark" id="mark" title="Ընթացիկ շաբաթը">1</div>
@@ -21,22 +25,7 @@
   </div>
 </header>
 
-
-<!-- inline:src/client/intake.css -->
 <div id="profileBanner"><div class="wrap"><p id="profileNotice">Ծրագիրը դեռ օրինակ է։ Լրացրու հարցաշարը՝ անհատականացման համար։</p><button class="btn" id="openIntake">Լրացնել հարցաշարը</button></div></div>
-<dialog id="intake" aria-labelledby="intakeTitle"><form id="intakeForm"><div id="intakeContent"></div><p id="intakeStatus" role="status" aria-live="polite"></p><div class="intake-actions"><button type="button" class="btn quiet" id="intakeBack">Հետ</button><button type="submit" class="btn" id="intakeNext">Շարունակել</button><button type="button" class="btn quiet" id="intakeLater">Պահել և փակել</button></div></form></dialog>
-
-
-<!-- inline:src/client/exercise-guides.css -->
-<dialog id="exerciseGuide" aria-labelledby="exerciseGuideTitle">
-  <header class="guide-head">
-    <h2 id="exerciseGuideTitle"></h2>
-    <button type="button" class="btn quiet" data-act="closeGuide" autofocus>Փակել</button>
-  </header>
-  <div id="exerciseDetailModes"></div>
-  <div id="exerciseGuideContent"></div>
-</dialog>
-
 <main id="main" class="wrap" aria-live="polite"></main>
 
 <div id="workout-footer">
@@ -52,6 +41,19 @@
   </div>
 </nav>
 </div>
+
+</div>
+
+<dialog id="intake" aria-labelledby="intakeTitle"><form id="intakeForm"><div id="intakeContent"></div><p id="intakeStatus" role="status" aria-live="polite"></p><div class="intake-actions"><button type="button" class="btn quiet" id="intakeBack">Հետ</button><button type="submit" class="btn" id="intakeNext">Շարունակել</button><button type="button" class="btn quiet" id="intakeLater">Պահել և փակել</button></div></form></dialog>
+
+<dialog id="exerciseGuide" aria-labelledby="exerciseGuideTitle">
+  <header class="guide-head">
+    <h2 id="exerciseGuideTitle"></h2>
+    <button type="button" class="btn quiet" data-act="closeGuide" autofocus>Փակել</button>
+  </header>
+  <div id="exerciseDetailModes"></div>
+  <div id="exerciseGuideContent"></div>
+</dialog>
 
 <div id="sheet" hidden><div class="sheet-bg" data-act="closeSheet"></div><div class="sheet-panel" role="dialog" aria-modal="true"><div class="in" id="sheetIn"></div></div></div>
 <div id="toast" hidden role="status"></div>
@@ -78,4 +80,5 @@
 <!-- inline:src/client/boot.js -->
 <!-- inline:src/client/intake.js -->
 
+</body>
 </html>

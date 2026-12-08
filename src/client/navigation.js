@@ -31,7 +31,8 @@ function showRoute(tab, pane = currentPane(tab), {write = true, reset = false} =
   const before = S.tab + '/' + currentPane();
   const after = tab + '/' + pane;
   const hash = '#' + tab + (pane ? '/' + pane : '');
-  if (before !== after) routeScroll.set(before, window.scrollY);
+  const main = $('main');
+  if (before !== after) routeScroll.set(before, main.scrollTop);
   if (write && location.hash !== hash) {
     if (!readRoute(location.hash) && before !== after) {
       // Give a page opened without a deep link an explicit back destination.
@@ -43,7 +44,7 @@ function showRoute(tab, pane = currentPane(tab), {write = true, reset = false} =
   routeState(tab, pane);
   closeSheet();
   render();
-  if (before !== after || reset) window.scrollTo(0, reset ? 0 : routeScroll.get(after) || 0);
+  if (before !== after || reset) main.scrollTop = reset ? 0 : routeScroll.get(after) || 0;
 }
 
 function sectionNav(tab){
