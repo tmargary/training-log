@@ -320,3 +320,27 @@ test('exercise picker renders one selected language and searches names in either
   assert.doesNotMatch(armenianRows,/>Plank<|>Side Plank<|How to do it/);
   assert.match(runPicker('en','Original custom movement'),/Create exercise.*Original custom movement/);
 });
+
+test('workout timer and history use selected-language labels before rendering',()=>{
+  const fixture = vm.createContext({
+    ...context,document:{documentElement:{lang:'en'},body:{nodeType:0}},window:{},setInterval(){},
+  });
+  vm.runInContext(readFileSync(new URL('../scripts/locale.js',import.meta.url),'utf8'),fixture);
+  const render = vm.runInContext([
+    read('training-domain'),read('workout'),read('workout-controls'),
+    "const record = {id:'csv-20261126-1910',day:'Imported',layout:'full',status:'done',date:'2026-11-26',week:1,deload:true,exercises:[]};",
+    "const S = {sessions:{[record.id]:record},timer:{end:Date.now()+60000,mode:'rest'}};",
+    "(language) => { window.trainingLocale.setLanguage(language); return { history:viewWorkoutHistory(), dock:dockHtml(record), side:timerLab({hold:{sides:2,side:2},mode:'work'},0), next:timerLab({end:0},0) }; }",
+  ].join('\n'),fixture);
+  const englishUI = render('en');
+  assert.match(englishUI.history,/Shoulders, Chest &amp; Legs.*Deload.*Week 1.*Sets logged: 0/);
+  assert.match(englishUI.dock,/aria-label="Add 30 seconds".*aria-label="Stop timer".*>Rest<.*Finish workout/);
+  assert.equal(englishUI.side,'Side 2');
+  assert.equal(englishUI.next,'Next set');
+  assert.doesNotMatch(englishUI.history + englishUI.dock,/[\u0531-\u0586]/u);
+  const armenianUI = render('hy');
+  assert.match(armenianUI.history,/Ուսեր, կուրծք և ոտքեր.*Թեթևացման շաբաթ.*Շաբաթ 1/);
+  assert.match(armenianUI.dock,/aria-label="Ավելացնել 30 վայրկյան".*>Հանգիստ<.*Ավարտել մարզումը/);
+  assert.equal(armenianUI.side,'Կողմ 2');
+  assert.equal(armenianUI.next,'Հաջորդ սեթը');
+});

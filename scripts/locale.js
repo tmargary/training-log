@@ -71,11 +71,16 @@
     localizeTree(document.body);
   }
 
+  function message(key, values = {}) {
+    return UI_MESSAGES[key][language].replace(/\{([a-zA-Z]+)\}/g, (placeholder, name) =>
+      Object.hasOwn(values,name) ? String(values[name]) : placeholder);
+  }
+
   window.trainingLocale = {setLanguage, entries:[...new Map([
     ...Object.entries(ENGLISH),
     ...Object.values(EXERCISE_NAMES).map(({hy,en}) => [hy,en]),
     ...Object.values(UI_MESSAGES).map(({hy,en}) => [hy,en]),
-  ])].sort(([a],[b]) => a.localeCompare(b,'hy')), message:key => UI_MESSAGES[key][language], text: value => language === 'en' ? translate(value) : value};
+  ])].sort(([a],[b]) => a.localeCompare(b,'hy')), message, text: value => language === 'en' ? translate(value) : value};
   setLanguage(language);
   const observer = new MutationObserver(records => {
     if (language !== 'en') return;

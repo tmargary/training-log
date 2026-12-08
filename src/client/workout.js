@@ -77,20 +77,43 @@ function saveDraft(immediate){
   if (immediate) go(); else draftT = setTimeout(go, 1500);
 }
 const HISTORY_TITLES = {
-  'csv-20261126-1910':'Shoulders, Chest & Legs',
-  'csv-20261130-2234':'Back & Rear Delts',
-  'csv-20261201-2155':'Chest & Legs',
-  'notion-416503b1fce980a3a6a5cad7f3c048be':'Upper Body A',
-  'notion-41b503b1fce98000a2a2d47bc4eab5a8':'Lower Body A',
-  'notion-41e503b1fce980dfbe59d4539b907817':'Chest Focus',
-  'notion-420503b1fce981d6a020d96e6505d5ab':'Full Body · Push, Pull & Legs',
-  'notion-422503b1fce98187aa09d88f924f981d':'Full Body'
+  'csv-20261126-1910':'history.title.shouldersChestLegs',
+  'csv-20261130-2234':'history.title.backRearDelts',
+  'csv-20261201-2155':'history.title.chestLegs',
+  'notion-416503b1fce980a3a6a5cad7f3c048be':'history.title.upper',
+  'notion-41b503b1fce98000a2a2d47bc4eab5a8':'history.title.lower',
+  'notion-41e503b1fce980dfbe59d4539b907817':'history.title.chest',
+  'notion-420503b1fce981d6a020d96e6505d5ab':'history.title.fullSplit',
+  'notion-422503b1fce98187aa09d88f924f981d':'history.title.full',
 };
 function workoutHistoryTitle(session){
-  if (session.day === 'adaptive') return 'Առաջարկվող մարզում';
-  return Object.hasOwn(HISTORY_TITLES, session.id) ? HISTORY_TITLES[session.id]
-    : Object.hasOwn(FOCUS_ROUTINES, session.day) ? FOCUS_ROUTINES[session.day].name : session.day;
+  const {message} = window.trainingLocale;
+  if (session.day === 'adaptive') return message('history.title.suggested');
+  return Object.hasOwn(HISTORY_TITLES,session.id) ? message(HISTORY_TITLES[session.id])
+    : Object.hasOwn(FOCUS_ROUTINES,session.day) ? FOCUS_ROUTINES[session.day].name : session.day;
 }
+
+function workoutHistoryDate(value){
+  const date = pd(value);
+  if (!Number.isFinite(date.getTime())) return value;
+  const locale = document.documentElement.lang === 'hy' ? 'hy-AM' : 'en-GB';
+  return new Intl.DateTimeFormat(locale,{weekday:'short',day:'numeric',month:'short'}).format(date);
+}
+
+function workoutAmountUnit(info){
+  const {message} = window.trainingLocale;
+  if (info.unit === 's') return message('workout.seconds');
+  if (info.unit === 'm') return message('workout.meters');
+  return message('workout.reps');
+}
+
+function workoutTargetUnit(info){
+  const {message} = window.trainingLocale;
+  if (info.unit === 's') return ' ' + (info.ps ? message('workout.secondsPerSide') : message('workout.seconds'));
+  if (info.unit === 'm') return ' ' + message('workout.meterShort');
+  return info.unit === 'side' ? message('workout.perSide') : '';
+}
+
 function viewWorkout(c){
   if (currentPane() === 'history') return viewWorkoutHistory();
   if (S.draft && Array.isArray(S.draft.exercises)) return viewLogger(c);
@@ -124,11 +147,12 @@ function viewWorkoutHome(c){
   return h + '</div>';
 }
 function viewWorkoutHistory(){
+  const {message} = window.trainingLocale;
   const ds = doneSessions(S.sessions).reverse();
-  let h = '<div class="page"><section class="sec" data-k="hist"><header><h2>Մարզումների պատմություն</h2></header>';
-  if (!ds.length) h += '<div class="empty">Ավարտված մարզումներ դեռ չկան։ Ընտրիր օրը «Մարզում» բաժնում. քաշերը կառաջարկվեն երկրորդ մարզումից սկսած, երբ հավելվածն իմանա նախորդ արդյունքը։</div>';
+  let h = '<div class="page"><section class="sec" data-k="hist"><header><h2>' + esc(message('history.heading')) + '</h2></header>';
+  if (!ds.length) h += '<div class="empty">' + esc(message('history.empty')) + '</div>';
   else { h += '<div class="card flat"><div class="list">' + ds.slice(0, 40).map(x => { const n = countDone(x), pi = perfIndex(x, S.sessions), mins = sessMinutes(x);
-      return '<div class="li" data-k="h' + esc(x.id) + '"><div class="main"><div class="t">' + esc(workoutHistoryTitle(x)) + (x.deload ? ' <span class="chip brass">deload</span>' : '') + '</div><div class="s">' + dWd(x.date) + (x.week > 0 ? ' · Շաբաթ ' + x.week : '') + ' · ' + n + ' սեթ' + (mins ? ' · ' + mins + ' ր' : '') + (pi != null ? ' · e1RM ' + sgn(pi,1) + '%' : '') + (x.sleep ? ' · քուն ' + esc(x.sleep) + ' ժ' : '') + '</div></div><button class="btn sm ghost" data-act="openSession" data-id="' + esc(x.id) + '">Բացել</button></div>'; }).join('') + '</div></div>'; }
+      return '<div class="li" data-k="h' + esc(x.id) + '"><div class="main"><div class="t">' + esc(workoutHistoryTitle(x)) + (x.deload ? ' <span class="chip brass">' + esc(message('workout.deload')) + '</span>' : '') + '</div><div class="s">' + esc(workoutHistoryDate(x.date)) + (x.week > 0 ? ' · ' + esc(message('workout.week',{week:x.week})) : '') + ' · ' + esc(message('workout.doneCount',{count:n})) + (mins ? ' · ' + esc(message('workout.minutes',{minutes:mins})) : '') + (pi != null ? ' · e1RM ' + sgn(pi,1) + '%' : '') + (x.sleep ? ' · ' + esc(message('workout.sleep',{hours:x.sleep})) : '') + '</div></div><button class="btn sm ghost" data-act="openSession" data-id="' + esc(x.id) + '">' + esc(message('history.open')) + '</button></div>'; }).join('') + '</div></div>'; }
   h += '</section></div>';
   return h;
 }
@@ -142,6 +166,7 @@ function setNumberInput(field, value, set, editing, ei, si, label, placeholder =
     + (proposed ? ' data-suggestion="' + esc(value) + '"' : '') + '>';
 }
 function exCard(d, ei, label, nx, editing, s, single){
+  const {message} = window.trainingLocale;
   const e = d.exercises[ei], info = exInfo(e.ex), slot = holdPrescription(slotOf(d,e),info), rx = rxFor(slot, d.week, s), hist = exerciseWorkoutHistory(e.ex, S.sessions, d), sg = suggest(e.ex, rx, hist, s);
   const timed = info.unit === 's', regularSets = e.sets.filter(set => !set.drop).length;
   const allDone = e.sets.length && e.sets.every(t => t.done), isCur = !!nx && nx.ei === ei, hasDrop = e.sets.some(t => t.drop);
@@ -151,44 +176,45 @@ function exCard(d, ei, label, nx, editing, s, single){
   const lastTxt = sg.last ? 'Նախորդ մարզումը (' + dShort(sg.last.date) + ')՝ ' + sg.last.sets.map(t => fmt(t.w,2) + '×' + t.r + (t.rir != null ? '@' + t.rir : '')).join(', ') : '';
   const loadTxt = sg.load != null ? 'Առաջարկվող քաշը՝ <span class="num">' + (sg.load === 0 ? 'սեփական քաշ' : fmt(sg.load, 2) + ' կգ') + '</span> · Կրկնություններ ըստ սեթերի՝ <span class="num">' + sg.reps.slice(0,regularSets).join(', ') + '</span>' : '';
   let h = '<div class="excard' + (isPR ? ' pr' : isCur ? ' cur' : allDone ? ' done' : '') + '" data-k="e' + ei + '-' + esc(e.ex) + '" id="ex' + ei + '"><div class="ex-h"><div class="nm"><div class="exercise-identity">' + exerciseThumbButton(e.ex) + '<div class="exercise-name"><b><span class="lbl">' + esc(label) + '</span><span translate="no">' + esc(workoutExerciseName(e)) + '</span></b></div></div>';
-  const chips = []; if (e.optional) chips.push('<span class="chip">Ըստ ցանկության</span>'); if (hasDrop) chips.push('<span class="tech drop">drop-սեթ</span>'); if (slot.ser && e.g) chips.push('<span class="tech ser">սուպերսերիա</span>');
+  const chips = []; if (e.optional) chips.push('<span class="chip">' + esc(message('workout.optional')) + '</span>'); if (hasDrop) chips.push('<span class="tech drop">' + esc(message('workout.dropSet')) + '</span>'); if (slot.ser && e.g) chips.push('<span class="tech ser">' + esc(message('workout.sameMuscle')) + '</span>');
   if (isPR) chips.push('<span class="prchip">Նոր ռեկորդ · e1RM ' + fmt(nowBest,1) + '</span>');
   if (chips.length) h += '<span class="row" style="margin-top:6px;gap:6px">' + chips.join('') + '</span>';
-  h += '</div><div class="ex-actions">' + formButton(e.ex) + exerciseHistoryButton(e.ex) + '<button class="btn sm ghost" data-act="swapOpen" data-ei="' + ei + '" aria-label="Խմբագրել վարժությունը">Խմբագրել</button></div></div>';
-  if(!editing) h += '<div class="rx">' + regularSets + ' × ' + rx.lo + '–' + rx.hi + ' ' + (timed ? (info.ps ? 'վրկ/կողմ' : 'վրկ') : info.unit === 'm' ? 'մ' : info.unit === 'side' ? '/կողմ' : '') + rirTxt + (single ? ' · հանգիստ ' + restTxt(rx.rest) : '') + (rx.flags.includes('tech') ? ' · տեխնիկա' : '') + (barOf(e.ex, s) != null ? ' · քաշը՝ ձողով' : '') + '</div>';
+  h += '</div><div class="ex-actions">' + formButton(e.ex) + exerciseHistoryButton(e.ex) + '<button class="btn sm ghost" data-act="swapOpen" data-ei="' + ei + '" aria-label="' + esc(message('workout.editExercise')) + '">' + esc(message('workout.edit')) + '</button></div></div>';
+  if(!editing) h += '<div class="rx">' + regularSets + ' × ' + rx.lo + '–' + rx.hi + esc(workoutTargetUnit(info)) + rirTxt + (single ? ' · ' + esc(message('workout.prescribedRest',{time:window.trainingLocale.text(restTxt(rx.rest))})) : '') + (rx.flags.includes('tech') ? ' · ' + esc(message('workout.techniqueFlag')) : '') + (barOf(e.ex, s) != null ? ' · ' + esc(message('workout.barWeight')) : '') + '</div>';
   if(!editing && !timed) h += '<div class="sug ' + sg.kind + '"><span class="main">' + KIND[sg.kind] + (sg.kind === 'up' ? ' (+' + fmt(sg.inc,2) + ' կգ)' : '') + '</span>' + (loadTxt ? '<span>' + loadTxt + '</span>' : '') + (lastTxt ? '<span class="last">' + esc(lastTxt) + '</span>' : '') + '</div>';
   if (!editing && !timed && barOf(e.ex, s) != null) { const w0 = parseNum(e.sets[0] && e.sets[0].w); h += plateStrip(isFinite(w0) && w0 > 0 ? w0 : sg.load, e.ex, s); }
   h += '<div class="sets"><div class="set hdr'+(timed?' timed':'')+'" data-k="hdr"><span>#</span>'
-    +(timed?'<span>Տևողություն, վրկ</span>':'<span>կգ</span><span>'+setAmountUnit(info)+'</span><span>RIR</span>')+'<span></span></div>';
+    +(timed?'<span>' + esc(message('workout.durationSeconds')) + '</span>':'<span>'+esc(message('workout.kg'))+'</span><span>'+esc(workoutAmountUnit(info))+'</span><span>RIR</span>')+'<span></span></div>';
   let reg = 0;
   e.sets.forEach((t, si) => {
     if (!t.drop) reg++;
-    const isNext = isCur && nx.si === si, lab = t.drop ? '↓' : String(reg), nm = t.drop ? 'Drop-սեթ' : 'Սեթ ' + reg;
-    h += '<div class="set ' + (timed?'timed ':'') + (t.done ? 'ok' : 'pending') + (t.drop ? ' drop' : '') + (isNext ? ' next' : '') + (t.warn ? ' warn' : '') + '" data-k="r' + si + (t.drop ? 'd' : '') + '"><button class="i" data-act="dkAim" data-ei="' + ei + '" data-si="' + si + '" aria-label="' + nm + '. ուղղել վահանակն այստեղ">' + lab + '</button>';
+    const isNext = isCur && nx.si === si, lab = t.drop ? '↓' : String(reg), nm = t.drop ? message('workout.dropSet') : message('workout.setNumber',{number:reg});
+    h += '<div class="set ' + (timed?'timed ':'') + (t.done ? 'ok' : 'pending') + (t.drop ? ' drop' : '') + (isNext ? ' next' : '') + (t.warn ? ' warn' : '') + '" data-k="r' + si + (t.drop ? 'd' : '') + '"><button class="i" data-act="dkAim" data-ei="' + ei + '" data-si="' + si + '" aria-label="' + esc(message('workout.focusSet',{set:nm})) + '">' + lab + '</button>';
     if(timed){
-      h += setNumberInput('seconds',holdSeconds(t),t,editing,ei,si,nm + ' տևողությունը, վայրկյան','վրկ');
+      h += setNumberInput('seconds',holdSeconds(t),t,editing,ei,si,message('workout.setDuration',{set:nm}),message('workout.seconds'));
     } else {
-      h += setNumberInput('w',t.w,t,editing,ei,si,nm + ' քաշ',t.drop ? '≈75%' : 'կգ');
-      h += setNumberInput('r',t.r,t,editing,ei,si,nm + ' կրկնություն');
-      h += '<select aria-label="' + nm + ' RIR" data-f="rir" data-ei="' + ei + '" data-si="' + si + '"><option value=""' + (t.rir == null ? ' selected' : '') + '>' + (rx.rlo == null ? '—' : 'RIR') + '</option>' + [0,1,2,3,4].map(v => '<option value="' + v + '"' + (t.rir === v ? ' selected' : '') + '>' + (v === 4 ? '4+' : v) + '</option>').join('') + '</select>';
+      h += setNumberInput('w',t.w,t,editing,ei,si,message('workout.setWeight',{set:nm}),t.drop ? '≈75%' : message('workout.kg'));
+      h += setNumberInput('r',t.r,t,editing,ei,si,message('workout.setReps',{set:nm}));
+      h += '<select aria-label="' + esc(nm) + ' RIR" data-f="rir" data-ei="' + ei + '" data-si="' + si + '"><option value=""' + (t.rir == null ? ' selected' : '') + '>' + (rx.rlo == null ? '—' : 'RIR') + '</option>' + [0,1,2,3,4].map(v => '<option value="' + v + '"' + (t.rir === v ? ' selected' : '') + '>' + (v === 4 ? '4+' : v) + '</option>').join('') + '</select>';
     }
-    h += '<button class="chk" data-act="setDone" data-ei="' + ei + '" data-si="' + si + '" aria-label="' + nm + ' արված է" aria-pressed="' + (t.done ? 'true' : 'false') + '"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button></div>';
+    h += '<button class="chk" data-act="setDone" data-ei="' + ei + '" data-si="' + si + '" aria-label="' + esc(message('workout.setComplete',{set:nm})) + '" aria-pressed="' + (t.done ? 'true' : 'false') + '"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button></div>';
   });
-  h += '</div><div class="ex-f"><button class="btn sm ghost" data-act="addSet" data-ei="' + ei + '">+ սեթ</button><button class="btn sm quiet" data-act="delSet" data-ei="' + ei + '">− սեթ</button>' + (info.noE1 ? '' : '<button class="btn sm quiet" data-act="dropToggle" data-ei="' + ei + '">' + (hasDrop ? '− թեթևացվող սեթ' : '+ թեթևացվող սեթ') + '</button>') + '<span class="spacer"></span></div>';
+  h += '</div><div class="ex-f"><button class="btn sm ghost" data-act="addSet" data-ei="' + ei + '">' + esc(message('workout.addSet')) + '</button><button class="btn sm quiet" data-act="delSet" data-ei="' + ei + '">' + esc(message('workout.removeSet')) + '</button>' + (info.noE1 ? '' : '<button class="btn sm quiet" data-act="dropToggle" data-ei="' + ei + '">' + (hasDrop ? esc(message('workout.removeDrop')) : esc(message('workout.addDrop'))) + '</button>') + '<span class="spacer"></span></div>';
   const notes = [info.note, slot.why ? 'Ինչու այստեղ. ' + slot.why : '', hasDrop ? 'Drop-սեթ. վերջին սեթից անմիջապես հետո քաշը ≈ 25%-ով իջեցրու և շարունակիր մինչև RIR 0–1։ Այն չի մտնում քաշի առաջարկի և e1RM-ի հաշվարկի մեջ։' : ''].filter(Boolean);
-  if (notes.length) h += '<details class="note"><summary>Տեխնիկա և տրամաբանություն</summary><p>' + notes.map(esc).join('</p><p>') + '</p></details>';
+  if (notes.length) h += '<details class="note"><summary>' + esc(message('workout.technique')) + '</summary><p>' + notes.map(esc).join('</p><p>') + '</p></details>';
   return h + '</div>';
 }
 function viewLogger(c){
+  const {message} = window.trainingLocale;
   const d = S.draft, s = c.s, editing = d.status === 'done', D = (LAYOUTS[d.layout] || layoutOf(s))[d.day] || { name: d.day };
   const title = d.day === 'adaptive' || (editing && Object.hasOwn(HISTORY_TITLES, d.id)) ? workoutHistoryTitle(d)
     : d.day === D.name ? d.day : d.day + ' · ' + D.name;
-  const flags = []; if (d.week >= 1 && d.week <= 3) flags.push('<span class="chip">վերաադապտացիա · RIR +1</span>'); if (d.deload) flags.push('<span class="chip brass">deload</span>');
+  const flags = []; if (d.week >= 1 && d.week <= 3) flags.push('<span class="chip">' + esc(message('workout.readaptation')) + '</span>'); if (d.deload) flags.push('<span class="chip brass">' + esc(message('workout.deload')) + '</span>');
   const nx = editing ? null : nextSet(d), em = d.estimatedMinutes || estMinutes(d.day, s, Math.max(1, d.week || 1));
   let h = '<div class="page">';
   if (!editing && isStale(d)) { const la = lastActivity(d); h += '<div class="alert warn" data-k="stale"><b>Այս մարզումը բաց է ' + hoursOpen(d) + ' ժամ</b><p>Վերջին գործողությունը՝ ' + dWd(iso(new Date(la))) + ', ' + hhmm(la) + '։ Եթե մարզումն արդեն ավարտվել է, փակիր այն գրանցված սեթերով. տևողությունը կհաշվվի մինչև վերջին նշված սեթը։</p><div class="row"><button class="btn sm brass" data-act="staleFinish">Ավարտել գրանցվածով</button><button class="btn sm ghost" data-act="staleKeep">Շարունակել</button><button class="btn sm quiet" data-act="discard">Ջնջել</button></div></div>'; }
-  h += '<section class="sess-head" data-k="head"><span class="eyebrow">' + (editing ? 'Խմբագրում' : 'Ընթացիկ մարզում') + '</span><h2>' + esc(title) + '</h2><div class="row">' + flags.join('') + (d.week>0?'<span class="chip">Շաբաթ '+d.week+'</span>':'') + (em && !editing ? '<span class="chip">≈ ' + em + ' ր</span>' : '') + '<span class="chip">' + countDone(d) + ' սեթ նշված</span></div><button class="btn sm ghost" data-act="exerciseOrder">Վարժությունների հերթը</button>';
-  h += '<div class="sess-meta"><label class="f" for="dDate">Ամսաթիվ' + dateField('dDate',d.date,{draftField:'date'}) + '</label><label class="f" for="dBw">Մարմնի քաշ, կգ<input id="dBw" data-df="bw" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="' + (c.Wt ? fmtF(c.Wt,1) : '—') + '" value="' + esc(d.bw||'') + '"></label><label class="f" for="dSleep">Քուն, ժամ<input id="dSleep" data-df="sleep" inputmode="decimal" enterkeyhint="done" placeholder="—" value="' + esc(d.sleep||'') + '"></label></div></section>';
+  h += '<section class="sess-head" data-k="head"><span class="eyebrow">' + esc(editing ? message('workout.editing') : message('workout.active')) + '</span><h2>' + esc(title) + '</h2><div class="row">' + flags.join('') + (d.week>0?'<span class="chip">'+esc(message('workout.week',{week:d.week}))+'</span>':'') + (em && !editing ? '<span class="chip">≈ ' + esc(message('workout.minutes',{minutes:em})) + '</span>' : '') + '<span class="chip">' + esc(message('workout.doneCount',{count:countDone(d)})) + '</span></div><button class="btn sm ghost" data-act="exerciseOrder">' + esc(message('workout.order')) + '</button>';
+  h += '<div class="sess-meta"><label class="f" for="dDate">' + esc(message('workout.date')) + dateField('dDate',d.date,{draftField:'date'}) + '</label><label class="f" for="dBw">' + esc(message('workout.bodyWeight')) + '<input id="dBw" data-df="bw" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="' + (c.Wt ? fmtF(c.Wt,1) : '—') + '" value="' + esc(d.bw||'') + '"></label><label class="f" for="dSleep">' + esc(message('workout.sleepHours')) + '<input id="dSleep" data-df="sleep" inputmode="decimal" enterkeyhint="done" placeholder="—" value="' + esc(d.sleep||'') + '"></label></div></section>';
   sessBlocks(d).forEach((b, bi) => {
     const multi = b.members.length > 1;
     if (multi) { const R = Math.max(...b.members.map(ei => d.exercises[ei].sets.filter(t => !t.drop).length));
@@ -197,9 +223,9 @@ function viewLogger(c){
     if (multi) h += '</section>';
   });
   h += '<button class="btn ghost block" data-act="addExOpen" data-k="addEx">+ Ավելացնել վարժություն</button>';
-  h += '<label class="f" for="dNote" data-k="note">Նշումներ (ցավ, տրամադրություն, սարքավորում)<textarea id="dNote" data-df="note" rows="2">' + esc(d.note||'') + '</textarea></label>';
-  h += '<div class="sticky-actions" data-k="acts"><button class="btn danger" data-act="discard">' + (editing ? 'Չեղարկել' : 'Ջնջել') + '</button><button class="btn brass block" data-act="finish">' + (editing ? 'Պահել փոփոխությունները' : 'Ավարտել մարզումը') + '</button></div>';
-  if (editing) h += '<button class="btn quiet" data-act="delSession" data-id="' + esc(d.id) + '" data-k="delS">Ջնջել այս մարզումը պատմությունից</button>';
+  h += '<label class="f" for="dNote" data-k="note">' + esc(message('workout.notes')) + '<textarea id="dNote" data-df="note" rows="2">' + esc(d.note||'') + '</textarea></label>';
+  h += '<div class="sticky-actions" data-k="acts"><button class="btn danger" data-act="discard">' + esc(editing ? message('workout.cancel') : message('workout.delete')) + '</button><button class="btn brass block" data-act="finish">' + esc(editing ? message('workout.saveChanges') : message('workout.finish')) + '</button></div>';
+  if (editing) h += '<button class="btn quiet" data-act="delSession" data-id="' + esc(d.id) + '" data-k="delS">' + esc(message('workout.deleteHistory')) + '</button>';
   h += '</div>';
   return h;
 }

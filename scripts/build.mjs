@@ -17,10 +17,13 @@ function requireBilingual(entries, key){
   if (!pair?.en?.trim() || !pair?.hy?.trim() || /[\u0531-\u0586]/u.test(pair.en) || !/[\u0531-\u0586]/u.test(pair.hy)) {
     throw new Error('Missing or invalid English/Armenian translations for ' + key);
   }
+  const fields = text => [...text.matchAll(/\{([a-zA-Z]+)\}/g)].map(([,field]) => field).sort().join(',');
+  if (fields(pair.en) !== fields(pair.hy)) throw new Error('Mismatched message fields for ' + key);
 }
+for (const key of Object.keys(messages)) requireBilingual(messages,key);
 for (const id of Object.keys(catalogue)) requireBilingual(exerciseNames,id);
 for (const source of sources) {
-  for (const [,key] of source.matchAll(/\bmessage\('([a-zA-Z.]+)'\)/g)) requireBilingual(messages,key);
+  for (const [,key] of source.matchAll(/(?:\bmessage\('|:\s*'(?=history\.title\.))([a-zA-Z.]+)'/g)) requireBilingual(messages,key);
 }
 const catalogueScript = 'const EX = ' + JSON.stringify(catalogue).replaceAll('<','\\u003c') + ';';
 let html = template.replace('<!-- exercise-catalogue -->', () => '<script>\n' + catalogueScript + '</script>');

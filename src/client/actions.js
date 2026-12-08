@@ -603,18 +603,20 @@ function importHistorySheet(receipt){
 }
 
 function workoutHistoryPreview(session){
-  return '<h2>' + esc(workoutHistoryTitle(session)) + '</h2><p class="muted">' + dWd(session.date)
+  const {message} = window.trainingLocale;
+  return '<h2>' + esc(workoutHistoryTitle(session)) + '</h2><p class="muted">' + esc(workoutHistoryDate(session.date))
     + '</p><div class="import-history">' + completedSessionDetails(session)
-    + '</div><button class="btn quiet" data-act="closeSheet">Փակել</button>';
+    + '</div><button class="btn quiet" data-act="closeSheet">' + esc(message('history.close')) + '</button>';
 }
 
 function completedSessionDetails(session){
+  const {message} = window.trainingLocale;
   const exercises = (session.exercises || []).map(exercise => {
     const sets = exercise.sets.filter(set => set.done).map(set => {
       const seconds = holdSeconds(set);
-      if (seconds !== '') return esc(seconds) + ' վրկ';
-      const weight = set.w === '' || set.w == null ? '' : esc(set.w) + ' կգ × ';
-      return weight + esc(set.r) + ' կրկն.';
+      if (seconds !== '') return esc(message('workout.secondsValue',{seconds}));
+      const weight = set.w === '' || set.w == null ? '' : esc(message('workout.weightValue',{weight:set.w})) + ' × ';
+      return weight + esc(message('workout.repsValue',{reps:set.r}));
     });
     return '<dt>' + exerciseNameButton(exercise.ex,'',workoutExerciseName(exercise)) + '</dt><dd>' + sets.join(' · ') + '</dd>';
   }).join('');
