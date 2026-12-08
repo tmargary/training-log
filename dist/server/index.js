@@ -36,8 +36,11 @@ function workoutChange(record, operation, at) {
       revision:record.revision + 1, history:[...entry,...history].slice(0,MAX_WORKOUT_HISTORY)}};
   }
 
-  if (record.deletedAt || (current?.status === 'done' && workout.status === 'done' &&
-      baseToken !== null && baseToken !== (current.saveToken || ''))) {
+  const replacesCompleted = current?.status === 'done' && workout.status === 'done';
+  const currentToken = current?.saveToken || '';
+  const validRevision = baseToken === currentToken &&
+    typeof workout.saveToken === 'string' && workout.saveToken.trim() !== '' && workout.saveToken !== currentToken;
+  if (record.deletedAt || (replacesCompleted && !validRevision)) {
     const reason = record.deletedAt ? 'removed-workout-conflict' : 'completed-workout-conflict';
     // Keep the competing copy and return a conflict so the client never reports it as the active cloud version.
     if (history.some(entry => entry.reason === reason && isSameWorkout(entry.workout,workout))) return {status:'conflict', record};
@@ -84,8 +87,8 @@ async function applyOwnerWorkoutImport(request, env, base) {
   if (backup.app !== 'w26') throw new Error('Invalid workout backup');
   const entries = Object.entries(backup.sessions);
   for (const [id, session] of entries) {
-    if (!/^csv-[0-9]{8}-[0-9]{4}$/.test(id) || session.id !== id || session.status !== 'done'
-      || session.source !== 'csv' || !Array.isArray(session.exercises)) throw new Error('Invalid workout entry');
+    if (!/^csv-[0-9]{8}-[0-9]{4}$/.test(id) || !validWorkout(session,id) || session.status !== 'done'
+      || session.source !== 'csv') throw new Error('Invalid workout entry');
   }
   const onlyIf = new Headers({'If-None-Match':'*'});
   for (const [id, session] of entries) {
@@ -110,7 +113,7 @@ async function applyOwnerWeightImport(request, env, base) {
     || Array.isArray(backup.weights)) throw new Error('Invalid weight backup');
   const entries = Object.entries(backup.weights);
   if (!entries.length || entries.length > 250 || entries.some(([date, entry]) =>
-    !/^\d{4}-\d{2}-\d{2}$/.test(date) || !entry || entry.date !== date
+    !validCalendarDate(date) || !entry || entry.date !== date
       || !Number.isFinite(entry.kg) || entry.kg <= 0 || !Number.isFinite(entry.at)
       || !/^([01]\d|2[0-3]):[0-5]\d$/.test(entry.localTime))) {
     throw new Error('Invalid weight entry');
@@ -206,9 +209,15 @@ async function parseDocument(request) {
   }
 }
 
+function validCalendarDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000-')) return false;
+  const date = new Date(value + 'T00:00:00Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0,10) === value;
+}
+
 function validWorkout(workout,id) {
-  return workout.id === id && ['active','done'].includes(workout.status)
-    && typeof workout.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(workout.date)
+  return workout?.id === id && ['active','done'].includes(workout.status)
+    && validCalendarDate(workout.date)
     && Array.isArray(workout.exercises) && workout.exercises.every(exercise =>
       exercise && typeof exercise.ex === 'string' && Array.isArray(exercise.sets)
         && exercise.sets.every(set => set && typeof set === 'object' && !Array.isArray(set)));

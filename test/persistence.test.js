@@ -75,6 +75,43 @@ test('a competing finish is retained without changing the completed workout',asy
   assert.equal((await exported())[0].history.length,1);
 });
 
+test('completed edits require the current revision and issue a different token',async () => {
+  const {store,exported,bucket} = setup();
+  const legacy = {...original,status:'done'};
+  await bucket.put(workoutPath,JSON.stringify(legacy));
+  const rejectedLegacyEdit = await store('PUT',workoutPath,finished);
+  assert.equal(rejectedLegacyEdit.status,409);
+  assert.deepEqual(await (await store('GET',workoutPath)).json(),legacy);
+
+  assert.equal((await store('PUT',workoutPath,finished,{'X-Workout-Base-Token':''})).status,200);
+  const stale = {...finished,saveToken:'stale',exercises:[]};
+  assert.equal((await store('PUT',workoutPath,stale)).status,409);
+  const sameTokenEdit = {...finished,note:'Changed without advancing token'};
+  assert.equal((await store('PUT',workoutPath,sameTokenEdit,{'X-Workout-Base-Token':finished.saveToken})).status,409);
+  assert.deepEqual(await (await store('GET',workoutPath)).json(),finished);
+  assert.ok((await exported())[0].history.some(entry =>
+    entry.reason === 'completed-workout-conflict' && entry.workout.saveToken === stale.saveToken));
+
+  const edit = {...finished,saveToken:'edited',note:'Intentional edit'};
+  assert.equal((await store('PUT',workoutPath,edit,{'X-Workout-Base-Token':finished.saveToken})).status,200);
+  assert.equal((await store('PUT',workoutPath,edit)).status,200);
+  assert.deepEqual(await (await store('GET',workoutPath)).json(),edit);
+});
+
+test('workout write dates must be real calendar dates without altering existing history',async () => {
+  const {store,exported} = setup();
+  const leapDay = {...finished,date:'2024-02-29'};
+  assert.equal((await store('PUT',workoutPath,leapDay)).status,200);
+  const before = await exported();
+  for (const date of ['2026-02-29','2026-02-31','2026-04-31','2026-00-10','0000-01-01','2026-12-09T00:00:00Z']) {
+    const invalid = {...leapDay,date,saveToken:'invalid-date'};
+    const response = await store('PUT',workoutPath,invalid,{'X-Workout-Base-Token':leapDay.saveToken});
+    assert.equal(response.status,400,date);
+    assert.equal((await response.json()).code,'invalid_argument');
+  }
+  assert.deepEqual(await exported(),before);
+});
+
 test('legacy deletes cannot remove a finish and an explicit removal remains in the recovery export',async () => {
   const {store,exported} = setup();
   await store('PUT',workoutPath,finished);

@@ -33,8 +33,11 @@ export function workoutChange(record, operation, at) {
       revision:record.revision + 1, history:[...entry,...history].slice(0,MAX_WORKOUT_HISTORY)}};
   }
 
-  if (record.deletedAt || (current?.status === 'done' && workout.status === 'done' &&
-      baseToken !== null && baseToken !== (current.saveToken || ''))) {
+  const replacesCompleted = current?.status === 'done' && workout.status === 'done';
+  const currentToken = current?.saveToken || '';
+  const validRevision = baseToken === currentToken &&
+    typeof workout.saveToken === 'string' && workout.saveToken.trim() !== '' && workout.saveToken !== currentToken;
+  if (record.deletedAt || (replacesCompleted && !validRevision)) {
     const reason = record.deletedAt ? 'removed-workout-conflict' : 'completed-workout-conflict';
     // Keep the competing copy and return a conflict so the client never reports it as the active cloud version.
     if (history.some(entry => entry.reason === reason && isSameWorkout(entry.workout,workout))) return {status:'conflict', record};
