@@ -318,16 +318,35 @@ function foodDetails(c, targets, pane){
   return pane === 'targets' ? targetHistory : pane === 'checkin' ? check : meals + portionGuide;
 }
 /* ---------- PROGRAM ---------- */
-function dayTable(k, L, s, showHeading = true){
-  const D = L[k], wk = Math.max(1, weekOf(today(), s.startDate)), em = estMinutes(k, s, wk);
-  let h = '<div class="daycard">' + (showHeading ? '<header><span class="L">' + k + '</span><b>' + esc(D.name) + '</b><span class="muted small">' + D.slots.reduce((t,x) => t + x.sets, 0) + ' սեթ · <span class="est">≈ ' + em + ' ր</span></span></header>' : '') + '<div class="scroll"><table class="wide"><thead><tr><th>Բլոկ</th><th>Վարժություն</th><th class="n">Սեթ × կրկն.</th><th class="n">RIR</th><th class="n">Հանգիստ</th></tr></thead><tbody>';
-  planBlocks(D, s).forEach(b => { const multi = b.members.length > 1;
-    b.members.forEach((x, mi) => {
-      const id = effId(x.id, s), i = exInfo(id), sw = id !== x.id, tech = [];
-      if (multi && mi === 0) tech.push('<span class="tech ' + (b.meta.t === 'superset' ? 'ss' : 'tri') + '">' + GT[b.meta.t] + '</span>');
-      if (x.drop && s.grouping !== false) tech.push('<span class="tech drop">drop</span>'); if (x.ser && multi) tech.push('<span class="tech ser">սուպերսերիա</span>');
-      const from = '';
-      h += '<tr><td class="n" style="text-align:left;color:var(--ink);font-weight:700">' + b.letter + (multi ? (mi + 1) : '') + '</td><td class="ex">' + exerciseIdentity(id) + formButton(id) + from + (tech.length ? ' ' + tech.join(' ') : '') + '<small class="ru">' + esc(i.ru) + '</small>' + (sw ? '<small>Փոխարինում է ' + exerciseIdentity(x.id) + '</small>' : '') + (x.why ? '<small>' + esc(x.why) + '</small>' : '') + ((ALTS[x.id]||[]).length ? '<small>Փոխարինողներ՝ ' + ALTS[x.id].map(a => exerciseIdentity(a)).join(' · ') + '</small>' : '') + '</td><td class="n">' + x.sets + ' × ' + x.lo + '–' + x.hi + (i.unit === 'm' ? ' մ' : '') + '</td><td class="n">' + (x.rir ? (x.rir[0] === x.rir[1] ? x.rir[0] : x.rir[0] + '–' + x.rir[1]) : '—') + '</td><td class="n">' + (multi ? (mi === b.members.length - 1 ? restTxt(b.meta.rest) : '→ ' + b.meta.go + ' վ') : restTxt(x.rest)) + '</td></tr>';
-    }); });
-  return h + '</tbody></table></div></div>';
+function routineExercises(day, settings, week){
+  const rows = [], notes = [];
+  for (const block of planBlocks(day, settings)) {
+    const grouped = block.members.length > 1;
+    block.members.forEach((slot, index) => {
+      const id = effId(slot.id, settings), info = exInfo(id);
+      const rx = rxFor(holdPrescription(slot,info),week,settings);
+      const label = block.letter + (grouped ? index + 1 : '');
+      const range = rx.lo === rx.hi ? rx.lo : rx.lo + '–' + rx.hi;
+      const unit = info.unit === 's' ? (info.ps ? ' վրկ/կողմ' : ' վրկ') : info.unit === 'm' ? ' մ' : info.unit === 'side' ? '/կողմ' : '';
+      const effort = rx.rlo == null ? '' : ' · RIR ' + (rx.rlo === rx.rhi ? rx.rlo : rx.rlo + '–' + rx.rhi);
+      const transition = grouped && index < block.members.length - 1;
+      const rest = transition ? 'Անցում ' + restTxt(block.meta.go) : 'Հանգիստ ' + restTxt(grouped ? block.meta.rest : rx.rest);
+      const method = [
+        grouped && index === 0 ? GT[block.meta.t] : '',
+        rx.drop ? 'Drop set' : '',
+        grouped && slot.ser ? 'սուպերսերիա' : '',
+      ].filter(Boolean);
+      rows.push(exercisePreviewRow(id,label,rx.sets + ' × ' + range + unit + effort + ' · ' + rest,method));
+      const alternatives = (ALTS[slot.id] || []).filter(alternative => alternative !== id);
+      if (slot.why || id !== slot.id || alternatives.length) {
+        notes.push('<li><b translate="no">' + esc(exerciseDetailName(id)) + '</b>'
+          + (id !== slot.id ? '<p>Փոխարինում է ' + exerciseIdentity(slot.id) + '</p>' : '')
+          + (slot.why ? '<p>' + esc(slot.why) + '</p>' : '')
+          + (alternatives.length ? '<p>Փոխարինողներ՝</p><div class="routine-alternatives">'
+            + alternatives.map(alternative => exerciseNameButton(alternative)).join('') + '</div>' : '') + '</li>');
+      }
+    });
+  }
+  return '<ol class="exercise-preview-list">' + rows.join('') + '</ol>'
+    + (notes.length ? '<details class="routine-notes"><summary>Նշումներ և փոխարինողներ</summary><ul>' + notes.join('') + '</ul></details>' : '');
 }

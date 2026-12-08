@@ -49,7 +49,7 @@ function showRoute(tab, pane = currentPane(tab), {write = true, reset = false} =
 
 function sectionNav(tab){
   const selected = currentPane(tab);
-  return '<nav class="section-nav" aria-label="Էջի բաժիններ" data-k="section-nav" data-gesture="sections">'
+  return '<nav class="section-nav' + (tab === 'program' ? ' program-nav' : '') + '" aria-label="Էջի բաժիններ" data-k="section-nav" data-gesture="sections">'
     + Object.entries(SECTIONS[tab]).map(([pane,label]) =>
       '<button type="button" data-act="pane" data-k="' + pane + '" data-pane="' + pane + '" aria-current="'
       + (selected === pane ? 'page' : 'false') + '">' + label + '</button>').join('') + '</nav>';

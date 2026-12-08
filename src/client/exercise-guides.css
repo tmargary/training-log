@@ -62,20 +62,14 @@
 }
 #exerciseGuide .exercise-thumb img[hidden],.exercise-thumb img[hidden]{display:none}
 .ex-h .exercise-identity{--exercise-thumb-size:48px}
-.startlist-row>span:first-child{flex:1}
-.startlist-row>.exercise-thumb{flex:none}
 .dk-what .exercise-identity{display:flex;--exercise-thumb-size:32px}
 .dk-what .exercise-identity .exercise-thumb{display:inline-grid}
 .dk-what .exercise-name{flex:1}
 .exercise-picker-row .opt>.exercise-identity{display:flex;--exercise-thumb-size:46px}
 .exercise-picker-row .opt .exercise-name b{color:var(--ink)}
 .exercise-record .main{flex:1}
-td.ex{--exercise-thumb-size:34px}
-td.ex small{--exercise-thumb-size:26px}
-td.ex .exercise-identity{margin-inline-end:6px}
 .adaptive-swap,.adaptive-deferred,#toast{--exercise-thumb-size:32px}
 @media (max-width:360px){
-  .startlist-row{--exercise-thumb-size:34px}
   .exercise-picker-row .opt>.exercise-identity{--exercise-thumb-size:38px}
 }
 

@@ -4,12 +4,9 @@ function startSheet(day, date){
   const same = doneSessions(S.sessions).filter(x => x.date === date);
   let h = '<h2>' + esc(workoutRoutineName(day,layoutOf(s))) + '</h2><p class="small muted">' + dWd(date) + ' · շաբաթ ' + wk + ' · ' + D.slots.reduce((t,x) => t + rxFor(x, wk, s).sets, 0) + ' սեթ · ≈ ' + em + ' ր</p>';
   if (same.length) h += '<div class="alert warn"><b>Այս օրվա համար արդեն կա ավարտված մարզում (' + same.map(x => esc(workoutHistoryTitle(x))).join(', ') + ')</b><p>Սկսիր միայն, եթե իսկապես երկրորդ մարզումն է։</p></div>';
-  h += '<div class="startlist">' + planBlocks(D, s).map(b => b.members.map((slot, i) => {
-    const id = effId(slot.id, s);
-    const label = b.letter + (b.members.length > 1 ? i + 1 : '');
-    return '<div class="startlist-row"><span><b>' + label + '</b><span translate="no">' + esc(exerciseDetailName(id)) + '</span></span>'
-      + formButton(id) + exerciseThumbnail(id) + '</div>';
-  }).join('')).join('') + '</div>';
+  h += '<ol class="exercise-preview-list start-preview">' + planBlocks(D, s).flatMap(block =>
+    block.members.map((slot,index) => exercisePreviewRow(effId(slot.id,s),block.letter + (block.members.length > 1 ? index + 1 : '')))
+  ).join('') + '</ol>';
   return h + '<div class="row sheet-start-actions"><button type="button" class="btn brass" data-act="startDayOk" data-day="' + esc(day) + '" data-date="' + esc(date) + '">Սկսել մարզումը</button><button class="btn quiet" data-act="closeSheet">Չեղարկել</button></div>';
 }
 function reqWake(){ try { if (navigator.wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').catch(() => {}); } catch(e){} }
@@ -914,12 +911,15 @@ function planFood(c){
 }
 function routineProgram(settings){
   const layout = layoutOf(settings);
-  return '<section class="sec routine-program"><header><h2>Մարզումների ցանկ</h2></header>'
-    + workoutRoutineIds(layout).map(day =>
-      '<details class="card routine-detail" data-k="routine-' + esc(day) + '"><summary>'
-      + esc(workoutRoutineName(day,layout)) + '</summary>' + dayTable(day,layout,settings,false)
-      + '<p class="small muted">Պահուստով՝ մոտ ' + Math.ceil(estMinutes(day,settings,Math.max(1,ctx().wk))*1.4) + ' րոպե։</p></details>'
-    ).join('') + '</section>';
+  const week = Math.max(1,ctx().wk);
+  return '<section class="routine-program" aria-label="Մարզումների ցանկ">'
+    + workoutRoutineIds(layout).map(day => {
+      const minutes = Math.ceil(estMinutes(day,settings,week) * 1.4);
+      return '<details class="routine-detail" data-k="routine-' + esc(day) + '"><summary>'
+        + '<span>' + esc(workoutRoutineName(day,layout)) + '</span>'
+        + '<small>≈ ' + minutes + ' ր</small></summary>'
+        + routineExercises(layout[day],settings,week) + '</details>';
+    }).join('') + '</section>';
 }
 function planProgram(c){
   const pane = currentPane();

@@ -15,7 +15,7 @@
     '(' + patterns(otherKeys) + ')|(^|[^Ա-Ֆա-և])(' + patterns(wordKeys) + ')','g'
   );
 
-  let language = 'hy';
+  let language = 'en';
   try {
     const saved = localStorage.getItem(storageKey);
     if (supported.has(saved)) language = saved;

@@ -737,6 +737,16 @@ function techniqueDetails(key){
 function exerciseNameButton(id, extraClass = '', name = exerciseDetailName(id)){
   return '<button type="button" class="exercise-link '+extraClass+'" data-act="exerciseGuide" data-id="'+esc(id)+'">'+exerciseIdentity(id,name)+'</button>';
 }
+function exercisePreviewRow(id, label, detail = '', methods = []){
+  return '<li><button type="button" class="exercise-preview-row" data-act="exerciseGuide" data-id="' + esc(id) + '">'
+    + '<span class="exercise-preview-block num">' + esc(label) + '</span>' + exerciseThumbnail(id)
+    + '<span class="exercise-preview-text"><b translate="no">' + esc(exerciseDetailName(id)) + '</b>'
+    + (detail ? '<small>' + esc(detail) + '</small>' : '')
+    + (methods.length ? '<small>' + esc(methods.join(' · ')) + '</small>' : '')
+    + '</span><svg class="exercise-preview-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>'
+    + '</button></li>';
+}
+
 function formButton(id){
   const guide = exerciseGuideKey(id);
   const label = Object.hasOwn(S.exercises,id) ? 'Վարժության քարտ' : guide ? 'Ինչպես կատարել' : 'Մանրամասներ';
