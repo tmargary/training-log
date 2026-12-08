@@ -5,7 +5,12 @@
   const ignored = 'script,style,textarea,[translate="no"],option:not([value])';
   const original = new WeakMap();
   const escapePattern = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const keys = Object.keys(ENGLISH).sort((a, b) => b.length - a.length);
+  // Legacy screens still render Armenian source phrases before language selection.
+  const legacyPhrases = Object.fromEntries(Object.values(UI_MESSAGES)
+    .filter(({hy}) => !hy.includes('{'))
+    .map(({hy,en}) => [hy,en]));
+  Object.assign(legacyPhrases,ENGLISH);
+  const keys = Object.keys(legacyPhrases).sort((a, b) => b.length - a.length);
   const wordKeys = keys.filter(key => /^[Ա-Ֆա-և]/.test(key));
   const otherKeys = keys.filter(key => !/^[Ա-Ֆա-և]/.test(key));
   const patterns = entries => entries.map(key =>
@@ -24,7 +29,7 @@
   function translate(value) {
     if (!/[Ա-Ֆա-և։՝՞՛՜]/.test(value)) return value;
     return value.replace(phrases, (_, exact, prefix, word) =>
-      exact ? ENGLISH[exact] : prefix + ENGLISH[word]
+      exact ? legacyPhrases[exact] : prefix + legacyPhrases[word]
     )
       .replace(/։/g, '.').replace(/՝/g, ':').replace(/[՞՛՜]/g, '')
       .replace(/(\b\d+)(\s+)(set|workout)(?:\(s\)|s\b)/g,

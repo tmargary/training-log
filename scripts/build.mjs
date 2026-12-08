@@ -23,7 +23,7 @@ function requireBilingual(entries, key){
 for (const key of Object.keys(messages)) requireBilingual(messages,key);
 for (const id of Object.keys(catalogue)) requireBilingual(exerciseNames,id);
 for (const source of sources) {
-  for (const [,key] of source.matchAll(/(?:\bmessage\('|:\s*'(?=history\.title\.))([a-zA-Z.]+)'/g)) requireBilingual(messages,key);
+  for (const [,key] of source.matchAll(/(?:\bmessage\('|:\s*'(?=(?:history\.title|planner\.defer|muscle)\.))([a-zA-Z.]+)'/g)) requireBilingual(messages,key);
 }
 const catalogueScript = 'const EX = ' + JSON.stringify(catalogue).replaceAll('<','\\u003c') + ';';
 let html = template.replace('<!-- exercise-catalogue -->', () => '<script>\n' + catalogueScript + '</script>');

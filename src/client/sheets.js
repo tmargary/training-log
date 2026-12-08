@@ -194,7 +194,7 @@ function renderExerciseChoices(query){
     return '<div class="exercise-picker-row"><button class="opt' + (same ? ' cur' : '')
       + '" data-act="chooseExercise" data-id="' + esc(item.id) + '"' + (same ? ' disabled' : '')
       + '><span class="exercise-identity">' + exerciseThumbnail(item.id) + '<span class="exercise-name"><b translate="no">' + esc(item.name) + '</b>'
-      + (item.muscles.length ? '<span>' + item.muscles.map(id => esc(window.trainingLocale.text(MUSCLE_LABELS[id]))).join(' · ') + '</span>' : '')
+      + (item.muscles.length ? '<span>' + item.muscles.map(id => esc(muscleName(id))).join(' · ') + '</span>' : '')
       + (same ? '<span>' + esc(window.trainingLocale.message('picker.current')) + '</span>' : item.preferred ? '<span>' + esc(window.trainingLocale.message('picker.suggested')) + '</span>' : '')
       + '</span></span></button>' + formButton(item.id) + '</div>';
   }).join('') || '<p class="empty" role="status">' + esc(window.trainingLocale.message('picker.empty')) + '</p>'

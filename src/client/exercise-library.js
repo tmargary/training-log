@@ -423,14 +423,13 @@ function exerciseLibraryRows(query){
   return ids.map(id => ({id,name:exerciseDetailName(id),muscles:exerciseMuscles(id)}))
     .filter(({id,muscles}) => {
       const key = exerciseSearchKey([...exerciseSearchTerms(id),...muscles.flatMap(group => {
-        const label = MUSCLE_LABELS[group];
-        return [label,ENGLISH[label]];
+        return Object.values(UI_MESSAGES[MUSCLE_LABELS[group]]);
       })].join(' '));
       return words.every(word => key.includes(word));
     })
     .sort((a,b) => a.name.localeCompare(b.name))
     .map(({id,muscles}) => '<div class="li"><div class="main">' + exerciseNameButton(id)
-      + (muscles.length ? '<p class="small muted">' + muscles.map(group => MUSCLE_LABELS[group]).join(' · ') + '</p>' : '')
+      + (muscles.length ? '<p class="small muted">' + muscles.map(muscleName).map(esc).join(' · ') + '</p>' : '')
       + '</div></div>').join('') || '<p class="empty">Վարժություն չի գտնվել։</p>';
 }
 

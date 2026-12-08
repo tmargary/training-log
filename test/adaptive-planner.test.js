@@ -181,7 +181,7 @@ test('selector exceptions expose the manual fallback and never enable starting a
   const fields = {'adaptive-preview':preview,'adaptive-time-error':{},'adaptive-sore-summary':{},
     sheetIn:{querySelector:()=>button,querySelectorAll:()=>[]}};
   const sandbox = vm.createContext({
-    $:id=>fields[id], S:{sessions:{},settings:{},loaded:{}}, navigator:{onLine:false},
+    window:context.window,esc:vm.runInContext('esc',context), $:id=>fields[id], S:{sessions:{},settings:{},loaded:{}}, navigator:{onLine:false},
     ctx:()=>({}), personalPlan:null, checkInValues:()=>({invalidTime:false}),
     muscleCoverage:()=>({}), adaptiveWorkout:()=>{throw new Error('fixture selector error');},
     layoutOf:()=>({}), holdPrescription:x=>x, exInfo:()=>({}), sl:()=>({}),
@@ -343,4 +343,29 @@ test('workout timer and history use selected-language labels before rendering',(
   assert.match(armenianUI.dock,/aria-label="Ավելացնել 30 վայրկյան".*>Հանգիստ<.*Ավարտել մարզումը/);
   assert.equal(armenianUI.side,'Կողմ 2');
   assert.equal(armenianUI.next,'Հաջորդ սեթը');
+});
+
+test('planner and coverage show selected-language explanations and labels before DOM translation',()=>{
+  const coverage = domain.muscleCoverage({},null,now);
+  const bench = {...catalog[0],original:'bench',sets:1,bonus:true};
+  const plan = {items:[bench],minutes:15,starter:true,unknownEffort:true,covered:['chest'],
+    deferred:[{id:'triceps',reason:'sore'}]};
+  const panel = vm.runInContext('muscleCoveragePanel',context);
+  const render = language => {
+    context.window.trainingLocale.setLanguage(language);
+    return domain.adaptivePreviewMarkup(plan,[],{minutes:30},true,coverage) + panel(coverage,false);
+  };
+  try {
+    const en = render('en');
+    assert.match(en,/1 set · Optional/);
+    assert.match(en,/You marked this muscle sore<\/b><span>Triceps/);
+    assert.match(en,/Lower back/);
+    assert.doesNotMatch(en,/[\u0531-\u0586]/u);
+    const hy = render('hy');
+    assert.match(hy,/Նշված մկանային ցավոտություն<\/b><span>Տրիցեպս/);
+    assert.match(hy,/Մեջքի ստորին մաս/);
+    assert.doesNotMatch(hy,/Why this workout|Triceps|Lower back|Optional/);
+  } finally {
+    context.window.trainingLocale.setLanguage('en');
+  }
 });

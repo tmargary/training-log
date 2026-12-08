@@ -2,8 +2,8 @@ let adaptiveStart = null;
 let coverageTimer = 0;
 
 const PLANNER_MESSAGES = {
-  sore:'Նշված մկանային ցավոտություն', recovery:'Վերջին մարզումից հետո վերականգնում',
-  equipment:'Առկա սարքավորմամբ տարբերակ չկա', time:'Մնում է հաջորդ մարզումներին',
+  sore:'planner.defer.sore', recovery:'planner.defer.recovery',
+  equipment:'planner.defer.equipment', time:'planner.defer.time',
 };
 
 const ADAPTIVE_GEAR = [
@@ -75,23 +75,24 @@ function plannerPriorities(){
 function openAdaptiveStart(){
   if (S.draft) { showRoute('workout','train'); return; }
   if (S.remoteDraft && S.sessions[S.remoteDraft]) { showRoute('workout','train'); return; }
+  const {message} = window.trainingLocale;
   adaptiveStart = {energy:'',minutes:'',sore:new Set(),swaps:new Map(),base:null};
-  openSheet('<div class="adaptive-start"><h2>Առաջարկվող հաջորդ մարզումը</h2>'
-    + '<div class="adaptive-fields"><label class="f">Էներգիա<select name="adaptive-energy">'
-    + '<option value="">Նորմալ (կանխադրված)</option><option value="low">Ցածր</option><option value="normal">Նորմալ</option><option value="high">Բարձր</option></select></label>'
-    + '<label class="f">Առկա ժամանակը, րոպե<input name="adaptive-minutes" inputmode="numeric" maxlength="4" placeholder="'
+  openSheet('<div class="adaptive-start"><h2>' + esc(message('planner.heading')) + '</h2>'
+    + '<div class="adaptive-fields"><label class="f">' + esc(message('planner.energy')) + '<select name="adaptive-energy">'
+    + '<option value="">' + esc(message('planner.defaultEnergy')) + '</option><option value="low">' + esc(message('planner.low')) + '</option><option value="normal">' + esc(message('planner.normal')) + '</option><option value="high">' + esc(message('planner.high')) + '</option></select></label>'
+    + '<label class="f">' + esc(message('planner.timeAvailable')) + '<input name="adaptive-minutes" inputmode="numeric" maxlength="4" placeholder="'
     + PLANNER.defaultMinutes + '"></label></div>'
-    + '<div class="row adaptive-presets">' + [30,45,60].map(minutes => '<button type="button" class="btn ghost sm" data-act="adaptiveMinutes" data-minutes="' + minutes + '">' + minutes + ' ր</button>').join('')
-    + '<button type="button" class="btn quiet sm" data-act="adaptiveMinutes" data-minutes="">Մաքրել ժամանակը</button></div>'
+    + '<div class="row adaptive-presets">' + [30,45,60].map(minutes => '<button type="button" class="btn ghost sm" data-act="adaptiveMinutes" data-minutes="' + minutes + '">' + esc(message('planner.minutes',{count:minutes})) + '</button>').join('')
+    + '<button type="button" class="btn quiet sm" data-act="adaptiveMinutes" data-minutes="">' + esc(message('planner.clearTime')) + '</button></div>'
     + '<p class="small muted" id="adaptive-time-error" hidden></p>'
-    + '<details class="adaptive-soreness"><summary>Ցավոտ մկաններ կա՞ն<span id="adaptive-sore-summary"></span></summary>'
-    + '<div class="muscle-filters">' + Object.entries(MUSCLE_LABELS).map(([id,label]) =>
-      '<button type="button" class="muscle-filter" data-act="adaptiveSore" data-muscle="' + id + '" aria-pressed="false">' + label + '</button>').join('')
-    + '</div><button type="button" class="btn quiet sm" data-act="adaptiveSore" data-muscle="">Մաքրել ընտրությունը</button></details>'
+    + '<details class="adaptive-soreness"><summary>' + esc(message('planner.soreQuestion')) + '<span id="adaptive-sore-summary"></span></summary>'
+    + '<div class="muscle-filters">' + Object.keys(MUSCLE_LABELS).map(id =>
+      '<button type="button" class="muscle-filter" data-act="adaptiveSore" data-muscle="' + id + '" aria-pressed="false">' + esc(muscleName(id)) + '</button>').join('')
+    + '</div><button type="button" class="btn quiet sm" data-act="adaptiveSore" data-muscle="">' + esc(message('planner.clearSelection')) + '</button></details>'
     + '<div id="adaptive-preview" class="adaptive-preview"></div>'
-    + '<div class="adaptive-actions"><button class="btn" data-act="adaptiveBegin">Սկսել մարզումը</button>'
-    + '<button class="btn ghost" data-act="adaptiveManual">Ընտրել պատրաստի մարզում</button>'
-    + '<button class="btn quiet" data-act="closeSheet">Չեղարկել</button></div></div>');
+    + '<div class="adaptive-actions"><button class="btn" data-act="adaptiveBegin">' + esc(message('planner.start')) + '</button>'
+    + '<button class="btn ghost" data-act="adaptiveManual">' + esc(message('planner.manual')) + '</button>'
+    + '<button class="btn quiet" data-act="closeSheet">' + esc(message('workout.cancel')) + '</button></div></div>');
   refreshAdaptivePreview(true);
 }
 
@@ -112,6 +113,7 @@ function scheduleCoverageRefresh(nextChange){
 }
 
 function refreshAdaptivePreview(force = false){
+  const {message} = window.trainingLocale;
   const element = $('adaptive-preview');
   if (!element || !adaptiveStart) return;
   const k = adaptiveStart, now = Date.now(), c = ctx();
@@ -121,8 +123,8 @@ function refreshAdaptivePreview(force = false){
   const prefs = checkInValues(k);
   const error = $('adaptive-time-error');
   error.hidden = !prefs.invalidTime;
-  error.textContent = prefs.invalidTime ? 'Գրիր 10–180 ամբողջ րոպե կամ շարունակիր 60 րոպեով։' : '';
-  $('adaptive-sore-summary').textContent = k.sore.size ? ' · ' + [...k.sore].map(id => MUSCLE_LABELS[id]).join(', ') : '';
+  error.textContent = prefs.invalidTime ? message('planner.invalidTime') : '';
+  $('adaptive-sore-summary').textContent = k.sore.size ? ' · ' + [...k.sore].map(muscleName).join(', ') : '';
   $('sheetIn').querySelectorAll('[data-act="adaptiveSore"][aria-pressed]').forEach(button =>
     button.setAttribute('aria-pressed',String(k.sore.has(button.dataset.muscle))));
   const start = $('sheetIn').querySelector('[data-act="adaptiveBegin"]');
@@ -149,52 +151,53 @@ function refreshAdaptivePreview(force = false){
     Diag.log('adaptive workout',err);
     k.plan = null;
     start.disabled = true;
-    element.innerHTML = '<p role="status">Առաջարկը չբեռնվեց։ Կարող ես ընտրել պատրաստի մարզում։</p>';
+    element.innerHTML = '<p role="status">' + esc(message('planner.failure')) + '</p>';
   }
 }
 
 function adaptivePreviewMarkup(plan,assessed,prefs,partial,coverage){
 
-  const names = ids => ids.map(id => MUSCLE_LABELS[id]).join(' · ');
+  const {message} = window.trainingLocale;
+  const names = ids => ids.map(muscleName).map(esc).join(' · ');
   const ids = new Set(plan.items.map(item => item.id));
   const rows = plan.items.map((item,index) => {
     const alternatives = assessed.filter(other => !other.blocked && other.penalty < 3 && !ids.has(other.id)
       && other.area === item.area && !plan.items.some(entry => entry !== item && entry.pattern === other.pattern) && adaptiveSeconds(plan.items.map((current,i) => i === index ? other : current)) <= prefs.minutes*60);
     return '<li data-k="' + esc(item.original) + '" data-original="' + esc(item.original) + '"><div class="adaptive-exercise-head">'
       + '<div><b translate="no">' + esc(exerciseDetailName(item.id)) + '</b><p class="small muted">'
-      + item.sets + ' սեթ' + (item.bonus ? ' · Ըստ ցանկության' : '') + ' · ' + names(Object.keys(item.roles))
+      + esc(item.sets === 1 ? message('planner.set',{count:1}) : message('planner.sets',{count:item.sets})) + (item.bonus ? ' · ' + esc(message('workout.optional')) : '') + ' · ' + names(Object.keys(item.roles))
       + '</p></div>' + exerciseThumbnail(item.id) + '</div>'
-      + (alternatives.length ? '<details class="adaptive-swap"><summary>Փոխարինել</summary><ul>'
+      + (alternatives.length ? '<details class="adaptive-swap"><summary>' + esc(message('planner.swap')) + '</summary><ul>'
         + alternatives.map(other => '<li><button type="button" class="opt" data-act="adaptiveSwap" data-id="' + esc(other.id)
           + '" data-original="' + esc(item.original) + '">' + exerciseIdentity(other.id) + '</button></li>').join('')
         + '</ul></details>' : '') + '</li>';
   }).join('');
   const deferred = Object.entries(PLANNER_MESSAGES).map(([reason,label]) => {
     const groups = plan.deferred.filter(item => item.reason === reason).map(item => item.id);
-    return groups.length ? '<li><b>' + label + '</b><span>' + names(groups) + '</span></li>' : '';
+    return groups.length ? '<li><b>' + esc(message(label)) + '</b><span>' + names(groups) + '</span></li>' : '';
   }).join('');
   const held = assessed.filter(item => item.compound && item.blocked
     && Object.keys(item.roles).some(id => coverage.gaps[id] > 0));
   const logged = Object.entries(coverage.credits).map(([id,credit]) =>
-    '<span>' + MUSCLE_LABELS[id] + ' <b>' + credit + '/' + EXPOSURE_TARGET + '</b></span>');
-  return '<p class="adaptive-estimate" role="status"><b>≈ ' + plan.minutes + ' ր</b><span> / ' + prefs.minutes + ' ր հասանելի</span></p>'
-    + (partial ? '<p class="small muted">Առաջարկը հիմնված է այս սարքում առկա մարզումների վրա։</p>' : '')
-    + (plan.starter ? '<p class="small muted">Մեկնարկային մարզում՝ բավարար գրանցումներ դեռ չկան։</p>' : '')
+    '<span>' + esc(muscleName(id)) + ' <b>' + credit + '/' + EXPOSURE_TARGET + '</b></span>');
+  return '<p class="adaptive-estimate" role="status"><b>≈ ' + esc(message('planner.minutes',{count:plan.minutes})) + '</b><span> / ' + esc(message('planner.available',{count:prefs.minutes})) + '</span></p>'
+    + (partial ? '<p class="small muted">' + esc(message('planner.partial')) + '</p>' : '')
+    + (plan.starter ? '<p class="small muted">' + esc(message('planner.starter')) + '</p>' : '')
     + (rows ? '<ol class="adaptive-exercises">' + rows + '</ol>'
-      : '<p role="status">Հարմար վարժություններ չեն տեղավորվել։ Փոխիր այսօրվա տվյալները կամ ընտրիր պատրաստի մարզում։</p>')
-    + (rows && prefs.minutes - plan.minutes >= 10 ? '<p class="small muted">Մնացած ժամանակի համար պլանը հաշվի է առել առկա սարքավորումը, կրկնվող շարժումները և վերականգնումը։</p>' : '')
-    + (plan.covered.length ? '<p class="small">Պլանով լրացվող բացեր · ' + names(plan.covered) + '</p>' : '')
-    + '<details class="adaptive-why" data-k="adaptive-why"><summary>Ինչո՞ւ այս մարզումը</summary>'
-    + '<p class="small muted">Գրանցված միավորներ · վերջին 7 օրը</p>'
+      : '<p role="status">' + esc(message('planner.noFit')) + '</p>')
+    + (rows && prefs.minutes - plan.minutes >= 10 ? '<p class="small muted">' + esc(message('planner.unfilled')) + '</p>' : '')
+    + (plan.covered.length ? '<p class="small">' + esc(message('planner.projected')) + names(plan.covered) + '</p>' : '')
+    + '<details class="adaptive-why" data-k="adaptive-why"><summary>' + esc(message('planner.why')) + '</summary>'
+    + '<p class="small muted">' + esc(message('planner.logged')) + '</p>'
     + '<div class="adaptive-credits small">' + logged.join('') + '</div>'
     + (deferred ? '<ul class="adaptive-deferred small">' + deferred + '</ul>' : '')
     + ['sore','recovery'].map(reason => {
       const names = held.filter(item => item.blocked === reason).slice(0,3).map(item =>
         exerciseIdentity(item.id));
-      return names.length ? '<p class="small muted">' + PLANNER_MESSAGES[reason] + ' · ' + names.join(', ') + '</p>' : '';
+      return names.length ? '<p class="small muted">' + esc(message(PLANNER_MESSAGES[reason])) + ' · ' + names.join(', ') + '</p>' : '';
     }).join('')
-    + (plan.unknownEffort ? '<p class="small muted">Որոշ սեթերի RIR-ը բացակայում է. հաշվի են առնվել ժամանակը և ավարտված սեթերը։</p>' : '')
-    + '<p class="small muted">Հիմնական մկան՝ 1, օժանդակ՝ ½՝ յուրաքանչյուր մարզման համար։ Հին գրառումներն առանց ժամի հաշվվում են ըստ տեղական օրվա։ Կանխատեսումը գրանցված միավոր չէ։</p>'
+    + (plan.unknownEffort ? '<p class="small muted">' + esc(message('planner.unknownEffort')) + '</p>' : '')
+    + '<p class="small muted">' + esc(message('planner.creditRules')) + '</p>'
     + '</details>';
 }
 

@@ -1,9 +1,23 @@
 const MUSCLE_LABELS = {
-  chest:'Կուրծք', shoulders:'Ուսեր', upperBack:'Մեջքի վերին մաս', lats:'Մեջքի լայն մկաններ',
-  biceps:'Բիցեպս', triceps:'Տրիցեպս', forearms:'Նախաբազուկներ',
-  core:'Կորիզ', lowerBack:'Մեջքի ստորին մաս', glutes:'Նստատեղի մկաններ',
-  quads:'Քառագլուխ', hamstrings:'Ազդրի հետև', adductors:'Ազդրի ներսի մաս', calves:'Սրունք',
+  chest:'muscle.chest',
+  shoulders:'muscle.shoulders',
+  upperBack:'muscle.upperBack',
+  lats:'muscle.lats',
+  biceps:'muscle.biceps',
+  triceps:'muscle.triceps',
+  forearms:'muscle.forearms',
+  core:'muscle.core',
+  lowerBack:'muscle.lowerBack',
+  glutes:'muscle.glutes',
+  quads:'muscle.quads',
+  hamstrings:'muscle.hamstrings',
+  adductors:'muscle.adductors',
+  calves:'muscle.calves',
 };
+
+function muscleName(id){
+  return window.trainingLocale.message(MUSCLE_LABELS[id]);
+}
 
 const MUSCLE_EXERCISES = [
   ['chest', 'incline_db flat_db db_floor_press incline_machine machine_press bench incline_barbell smith_incline smith_flat decline_bench push_up wall_push dip cable_fly pec_deck incline_db_fly'],
@@ -177,25 +191,26 @@ function muscleFigure(coverage, back, female){
     '<text x="' + x + '" y="' + y + '">' + coverage.credits[id] + '×</text>').join('');
   return '<figure><svg viewBox="0 0 112 236" aria-hidden="true" class="muscle-figure' + (female ? ' female' : '') + '">'
     + '<g class="muscle-anatomy"><path class="muscle-outline" d="' + silhouette + '"/>' + paths + '</g>'
-    + counters + '</svg><figcaption>' + (back ? 'Հետևից' : 'Առջևից') + '</figcaption></figure>';
+    + counters + '</svg><figcaption>' + (back ? window.trainingLocale.message('coverage.back') : window.trainingLocale.message('coverage.front')) + '</figcaption></figure>';
 }
 
 function muscleCoveragePanel(coverage, female){
-  const filters = Object.entries(MUSCLE_LABELS).sort(([a],[b]) => coverage.credits[a] - coverage.credits[b]);
-  const buttons = filters.map(([id,label]) => {
+  const {message} = window.trainingLocale;
+  const filters = Object.keys(MUSCLE_LABELS).sort((a,b) => coverage.credits[a] - coverage.credits[b]);
+  const buttons = filters.map(id => {
     const count = coverage.credits[id];
     return '<button type="button" class="muscle-filter" data-act="filterExerciseMuscle" data-muscle="' + id
-      + '" data-count="' + (count >= EXPOSURE_TARGET ? 2 : Number(count > 0)) + '" aria-pressed="false"><span>' + label + '</span><b>' + count + '×</b></button>';
+      + '" data-count="' + (count >= EXPOSURE_TARGET ? 2 : Number(count > 0)) + '" aria-pressed="false"><span>' + esc(muscleName(id)) + '</span><b>' + count + '×</b></button>';
   }).join('');
   const planned = [...coverage.queued].filter(id => !coverage.loggedInDraft.has(id));
-  return '<section class="muscle-coverage" aria-label="Մկանային խմբերի մարզումների հաճախականություն">'
-    + '<div class="muscle-coverage-head"><h3>Մկանային խմբեր · վերջին 7 օրը</h3><span class="small muted num">'
+  return '<section class="muscle-coverage" aria-label="' + esc(message('coverage.frequency')) + '">'
+    + '<div class="muscle-coverage-head"><h3>' + esc(message('coverage.heading')) + '</h3><span class="small muted num">'
     + dShort(coverage.start) + '–' + dShort(coverage.end) + '</span></div>'
     + '<div class="muscle-maps">' + muscleFigure(coverage,false,female) + muscleFigure(coverage,true,female) + '</div>'
-    + '<p class="small muted">Կանաչ · թիրախին հասել է</p>'
-    + '<p class="small muted">Մարզման միավորներ · հիմնական մկան՝ 1, օժանդակ՝ ½։ Հաշվվում են միայն ավարտված աշխատանքային սեթերը։ Սեղմիր մկանի վրա՝ վարժությունները զտելու համար։</p>'
+    + '<p class="small muted">' + esc(message('coverage.targetReached')) + '</p>'
+    + '<p class="small muted">' + esc(message('coverage.instructions')) + '</p>'
     + '<div class="muscle-filters">' + buttons + '</div>'
-    + (planned.length ? '<p class="small muted"><b>Այս մարզման պլանում · </b>' + planned.map(id => MUSCLE_LABELS[id]).join(' · ') + '</p>' : '')
-    + (coverage.unmapped.size ? '<p class="small muted">Չդասակարգված վարժություններ · ' + coverage.unmapped.size + '</p>' : '')
+    + (planned.length ? '<p class="small muted"><b>' + esc(message('coverage.planned')) + '</b>' + planned.map(muscleName).map(esc).join(' · ') + '</p>' : '')
+    + (coverage.unmapped.size ? '<p class="small muted">' + esc(message('coverage.unmapped')) + coverage.unmapped.size + '</p>' : '')
     + '</section>';
 }
