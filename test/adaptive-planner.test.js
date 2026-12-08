@@ -252,3 +252,40 @@ test('every built-in exercise card has English instructions in the translation t
     }
   }
 });
+
+test('hold countdown can finish early, switch sides, and log the shorter side',()=>{
+  const controls = read('workout-controls');
+  const transition = vm.runInNewContext(controls.slice(controls.indexOf('function holdTransition'),controls.indexOf('function advanceHold'))+'\nholdTransition');
+  const start = {mode:'work',end:21000,hold:{sides:2,side:1,duration:20,started:1000}};
+  assert.equal(transition(start,3000),null);
+  assert.equal(transition(start,1200,true),null);
+  const switching = transition(start,13000,true);
+  assert.equal(switching.mode,'switch');
+  assert.equal(switching.end,18000);
+  assert.equal(transition(switching,17999),null);
+  const second = transition(switching,18000);
+  assert.equal(second.hold.side,2);
+  assert.equal(transition(second,38000).seconds,12);
+  assert.equal(transition(second,23000,true).seconds,5);
+  const single = {...start,hold:{...start.hold,sides:1}};
+  assert.equal(transition(single,21000).seconds,20);
+});
+
+test('template technique cards have English setup and cues for every imported entry',()=>{
+  const pairs = vm.runInNewContext(read('exercise-technique')+'\n[EXERCISE_TECHNIQUE,ENGLISH_TECHNIQUE]');
+  assert.equal(Object.keys(pairs[0]).length,50);
+  for (const [id,card] of Object.entries(pairs[0])) {
+    assert.ok(card.set.length && card.cue.length && card.q,id);
+    assert.ok(pairs[1][id]?.every(Boolean),id);
+  }
+});
+
+test('meal splits preserve entered totals for both hand portions and grams',()=>{
+  const source = read('progress-nutrition');
+  const mealSplit = vm.runInNewContext(source.slice(source.indexOf('function mealSplit'),source.indexOf('function foodDetails'))+'\nmealSplit');
+  for (const targets of [{p:110,c:200,f:45},{p:4.5,c:5.5,f:2.25,v:4}]) {
+    const keys = Object.keys(targets);
+    const meals = mealSplit(targets,keys.map(key=>[key]));
+    keys.forEach((key,i)=>assert.equal(meals.reduce((sum,row)=>sum+row[i],0),targets[key]));
+  }
+});

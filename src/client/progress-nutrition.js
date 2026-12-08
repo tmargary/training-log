@@ -232,10 +232,10 @@ const EVENT_LABELS = {
   creatine_start:'Կրեատինի ընդունման սկիզբ', creatine_stop:'Կրեատինի ընդունման ավարտ',
 };
 
-function mealSplit(targets){
+function mealSplit(targets,columns = PORTION_GUIDE){
   const weights = [[2,2,1,2],[2,2,2,2],[1,2,1,2],[1,2,0,2]];
   const meals = [[],[],[],[]];
-  PORTION_GUIDE.forEach(([key], index) => {
+  columns.forEach(([key], index) => {
     if (targets[key] == null) { meals.forEach(meal => meal.push(null)); return; }
     const factor = Number.isInteger(targets[key]*2) ? 2 : 100;
     const units = Math.round(targets[key]*factor), split = weights[index];
@@ -266,22 +266,27 @@ function foodDetails(c, targets, pane){
       delta === null ? 'Մուտքագրված արժեք' : 'Թիրախի տարբերությունը · ' + sgn(delta,0) + ' կկալ')
     + progressStat('14-օրյա միջին', average === null ? '—' : fmtF(average,1) + ' կգ', weighIns.length + ' կշռում')
     + '</div>';
-  const hasPortions = PORTION_GUIDE.some(([key]) => targets[key] != null);
-  const mealTable = !hasPortions ? '<p class="muted">Ավելացրու չափաբաժիններ՝ օրվա բաշխումը տեսնելու համար։</p>'
+  const grams = c.s.nutritionDisplay === 'grams';
+  const columns = grams ? MACRO_FIELDS.map(([key,label])=>[key,null,label]) : PORTION_GUIDE;
+  const viewMode = '<div class="seg" role="group" aria-label="Սննդի ցուցադրման եղանակ">'
+    + '<button data-act="nutritionDisplay" data-unit="hand" aria-pressed="' + !grams + '">Ձեռքի չափաբաժիններ</button>'
+    + '<button data-act="nutritionDisplay" data-unit="grams" aria-pressed="' + grams + '">Գրամներ</button></div>';
+  const hasPortions = columns.some(([key]) => targets[key] != null);
+  const mealTable = !hasPortions ? '<p class="muted">' + (grams ? 'Թիրախներում մուտքագրիր գրամները՝ օրվա բաշխումը տեսնելու համար։' : 'Ավելացրու չափաբաժիններ՝ օրվա բաշխումը տեսնելու համար։') + '</p>'
     : '<div class="scroll"><table class="meal-table"><thead><tr><th>Սնունդ</th>'
-      + PORTION_GUIDE.map(([,,label]) => '<th class="n">' + label + '</th>').join('') + '</tr></thead><tbody>'
-      + mealSplit(targets).map((meal,i) => '<tr><th scope="row">'
+      + columns.map(([,,label]) => '<th class="n">' + label + '</th>').join('') + '</tr></thead><tbody>'
+      + mealSplit(targets,columns).map((meal,i) => '<tr><th scope="row">'
         + ['Նախաճաշ','Ճաշ','Մարզումից առաջ կամ հետո','Ընթրիք'][i] + '</th>'
         + meal.map(value => '<td class="n">' + fmt(value,2) + '</td>').join('') + '</tr>').join('')
-      + '</tbody><tfoot><tr><th>Ընդամենը</th>' + PORTION_GUIDE.map(([key]) => '<td class="n">'
+      + '</tbody><tfoot><tr><th>Ընդամենը</th>' + columns.map(([key]) => '<td class="n">'
         + fmt(targets[key],2) + '</td>').join('') + '</tr></tfoot></table></div>';
   const changes = (c.s.nutritionChanges || []).slice().reverse();
   const evt = eventsOf(c.s);
-  const meals = '<section class="card today-nutrition" data-k="food-summary"><h2>Սննդի ամփոփում</h2>' + nutritionSummary(targets)
-    + (macros ? '<p class="small muted">Չափաբաժիններով մոտավոր հաշվարկ · ' + macros[0] + ' կկալ · '
+  const meals = '<section class="card today-nutrition" data-k="food-summary"><h2>Սննդի ամփոփում</h2>' + viewMode + nutritionSummary(targets,c.s.nutritionDisplay)
+    + (!grams && macros ? '<p class="small muted">Չափաբաժիններով մոտավոր հաշվարկ · ' + macros[0] + ' կկալ · '
       + macros[1] + ' գ սպիտակուց · ' + macros[2] + ' գ ածխաջուր · ' + macros[3] + ' գ ճարպ</p>' : '')
     + stats + '</section><section class="card" data-k="meal-split"><h2>Օրվա սննդի բաշխումը</h2>'
-    + '<p class="small muted">Մուտքագրված չափաբաժինների օրինակային բաշխում։</p>' + mealTable
+    + '<p class="small muted">Մուտքագրված թիրախների օրինակային բաշխում։</p>' + mealTable
     + '</section>';
   const check = '<section class="card" data-k="food-check"><h2>Շաբաթական ստուգում</h2><b>' + status + '</b>'
     + (trend ? '<p class="small muted">Շաբաթ ' + reviewWeek + ' · ' + trend.n + ' կշռում'

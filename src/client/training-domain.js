@@ -25,8 +25,8 @@ const KCAL_PER_KGWK = 1100; // 7700 kcal/kg ÷ 7 days
 const VER = '7.0';
 
 const EX = {
-  plank:{en:'Plank',hy:'Պլանկ',ru:'',inc:0,unit:'s',noE1:true},
-  side_plank:{en:'Side Plank',hy:'Կողային պլանկ',ru:'',inc:0,unit:'s',noE1:true},
+  plank:{en:'Plank',hy:'Պլանկ',ru:'',inc:0,unit:'s',range:[30,45],noE1:true},
+  side_plank:{en:'Side Plank',hy:'Կողային պլանկ',ru:'',inc:0,unit:'s',range:[20,40],ps:true,noE1:true},
   squat:{en:'Back Squat',ru:'Приседания со штангой',hy:'Ձողով նստվածք',inc:2.5,note:'Կրունկի տակ 2–3 սմ սալիկ, եթե կոճը սահմանափակում է իրանի ուղղաձիգությունը։ Սա լծակի հարմարեցում է, ոչ հարթաթաթության «շտկում»։'},
   rdl:{en:'Romanian Deadlift',ru:'Румынская тяга',hy:'Ռումինական մեռյալ քաշ',inc:2.5,note:'Ազդրի հետևը պիտի ձգվի, ոչ թե մեջքը։ Ձողը սահում է ազդրերի երկայնքով։'},
   leg_press:{en:'Leg Press',ru:'Жим ногами',hy:'Ոտքերով մամլում',inc:5,note:'Եթե մեքենան զբաղված է՝ Bulgarian Split Squat (փոխարինողների ցանկում)։'},
@@ -297,7 +297,7 @@ function planBlocks(D, s){
     b.meta = b.members.length > 1 ? Object.assign({ t:'superset', rest:90, go:20 }, m || {}) : { t:'single', rest: b.members[0].rest, go:0 }; });
   return out;
 }
-function workSec(id){ const i = exInfo(id); return i.unit === 'side' ? 70 : i.unit === 'm' ? 60 : ['squat','trap_dl','conv_dl','rdl','hack_squat','bench'].includes(id) ? 50 : 40; }
+function workSec(id){ const i = exInfo(id); return i.unit === 's' ? (i.range?.[1] || 40) * (i.ps ? 2 : 1) + (i.ps ? 5 : 0) : i.unit === 'side' ? 70 : i.unit === 'm' ? 60 : ['squat','trap_dl','conv_dl','rdl','hack_squat','bench'].includes(id) ? 50 : 40; }
 // rough minutes: 8 min warm-up incl. ramp sets, ~75 s to set up each next block, timed rests respected
 function estMinutes(day, s, week){
   const D = layoutOf(s)[day]; if (!D) return null; let t = 8*60;
@@ -357,7 +357,21 @@ function holdSeconds(set){
   return Number.isFinite(imported) && imported > 0 ? imported : '';
 }
 function holdPrescription(slot, info){
-  return info.unit === 's' ? {...slot,lo:20,hi:40,rir:null,drop:false} : slot;
+  if (info.unit !== 's') return slot;
+  const [lo,hi] = info.range || [20,40];
+  return {...slot,lo,hi,rir:null,drop:false};
+}
+function suggestedHold(id,rx,sessions,draft){
+  if (draft.deload) return rx.lo;
+  const previous = Object.values(sessions).filter(session => session?.status === 'done' && session.id !== draft.id
+    && sessKey(session) < sessKey(draft)).sort((a,b) => sessKey(b).localeCompare(sessKey(a)));
+  for (const session of previous) {
+    const holds = (session.exercises || []).filter(entry => entry.ex === id)
+      .flatMap(entry => (entry.sets || []).filter(set => set.done).map(set => Number(holdSeconds(set))))
+      .filter(value => Number.isInteger(value) && value > 0);
+    if (holds.length) return Math.min(Math.min(...holds) + 5,rx.hi);
+  }
+  return rx.lo;
 }
 function setAmountUnit(info){ return info.unit === 's' ? 'վրկ' : info.unit === 'm' ? 'մետր' : 'կրկն.'; }
 function incOf(id, s){ const v = s.inc && s.inc[id]; return typeof v === 'number' && isFinite(v) ? v : exInfo(id).inc; }

@@ -85,3 +85,6 @@ td.ex .exercise-identity{margin-inline-end:6px}
 .exercise-position-images:empty{display:none}
 .adaptive-swap .opt .exercise-name{color:var(--ink);font-size:inherit}
 .exercise-picker-row .opt .exercise-name>span{display:block}
+
+.exercise-thumb-button{display:inline-flex;align-items:center;flex:none;padding:0;border:0;border-radius:50%;background:none;cursor:pointer}
+#exerciseGuideContent ul{margin-block:4px;padding-inline-start:22px}

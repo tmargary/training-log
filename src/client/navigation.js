@@ -3,7 +3,7 @@ const SECTIONS = {
   workout: {train:'Մարզվել', history:'Պատմություն'},
   progress: {weight:'Քաշ', strength:'Ուժ', measurements:'Չափումներ', health:'Apple Health'},
   food: {meals:'Սննդի բաշխում', targets:'Թիրախներ', checkin:'Ստուգում'},
-  program: {overview:'Ամփոփում', routines:'Մարզումներ', review:'Վերանայում'},
+  program: {overview:'Ամփոփում', routines:'Մարզումներ', review:'Վերանայում', library:'Գրադարան'},
 };
 
 const lastPane = {};

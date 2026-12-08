@@ -19,7 +19,8 @@ function buildEx(slot, exId, d){
   const info = exInfo(exId), timed = info.unit === 's';
   slot = holdPrescription(slot, info);
   const s = d.layout === 'personal' ? {...S.settings,grouping:false} : S.settings, rx = rxFor(slot, d.week, s), sg = timed ? null : suggest(exId, rx, exerciseWorkoutHistory(exId, S.sessions, d), s);
-  const sets = []; for (let i = 0; i < rx.sets; i++) sets.push(timed ? {seconds:'',w:'',r:'',rir:null,done:false} : {w:sg.load != null ? String(sg.load) : '',r:String(sg.reps[i] ?? rx.lo),rir:null,done:false});
+  const seconds = timed ? suggestedHold(exId,rx,S.sessions,d) : '';
+  const sets = []; for (let i = 0; i < rx.sets; i++) sets.push(timed ? {seconds,w:'',r:'',rir:null,done:false} : {w:sg.load != null ? String(sg.load) : '',r:String(sg.reps[i] ?? rx.lo),rir:null,done:false});
   if (rx.drop) sets.push({ w: sg.load != null ? String(dropLoad(sg.load, incOf(exId, s))) : '', r: String(Math.max(6, rx.lo - 2)), rir: null, done: false, drop: true, auto: true });
   const e = { slot: slot.id, ex: exId, sets, ...(d.layout === 'personal' ? { prescription:slot } : {}) }, D = (LAYOUTS[d.layout] || {})[d.day];
   if (slot.g && s.grouping !== false && D && D.groups && D.slots.includes(slot)) e.g = slot.g;
@@ -149,12 +150,12 @@ function exCard(d, ei, label, nx, editing, s, single){
   const rirTxt = rx.rlo == null ? '' : ' · RIR ' + (rx.rlo === rx.rhi ? rx.rlo : rx.rlo + '–' + rx.rhi);
   const lastTxt = sg.last ? 'Նախորդ մարզումը (' + dShort(sg.last.date) + ')՝ ' + sg.last.sets.map(t => fmt(t.w,2) + '×' + t.r + (t.rir != null ? '@' + t.rir : '')).join(', ') : '';
   const loadTxt = sg.load != null ? 'Առաջարկվող քաշը՝ <span class="num">' + (sg.load === 0 ? 'սեփական քաշ' : fmt(sg.load, 2) + ' կգ') + '</span> · Կրկնություններ ըստ սեթերի՝ <span class="num">' + sg.reps.slice(0,regularSets).join(', ') + '</span>' : '';
-  let h = '<div class="excard' + (isPR ? ' pr' : isCur ? ' cur' : allDone ? ' done' : '') + '" data-k="e' + ei + '-' + esc(e.ex) + '" id="ex' + ei + '"><div class="ex-h"><div class="nm"><div class="exercise-identity">' + exerciseThumbnail(e.ex) + '<div class="exercise-name"><b><span class="lbl">' + esc(label) + '</span><span translate="no">' + esc(workoutExerciseName(e)) + '</span></b><span class="ru">' + esc(info.ru) + '</span><span class="hy">' + esc(info.hy || '') + '</span></div></div>';
+  let h = '<div class="excard' + (isPR ? ' pr' : isCur ? ' cur' : allDone ? ' done' : '') + '" data-k="e' + ei + '-' + esc(e.ex) + '" id="ex' + ei + '"><div class="ex-h"><div class="nm"><div class="exercise-identity">' + exerciseThumbButton(e.ex) + '<div class="exercise-name"><b><span class="lbl">' + esc(label) + '</span><span translate="no">' + esc(workoutExerciseName(e)) + '</span></b><span class="ru">' + esc(info.ru) + '</span><span class="hy">' + esc(info.hy || '') + '</span></div></div>';
   const chips = []; if (e.optional) chips.push('<span class="chip">Ըստ ցանկության</span>'); if (hasDrop) chips.push('<span class="tech drop">drop-սեթ</span>'); if (slot.ser && e.g) chips.push('<span class="tech ser">սուպերսերիա</span>');
   if (isPR) chips.push('<span class="prchip">Նոր ռեկորդ · e1RM ' + fmt(nowBest,1) + '</span>');
   if (chips.length) h += '<span class="row" style="margin-top:6px;gap:6px">' + chips.join('') + '</span>';
   h += '</div><div class="ex-actions">' + formButton(e.ex) + exerciseHistoryButton(e.ex) + '<button class="btn sm ghost" data-act="swapOpen" data-ei="' + ei + '" aria-label="Խմբագրել վարժությունը">Խմբագրել</button></div></div>';
-  if(!editing) h += '<div class="rx">' + regularSets + ' × ' + rx.lo + '–' + rx.hi + ' ' + (timed ? 'վրկ' : info.unit === 'm' ? 'մ' : info.unit === 'side' ? '/կողմ' : '') + rirTxt + (single ? ' · հանգիստ ' + restTxt(rx.rest) : '') + (rx.flags.includes('tech') ? ' · տեխնիկա' : '') + (barOf(e.ex, s) != null ? ' · քաշը՝ ձողով' : '') + '</div>';
+  if(!editing) h += '<div class="rx">' + regularSets + ' × ' + rx.lo + '–' + rx.hi + ' ' + (timed ? (info.ps ? 'վրկ/կողմ' : 'վրկ') : info.unit === 'm' ? 'մ' : info.unit === 'side' ? '/կողմ' : '') + rirTxt + (single ? ' · հանգիստ ' + restTxt(rx.rest) : '') + (rx.flags.includes('tech') ? ' · տեխնիկա' : '') + (barOf(e.ex, s) != null ? ' · քաշը՝ ձողով' : '') + '</div>';
   if(!editing && !timed) h += '<div class="sug ' + sg.kind + '"><span class="main">' + KIND[sg.kind] + (sg.kind === 'up' ? ' (+' + fmt(sg.inc,2) + ' կգ)' : '') + '</span>' + (loadTxt ? '<span>' + loadTxt + '</span>' : '') + (lastTxt ? '<span class="last">' + esc(lastTxt) + '</span>' : '') + '</div>';
   if (!editing && !timed && barOf(e.ex, s) != null) { const w0 = parseNum(e.sets[0] && e.sets[0].w); h += plateStrip(isFinite(w0) && w0 > 0 ? w0 : sg.load, e.ex, s); }
   h += '<div class="sets"><div class="set hdr'+(timed?' timed':'')+'" data-k="hdr"><span>#</span>'

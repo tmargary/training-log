@@ -98,7 +98,8 @@ const ACT = {
     activateWorkout(newDraft('adaptive',today(),plan));
   },
   setDone(b){ markSet(+b.dataset.ei, +b.dataset.si); },
-  dkDone(){ const x = dkTarget(); if (x) markSet(x.nx.ei, x.nx.si); },
+  dkWork(){ startHold(); },
+  dkDone(){ if (S.timer?.hold) { advanceHold(true); return; } const x = dkTarget(); if (x) markSet(x.nx.ei, x.nx.si); },
   dkRound(){ const x = dkTarget(); if (!x) return; unlockAudio(); const items = roundOpen(x.d, x.nx), t0 = Date.now(); let last = null;
     let miss = null; for (let i = 0; i < items.length; i++) { if (tickSet(items[i].ei, items[i].si, t0 + i)) last = items[i]; else if (!miss) miss = items[i]; }
     if (miss) x.d.ptr = { ei: miss.ei, si: miss.si };   // the dock stays on the set that still needs a number
@@ -109,7 +110,9 @@ const ACT = {
     const nw = Math.max(0, Math.round((base + (+b.dataset.d)*inc)*100)/100); setWeight(x.e, x.nx.si, nw); saveDraft(); render(); },
   dkR(b){ const x = dkTarget(); if (!x) return;
     if(exInfo(x.e.ex).unit==='s'){
-      enterSetValue(x.st,'seconds',String(clamp((Number(holdSeconds(x.st))||0)+(+b.dataset.d)*5,0,999)||''));
+      if (S.timer?.hold) return;
+      const starting = Number(holdSeconds(x.st)) || holdPrescription(slotOf(x.d,x.e),exInfo(x.e.ex)).lo;
+      enterSetValue(x.st,'seconds',clamp(starting+(+b.dataset.d)*5,1,300));
       saveDraft(); render(); return;
     }
     const m = exInfo(x.e.ex).unit === 'm', cur = parseNum(x.st.r), step = m ? 5 : 1;
@@ -230,6 +233,12 @@ const ACT = {
     openSheet(confirmSheet('Ջնջե՞լ կշռումը', dWd(date), 'delWeightOk', 'Ջնջել', ' data-id="' + esc(date) + '"'));
   },
   delWeightOk(b){ Store.del('weights', b.dataset.id); closeSheet(); render(); },
+  nutritionDisplay(button){
+    const {unit} = button.dataset;
+    if (unit !== 'hand' && unit !== 'grams') return;
+    Store.put('settings',null,{nutritionDisplay:unit});
+    render();
+  },
   saveNutritionTargets(){
     const values = NUTRITION_FIELDS.map(([key]) => {
       const input = $('nutrition-' + key).value.trim();
@@ -472,7 +481,7 @@ const ACT = {
     completions.clear();
     S.draft = null; lsSet(DRAFT_KEY, null); await Store.put('settings', null, Object.assign({}, DEFAULTS)); toast('Հավելվածի պատմությունը մաքրված է'); render();
   },
-  timerAdd(){ if (S.timer) { S.timer.end = Math.max(S.timer.end, Date.now()) + 30000; S.timer.beeped = false; renderDock(); } },
+  timerAdd(){ if (S.timer && !S.timer.hold) { S.timer.end = Math.max(S.timer.end, Date.now()) + 30000; S.timer.beeped = false; renderDock(); } },
   timerStop(){ S.timer = null; renderDock(); }
 };
 function closeSheet(){ adaptiveStart = null; clearTimeout(coverageTimer); exercisePicker = null; $('sheet').hidden = true; $('sheetIn').innerHTML = ''; fclear('sStart','sBed','sH','sM','sW','sBeep'); }
@@ -491,6 +500,10 @@ for (const root of [document.body, $('sheet'), $('exerciseGuide')]) {
   });
 }
 $('sheetIn').addEventListener('input', e => {
+  if (e.target.name === 'librarySearch') {
+    S.form.librarySearch = e.target.value;
+    morph($('libraryResults'),exerciseLibraryRows(e.target.value));
+  }
   if (e.target.name === 'translationSearch') renderTranslationRows(e.target.value);
   if (e.target.name === 'exerciseSearch') renderExerciseChoices(e.target.value);
   if (e.target.name === 'adaptive-minutes') plannerInputsChanged();
@@ -856,22 +869,24 @@ function planToday(c){
     + ' <small>կգ</small></span>' + (change === null ? '<span class="d">Պետք է կշռում երկու շաբաթում</span>' : '')
     + '</div></div></section>'
     + '<section class="card today-nutrition" data-k="today-nutrition"><h2>Այսօրվա սնունդը</h2>'
-    + nutritionSummary(s.nutritionTargets) + '<button class="btn ghost block" data-act="tab" data-tab="food" data-pane="meals">Օրվա սննդի բաշխումը</button></section>' + (personalPlan ? todayTimeline(c) + todayMilestones(c) : '') + '</div>';
+    + nutritionSummary(s.nutritionTargets,s.nutritionDisplay) + '<button class="btn ghost block" data-act="tab" data-tab="food" data-pane="meals">Օրվա սննդի բաշխումը</button></section>' + (personalPlan ? todayTimeline(c) + todayMilestones(c) : '') + '</div>';
 }
 
+const MACRO_FIELDS = [['proteinG','Սպիտակուց, գ'],['carbsG','Ածխաջուր, գ'],['fatG','Ճարպ, գ']];
 const NUTRITION_FIELDS = [
   ['kcal','Կալորիաների թիրախ, կկալ'], ['palms','Սպիտակուցային սնունդ, ափ'],
   ['cups','Ածխաջրային սնունդ, բուռ'], ['thumbs','Ճարպային սնունդ, բութ'], ['fists','Բանջարեղեն, բռունցք'],
-  ['maintenance','Պահպանման գնահատական, կկալ'],
+  ['maintenance','Պահպանման գնահատական, կկալ'], ...MACRO_FIELDS,
 ];
 
-function nutritionSummary(targets){
+function nutritionSummary(targets,unit){
   const t = targets || {};
   if (!NUTRITION_FIELDS.some(([key]) => key !== 'maintenance' && t[key] != null)) return '<p class="muted">Սննդի թիրախները սահմանված չեն։</p>';
-  const portions = NUTRITION_FIELDS.slice(1,5).filter(([key]) => t[key] != null);
+  const grams = unit === 'grams';
+  const portions = (grams ? MACRO_FIELDS : NUTRITION_FIELDS.slice(1,5)).filter(([key]) => t[key] != null);
   return (t.kcal != null ? '<p class="nutrition-kcal"><b>' + fmt(t.kcal,0) + '</b> <span>կկալ թիրախ</span></p>' : '')
     + (portions.length ? '<div class="por">' + portions.map(([key,label]) => '<div><b>' + fmt(t[key],2)
-      + '</b><span>' + esc(label.split(', ')[1]) + '</span></div>').join('') + '</div>' : '');
+      + '</b><span>' + esc(grams ? label : label.split(', ')[1]) + '</span></div>').join('') + '</div>' : '');
 }
 
 function planFood(c){
@@ -898,8 +913,9 @@ function routineProgram(settings){
     ).join('') + '</section>';
 }
 function planProgram(c){
-  if(!personalPlan)return profileGate();
   const pane = currentPane();
+  if (pane === 'library') return exerciseLibraryPage();
+  if(!personalPlan)return profileGate();
   if (pane === 'review') return '<div class="page">' + programReview(c, inBodyEntries(), strengthProgress(c)) + '</div>';
   const p=personalPlan,a=p.answers,counts={};
   ORDER.forEach(d=>p.layout[d].slots.forEach(slot=>{const group=planMuscles[slot.muscle]; counts[group]=(counts[group]||0)+slot.sets;}));

@@ -694,6 +694,46 @@ function exerciseIdentity(id, name = exerciseDetailName(id)){
     + '<span class="exercise-name" translate="no">' + esc(name) + '</span></span>';
 }
 
+function exerciseThumbButton(id){
+  return '<button type="button" class="exercise-thumb-button" data-act="exerciseGuide" data-id="' + esc(id)
+    + '" aria-label="' + esc(exerciseDetailName(id)) + ' · Մանրամասներ">' + exerciseThumbnail(id) + '</button>';
+}
+
+function exerciseLibraryRows(query){
+  const words = exerciseSearchKey(query).split(' ').filter(Boolean);
+  const ids = [...Object.keys(EX),...Object.keys(S.exercises)];
+  return ids.map(id => ({id,name:exerciseDetailName(id),info:exInfo(id),muscles:exerciseMuscles(id)}))
+    .filter(({id,name,info,muscles}) => {
+      const key = exerciseSearchKey([id,name,info.hy,info.search,...muscles.map(group => MUSCLE_LABELS[group])].join(' '));
+      return words.every(word => key.includes(word) || exerciseSearchKey(window.trainingLocale.text(key)).includes(word));
+    })
+    .sort((a,b) => a.name.localeCompare(b.name))
+    .map(({id,muscles}) => '<div class="li"><div class="main">' + exerciseNameButton(id)
+      + (muscles.length ? '<p class="small muted">' + muscles.map(group => MUSCLE_LABELS[group]).join(' · ') + '</p>' : '')
+      + '</div></div>').join('') || '<p class="empty">Վարժություն չի գտնվել։</p>';
+}
+
+function exerciseLibraryPage(){
+  const query = S.form.librarySearch || '';
+  return '<div class="page"><section class="sec"><header><h2>Վարժությունների գրադարան</h2></header>'
+    + '<label class="f">Որոնել վարժություն<input type="search" name="librarySearch" value="' + esc(query) + '" autocomplete="off"></label>'
+    + '<div class="list" id="libraryResults">' + exerciseLibraryRows(query) + '</div>' + exerciseMediaCredit() + '</section></div>';
+}
+
+function techniqueDetails(key){
+  const info = EXERCISE_TECHNIQUE[key];
+  if (!info) return {};
+  const en = document.documentElement.lang === 'en';
+  const english = ENGLISH_TECHNIQUE[key];
+  const list = (title,values) => '<section><h3>' + title + '</h3><ul>' + values.map(value => '<li translate="no">' + esc(value) + '</li>').join('') + '</ul></section>';
+  return {
+    setup:list('Դիրքավորում', en ? [english[0]] : info.set),
+    cues:list('Կարճ հուշումներ', en ? [english[1]] : info.cue),
+    video:'<section><a href="https://www.youtube.com/results?search_query=' + encodeURIComponent(info.q)
+      + '" target="_blank" rel="noopener noreferrer">Որոնել տեսադասեր YouTube-ում</a><p class="small muted">Սա որոնման հղում է։</p></section>',
+  };
+}
+
 function exerciseNameButton(id, extraClass = '', name = exerciseDetailName(id)){
   return '<button type="button" class="exercise-link '+extraClass+'" data-act="exerciseGuide" data-id="'+esc(id)+'">'+exerciseIdentity(id,name)+'</button>';
 }
@@ -940,8 +980,9 @@ function showExerciseGuide(id, historyMode = false){
         +'<img draggable="false" src="'+esc(url)+'" alt="'+esc(name+' · դիրք '+(i+1))+'" decoding="async"></figure>').join('')
       + imageFallback + '</div>' + exerciseMediaCredit() + '</div>'
     : '<p class="small muted">Այս տարբերակի համար հասանելի է գրավոր ուղեցույցը։</p>';
-  content.innerHTML = frames + '<section><h3>Ճիշտ կատարում</h3><p>'+esc(guide.form)+'</p></section>'
-    + '<section><h3>Տարածված սխալներ</h3><p>'+esc(guide.mistakes)+'</p></section>';
+  const detail = techniqueDetails(key);
+  content.innerHTML = frames + (detail.setup || '') + '<section><h3>Ճիշտ կատարում</h3><p>'+esc(guide.form)+'</p></section>'
+    + (detail.cues || '') + '<section><h3>Տարածված սխալներ</h3><p>'+esc(guide.mistakes)+'</p></section>' + (detail.video || '');
   const viewer = content.querySelector('.guide-frames');
   if (viewer) {
     const refresh = () => updateGuideImages(viewer);

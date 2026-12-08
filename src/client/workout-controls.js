@@ -7,11 +7,11 @@ function beep(mode){
   try { (mode === 'go' ? [1040] : [880, 880]).forEach((f, i) => { const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.frequency.value = f; g.gain.value = 0.09; o.connect(g); g.connect(audioCtx.destination); const t0 = audioCtx.currentTime + i*0.3; o.start(t0); o.stop(t0 + 0.2); }); } catch(e){}
 }
 function startTimer(sec, label, mode){ S.timer = { end: Date.now() + sec*1000, total: sec, label, mode: mode || 'rest', beeped:false }; renderDock(); }
-function timerTxt(){ const t = S.timer; if (!t) return ''; const left = Math.round((t.end - Date.now())/1000), a = Math.abs(left); return (left <= 0 ? '+' : '') + Math.floor(a/60) + ':' + String(a%60).padStart(2,'0'); }
-function timerLab(){ const t = S.timer; if (!t) return ''; const over = t.end <= Date.now(); return over ? 'Հաջորդ սեթը' : (t.mode === 'go' ? 'Անցում' : 'Հանգիստ'); }
+function timerTxt(){ const t = S.timer; if (!t) return ''; const left = t.hold ? Math.max(0,Math.ceil((t.end - Date.now())/1000)) : Math.round((t.end - Date.now())/1000), a = Math.abs(left); return (!t.hold && left <= 0 ? '+' : '') + Math.floor(a/60) + ':' + String(a%60).padStart(2,'0'); }
+function timerLab(){ const t = S.timer; if (!t) return ''; if (t.hold) return t.mode === 'switch' ? 'Փոխիր կողմը' : t.hold.sides === 2 ? 'Կողմ ' + t.hold.side : 'Պահում'; const over = t.end <= Date.now(); return over ? 'Հաջորդ սեթը' : (t.mode === 'go' ? 'Անցում' : 'Հանգիստ'); }
 function renderTimer(){
   const t = S.timer, tab = document.querySelector('.tab[data-tab="workout"] .tab-timer'), txt = timerTxt();
-  if (t && t.end <= Date.now() && !t.beeped) { t.beeped = true; beep(t.mode); }
+  if (t && !t.hold && t.end <= Date.now() && !t.beeped) { t.beeped = true; beep(t.mode); }
   const box = document.querySelector('#dock .tbox');
   if (box && t) { box.classList.toggle('over', t.end <= Date.now()); const tt = box.querySelector('.tt'), tm = box.querySelector('.tm'), lab = window.trainingLocale.text(timerLab()); if (tt && tt.textContent !== txt) tt.textContent = txt; if (tm && tm.textContent !== lab) tm.textContent = lab; }
   if (tab) {
@@ -20,7 +20,60 @@ function renderTimer(){
     tab.closest('.tab').classList.toggle('has-session', S.draft?.status === 'active');
   }
 }
-setInterval(() => { const t = S.timer; if (t && Date.now() - t.end > (t.mode === 'go' ? 6000 : 180000)) { S.timer = null; renderDock(); } renderTimer(); }, 500);
+setInterval(() => { if (S.timer?.hold) advanceHold(); const t = S.timer; if (t && !t.hold && Date.now() - t.end > (t.mode === 'go' ? 6000 : 180000)) { S.timer = null; renderDock(); } renderTimer(); }, 500);
+function startHold(){
+  const target = dkTarget();
+  if (!target || target.d.status !== 'active') return;
+  const info = exInfo(target.e.ex);
+  if (info.unit !== 's') return;
+  const rx = rxFor(holdPrescription(slotOf(target.d,target.e),info),target.d.week,S.settings);
+  const duration = holdSeconds(target.st) === '' ? rx.lo : Number(holdSeconds(target.st));
+  if (!Number.isInteger(duration) || duration < 1 || duration > 300) { toast('Մուտքագրիր 1–300 վայրկյան։'); return; }
+  unlockAudio();
+  const now = Date.now();
+  S.timer = {mode:'work',end:now + duration*1000,hold:{
+    draft:target.d,exercise:target.e,set:target.st,side:1,sides:info.ps ? 2 : 1,duration,started:now,
+  }};
+  renderDock();
+}
+
+function holdTransition(timer,now,early = false){
+  const {hold,mode,end} = timer;
+  if (mode === 'switch') {
+    return now >= end ? {mode:'work',end:now + hold.duration*1000,hold:{...hold,side:2,started:now}} : null;
+  }
+  if (!early && now < end) return null;
+  const elapsed = Math.min(hold.duration,Math.max(0,Math.floor((now-hold.started)/1000)));
+  if (early && !elapsed) return null;
+  if (hold.sides === 2 && hold.side === 1)
+    return {mode:'switch',end:now+5000,hold:{...hold,firstSeconds:elapsed}};
+  return {seconds:hold.sides === 2 ? Math.min(hold.firstSeconds,elapsed) : elapsed};
+}
+
+function advanceHold(early = false){
+  const timer = S.timer;
+  if (!timer?.hold) return;
+  const {hold} = timer, target = dkTarget(), now = Date.now();
+  if (target?.d !== hold.draft || target.e !== hold.exercise || target.st !== hold.set || target.st.done) {
+    S.timer = null; renderDock(); return;
+  }
+  const next = holdTransition(timer,now,early);
+  if (!next) {
+    const remaining = Math.ceil((timer.end-now)/1000);
+    if (timer.mode === 'work' && remaining > 0 && remaining <= 3 && timer.lastTick !== remaining) {
+      timer.lastTick = remaining; beep('go');
+    }
+    return;
+  }
+  if (next.mode) {
+    S.timer = next; beep('go'); renderDock(); return;
+  }
+  S.timer = null;
+  enterSetValue(target.st,'seconds',next.seconds);
+  if (tickSet(target.nx.ei,target.nx.si)) { beep('rest'); afterTick(target.nx.ei,target.nx.si); }
+  else renderDock();
+}
+
 function renderDock(){
   const el = $('dock'), d = S.draft, show = !!(d && d.status === 'active' && Array.isArray(d.exercises) && S.tab === 'workout' && currentPane() === 'train' && S.view !== 'crash');
   document.body.classList.toggle('has-dock', show);
@@ -45,18 +98,21 @@ function moveDockSelection(direction) {
 
 function dockHtml(d){
   const nx = nextSet(d), t = S.timer;
-  const tbox = t ? '<button class="dk-sm" data-act="timerAdd" aria-label="Ավելացնել 30 վայրկյան">+30</button><button class="tbox' + (t.mode === 'go' ? ' go' : '') + (t.end <= Date.now() ? ' over' : '') + '" data-act="timerStop" aria-label="Անջատել ժամաչափը"><span class="tt">' + timerTxt() + '</span><span class="tm">' + timerLab() + '</span></button>' : '';
+  const tbox = t ? (t.hold ? '' : '<button class="dk-sm" data-act="timerAdd" aria-label="Ավելացնել 30 վայրկյան">+30</button>') + '<button class="tbox' + (t.mode === 'go' ? ' go' : '') + (t.end <= Date.now() ? ' over' : '') + '" data-act="timerStop" aria-label="Անջատել ժամաչափը"><span class="tt">' + timerTxt() + '</span><span class="tm">' + timerLab() + '</span></button>' : '';
   if (!nx) return '<div class="dock-in"><div class="dk-top"><span class="dk-what"><b>Բոլոր սեթերը նշված են</b><span>' + countDone(d) + ' սեթ · ավարտիր, որ մտնի պատմության մեջ</span></span>' + tbox + '</div><div class="dk-done"><button class="btn brass block" data-act="finish">Ավարտել մարզումը</button></div></div>';
   const e = d.exercises[nx.ei], st = e.sets[nx.si], info = exInfo(e.ex), timed = info.unit === 's', rx = rxFor(holdPrescription(slotOf(d,e),info),d.week,S.settings);
   const nReg = e.sets.filter(x => !x.drop).length, idx = e.sets.slice(0, nx.si + 1).filter(x => !x.drop).length;
-  const wn = parseNum(st.w), rn = parseNum(timed ? holdSeconds(st) : st.r), wv = isFinite(wn) ? fmt(wn, 2) : '—', rv = isFinite(rn) ? fmt(rn, 0) : '—';
-  const tgt = st.drop ? 'drop ↓ ≈ −25% · մինչև RIR 0–1' : 'Սեթ ' + idx + '/' + nReg + ' · ' + rx.lo + '–' + rx.hi + (timed ? ' վրկ' : info.unit === 'm' ? ' մ' : info.unit === 'side' ? '/կողմ' : '') + (rx.rlo != null ? ' · RIR ' + (rx.rlo === rx.rhi ? rx.rlo : rx.rlo + '–' + rx.rhi) : '');
+  const wn = parseNum(st.w), rn = parseNum(timed ? (holdSeconds(st) === '' ? rx.lo : holdSeconds(st)) : st.r), wv = isFinite(wn) ? fmt(wn, 2) : '—', rv = isFinite(rn) ? fmt(rn, 0) : '—';
+  const tgt = st.drop ? 'drop ↓ ≈ −25% · մինչև RIR 0–1' : 'Սեթ ' + idx + '/' + nReg + ' · ' + rx.lo + '–' + rx.hi + (timed ? (info.ps ? ' վրկ/կողմ' : ' վրկ') : info.unit === 'm' ? ' մ' : info.unit === 'side' ? '/կողմ' : '') + (rx.rlo != null ? ' · RIR ' + (rx.rlo === rx.rhi ? rx.rlo : rx.rlo + '–' + rx.rhi) : '');
   const rnd = roundOpen(d, nx);
   let h = '<div class="dock-in"><div class="dk-top"><span class="dk-badge' + (st.drop ? ' drop' : '') + '">' + esc(blockLabel(d, nx.ei)) + '</span><button class="dk-what" data-gesture="sets" data-act="dkGo" aria-label="Ցույց տալ սեթը"><span class="exercise-identity">' + exerciseThumbnail(e.ex) + '<span class="exercise-name"><b translate="no">' + esc(workoutExerciseName(e)) + '</b><span>' + esc(tgt) + '</span></span></span></button>' + tbox + '</div>';
   h += '<div class="dk-ctl'+(timed?' timed':'')+'">';
   if(!timed) h += '<div class="stp"><button data-act="dkW" data-d="-1" aria-label="Քաշը պակասեցնել">−</button><span class="v">' + wv + '<small>կգ</small></span><button data-act="dkW" data-d="1" aria-label="Քաշն ավելացնել">+</button></div>';
   h += '<div class="stp"><button data-act="dkR" data-d="-1" aria-label="' + (timed?'Տևողությունը պակասեցնել':'Կրկնությունները պակասեցնել') + '">−</button><span class="v">' + rv + '<small>' + setAmountUnit(info) + '</small></span><button data-act="dkR" data-d="1" aria-label="' + (timed?'Տևողությունն ավելացնել':'Կրկնություններն ավելացնել') + '">+</button></div>';
-  h += '<button class="dk-ok" data-act="dkDone" aria-label="Սեթն արված է"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button></div>';
+  if (timed && !t?.hold) h += '<button class="dk-ok" data-act="dkWork" aria-label="Սկսել պահումը">▶ ' + rv + '</button>';
+  else h += '<button class="dk-ok" data-act="dkDone" aria-label="' + (t?.hold ? 'Ավարտել պահումը' : 'Սեթն արված է')
+    + '"' + (t?.mode === 'switch' ? ' disabled' : '') + '><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>';
+  h += '</div>';
   h += '<div class="dk-bot">' + (timed?'':'<div class="rir"><span class="lab">RIR</span>' + [0,1,2,3,4].map(v => '<button data-act="dkRir" data-v="' + v + '" aria-pressed="' + (st.rir === v) + '">' + (v === 4 ? '4+' : v) + '</button>').join('') + '</div>')
     + (rnd.length > 1 ? '<button class="dk-rnd" data-act="dkRound" aria-label="Նշել ամբողջ շրջանը">✓ շրջան · ' + rnd.length + '</button>' : '')
     + '<button class="dk-sm" data-act="dkSkip" aria-label="Բաց թողնել այս սեթը առայժմ">»</button></div></div>';
