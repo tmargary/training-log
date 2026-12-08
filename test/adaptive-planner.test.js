@@ -5,12 +5,17 @@ import vm from 'node:vm';
 
 const read = name => readFileSync(new URL('../src/client/' + name + '.js', import.meta.url),'utf8');
 const library = read('exercise-library');
-const actions = read('actions');
-const context = vm.createContext({});
+const catalogue = JSON.parse(readFileSync(new URL('../src/client/exercises.json',import.meta.url),'utf8'));
+const {exerciseNames, messages, ...english} = JSON.parse(readFileSync(new URL('../locale.en.json',import.meta.url),'utf8'));
+const context = vm.createContext({
+  EX:catalogue,EXERCISE_NAMES:exerciseNames,UI_MESSAGES:messages,ENGLISH:english,
+  document:{documentElement:{lang:'en'},body:{nodeType:0}},window:{},
+  Node:{ELEMENT_NODE:1},MutationObserver:class { observe(){} },
+});
+vm.runInContext(readFileSync(new URL('../scripts/locale.js',import.meta.url),'utf8'),context);
 const domain = vm.runInContext([
   read('training-domain'),
-  actions.slice(actions.indexOf('Object.assign(EX,{'),actions.indexOf('function applyProfile')),
-  library.slice(0,library.indexOf('function formButton')),
+  library.slice(0,library.indexOf('function recordedExerciseGroups')),
   read('muscle-coverage'),read('adaptive-planner'),read('adaptive-start'),
   '({iso,addDays,muscleCoverage,muscleRoles,adaptiveWorkout,checkInValues,workoutRecovery,evaluatePlannerCandidate,adaptiveCatalogue,availableAdaptiveExercises,adaptivePreviewMarkup,exerciseThumbnail,exerciseIdentity,REPDB_FRAMES,EXERCISE_GUIDES,MUSCLE_LABELS})',
 ].join('\n'),context);
@@ -288,4 +293,30 @@ test('meal splits preserve entered totals for both hand portions and grams',()=>
     const meals = mealSplit(targets,keys.map(key=>[key]));
     keys.forEach((key,i)=>assert.equal(meals.reduce((sum,row)=>sum+row[i],0),targets[key]));
   }
+});
+
+test('exercise picker renders one selected language and searches names in either language',()=>{
+  const sheets = read('sheets');
+  const fixture = vm.createContext({...context,document:{documentElement:{lang:'en'},body:{nodeType:0}},window:{}});
+  vm.runInContext(readFileSync(new URL('../scripts/locale.js',import.meta.url),'utf8'),fixture);
+  const runPicker = vm.runInContext([
+    read('training-domain'),
+    library.slice(0,library.indexOf('function recordedExerciseGroups')),
+    read('muscle-coverage'),
+    sheets.slice(sheets.indexOf('const EXERCISE_SEARCH_ALIASES'),sheets.indexOf('function createCustomExercise')),
+    "const draft = {exercises:[]}; const S = {sessions:{},exercises:{},draft};",
+    "const result = {}; const $ = () => ({querySelector: selector => selector === '.exercise-picker-list' ? result : null});",
+    "exercisePicker = {draft,muscle:'core'};",
+    "(language,query) => { window.trainingLocale.setLanguage(language); renderExerciseChoices(query); return result.innerHTML; }",
+  ].join('\n'),fixture);
+
+  const englishRows = runPicker('en','պլանկ');
+  assert.match(englishRows,/data-id="plank".*?>Plank</);
+  assert.match(englishRows,/How to do it/);
+  assert.doesNotMatch(englishRows,/[\u0531-\u0586]/u);
+  const armenianRows = runPicker('hy','plank');
+  assert.match(armenianRows,/data-id="plank".*?>Պլանկ</);
+  assert.match(armenianRows,/Ինչպես կատարել/);
+  assert.doesNotMatch(armenianRows,/>Plank<|>Side Plank<|How to do it/);
+  assert.match(runPicker('en','Original custom movement'),/Create exercise.*Original custom movement/);
 });

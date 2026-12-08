@@ -129,12 +129,12 @@ function workoutExerciseCatalogue(d, exercise){
     }
   }
   return [...ids].map(id => {
-    const info = exInfo(id), name = exerciseDetailName(id);
+    const name = exerciseDetailName(id);
     const aliases = d.exercises
       .filter(entry => entry.displayName && (EXERCISE_CATALOGUE.get(exerciseNameKey(entry.ex)) ?? entry.ex) === id)
       .map(entry => entry.displayName);
-    return {id,name,hy:info.hy,muscles:exerciseMuscles(id),preferred:preferred.includes(id),
-      search:exerciseSearchKey([id,name,info.hy,info.ru,info.search,EXERCISE_SEARCH_ALIASES[id],...aliases].join(' '))};
+    return {id,name,muscles:exerciseMuscles(id),preferred:preferred.includes(id),
+      search:exerciseSearchKey([...exerciseSearchTerms(id),EXERCISE_SEARCH_ALIASES[id],...aliases].join(' '))};
   }).sort((a,b) => Number(b.preferred) - Number(a.preferred) || a.name.localeCompare(b.name));
 }
 let exercisePicker = null;
@@ -144,14 +144,14 @@ function openExercisePicker(button, replacing){
   const canSaveDefault = e && !e.added && d.status === 'active' && Object.hasOwn(EX,e.slot);
   exercisePicker = {draft:d,exercise:e,muscle:null,items:workoutExerciseCatalogue(d,e)};
   const female = /^(կին|female|woman)$/i.test(personalPlan?.answers?.sex || '');
-  openSheet('<h2>' + (e ? 'Փոխարինել վարժությունը' : 'Ավելացնել վարժություն') + '</h2>'
-    + (hasDone ? '<p class="small muted">Արդեն գրանցված սեթերը կմնան այս վարժության տակ։ Փոխարինողը կհայտնվի հաջորդ առանձին քարտում։</p>' : '')
+  openSheet('<h2>' + (e ? esc(window.trainingLocale.message('picker.replace')) : esc(window.trainingLocale.message('picker.add'))) + '</h2>'
+    + (hasDone ? '<p class="small muted">' + esc(window.trainingLocale.message('picker.keepCompleted')) + '</p>' : '')
     + (!e ? exercisePositionField(d) : '')
-    + (canSaveDefault ? '<label class="row"><input type="checkbox" name="saveExerciseDefault" style="width:22px;min-height:22px"> Օգտագործել նաև հետագա մարզումներում</label>' : '')
-    + '<label class="f">Որոնել վարժություն<input type="search" name="exerciseSearch" autocomplete="off" placeholder="Անուն կամ սարքավորում"></label>'
+    + (canSaveDefault ? '<label class="row"><input type="checkbox" name="saveExerciseDefault" style="width:22px;min-height:22px"> ' + esc(window.trainingLocale.message('picker.saveDefault')) + '</label>' : '')
+    + '<label class="f">' + esc(window.trainingLocale.message('picker.search')) + '<input type="search" name="exerciseSearch" autocomplete="off" placeholder="' + esc(window.trainingLocale.message('picker.searchHint')) + '"></label>'
     + (!e ? '<div id="exercise-coverage">' + muscleCoveragePanel(muscleCoverage(S.sessions,d),female) + '</div>' : '')
-    + '<div class="exercise-picker-list" aria-label="Վարժություններ"></div>'
-    + '<button class="btn quiet" data-act="closeSheet">Փակել</button>');
+    + '<div class="exercise-picker-list" aria-label="' + esc(window.trainingLocale.message('picker.results')) + '"></div>'
+    + '<button class="btn quiet" data-act="closeSheet">' + esc(window.trainingLocale.message('picker.close')) + '</button>');
   const position = $('sheetIn').querySelector('[name="exercisePosition"]');
   if (position) {
     position.value = String(d.exercises.length - 1);
@@ -194,13 +194,12 @@ function renderExerciseChoices(query){
     return '<div class="exercise-picker-row"><button class="opt' + (same ? ' cur' : '')
       + '" data-act="chooseExercise" data-id="' + esc(item.id) + '"' + (same ? ' disabled' : '')
       + '><span class="exercise-identity">' + exerciseThumbnail(item.id) + '<span class="exercise-name"><b translate="no">' + esc(item.name) + '</b>'
-      + (item.muscles.length ? '<span>' + item.muscles.map(id => MUSCLE_LABELS[id]).join(' · ') + '</span>' : '')
-      + (item.hy ? '<span lang="hy" translate="no">' + esc(item.hy) + '</span>' : '')
-      + (same ? '<span>Ընթացիկ վարժությունը</span>' : item.preferred ? '<span>Առաջարկվող փոխարինող</span>' : '')
+      + (item.muscles.length ? '<span>' + item.muscles.map(id => esc(window.trainingLocale.text(MUSCLE_LABELS[id]))).join(' · ') + '</span>' : '')
+      + (same ? '<span>' + esc(window.trainingLocale.message('picker.current')) + '</span>' : item.preferred ? '<span>' + esc(window.trainingLocale.message('picker.suggested')) + '</span>' : '')
       + '</span></span></button>' + formButton(item.id) + '</div>';
-  }).join('') || '<p class="empty" role="status">Վարժություն չի գտնվել։</p>'
-    + (words.length && matches.length ? '<button class="btn ghost" data-act="clearExerciseFilter">Ցույց տալ բոլոր համապատասխան վարժությունները</button>'
-      : name ? '<button class="btn" data-act="createExercise">Ստեղծել վարժություն <span translate="no">' + esc(name) + '</span></button>' : '');
+  }).join('') || '<p class="empty" role="status">' + esc(window.trainingLocale.message('picker.empty')) + '</p>'
+    + (words.length && matches.length ? '<button class="btn ghost" data-act="clearExerciseFilter">' + esc(window.trainingLocale.message('picker.clearFilter')) + '</button>'
+      : name ? '<button class="btn" data-act="createExercise">' + esc(window.trainingLocale.message('picker.create')) + ' <span translate="no">' + esc(name) + '</span></button>' : '');
 }
 
 function customExerciseName(value){
@@ -214,7 +213,7 @@ function createCustomExercise(){
   if (!name) return;
   const key = exerciseSearchKey(name);
   const existing = workoutExerciseCatalogue(S.draft,exercisePicker.exercise)
-    .find(item => exerciseSearchKey(item.name) === key || exerciseSearchKey(item.id) === key);
+    .find(item => exerciseSearchTerms(item.id).slice(0,3).some(term => exerciseSearchKey(term) === key));
   if (existing) {
     exercisePicker.items = [existing,...exercisePicker.items];
     applyExerciseChoice(existing.id);

@@ -710,7 +710,7 @@ function makePlan(answers, date){
   const isExcluded = id => Object.keys(EX[id]||{}).filter(k=>['en','ru','hy'].includes(k)).some(k=>EX[id][k] && excluded.includes(EX[id][k].toLowerCase()));
   const chosen = kind => {
     const options = catalog[kind].filter(id=>!isExcluded(id));
-    return options.find(id=>fav.includes(EX[id].en.toLowerCase())) || options[0];
+    return options.find(id=>fav.includes(EXERCISE_NAMES[id].en.toLowerCase())) || options[0];
   };
   const upperA = ['push','row','pull','shoulder'], upperB = ['pull','push','row','shoulder'];
   const lower = ['knee','hinge','calf','core'];
@@ -735,14 +735,6 @@ function makePlan(answers, date){
   });
   return {answers,layout,days,requestedDays,minutes,start,weeks,duration,startKnown:start===startInput,gym,dumbbell,isExcluded};
 }
-Object.assign(EX,{
-  wall_push:{en:'Wall Push-Up',hy:'Հրում պատից',ru:'',inc:0,noE1:true},
-  prone_w:{en:'Prone W Raise',hy:'Ձեռքերի բարձրացում փորի վրա',ru:'',inc:0,noE1:true},
-  chair_squat:{en:'Chair Sit-to-Stand',hy:'Վեր կենալ աթոռից',ru:'',inc:0,noE1:true},
-  glute_bridge:{en:'Glute Bridge',hy:'Կոնքի բարձրացում պառկած',ru:'',inc:0,noE1:true},
-  bw_calf:{en:'Supported Calf Raise',hy:'Սրունքների բարձրացում հենարանով',ru:'',inc:0,noE1:true}
-});
-
 function applyProfile(profile){
   personalPlan = profile?.complete ? makePlan(profile.answers || {}, /^\d{4}-\d{2}-\d{2}T/.test(profile.updatedAt||'') ? profile.updatedAt.slice(0,10) : today()) : null;
   if(personalPlan){

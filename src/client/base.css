@@ -259,9 +259,6 @@ td.n,th.n{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:
   .ex-actions{justify-content:flex-start}
 }
 .ex-h .nm b{display:block;font-size:16px;line-height:1.3}
-.ex-h .nm .ru{display:block;font-size:13px;color:var(--slate)}
-.ex-h .nm .hy{display:block;font-size:12.5px;color:var(--ink-3)}
-html[lang="en"] .ex-h .nm :is(.ru,.hy){display:none}
 .rx{font-family:var(--mono);font-size:13px;color:var(--ink-2)}
 .sug{border-radius:9px;padding:9px 11px;background:var(--sunk);border:1px solid var(--rule-soft);font-size:13.5px;display:flex;flex-direction:column;gap:3px}
 .sug .main{font-weight:600;color:var(--ink)}

@@ -149,7 +149,7 @@ function tickSet(ei, si, stamp){
 function afterTick(ei, si){
   const d = S.draft, e = d.exercises[ei], nn = nextAfter(d, ei, si), cur = nn.cur, nx = nn.next;
   if (nx && cur) {
-    const b = sessBlocks(d)[cur.bi], sameRound = nx.bi === cur.bi && nx.round === cur.round, lab = blockLabel(d, nx.ei) + ' · ' + exInfo(d.exercises[nx.ei].ex).en;
+    const b = sessBlocks(d)[cur.bi], sameRound = nx.bi === cur.bi && nx.round === cur.round, lab = blockLabel(d, nx.ei) + ' · ' + workoutExerciseName(d.exercises[nx.ei]);
     if (sameRound) startTimer(nx.ei === ei ? 10 : (b.meta.go || 15), lab, 'go');
     else startTimer(b.members.length > 1 ? b.meta.rest : rxFor(slotOf(d, e), d.week, S.settings).rest, lab, 'rest');
   } else S.timer = null;
