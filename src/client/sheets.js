@@ -1,18 +1,20 @@
 /* ---------- sheets ---------- */
 function openSheet(html){ $('sheetIn').innerHTML = '<div class="grab" data-gesture="dismiss" aria-hidden="true"></div>' + html; $('sheet').hidden = false; }
 function languageSettings(){
-  return '<section class="settings-group"><h3>Լեզու</h3><div class="seg" role="group" aria-label="Լեզու">'
+  const {message} = window.trainingLocale;
+  return '<section class="settings-group"><h3>' + message('settings.language') + '</h3><div class="seg" role="group" aria-label="' + message('settings.language') + '">'
     + [['hy','Հայերեն'],['en','English']].map(([value,label]) =>
       '<button type="button" lang="'+value+'" translate="no" data-act="setLanguage" data-language="'+value
       +'" aria-pressed="'+(document.documentElement.lang===value)+'">'+label+'</button>').join('')
-    + '</div><button class="btn ghost" data-act="translationTable">Թարգմանությունների աղյուսակ</button></section>';
+    + '</div><button class="btn ghost" data-act="translationTable">' + message('settings.translationTable') + '</button></section>';
 }
 function translationTableSheet(){
-  return '<h2>Թարգմանությունների աղյուսակ</h2>'
-    + '<label class="f">Որոնել թարգմանություն<input type="search" name="translationSearch" autocomplete="off"></label>'
-    + '<div class="translation-table"><table><thead><tr><th scope="col">Հայերեն</th><th scope="col">Անգլերեն</th></tr></thead>'
-    + '<tbody id="translationRows"></tbody></table></div><p id="translationEmpty" role="status" hidden>Թարգմանություն չի գտնվել։</p>'
-    + '<button class="btn quiet" data-act="closeSheet">Փակել</button>';
+  const {message} = window.trainingLocale;
+  return '<h2>' + message('settings.translationTable') + '</h2>'
+    + '<label class="f">' + message('settings.searchTranslations') + '<input type="search" name="translationSearch" autocomplete="off"></label>'
+    + '<div class="translation-table"><table><thead><tr><th scope="col">' + message('settings.armenian') + '</th><th scope="col">' + message('settings.english') + '</th></tr></thead>'
+    + '<tbody id="translationRows"></tbody></table></div><p id="translationEmpty" role="status" hidden>' + message('settings.noTranslationsFound') + '</p>'
+    + '<button class="btn quiet" data-act="closeSheet">' + message('history.close') + '</button>';
 }
 function renderTranslationRows(query){
   const term = query.trim().toLocaleLowerCase();
@@ -22,43 +24,47 @@ function renderTranslationRows(query){
   $('translationEmpty').hidden = entries.length > 0;
 }
 function workoutBackupsButton(){
-  return completions.size ? '<button class="btn ghost" data-act="workoutBackups">Մարզումների պահուստային պատճեններ</button>' : '';
+  const {message} = window.trainingLocale;
+  return completions.size ? '<button class="btn ghost" data-act="workoutBackups">' + message('settings.workoutBackups') + '</button>' : '';
 }
 function workoutBackupsSheet(){
-  return '<h2>Մարզումների պահուստային պատճեններ</h2><div class="list">'
+  const {message} = window.trainingLocale;
+  return '<h2>' + message('settings.workoutBackups') + '</h2><div class="list">'
     + [...completions.values()].sort((a,b) => b.savedAt - a.savedAt).map(({workout}) =>
       '<div class="li"><div class="main"><b>' + esc(workoutHistoryTitle(workout)) + '</b>'
-      + '<p class="small muted">' + esc(dWd(workout.date)) + '</p><p class="small" data-completion-status="'
+      + '<p class="small muted">' + esc(workoutHistoryDate(workout.date)) + '</p><p class="small" data-completion-status="'
       + esc(workout.id) + '">' + esc(completionStatus(workout.id)) + '</p></div>'
-      + '<button class="btn sm ghost" data-act="exportWorkout" data-id="' + esc(workout.id) + '">Արտահանել այս մարզումը</button></div>'
-    ).join('') + '</div><button class="btn quiet" data-act="closeSheet">Փակել</button>';
+      + '<button class="btn sm ghost" data-act="exportWorkout" data-id="' + esc(workout.id) + '">' + message('settings.exportThisWorkout') + '</button></div>'
+    ).join('') + '</div><button class="btn quiet" data-act="closeSheet">' + message('history.close') + '</button>';
 }
 function recoveryExportButton(){
-  return '<button class="btn ghost" data-act="recoveryExport">Ներբեռնել վերականգնման ֆայլը</button>';
+  const {message} = window.trainingLocale;
+  return '<button class="btn ghost" data-act="recoveryExport">' + message('settings.downloadRecoveryBundle') + '</button>';
 }
 
 function settingsSheet(){
+  const {message} = window.trainingLocale;
   if(personalPlan){
     const checked = S.settings.beep !== false ? ' checked' : '';
-    return '<h2>Կարգավորումներ</h2>' + languageSettings()
-      + '<section class="settings-group"><h3>Apple Health</h3><button class="btn ghost" data-act="healthSetup">Կարգավորել համաժամացումը</button></section>'
-      + '<section class="settings-group"><h3>Ծրագիր</h3><div><button class="btn ghost" data-act="editIntake">Իմ պատասխանները</button></div></section>'
-      + '<section class="settings-group"><h3>Ժամաչափ</h3><label class="settings-check"><input type="checkbox" id="personalBeep"'+checked+'>Հանգստի ազդանշան</label></section>'
-      + '<section class="settings-group"><h3>Տվյալներ</h3><div class="row"><button class="btn ghost" data-act="importPick">Ներմուծել JSON</button><button class="btn ghost" data-act="importHistory">Ներմուծված մարզումներ</button><button class="btn ghost" data-act="export">Արտահանել JSON</button>' + workoutBackupsButton() + recoveryExportButton() + '</div></section>'
-      + exerciseMediaCredit() + '<button class="btn quiet" data-act="closeSheet">Փակել</button>';
+    return '<h2>' + message('settings.settings') + '</h2>' + languageSettings()
+      + '<section class="settings-group"><h3>Apple Health</h3><button class="btn ghost" data-act="healthSetup">' + message('health.setup') + '</button></section>'
+      + '<section class="settings-group"><h3>' + message('settings.program') + '</h3><div><button class="btn ghost" data-act="editIntake">' + message('settings.myAnswers') + '</button></div></section>'
+      + '<section class="settings-group"><h3>' + message('settings.timer') + '</h3><label class="settings-check"><input type="checkbox" id="personalBeep"'+checked+'>' + message('settings.restTimerAlert') + '</label></section>'
+      + '<section class="settings-group"><h3>' + message('settings.data') + '</h3><div class="row"><button class="btn ghost" data-act="importPick">' + message('settings.importJson') + '</button><button class="btn ghost" data-act="importHistory">' + message('settings.importedWorkouts') + '</button><button class="btn ghost" data-act="export">' + message('settings.exportJson') + '</button>' + workoutBackupsButton() + recoveryExportButton() + '</div></section>'
+      + exerciseMediaCredit() + '<button class="btn quiet" data-act="closeSheet">' + message('history.close') + '</button>';
   }
   const s = S.settings;
-  return '<h2>Կարգավորումներ</h2>' + languageSettings()
-      + '<section class="settings-group"><h3>Apple Health</h3><button class="btn ghost" data-act="healthSetup">Կարգավորել համաժամացումը</button></section>'
-    + '<div><span class="small muted">Կատարման ձև (նոր մարզումներից)</span><div class="seg" role="group"><button data-act="setGrouping" data-v="1" aria-pressed="' + (s.grouping !== false) + '">Սուպերսեթ + drop</button><button data-act="setGrouping" data-v="0" aria-pressed="' + (s.grouping === false) + '">Դասական սեթեր</button></div><p class="small muted" style="margin-top:6px">Առաջընթացը պահվում է ըստ վարժության, ուստի փոխելիս ոչինչ չի կորչում։ Դասական սեթերը օգտակար են մարդաշատ ժամին։</p></div>'
-    + '<div class="fields"><label class="f" for="sStart">Ծրագրի մեկնարկ' + dateField('sStart',fv('sStart', s.startDate)) + '</label><label class="f" for="sBed">Քնի ժամ<input type="time" id="sBed" value="' + esc(fv('sBed', s.bedtime)) + '"></label><label class="f" for="sH">Հասակ, սմ<input id="sH" inputmode="decimal" value="' + esc(fv('sH', s.heightCm)) + '"></label><label class="f" for="sM">Պահպանման բազա, կկալ<input id="sM" inputmode="numeric" value="' + esc(fv('sM', s.M)) + '"></label><label class="f" for="sW">Հղման քաշ, կգ<input id="sW" inputmode="decimal" value="' + esc(fv('sW', fmtF(s.Wref,1))) + '"></label></div>'
-    + '<label class="row" for="sBeep" style="gap:10px"><input type="checkbox" id="sBeep" style="width:22px;min-height:22px" ' + (fv('sBeep', s.beep) ? 'checked' : '') + '> Ձայն և թրթռոց հանգստի ավարտին</label>'
-    + '<button class="btn" data-act="saveSettings">Պահել</button>'
+  return '<h2>' + message('settings.settings') + '</h2>' + languageSettings()
+      + '<section class="settings-group"><h3>Apple Health</h3><button class="btn ghost" data-act="healthSetup">' + message('health.setup') + '</button></section>'
+    + '<div><span class="small muted">' + message('settings.setFormatForNewWorkouts') + '</span><div class="seg" role="group"><button data-act="setGrouping" data-v="1" aria-pressed="' + (s.grouping !== false) + '">' + message('settings.supersetsAndDropSets') + '</button><button data-act="setGrouping" data-v="0" aria-pressed="' + (s.grouping === false) + '">' + message('settings.straightSets') + '</button></div><p class="small muted" style="margin-top:6px">' + message('settings.exerciseHistoryCarriesOverWhenYou') + '</p></div>'
+    + '<div class="fields"><label class="f" for="sStart">' + message('settings.programStart') + dateField('sStart',fv('sStart', s.startDate)) + '</label><label class="f" for="sBed">' + message('settings.bedtime') + '<input type="time" id="sBed" value="' + esc(fv('sBed', s.bedtime)) + '"></label><label class="f" for="sH">' + message('settings.heightCm') + '<input id="sH" inputmode="decimal" value="' + esc(fv('sH', s.heightCm)) + '"></label><label class="f" for="sM">' + message('settings.baselineMaintenanceKcal') + '<input id="sM" inputmode="numeric" value="' + esc(fv('sM', s.M)) + '"></label><label class="f" for="sW">' + message('settings.referenceWeightKg') + '<input id="sW" inputmode="decimal" value="' + esc(fv('sW', fmtF(s.Wref,1))) + '"></label></div>'
+    + '<label class="row" for="sBeep" style="gap:10px"><input type="checkbox" id="sBeep" style="width:22px;min-height:22px" ' + (fv('sBeep', s.beep) ? 'checked' : '') + '> ' + message('settings.soundAndVibrationAfterRest') + '</label>'
+    + '<button class="btn" data-act="saveSettings">' + message('settings.save') + '</button>'
     + '<hr style="border:0;border-top:1px solid var(--rule);width:100%">'
-    + '<div class="prose"><p><b>Տվյալներ.</b> ' + (S.mode === 'cloud' ? 'պահվում են ամպում՝ քո անձնական հատվածում. տեսանելի են քո բոլոր սարքերից և քեզ՝ նույն ChatGPT հաշվով մուտք գործելիս։ Այլ դիտողներ դրանք չեն տեսնում։' : 'ամպային պահոցը հասանելի չէ այս դիտման մեջ, ուստի ամեն ինչ պահվում է այս բրաուզերում։ Հաջորդ անգամ հավելվածում բացելիս չուղարկված փոփոխություններն ինքնաբերաբար կուղարկվեն ամպ։') + '</p><p class="small muted">Տարբերակ՝ ' + VER + '</p></div>'
-    + '<div class="row"><button class="btn ghost" data-act="export">Արտահանել (JSON)</button><button class="btn ghost" data-act="importPick">Ներմուծել</button>' + workoutBackupsButton() + recoveryExportButton() + '</div>'
-    + '<button class="btn danger" data-act="wipe1">Ջնջել բոլոր տվյալները…</button>'
-    + exerciseMediaCredit() + '<button class="btn quiet" data-act="closeSheet">Փակել</button>';
+    + '<div class="prose"><p><b>' + message('settings.dataLabel') + '</b> ' + (S.mode === 'cloud' ? message('settings.cloudStorageDescription') : message('settings.localStorageDescription')) + '</p><p class="small muted">' + message('settings.version') + ' ' + VER + '</p></div>'
+    + '<div class="row"><button class="btn ghost" data-act="export">' + message('settings.exportJsonLabel') + '</button><button class="btn ghost" data-act="importPick">' + message('settings.import') + '</button>' + workoutBackupsButton() + recoveryExportButton() + '</div>'
+    + '<button class="btn danger" data-act="wipe1">' + message('settings.deleteAllData') + '</button>'
+    + exerciseMediaCredit() + '<button class="btn quiet" data-act="closeSheet">' + message('history.close') + '</button>';
 }
 function syncSheet(){
   const st = Store.state(), keys = Object.keys(Store.pend), e = Store.lastErr, ago = t => t ? Math.max(0, Math.round((Date.now() - t)/1000)) + ' վ առաջ' : '—';

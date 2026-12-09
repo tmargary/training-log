@@ -252,7 +252,7 @@ const ACT = {
     });
     if (values.some(([key, value]) => value !== null && (!Number.isFinite(value)
         || (['kcal','maintenance'].includes(key) ? value <= 0 || !Number.isInteger(value) : value < 0)))) {
-      toast('Ստուգիր չափաբաժինները։ Կալորիաները գրիր դրական ամբողջ թվով։');
+      toast(window.trainingLocale.message('nutrition.checkThePortionsEnterCaloriesAs'));
       return;
     }
     const targets = Object.fromEntries(values.map(([key,value]) =>
@@ -264,7 +264,7 @@ const ACT = {
         nutritionChanges:[...changes, {date:today(), targets}].slice(-40)});
     }
     fclear(...NUTRITION_FIELDS.map(([key]) => 'nutrition-' + key));
-    toast('Սննդի թիրախները պահված են');
+    toast(window.trainingLocale.message('nutrition.nutritionTargetsSaved'));
     render();
   },
   saveProgramReview(){
@@ -329,9 +329,9 @@ const ACT = {
   },
   delInbodyOk(b){ Store.del('inbody', b.dataset.id); closeSheet(); render(); },
   addEvent(){ const tEl = $('evType'), dEl = $('evDate'), type = (tEl && tEl.value) || 'creatine_stop', date = (dEl && dEl.value) || today();
-    if (!EVT[type] || !/^\d{4}-\d{2}-\d{2}$/.test(date)) { toast('Ընտրիր տեսակը և ամսաթիվը'); return; }
-    const evs = (S.settings.events || []).slice(); if (evs.some(e => e.type === type && e.date === date)) { toast('Արդեն նշված է'); return; }
-    evs.push({ type, date, at: Date.now() }); Store.put('settings', null, { events: evs }); fclear('evType', 'evDate'); toast('Նշված է. միտումը հաշվի կառնի այն'); render(); },
+    if (!EVT[type] || !/^\d{4}-\d{2}-\d{2}$/.test(date)) { toast(window.trainingLocale.message('nutrition.chooseATypeAndDate')); return; }
+    const evs = (S.settings.events || []).slice(); if (evs.some(e => e.type === type && e.date === date)) { toast(window.trainingLocale.message('nutrition.alreadyLogged')); return; }
+    evs.push({ type, date, at: Date.now() }); Store.put('settings', null, { events: evs }); fclear('evType', 'evDate'); toast(window.trainingLocale.message('nutrition.loggedIncludedInTrendAnalysis')); render(); },
   delEvent(b){ const list = eventsOf(S.settings), e = list[+b.dataset.i]; if (!e) return; const evs = (S.settings.events || []).filter(x => !(x.type === e.type && x.date === e.date)); Store.put('settings', null, { events: evs }); render(); },
   applyRec(){
     const ev = evaluate(S.settings, S.weights, today()), r = ev.rec; if (!r) return; const adj = (S.settings.adjustments||[]).slice();
@@ -369,14 +369,14 @@ const ACT = {
   syncRetry(){ Store.retry(); closeSheet(); toast(S.mode === 'cloud' ? 'Ուղարկում եմ…' : 'Ամպը հասանելի չէ այս դիտման մեջ'); },
   diagShow(){ const txt = JSON.stringify({ ver: VER, mode: S.mode, pend: Object.keys(Store.pend), lastErr: Store.lastErr, errs: Diag.ring.slice(-20) }, null, 1);
     openSheet('<h2>Ախտորոշում</h2><p class="small muted">Եթե ինչ-որ բան չաշխատի, պատճենիր և ուղարկիր ինձ։ Ամպային ռեժիմում այն նաև պահվում է քո անձնական հատվածում։</p><textarea id="expTxt" rows="10" readonly>' + esc(txt) + '</textarea><div class="row"><button class="btn" data-act="copyExp">Պատճենել</button><button class="btn quiet" data-act="closeSheet">Փակել</button></div>'); },
-  setLayout(b){ Store.put('settings', null, { layout: b.dataset.v }); openSheet(settingsSheet()); render(); toast(b.dataset.v === 'pdf' ? 'Միացված է PDF-ի բաշխումը' : 'Միացված է ամբողջ մարմնի բաշխումը'); },
-  setGrouping(b){ Store.put('settings', null, { grouping: b.dataset.v === '1' }); openSheet(settingsSheet()); render(); toast(b.dataset.v === '1' ? 'Նոր մարզումները՝ սուպերսեթներով և drop-ով' : 'Նոր մարզումները՝ դասական սեթերով'); },
+  setLayout(b){ Store.put('settings', null, { layout: b.dataset.v }); openSheet(settingsSheet()); render(); toast(b.dataset.v === 'pdf' ? window.trainingLocale.message('settings.pdfRoutineLayoutSelected') : window.trainingLocale.message('settings.fullBodyLayoutEnabled')); },
+  setGrouping(b){ Store.put('settings', null, { grouping: b.dataset.v === '1' }); openSheet(settingsSheet()); render(); toast(b.dataset.v === '1' ? window.trainingLocale.message('settings.newWorkoutsUseSupersetsAndDrop') : window.trainingLocale.message('settings.newWorkoutsUseStraightSets')); },
   saveSettings(){
     const st = $('sStart').value, bed = $('sBed').value, H = parseNum($('sH').value), M = parseNum($('sM').value), Wr = parseNum($('sW').value);
     const patch = { beep: $('sBeep').checked };
     if (/^\d{4}-\d{2}-\d{2}$/.test(st)) patch.startDate = st; if (/^\d{2}:\d{2}$/.test(bed)) patch.bedtime = bed;
     if (H > 120 && H < 230) patch.heightCm = H; if (M > 1200 && M < 5000) patch.M = Math.round(M); if (Wr > 30 && Wr < 250) patch.Wref = Math.round(Wr*10)/10;
-    Store.put('settings', null, patch); closeSheet(); toast('Կարգավորումները պահված են'); render();
+    Store.put('settings', null, patch); closeSheet(); toast(window.trainingLocale.message('settings.settingsSaved')); render();
   },
   workoutBackups(){ openSheet(workoutBackupsSheet()); },
   exportWorkout(b){
@@ -872,34 +872,36 @@ function planToday(c){
     + nutritionSummary(s.nutritionTargets,s.nutritionDisplay) + '<button class="btn ghost block" data-act="tab" data-tab="food" data-pane="meals">Օրվա սննդի բաշխումը</button></section>' + (personalPlan ? todayTimeline(c) + todayMilestones(c) : '') + '</div>';
 }
 
-const MACRO_FIELDS = [['proteinG','Սպիտակուց, գ'],['carbsG','Ածխաջուր, գ'],['fatG','Ճարպ, գ']];
+const MACRO_FIELDS = [['proteinG','nutrition.proteinG'],['carbsG','nutrition.carbsG'],['fatG','nutrition.fatG']];
 const NUTRITION_FIELDS = [
-  ['kcal','Կալորիաների թիրախ, կկալ'], ['palms','Սպիտակուցային սնունդ, ափ'],
-  ['cups','Ածխաջրային սնունդ, բուռ'], ['thumbs','Ճարպային սնունդ, բութ'], ['fists','Բանջարեղեն, բռունցք'],
-  ['maintenance','Պահպանման գնահատական, կկալ'], ...MACRO_FIELDS,
+  ['kcal','nutrition.calorieTargetKcal'], ['palms','nutrition.proteinFoodsPalms'],
+  ['cups','nutrition.carbFoodsCuppedHands'], ['thumbs','nutrition.fatFoodsThumbs'], ['fists','nutrition.vegetablesFists'],
+  ['maintenance','nutrition.maintenanceEstimateKcal'], ...MACRO_FIELDS,
 ];
 
 function nutritionSummary(targets,unit){
+  const {message} = window.trainingLocale;
   const t = targets || {};
-  if (!NUTRITION_FIELDS.some(([key]) => key !== 'maintenance' && t[key] != null)) return '<p class="muted">Սննդի թիրախները սահմանված չեն։</p>';
+  if (!NUTRITION_FIELDS.some(([key]) => key !== 'maintenance' && t[key] != null)) return '<p class="muted">' + message('nutrition.noNutritionTargetsSet') + '</p>';
   const grams = unit === 'grams';
-  const portions = (grams ? MACRO_FIELDS : NUTRITION_FIELDS.slice(1,5)).filter(([key]) => t[key] != null);
-  return (t.kcal != null ? '<p class="nutrition-kcal"><b>' + fmt(t.kcal,0) + '</b> <span>կկալ թիրախ</span></p>' : '')
+  const portions = (grams ? MACRO_FIELDS : PORTION_GUIDE.map(([key,,label]) => [key,label])).filter(([key]) => t[key] != null);
+  return (t.kcal != null ? '<p class="nutrition-kcal"><b>' + fmt(t.kcal,0) + '</b> <span>' + message('nutrition.kcalTarget') + '</span></p>' : '')
     + (portions.length ? '<div class="por">' + portions.map(([key,label]) => '<div><b>' + fmt(t[key],2)
-      + '</b><span>' + esc(grams ? label : label.split(', ')[1]) + '</span></div>').join('') + '</div>' : '');
+      + '</b><span>' + esc(message(label)) + '</span></div>').join('') + '</div>' : '');
 }
 
 function planFood(c){
+  const {message} = window.trainingLocale;
   if(!personalPlan)return profileGate();
   const a=personalPlan.answers;
   const targets = S.settings.nutritionTargets || {};
   const pane = currentPane();
-  const targetForm = '<section class="card today-nutrition"><h2>Օրական սննդի թիրախներ</h2>'
-    + '<p class="muted">Մուտքագրիր համաձայնեցված թիրախները։ Հավելվածը դրանք ցուցադրում է նաև «Այսօր» էջում։</p>'
-    + '<div class="fields">' + NUTRITION_FIELDS.map(([key,label]) => '<label class="f">' + esc(label)
+  const targetForm = '<section class="card today-nutrition"><h2>' + message('nutrition.dailyNutritionTargets') + '</h2>'
+    + '<p class="muted">' + message('nutrition.targetFormHelp') + '</p>'
+    + '<div class="fields">' + NUTRITION_FIELDS.map(([key,label]) => '<label class="f">' + esc(message(label))
       + '<input id="nutrition-' + key + '" inputmode="decimal" value="' + esc(fv('nutrition-' + key, targets[key])) + '"></label>').join('')
-    + '</div><button class="btn block" data-act="saveNutritionTargets">Պահել թիրախները</button></section>';
-  const guide = '<section class="card prose"><h2>Սննդի ուղեցույց</h2><p>Կալորիայի, սպիտակուցի և հեղուկի անհատական թիրախները համաձայնեցրու բուժող բժշկի կամ երիկամային սննդի մասնագետի հետ։ Քաշի միտումից ավտոմատ կալորիական ուղղումներ չեն հաշվարկվում։</p><p>Ընտրիր կանոնավոր սնվելու ձև, որը համապատասխանում է բժշկի ցուցումներին և քո առօրյային։</p><dl><dt>Հետևելու եղանակ</dt><dd>'+esc(a.tracking||'Չի նշվել')+'</dd><dt>Սահմանափակումներ</dt><dd>'+(a.diet ? '<span translate="no">'+esc(a.diet)+'</span>' : 'Չի նշվել')+'</dd><dt>Սնունդ պատրաստելը</dt><dd>'+(a.cooking ? '<span translate="no">'+esc(a.cooking)+'</span>' : 'Չի նշվել')+'</dd><dt>Նշված հավելումները</dt><dd>'+(a.supplements ? '<span translate="no">'+esc(a.supplements)+'</span>' : 'Չի նշվել')+'</dd></dl></section>';
+    + '</div><button class="btn block" data-act="saveNutritionTargets">' + message('nutrition.saveTargets') + '</button></section>';
+  const guide = '<section class="card prose"><h2>' + message('nutrition.nutritionGuide') + '</h2><p>' + message('nutrition.targetGuidance') + '</p><p>' + message('nutrition.mealPatternGuidance') + '</p><dl><dt>' + message('nutrition.trackingMethod') + '</dt><dd>'+esc(a.tracking ? window.trainingLocale.text(a.tracking) : message('nutrition.notSpecified'))+'</dd><dt>' + message('nutrition.restrictions') + '</dt><dd>'+(a.diet ? '<span translate="no">'+esc(a.diet)+'</span>' : message('nutrition.notSpecified'))+'</dd><dt>' + message('nutrition.mealPreparation') + '</dt><dd>'+(a.cooking ? '<span translate="no">'+esc(a.cooking)+'</span>' : message('nutrition.notSpecified'))+'</dd><dt>' + message('nutrition.supplements') + '</dt><dd>'+(a.supplements ? '<span translate="no">'+esc(a.supplements)+'</span>' : message('nutrition.notSpecified'))+'</dd></dl></section>';
   return '<div class="page">' + (pane === 'targets' ? targetForm : '') + foodDetails(c, targets, pane)
     + (pane === 'meals' ? guide : '') + '</div>';
 }

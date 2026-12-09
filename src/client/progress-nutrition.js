@@ -228,14 +228,14 @@ function progressStrength(c){
 }
 /* ---------- FOOD ---------- */
 const PORTION_GUIDE = [
-  ['palms','palm','Ափ','Սպիտակուցային սնունդ','Ձու, միս, ձուկ, մածուն, տոֆու'],
-  ['cups','cup','Բուռ','Ածխաջրային սնունդ','Բրինձ, վարսակ, կարտոֆիլ, միրգ'],
-  ['thumbs','thumb','Բութ','Ճարպային սնունդ','Ձեթ, ընկույզ, սերմեր'],
-  ['fists','fist','Բռունցք','Բանջարեղեն','Վարունգ, պղպեղ, կանաչեղեն'],
+  ['palms','palm','nutrition.palms','nutrition.proteinFoods','nutrition.eggsMeatFishYogurtTofu'],
+  ['cups','cup','nutrition.cuppedHands','nutrition.carbFoods','nutrition.riceOatsPotatoesFruit'],
+  ['thumbs','thumb','nutrition.thumbs','nutrition.fatFoods','nutrition.oilNutsSeeds'],
+  ['fists','fist','nutrition.fists','nutrition.vegetables','nutrition.cucumbersPeppersLeafyGreens'],
 ];
 const EVENT_LABELS = {
-  sick:'Հիվանդություն', travel:'Ճանապարհորդություն',
-  creatine_start:'Կրեատինի ընդունման սկիզբ', creatine_stop:'Կրեատինի ընդունման ավարտ',
+  sick:'nutrition.illness', travel:'nutrition.travel',
+  creatine_start:'nutrition.startedCreatine', creatine_stop:'nutrition.stoppedCreatine',
 };
 
 function mealSplit(targets,columns = PORTION_GUIDE){
@@ -257,6 +257,7 @@ function mealSplit(targets,columns = PORTION_GUIDE){
 }
 
 function foodDetails(c, targets, pane){
+  const {message} = window.trainingLocale;
   const weighIns = weightList(S.weights).filter(entry => entry.date <= c.t && daysBetween(entry.date,c.t) < 14);
   const average = mean(weighIns.map(entry => entry.kg));
   const delta = targets.kcal != null && targets.maintenance != null ? targets.kcal - targets.maintenance : null;
@@ -265,61 +266,61 @@ function foodDetails(c, targets, pane){
     : null;
   const reviewWeek = c.wk - 1;
   const trend = reviewWeek > 0 ? trendWindow(S.weights,c.s,addDays(weekStart(reviewWeek,c.s.startDate),6),c.s.startDate) : null;
-  const status = !trend?.enough ? 'Միտման համար դեռ քիչ տվյալ կա' : trend.se > TREND.maxSe
-    ? 'Բարձր տատանում' : 'Միտումը հաշվարկված է';
+  const status = !trend?.enough ? message('nutrition.moreWeighInsNeededForA') : trend.se > TREND.maxSe
+    ? message('nutrition.highVariability') : message('nutrition.trendAvailable');
   const stats = '<div class="stats">'
-    + progressStat('Պահպանման գնահատական, կկալ', fmt(targets.maintenance,0),
-      delta === null ? 'Մուտքագրված արժեք' : 'Թիրախի տարբերությունը · ' + sgn(delta,0) + ' կկալ')
-    + progressStat('14-օրյա միջին', average === null ? '—' : fmtF(average,1) + ' կգ', weighIns.length + ' կշռում')
+    + progressStat(message('nutrition.maintenanceEstimateKcal'), fmt(targets.maintenance,0),
+      delta === null ? message('nutrition.manuallyEntered') : message('nutrition.targetDifference') + ' · ' + sgn(delta,0) + ' ' + message('nutrition.kcal'))
+    + progressStat(message('nutrition.fortnightAverage'), average === null ? '—' : fmtF(average,1) + ' ' + message('workout.kg'), weighIns.length + ' ' + message('nutrition.weighIns'))
     + '</div>';
   const grams = c.s.nutritionDisplay === 'grams';
   const columns = grams ? MACRO_FIELDS.map(([key,label])=>[key,null,label]) : PORTION_GUIDE;
-  const viewMode = '<div class="seg" role="group" aria-label="Սննդի ցուցադրման եղանակ">'
-    + '<button data-act="nutritionDisplay" data-unit="hand" aria-pressed="' + !grams + '">Ձեռքի չափաբաժիններ</button>'
-    + '<button data-act="nutritionDisplay" data-unit="grams" aria-pressed="' + grams + '">Գրամներ</button></div>';
+  const viewMode = '<div class="seg" role="group" aria-label="' + message('nutrition.nutritionDisplayMode') + '">'
+    + '<button data-act="nutritionDisplay" data-unit="hand" aria-pressed="' + !grams + '">' + message('nutrition.handPortions') + '</button>'
+    + '<button data-act="nutritionDisplay" data-unit="grams" aria-pressed="' + grams + '">' + message('nutrition.grams') + '</button></div>';
   const hasPortions = columns.some(([key]) => targets[key] != null);
-  const mealTable = !hasPortions ? '<p class="muted">' + (grams ? 'Թիրախներում մուտքագրիր գրամները՝ օրվա բաշխումը տեսնելու համար։' : 'Ավելացրու չափաբաժիններ՝ օրվա բաշխումը տեսնելու համար։') + '</p>'
-    : '<div class="scroll"><table class="meal-table"><thead><tr><th>Սնունդ</th>'
-      + columns.map(([,,label]) => '<th class="n">' + label + '</th>').join('') + '</tr></thead><tbody>'
+  const mealTable = !hasPortions ? '<p class="muted">' + (grams ? message('nutrition.emptyGrams') : message('nutrition.emptyPortions')) + '</p>'
+    : '<div class="scroll"><table class="meal-table"><thead><tr><th>' + message('nutrition.nutrition') + '</th>'
+      + columns.map(([,,label]) => '<th class="n">' + message(label) + '</th>').join('') + '</tr></thead><tbody>'
       + mealSplit(targets,columns).map((meal,i) => '<tr><th scope="row">'
-        + ['Նախաճաշ','Ճաշ','Մարզումից առաջ կամ հետո','Ընթրիք'][i] + '</th>'
+        + [message('nutrition.breakfast'),message('nutrition.lunch'),message('nutrition.aroundYourWorkout'),message('nutrition.dinner')][i] + '</th>'
         + meal.map(value => '<td class="n">' + fmt(value,2) + '</td>').join('') + '</tr>').join('')
-      + '</tbody><tfoot><tr><th>Ընդամենը</th>' + columns.map(([key]) => '<td class="n">'
+      + '</tbody><tfoot><tr><th>' + message('nutrition.total') + '</th>' + columns.map(([key]) => '<td class="n">'
         + fmt(targets[key],2) + '</td>').join('') + '</tr></tfoot></table></div>';
   const changes = (c.s.nutritionChanges || []).slice().reverse();
   const evt = eventsOf(c.s);
-  const meals = '<section class="card today-nutrition" data-k="food-summary"><h2>Սննդի ամփոփում</h2>' + viewMode + nutritionSummary(targets,c.s.nutritionDisplay)
-    + (!grams && macros ? '<p class="small muted">Չափաբաժիններով մոտավոր հաշվարկ · ' + macros[0] + ' կկալ · '
-      + macros[1] + ' գ սպիտակուց · ' + macros[2] + ' գ ածխաջուր · ' + macros[3] + ' գ ճարպ</p>' : '')
-    + stats + '</section><section class="card" data-k="meal-split"><h2>Օրվա սննդի բաշխումը</h2>'
-    + '<p class="small muted">Մուտքագրված թիրախների օրինակային բաշխում։</p>' + mealTable
+  const meals = '<section class="card today-nutrition" data-k="food-summary"><h2>' + message('nutrition.nutritionSummary') + '</h2>' + viewMode + nutritionSummary(targets,c.s.nutritionDisplay)
+    + (!grams && macros ? '<p class="small muted">' + message('nutrition.estimatedFromHandPortions') + ' · ' + macros[0] + ' ' + message('nutrition.kcal') + ' · '
+      + macros[1] + ' ' + message('nutrition.gProtein') + ' · ' + macros[2] + ' ' + message('nutrition.gCarbohydrate') + ' · ' + macros[3] + ' ' + message('nutrition.gFat') + '</p>' : '')
+    + stats + '</section><section class="card" data-k="meal-split"><h2>' + message('nutrition.dailyMealBreakdown') + '</h2>'
+    + '<p class="small muted">' + message('nutrition.exampleSplit') + '</p>' + mealTable
     + '</section>';
-  const check = '<section class="card" data-k="food-check"><h2>Շաբաթական ստուգում</h2><b>' + status + '</b>'
-    + (trend ? '<p class="small muted">Շաբաթ ' + reviewWeek + ' · ' + trend.n + ' կշռում'
-      + (trend.enough ? ' · ' + sgn(trend.pct,2) + ' ± ' + fmtF(trend.se,2) + ' %/շաբ' : '')
-      + (trend.excl ? ' · Բաց թողնված կշռումներ · ' + trend.excl : '') + '</p>' : '')
-    + '<details class="note" data-k="trend-method"><summary>Ինչպես է հաշվարկվում միտումը</summary>'
-    + '<p class="small muted">Միտումը հաշվարկվում է ավարտված շաբաթվա վերջին օրվա դրությամբ՝ մինչև 28 օրվա տվյալներով։ Անհրաժեշտ է առնվազն 6 կշռում՝ 14 կամ ավելի օրվա ընթացքում։ Նշված իրադարձությունները կարող են կրճատել այդ պատուհանը։</p>'
-    + '<p class="small muted">Համեմատելի տվյալների համար կշռվիր նույն կշեռքով, մոտավորապես նույն ժամին և նման պայմաններում։</p></details></section>'
-    + '<section class="card" data-k="food-events"><h2>Կշռումների վրա ազդող իրադարձություններ</h2><div class="fields">'
-    + '<label class="f">Տեսակ<select id="evType">' + Object.entries(EVENT_LABELS).map(([key,label]) =>
-      '<option value="' + key + '"' + (fv('evType','sick') === key ? ' selected' : '') + '>' + label + '</option>').join('')
-    + '</select></label><label class="f" for="evDate">Ամսաթիվ' + dateField('evDate',fv('evDate',c.t))
-    + '</label></div><button class="btn ghost" data-act="addEvent">Նշել իրադարձությունը</button>'
-    + (evt.length ? '<div class="list">' + evt.map((event,index) => '<div class="li"><span>' + EVENT_LABELS[event.type]
+  const check = '<section class="card" data-k="food-check"><h2>' + message('nutrition.weeklyCheckIn') + '</h2><b>' + status + '</b>'
+    + (trend ? '<p class="small muted">' + message('progress.week') + ' ' + reviewWeek + ' · ' + trend.n + ' ' + message('nutrition.weighIns')
+      + (trend.enough ? ' · ' + sgn(trend.pct,2) + ' ± ' + fmtF(trend.se,2) + ' ' + message('nutrition.wk') : '')
+      + (trend.excl ? ' · ' + message('nutrition.excludedWeighIns') + ' · ' + trend.excl : '') + '</p>' : '')
+    + '<details class="note" data-k="trend-method"><summary>' + message('nutrition.howTheTrendIsCalculated') + '</summary>'
+    + '<p class="small muted">' + message('nutrition.trendMethod') + '</p>'
+    + '<p class="small muted">' + message('nutrition.weighInGuidance') + '</p></details></section>'
+    + '<section class="card" data-k="food-events"><h2>' + message('nutrition.eventsAffectingWeighIns') + '</h2><div class="fields">'
+    + '<label class="f">' + message('nutrition.type') + '<select id="evType">' + Object.entries(EVENT_LABELS).map(([key,label]) =>
+      '<option value="' + key + '"' + (fv('evType','sick') === key ? ' selected' : '') + '>' + message(label) + '</option>').join('')
+    + '</select></label><label class="f" for="evDate">' + message('workout.date') + dateField('evDate',fv('evDate',c.t))
+    + '</label></div><button class="btn ghost" data-act="addEvent">' + message('nutrition.logEvent') + '</button>'
+    + (evt.length ? '<div class="list">' + evt.map((event,index) => '<div class="li"><span>' + message(EVENT_LABELS[event.type])
       + ' · ' + dShort(event.date) + '</span><button class="btn sm quiet" data-act="delEvent" data-i="' + index
-      + '">Ջնջել</button></div>').join('') + '</div>' : '') + '</section>';
-  const targetHistory = '<details class="card" data-k="target-history"><summary>Թիրախների փոփոխությունների պատմություն</summary>'
-    + (changes.length ? '<div class="scroll"><table><thead><tr><th>Ամսաթիվ</th>'
-      + NUTRITION_FIELDS.map(([,label]) => '<th class="n">' + label + '</th>').join('') + '</tr></thead><tbody>'
+      + '">' + message('workout.delete') + '</button></div>').join('') + '</div>' : '') + '</section>';
+  const targetHistory = '<details class="card" data-k="target-history"><summary>' + message('nutrition.targetChangeHistory') + '</summary>'
+    + (changes.length ? '<div class="scroll"><table><thead><tr><th>' + message('workout.date') + '</th>'
+      + NUTRITION_FIELDS.map(([,label]) => '<th class="n">' + message(label) + '</th>').join('') + '</tr></thead><tbody>'
       + changes.map(entry => '<tr><td>' + esc(entry.date) + '</td>' + NUTRITION_FIELDS.map(([key]) =>
         '<td class="n">' + fmt(entry.targets?.[key],2) + '</td>').join('') + '</tr>').join('')
-      + '</tbody></table></div>' : '<p class="muted">Փոփոխություններ դեռ չկան։</p>') + '</details>';
-  const portionGuide = '<details class="card" data-k="portion-guide"><summary>Ձեռքով չափաբաժինների ուղեցույց</summary>'
-    + '<div class="scroll"><table><thead><tr><th>Չափաբաժին</th><th class="n">Մոտավոր կկալ</th><th>Օրինակներ</th></tr></thead><tbody>'
-    + PORTION_GUIDE.map(([,portion,label,group,examples]) => '<tr><th scope="row">' + label + ' · ' + group
-      + '</th><td class="n">' + PN[portion].k + '</td><td>' + examples + '</td></tr>').join('')
-    + '</tbody></table></div><p class="small muted">Արժեքները մոտավոր են և կախված են սննդից ու չափաբաժնից։</p>'
+      + '</tbody></table></div>' : '<p class="muted">' + message('nutrition.noChangesYet') + '</p>') + '</details>';
+  const portionGuide = '<details class="card" data-k="portion-guide"><summary>' + message('nutrition.handPortionGuide') + '</summary>'
+    + '<div class="scroll"><table><thead><tr><th>' + message('nutrition.portion') + '</th><th class="n">' + message('nutrition.approxKcal') + '</th><th>' + message('nutrition.examples') + '</th></tr></thead><tbody>'
+    + PORTION_GUIDE.map(([,portion,label,group,examples]) => '<tr><th scope="row">' + message(label) + ' · ' + message(group)
+      + '</th><td class="n">' + PN[portion].k + '</td><td>' + message(examples) + '</td></tr>').join('')
+    + '</tbody></table></div><p class="small muted">' + message('nutrition.estimatesVaryByFoodAndServing') + '</p>'
     + '<a href="https://www.precisionnutrition.com/hand-portion-faq" rel="noopener">Precision Nutrition</a></details>';
   return pane === 'targets' ? targetHistory : pane === 'checkin' ? check : meals + portionGuide;
 }

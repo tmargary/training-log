@@ -390,3 +390,31 @@ test('Progress and Apple Health render in the selected language before DOM trans
   assert.match(hy,/Պահել տվյալները/);
   assert.doesNotMatch(hy,/Set up sync|Skeletal muscle mass|Save measurement/);
 });
+
+test('Nutrition and Settings render in both languages with stored targets and events',()=>{
+  const fixture=vm.createContext({...context,window:{},document:{documentElement:{lang:'en'},body:{nodeType:0}},
+    completions:new Map(),fv:()=>'',dateField:()=>'<input type="date">',exerciseMediaCredit:()=>'',VER:'test',
+    S:{weights:{},settings:{nutritionTargets:{kcal:2200,palms:4,cups:5,thumbs:3,fists:4,proteinG:100},
+      nutritionChanges:[{date:day,targets:{kcal:2200}}],events:[{date:day,type:'travel'}]}},
+    personalPlan:{answers:{}},currentPane:()=>fixture.pane});
+  vm.runInContext(readFileSync(new URL('../scripts/locale.js',import.meta.url),'utf8'),fixture);
+  const actions=read('actions'),sheets=read('sheets');
+  const render=vm.runInContext([read('training-domain'),read('progress-nutrition'),
+    actions.slice(actions.indexOf('const MACRO_FIELDS'),actions.indexOf('function routineProgram')),
+    sheets.slice(sheets.indexOf('function languageSettings'),sheets.indexOf('function syncSheet')),
+    '(language,date)=>{window.trainingLocale.setLanguage(language);return planFood({s:S.settings,t:date,wk:1})+settingsSheet();}'].join('\n'),fixture);
+  for (const unit of ['hand','grams']) {
+    fixture.S.settings.nutritionDisplay=unit;
+    for (const pane of ['meals','targets','checkin']) {
+      fixture.pane=pane;
+      const en=render('en',day).replaceAll('Հայերեն','');
+      assert.doesNotMatch(en,/[\u0531-\u0586]|\b(?:nutrition|settings)\.[a-zA-Z]/u);
+      assert.match(en,/Settings/);
+      if (pane==='meals') assert.match(en,unit==='grams'?/Protein, g/:/Palms/);
+      if (pane==='checkin') assert.match(en,/Travel/);
+      const hy=render('hy',day);
+      assert.match(hy,/Կարգավորումներ/);
+      assert.doesNotMatch(hy,/Hand portions|Weekly check-in|Save targets|\b(?:nutrition|settings)\.[a-zA-Z]/);
+    }
+  }
+});

@@ -66,16 +66,17 @@ function saveCompletedWorkout(workout){
 }
 
 function completionStatus(id){
+  const {message} = window.trainingLocale;
   const receipt = completions.get(id);
-  if (receipt?.conflict) return 'Այս մարզման երկու տարբերակ կա։ Արտահանիր այս պատճենը կամ վերականգնման ֆայլը։';
-  if (receipt?.confirmed) return 'Ամպում պահպանված է ✓';
-  if (receipt?.local) return 'Մարզումը պահված է այս սարքում։ Ամպային պահպանումը դեռ չի հաստատվել։';
-  return 'Պահպանումը դեռ չի հաստատվել։ Արտահանիր մարզումը՝ պատճեն ունենալու համար։';
+  if (receipt?.conflict) return message('settings.backupConflict');
+  if (receipt?.confirmed) return message('settings.backupConfirmed');
+  if (receipt?.local) return message('settings.backupLocal');
+  return message('settings.backupUnconfirmed');
 }
 
 function updateCompletionStatus(){
   for (const el of document.querySelectorAll('[data-completion-status]')) {
-    const next = window.trainingLocale.text(completionStatus(el.dataset.completionStatus));
+    const next = completionStatus(el.dataset.completionStatus);
     if (el.textContent !== next) el.textContent = next;
   }
 }
