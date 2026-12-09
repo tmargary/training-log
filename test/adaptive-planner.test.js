@@ -17,7 +17,7 @@ const domain = vm.runInContext([
   read('training-domain'),
   library.slice(0,library.indexOf('function recordedExerciseGroups')),
   read('muscle-coverage'),read('adaptive-planner'),read('adaptive-start'),
-  '({iso,addDays,muscleCoverage,muscleRoles,adaptiveWorkout,checkInValues,workoutRecovery,evaluatePlannerCandidate,adaptiveCatalogue,availableAdaptiveExercises,adaptivePreviewMarkup,exerciseThumbnail,exerciseIdentity,REPDB_FRAMES,EXERCISE_GUIDES,MUSCLE_LABELS})',
+  '({iso,addDays,muscleCoverage,muscleRoles,adaptiveWorkout,checkInValues,workoutRecovery,evaluatePlannerCandidate,adaptiveCatalogue,availableAdaptiveExercises,adaptivePreviewMarkup,exerciseThumbnail,exerciseIdentity,exerciseFrames,exerciseGuideKey,REPDB_FRAMES,EXERCISE_GUIDES,MUSCLE_LABELS})',
 ].join('\n'),context);
 const now = new Date(2026,11,8,12).getTime();
 const hour = 3600000;
@@ -202,6 +202,16 @@ test('exercise thumbnails choose the final bundled frame and keep unknown varian
       const bytes = Buffer.from(media[path],'base64');
       assert.equal(bytes.toString('ascii',8,12),'WEBP');
     }
+  }
+  for (const id of Object.keys(catalogue)) {
+    const frames = domain.exerciseFrames(id);
+    assert.ok(frames.length && domain.exerciseGuideKey(id), id);
+    for (const path of frames) assert.equal(Buffer.from(media[path],'base64').toString('ascii',8,12),'WEBP',path);
+    assert.ok(domain.exerciseThumbnail(id).includes(frames.at(-1)), id);
+  }
+  for (const [label, id] of [['Lat Pulldown (Cable)','lat_pd'],['Bench Press (Dumbbell)','flat_db'],['Straight Arm Pulldown (Cable)','straight_arm_pd']]) {
+    assert.equal(domain.exerciseGuideKey(label),id);
+    assert.deepEqual(domain.exerciseFrames(label),domain.exerciseFrames(id));
   }
   assert.match(domain.exerciseThumbnail('Barbell Bent-Over Row'),/bent_barbell_row-1\.webp/);
   assert.match(domain.exerciseThumbnail('dumbbell floor press'),/db_floor_press-1\.webp/);

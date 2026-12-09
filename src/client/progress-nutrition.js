@@ -53,7 +53,7 @@ function strengthProgress(c){
     if (session.date > c.t) continue;
     const best = new Map();
     for (const exercise of session.exercises || []) {
-      const id = exerciseGuideKey(exercise.ex) || exercise.ex;
+      const id = EXERCISE_CATALOGUE.get(exerciseNameKey(exercise.ex)) || exercise.ex;
       if (!id || exInfo(id).noE1) continue;
       const value = bestE1(setsOf(exercise));
       if (value > (best.get(id) || 0)) best.set(id,value);

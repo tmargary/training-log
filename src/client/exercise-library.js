@@ -382,8 +382,51 @@ for (const [name, id] of [
   ['cable fly crossovers','cable_fly']
 ]) EXERCISE_CATALOGUE.set(name, id);
 
+// Equipment labels in imported logs often use the reverse order of catalog names.
+const VISUAL_EXERCISE_ALIASES = new Map();
+for (const [id, labels] of Object.entries({
+  lat_pd:['Lat Pulldown', 'Lat Pull Down', 'Lat Pulldown (Cable)', 'Cable Lat Pulldown', 'Lat Pull Down (Cable)', 'Wide Grip Lat Pulldown (Cable)'],
+  neutral_pd:['Close Neutral Grip Lat Pulldown (Cable)', 'V Bar Lat Pulldown'],
+  straight_arm_pd:['Straight Arm Pulldown (Cable)'],
+  seated_row:['Seated Row (Cable)', 'Seated Cable Row (Cable)'],
+  bench:['Bench Press (Barbell)'], flat_db:['Bench Press (Dumbbell)'],
+  incline_db:['Incline Bench Press (Dumbbell)'], incline_barbell:['Incline Bench Press (Barbell)'],
+  rdl:['Romanian Deadlift (Barbell)'], db_rdl:['Romanian Deadlift (Dumbbell)'],
+  conv_dl:['Deadlift (Barbell)'], squat:['Squat (Barbell)'],
+  db_lat_raise:['Lateral Raise (Dumbbell)'], lat_raise:['Lateral Raise (Cable)'],
+  cable_fly:['Chest Fly (Cable)'], face_pull:['Face Pull (Cable)'],
+  db_curl:['Bicep Curl (Dumbbell)', 'Biceps Curl (Dumbbell)'], hammer_curl:['Hammer Curl (Dumbbell)'],
+  cable_curl:['Bicep Curl (Cable)', 'Biceps Curl (Cable)'],
+  leg_curl:['Seated Leg Curl (Machine)', 'Seated Hamstring Curl'],
+  lying_curl:['Lying Leg Curl (Machine)', 'Lying Hamstring Curl'],
+  seated_calf:['Seated Calf Raise (Machine)'], hip_adduction:['Hip Adductor (Machine)'],
+  hip_abduction:['Hip Abductor (Machine)'], db_wrist_curl:['Dumbbell Wrist Curls'],
+  back_ext:['45 Degree Back Extension'], pushdown:['Triceps Pushdown (Cable)'],
+})) {
+  for (const label of labels) VISUAL_EXERCISE_ALIASES.set(exerciseNameKey(label), id);
+}
+
+function exerciseVisualId(id){
+  const custom = typeof id === 'string' && id.startsWith('custom-') ? S.exercises[id] : null;
+  const key = exerciseNameKey(custom?.name ?? id);
+  return EXERCISE_CATALOGUE.get(key) ?? VISUAL_EXERCISE_ALIASES.get(key);
+}
+
+const DIAGRAM_FRAMES = Object.fromEntries(
+  ['prone_w','chair_squat','heel_dig_bridge','prone_back_extension'].map(id =>
+    [id,[0,1].map(frame => '/guide-media/diagram-' + id + '-' + frame + '.webp')])
+);
+
+function exerciseFrames(id){
+  const key = exerciseVisualId(id);
+  if (Object.hasOwn(REPDB_FRAMES,key)) return REPDB_FRAMES[key];
+  if (Object.hasOwn(DIAGRAM_FRAMES,key)) return DIAGRAM_FRAMES[key];
+  const photo = EXERCISE_GUIDES[key]?.photo || GYM_THUMBNAILS[key];
+  return typeof photo === 'string' ? [photo] : [];
+}
+
 function exerciseGuideKey(id){
-  const catalogueId = EXERCISE_CATALOGUE.get(exerciseNameKey(id));
+  const catalogueId = exerciseVisualId(id);
   return Object.hasOwn(EXERCISE_GUIDES, catalogueId) ? catalogueId : null;
 }
 function exerciseDetailName(id){
@@ -403,9 +446,8 @@ function exerciseMediaCredit(){
 }
 
 function exerciseThumbnail(id){
-  const key = EXERCISE_CATALOGUE.get(exerciseNameKey(id)) || MUSCLE_IMPORT_ALIASES.get(exerciseNameKey(id));
-  const alternative = Object.hasOwn(GYM_THUMBNAILS,key) ? GYM_THUMBNAILS[key] : '';
-  const frame = EXERCISE_GUIDES[key]?.photo || (Object.hasOwn(REPDB_FRAMES,key) ? REPDB_FRAMES[key].at(-1) : alternative);
+  const alternative = Object.hasOwn(GYM_THUMBNAILS,exerciseVisualId(id));
+  const frame = exerciseFrames(id).at(-1);
   return '<span class="exercise-thumb' + (frame ? ' has-frame' : '') + (alternative ? ' gym-frame' : '') + '" aria-hidden="true">'
     + (frame ? '<img src="' + esc(frame) + '" alt="" width="48" height="48" loading="lazy" decoding="async" draggable="false">' : '')
     + '</span>';
@@ -687,34 +729,30 @@ function showExerciseGuide(id, historyMode = false){
     return;
   }
 
-  if (custom) {
-    content.innerHTML = (!custom.form && !custom.mistakes ? '<p class="small muted">Վարժության քարտը դեռ դատարկ է։</p>' : '')
-      + '<div class="exercise-options"><label class="f">Ճիշտ կատարում<textarea name="exerciseCardForm" maxlength="2000" rows="3" translate="no">'
-      + esc(custom.form) + '</textarea></label><label class="f">Տարածված սխալներ<textarea name="exerciseCardMistakes" maxlength="2000" rows="3" translate="no">'
-      + esc(custom.mistakes) + '</textarea></label>'
-      + '<button type="button" class="btn" data-act="saveExerciseCard" data-id="' + esc(id) + '">Պահել վարժության քարտը</button></div>';
-    if (!wasOpen) dialog.showModal();
-    else modes.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
-    content.scrollTop = 0;
-    return;
-  }
-
   const imageFallback='<p class="small muted" data-image-status hidden>Լուսանկարը չբեռնվեց։ Փորձիր փակել և կրկին բացել։</p>';
-  const repDbFrames = Object.hasOwn(REPDB_FRAMES, key) ? REPDB_FRAMES[key] : [];
+  const repDbFrames = exerciseFrames(id);
   const {message} = window.trainingLocale;
-  const frames=guide.photo ? '<figure class="guide-stage"><img src="' + esc(guide.photo) + '" alt="' + esc(name) + '"></figure>' : repDbFrames.length
+  const frames = repDbFrames.length
     ? '<div class="guide-frames">'
       + (repDbFrames.length>1?'<div class="guide-tabs" role="group" aria-label="Վարժության դիրքեր">'
         +repDbFrames.map((_,i)=>'<button type="button" class="btn ghost" data-act="guideFrame" data-frame="'+i+'" aria-pressed="'+String(i===0)+'">Դիրք '+(i+1)+'</button>').join('')
         +'<button type="button" class="btn ghost" data-act="guidePlay" disabled>Նվագարկել</button></div>':'')
       + '<div class="guide-stage"' + (repDbFrames.length > 1 ? ' data-gesture="frames"' : '') + '>'+repDbFrames.map((url,i)=>'<figure data-guide-frame="'+i+'"'+(i?' hidden':'')+'>'
         +'<img draggable="false" src="'+esc(url)+'" alt="'+esc(name+' · դիրք '+(i+1))+'" decoding="async"></figure>').join('')
-      + imageFallback + '</div>' + exerciseMediaCredit() + '</div>'
+      + imageFallback + '</div>' + (Object.hasOwn(REPDB_FRAMES,key) ? exerciseMediaCredit() : '') + '</div>'
     : '<p class="small muted">Այս տարբերակի համար հասանելի է գրավոր ուղեցույցը։</p>';
-  const detail = techniqueDetails(key);
-  content.innerHTML = frames + (detail.setup || '') + '<section><h3>Ճիշտ կատարում</h3><p>'+esc(guide.formKey ? message(guide.formKey) : guide.form)+'</p></section>'
+  if (custom) {
+    content.innerHTML = (repDbFrames.length ? frames : '') + (!custom.form && !custom.mistakes ? '<p class="small muted">Վարժության քարտը դեռ դատարկ է։</p>' : '')
+      + '<div class="exercise-options"><label class="f">Ճիշտ կատարում<textarea name="exerciseCardForm" maxlength="2000" rows="3" translate="no">'
+      + esc(custom.form) + '</textarea></label><label class="f">Տարածված սխալներ<textarea name="exerciseCardMistakes" maxlength="2000" rows="3" translate="no">'
+      + esc(custom.mistakes) + '</textarea></label>'
+      + '<button type="button" class="btn" data-act="saveExerciseCard" data-id="' + esc(id) + '">Պահել վարժության քարտը</button></div>';
+  } else {
+    const detail = techniqueDetails(key);
+    content.innerHTML = frames + (detail.setup || '') + '<section><h3>Ճիշտ կատարում</h3><p>'+esc(guide.formKey ? message(guide.formKey) : guide.form)+'</p></section>'
     + (detail.cues || '') + '<section><h3>Տարածված սխալներ</h3><p>'+esc(guide.mistakesKey ? message(guide.mistakesKey) : guide.mistakes)+'</p></section>' + (detail.video || '')
     + (guide.reel ? '<a href="' + esc(guide.reel) + '" target="_blank" rel="noopener noreferrer">' + esc(message('exercise.watchReel')) + '</a>' : '');
+  }
   const viewer = content.querySelector('.guide-frames');
   if (viewer) {
     const refresh = () => updateGuideImages(viewer);
