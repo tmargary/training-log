@@ -8,7 +8,7 @@ const ADAPTIVE_MOVEMENTS = {
   push: ['upper','wall_push push_up db_floor_press machine_press incline_db flat_db bench incline_barbell incline_machine smith_incline smith_flat decline_bench dip'],
   pull: ['upper','lat_pd neutral_pd pull_up chin_up'],
   row: ['upper','prone_w sa_row seated_row machine_row cs_row plate_tbar bent_barbell_row'],
-  knee: ['lower','chair_squat goblet leg_press single_leg_press squat hack_squat smith_squat pendulum_squat bss lunge reverse_lunge'],
+  knee: ['lower','chair_squat goblet leg_press single_leg_press squat hack_squat bulgarian_hack_squat smith_squat pendulum_squat bss lunge reverse_lunge'],
   hinge: ['lower','glute_bridge rdl db_rdl trap_dl conv_dl hip_thrust hip_thrust_machine kettlebell_swing'],
   press: ['upper','db_ohp machine_ohp'],
   chest: ['upper','pec_deck cable_fly incline_db_fly'],
@@ -30,7 +30,7 @@ const MOVEMENT_BY_ID = new Map(Object.entries(ADAPTIVE_MOVEMENTS).flatMap(([patt
   ids.split(' ').map(id => [id,{pattern,area}])));
 const ADAPTIVE_BODYWEIGHT = new Set('wall_push push_up prone_w chair_squat glute_bridge bw_calf dead_bug hyper_bw plank side_plank hollow_hold heel_dig_bridge side_lying_adduction prone_back_extension'.split(' '));
 const ADAPTIVE_DUMBBELL = new Set('db_floor_press flat_db incline_db incline_db_fly db_reverse_curl db_wrist_curl sa_row goblet db_rdl db_ohp db_lat_raise db_curl incline_db_curl hammer_curl db_oh_ext carry farmer'.split(' '));
-const ADAPTIVE_HEAVY = new Set('bench incline_barbell decline_bench squat hack_squat smith_squat pendulum_squat rdl db_rdl trap_dl conv_dl bent_barbell_row bss pull_up chin_up plate_tbar kettlebell_swing'.split(' '));
+const ADAPTIVE_HEAVY = new Set('bench incline_barbell decline_bench squat hack_squat bulgarian_hack_squat smith_squat pendulum_squat rdl db_rdl trap_dl conv_dl bent_barbell_row bss pull_up chin_up plate_tbar kettlebell_swing'.split(' '));
 const GYM_ALTERNATIVES = {
   chair_squat:['leg_press','goblet','squat','hack_squat','smith_squat','pendulum_squat','single_leg_press'],
   prone_w:['face_pull','rev_pec','cs_row','seated_row','machine_row','sa_row','plate_tbar','bent_barbell_row'],

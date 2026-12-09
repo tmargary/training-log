@@ -31,7 +31,7 @@ const MUSCLE_EXERCISES = [
   ['core', 'plank side_plank pallof dead_bug knee_raise captain hyper_bw carry cable_crunch ab_crunch_machine hollow_hold'],
   ['lowerBack', 'back_ext prone_back_extension conv_dl trap_dl'],
   ['quads glutes', 'squat leg_press lunge hack_squat goblet bss reverse_lunge chair_squat single_leg_press pendulum_squat smith_squat trap_dl'],
-  ['quads', 'leg_extension'],
+  ['quads', 'leg_extension bulgarian_hack_squat'],
   ['hamstrings', 'leg_curl lying_curl heel_dig_bridge'],
   ['hamstrings glutes', 'rdl db_rdl kettlebell_swing'],
   ['glutes', 'conv_dl glute_bridge hip_thrust hip_thrust_machine hip_abduction cable_kickback'],
@@ -68,7 +68,7 @@ const SECONDARY_MUSCLES = [
   ['triceps','db_ohp machine_ohp'],
   ['biceps forearms','cs_row sa_row seated_row machine_row plate_tbar bent_barbell_row lat_pd neutral_pd pull_up'],
   ['biceps','chin_up'], ['shoulders','dip'], ['adductors','squat goblet bss smith_squat lunge reverse_lunge'],
-  ['biceps','db_reverse_curl'], ['glutes','heel_dig_bridge'],
+  ['biceps','db_reverse_curl'], ['glutes','heel_dig_bridge bulgarian_hack_squat'],
   ['forearms','rdl db_rdl conv_dl trap_dl'],
 ];
 const SECONDARY_BY_EXERCISE = new Map(SECONDARY_MUSCLES.flatMap(([groups,ids]) =>

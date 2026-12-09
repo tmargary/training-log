@@ -1039,6 +1039,9 @@
   "կշռում": "weigh-in(s)",
   "Ավարտված մարզումներ դեռ չկան։ Ընտրիր օրը «Մարզում» բաժնում. քաշերը կառաջարկվեն երկրորդ մարզումից սկսած, երբ հավելվածն իմանա նախորդ արդյունքը։": "No completed workouts yet. Pick a routine in Workout. Weight suggestions appear after your first completed workout.",
   "messages": {
+    "exercise.watchReel": {"en": "Watch demonstration on Instagram", "hy": "Դիտել կատարումը Instagram-ում"},
+    "exercise.bulgarianHackForm": {"en": "Use a hack squat machine suitable for a split stance. Keep your back against the pad and your working foot flat on the platform. Lower under control, then press through the front foot. Log reps per side.", "hy": "Օգտագործիր այս դիրքին հարմար հաք մեքենա։ Մեջքդ հենիր բարձիկին, իսկ աշխատող ոտքի ամբողջ թաթը դիր հարթակին։ Դանդաղ իջիր և առջևի ոտքով հրիր հարթակը։ Կրկնությունները գրանցիր յուրաքանչյուր կողմի համար։"},
+    "exercise.bulgarianHackMistakes": {"en": "Keep the front heel down and the rear leg clear of the moving sled.", "hy": "Առջևի կրունկը պահիր հարթակին։ Հետևի ոտքը հեռու պահիր մեքենայի շարժվող մասերից։"},
     "sync.exercises": {"en":"Exercises","hy":"Վարժություններ"},
     "sync.copy": {"en":"Copy","hy":"Պատճենել"},
     "sync.help": {"en":"Copy this log when reporting a problem. In cloud mode it is also saved to your private storage.","hy":"Եթե ինչ-որ բան չաշխատի, պատճենիր և ուղարկիր ինձ։ Ամպային ռեժիմում այն նաև պահվում է քո անձնական հատվածում։"},
@@ -1520,6 +1523,7 @@
     "back_ext": {"en":"45° Back Extension","hy":"Մեջքի ուղղում 45° նստարանին"},
     "ez_curl": {"en":"EZ-Bar Biceps Curl","hy":"Բիցեպսի ծալում EZ ձողով"},
     "knee_raise": {"en":"Hanging Knee Raise","hy":"Կախված՝ ծնկների բարձրացում"},
+    "bulgarian_hack_squat": {"en":"Bulgarian Hack Squat","hy":"Բուլղարական կքանիստ հաք մեքենայով"},
     "hack_squat": {"en":"Hack Squat (machine)","hy":"Հակ-նստվածք մեքենայում"},
     "goblet": {"en":"Goblet Squat","hy":"Հանտելով նստվածք կրծքի մոտ"},
     "bss": {"en":"Bulgarian Split Squat","hy":"Բուլղարական նստվածք"},

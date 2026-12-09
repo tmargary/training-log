@@ -433,3 +433,18 @@ test('sync sheet localizes pending and offline states directly',()=>{
   assert.match(render('hy','local'),/միայն այս սարքում/);
   assert.match(render('hy','cloud'),/Վարժություններ/);
 });
+
+test('Bulgarian hack squat has its own per-side log, muscle credits, machine option and reel image',()=>{
+  const id='bulgarian_hack_squat';
+  assert.equal(catalogue[id].unit,'side');
+  const roles=domain.muscleRoles(id);
+  assert.equal(roles.quads,1);
+  assert.equal(roles.glutes,0.5);
+  assert.equal(domain.availableAdaptiveExercises({answers:{equipment:'hack squat only'}},new Set())(id),true);
+  assert.equal(domain.availableAdaptiveExercises({answers:{equipment:'dumbbells only'}},new Set())(id),false);
+  const guide=domain.EXERCISE_GUIDES[id];
+  assert.equal(guide.reel,'https://www.instagram.com/reel/Dffqg6ZyUoY/');
+  assert.ok(domain.exerciseThumbnail(id).includes(guide.photo));
+  const media=JSON.parse(readFileSync(new URL('../src/server/guide-media.json',import.meta.url),'utf8'));
+  assert.equal(Buffer.from(media[guide.photo],'base64').toString('ascii',8,12),'WEBP');
+});

@@ -1,4 +1,8 @@
 const EXERCISE_GUIDES = {
+  bulgarian_hack_squat:{
+    formKey:'exercise.bulgarianHackForm', mistakesKey:'exercise.bulgarianHackMistakes',
+    reel:'https://www.instagram.com/reel/Dffqg6ZyUoY/', photo:'/guide-media/bulgarian-hack-squat-reel.webp'
+  },
   "squat": {
     "form": "Ձողը դիր մեջքի վերին մասում և ոտքերն ամուր դիր հատակին։ Նստիր կոնքով ու ծնկներով, ապա կանգնիր՝ ամբողջ թաթով հրելով հատակը։",
     "mistakes": "Կրունկները բարձրացնելը, ծնկները դեպի ներս թողնելը, վերահսկելի խորությունից ներքև իջնելը։"
@@ -401,7 +405,7 @@ function exerciseMediaCredit(){
 function exerciseThumbnail(id){
   const key = EXERCISE_CATALOGUE.get(exerciseNameKey(id)) || MUSCLE_IMPORT_ALIASES.get(exerciseNameKey(id));
   const alternative = Object.hasOwn(GYM_THUMBNAILS,key) ? GYM_THUMBNAILS[key] : '';
-  const frame = Object.hasOwn(REPDB_FRAMES,key) ? REPDB_FRAMES[key].at(-1) : alternative;
+  const frame = EXERCISE_GUIDES[key]?.photo || (Object.hasOwn(REPDB_FRAMES,key) ? REPDB_FRAMES[key].at(-1) : alternative);
   return '<span class="exercise-thumb' + (frame ? ' has-frame' : '') + (alternative ? ' gym-frame' : '') + '" aria-hidden="true">'
     + (frame ? '<img src="' + esc(frame) + '" alt="" width="48" height="48" loading="lazy" decoding="async" draggable="false">' : '')
     + '</span>';
@@ -702,7 +706,8 @@ function showExerciseGuide(id, historyMode = false){
 
   const imageFallback='<p class="small muted" data-image-status hidden>Լուսանկարը չբեռնվեց։ Փորձիր փակել և կրկին բացել։</p>';
   const repDbFrames = Object.hasOwn(REPDB_FRAMES, key) ? REPDB_FRAMES[key] : [];
-  const frames=repDbFrames.length
+  const {message} = window.trainingLocale;
+  const frames=guide.photo ? '<figure class="guide-stage"><img src="' + esc(guide.photo) + '" alt="' + esc(name) + '"></figure>' : repDbFrames.length
     ? '<div class="guide-frames">'
       + (repDbFrames.length>1?'<div class="guide-tabs" role="group" aria-label="Վարժության դիրքեր">'
         +repDbFrames.map((_,i)=>'<button type="button" class="btn ghost" data-act="guideFrame" data-frame="'+i+'" aria-pressed="'+String(i===0)+'">Դիրք '+(i+1)+'</button>').join('')
@@ -712,8 +717,9 @@ function showExerciseGuide(id, historyMode = false){
       + imageFallback + '</div>' + exerciseMediaCredit() + '</div>'
     : '<p class="small muted">Այս տարբերակի համար հասանելի է գրավոր ուղեցույցը։</p>';
   const detail = techniqueDetails(key);
-  content.innerHTML = frames + (detail.setup || '') + '<section><h3>Ճիշտ կատարում</h3><p>'+esc(guide.form)+'</p></section>'
-    + (detail.cues || '') + '<section><h3>Տարածված սխալներ</h3><p>'+esc(guide.mistakes)+'</p></section>' + (detail.video || '');
+  content.innerHTML = frames + (detail.setup || '') + '<section><h3>Ճիշտ կատարում</h3><p>'+esc(guide.formKey ? message(guide.formKey) : guide.form)+'</p></section>'
+    + (detail.cues || '') + '<section><h3>Տարածված սխալներ</h3><p>'+esc(guide.mistakesKey ? message(guide.mistakesKey) : guide.mistakes)+'</p></section>' + (detail.video || '')
+    + (guide.reel ? '<a href="' + esc(guide.reel) + '" target="_blank" rel="noopener noreferrer">' + esc(message('exercise.watchReel')) + '</a>' : '');
   const viewer = content.querySelector('.guide-frames');
   if (viewer) {
     const refresh = () => updateGuideImages(viewer);

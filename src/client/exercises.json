@@ -23,6 +23,7 @@
   "back_ext": {"ru":"Гиперэкстензия 45°","inc":2.5,"note":"Ողնաշարի ուղղիչների ուղիղ մարզում։ Քաշ չկա՝ գրիր 0։"},
   "ez_curl": {"ru":"Подъём на бицепс с EZ-грифом","inc":2.5},
   "knee_raise": {"ru":"Подъём коленей в висе","inc":0,"noE1":true,"note":"Սեփական քաշ. երբ 15-ը հեշտ է, դանդաղեցրու իջեցումը կամ ծնկների մեջ հանտել պահիր։"},
+  "bulgarian_hack_squat": {"ru":"","inc":2.5,"unit":"side","search":"Bulgarian hack squat machine rear foot elevated single leg hack squat"},
   "hack_squat": {"ru":"Гакк-приседания","inc":5},
   "goblet": {"ru":"Гоблет-присед","inc":2},
   "bss": {"ru":"Болгарский присед","inc":2,"unit":"side"},
