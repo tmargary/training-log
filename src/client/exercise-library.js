@@ -416,11 +416,6 @@ function exerciseIdentity(id, name = exerciseDetailName(id)){
     + '<span class="exercise-name" translate="no">' + esc(name) + '</span></span>';
 }
 
-function exerciseThumbButton(id){
-  return '<button type="button" class="exercise-thumb-button" data-act="exerciseGuide" data-id="' + esc(id)
-    + '" aria-label="' + esc(exerciseDetailName(id)) + ' · Մանրամասներ">' + exerciseThumbnail(id) + '</button>';
-}
-
 function exerciseLibraryRows(query){
   const words = exerciseSearchKey(query).split(' ').filter(Boolean);
   const ids = [...Object.keys(EX),...Object.keys(S.exercises)];
@@ -459,10 +454,10 @@ function techniqueDetails(key){
 }
 
 function exerciseNameButton(id, extraClass = '', name = exerciseDetailName(id)){
-  return '<button type="button" class="exercise-link '+extraClass+'" data-act="exerciseGuide" data-id="'+esc(id)+'">'+exerciseIdentity(id,name)+'</button>';
+  return '<button type="button" class="exercise-link '+extraClass+'" data-act="exerciseHistory" data-id="'+esc(id)+'">'+exerciseIdentity(id,name)+'</button>';
 }
 function exercisePreviewRow(id, label, detail = '', methods = []){
-  return '<li><button type="button" class="exercise-preview-row" data-act="exerciseGuide" data-id="' + esc(id) + '">'
+  return '<li><button type="button" class="exercise-preview-row" data-act="exerciseHistory" data-id="' + esc(id) + '">'
     + '<span class="exercise-preview-block num">' + esc(label) + '</span>' + exerciseThumbnail(id)
     + '<span class="exercise-preview-text"><b translate="no">' + esc(exerciseDetailName(id)) + '</b>'
     + (detail ? '<small>' + esc(detail) + '</small>' : '')

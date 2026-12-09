@@ -211,7 +211,12 @@ const ACT = {
   openSession(b){
     const session = S.sessions[b.dataset.id];
     if (!session) return;
-    if (S.draft) { openSheet(workoutHistoryPreview(session)); return; }
+    openSheet(workoutHistoryPreview(session));
+  },
+  editFinishedWorkout(b){
+    const session = S.sessions[b.dataset.id];
+    if (!session || session.status !== 'done' || S.draft) return;
+    closeSheet();
     S.draft = clone(session);
     showRoute('workout', 'train', {reset:true});
   },
@@ -606,21 +611,24 @@ function workoutHistoryPreview(session){
   const {message} = window.trainingLocale;
   return '<h2>' + esc(workoutHistoryTitle(session)) + '</h2><p class="muted">' + esc(workoutHistoryDate(session.date))
     + '</p><div class="import-history">' + completedSessionDetails(session)
-    + '</div><button class="btn quiet" data-act="closeSheet">' + esc(message('history.close')) + '</button>';
+    + '</div>' + (S.draft ? '' : '<button class="btn ghost" data-act="editFinishedWorkout" data-id="' + esc(session.id) + '">' + esc(message('history.editWorkout')) + '</button>')
+    + '<button class="btn quiet" data-act="closeSheet">' + esc(message('history.close')) + '</button>';
 }
 
 function completedSessionDetails(session){
   const {message} = window.trainingLocale;
   const exercises = (session.exercises || []).map(exercise => {
-    const sets = exercise.sets.filter(set => set.done).map(set => {
+    const sets = (exercise.sets || []).filter(set => set?.done).map(set => {
       const seconds = holdSeconds(set);
       if (seconds !== '') return esc(message('workout.secondsValue',{seconds}));
       const weight = set.w === '' || set.w == null ? '' : esc(message('workout.weightValue',{weight:set.w})) + ' × ';
-      return weight + esc(message('workout.repsValue',{reps:set.r}));
+      const amount = exInfo(exercise.ex).unit === 'm' ? message('history.metres',{value:set.r}) : message('workout.repsValue',{reps:set.r});
+      return weight + esc(amount) + (set.rir != null && set.rir !== '' ? ' · RIR ' + esc(set.rir) : '');
     });
+    if (!sets.length) return '';
     return '<dt>' + exerciseNameButton(exercise.ex,'',workoutExerciseName(exercise)) + '</dt><dd>' + sets.join(' · ') + '</dd>';
   }).join('');
-  return '<dl>' + exercises + '</dl>' + (session.note ? '<p class="small" translate="no">' + esc(session.note) + '</p>' : '');
+  return (exercises ? '<dl>' + exercises + '</dl>' : '<p>' + esc(message('history.noLoggedSets')) + '</p>') + (session.note ? '<p class="small" translate="no">' + esc(session.note) + '</p>' : '');
 }
 async function importBackup(j){
   if (!j || j.app !== 'w26') throw new Error('Սա այս հավելվածի JSON ֆայլ չէ');

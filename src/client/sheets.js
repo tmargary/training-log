@@ -287,9 +287,7 @@ function summarySheet(d){
   if (mins && em) h += '<p class="small muted">Առաջին ✓-ից վերջինը՝ ' + mins + ' րոպե (գնահատականը՝ ≈ ' + Math.max(1, em - 8) + ' առանց տաքացման)։' + (mins > em + 5 ? ' Տարբերությունը սովորաբար երկար հանգիստն է. ժամաչափը հուշում է ճիշտ պահը։' : '') + '</p>';
   h += '<div class="stats"><div class="stat"><span class="k">Տոննաժ</span><span class="v">' + ton + ' <small>կգ</small></span><span class="d">' + (tonPrev ? 'նախորդ ' + esc(d.day) + '-ի համեմատ ' + sgn((ton/tonPrev - 1)*100, 0) + '%' : 'առաջին ' + esc(d.day) + ' օրը') + '</span></div><div class="stat"><span class="k">Շարք</span><span class="v">' + stk + ' <small>շաբ.</small></span><span class="d">' + (wc >= need ? 'շաբաթը փակված է' : 'մնաց ' + (need - wc) + ' մարզում') + '</span></div></div>';
   if (prs.length > 1) h += '<div class="card flat"><h3>Մնացած ռեկորդները</h3><div class="list">' + prs.slice(1).map(p => '<div class="li"><div class="main"><div class="t">' + exerciseIdentity(p.ex) + '</div><div class="s">e1RM ' + fmt(p.prev,1) + ' → ' + fmt(p.now,1) + ' կգ</div></div><span class="prchip">' + sgn(p.pct,1) + '%</span></div>').join('') + '</div></div>';
-  const ups = [];
-  for (const e of d.exercises||[]) { const slot = slotOf(d, e), rx = rxFor(slot, wk + (wk >= 1 ? 0 : 1), s), sg = suggest(e.ex, rx, exerciseWorkoutHistory(e.ex, S.sessions, { id:'next', date:'9999-12-31', startedAt:0 }), s); if (sg.kind === 'up') ups.push(exerciseIdentity(e.ex,workoutExerciseName(e)) + ' → ' + fmt(sg.load,2) + ' կգ'); }
-  if (ups.length) h += '<div class="alert good"><b>Հաջորդ անգամ քաշը բարձրանում է</b><p>' + ups.join('<br>') + '</p></div>';
+  h += '<div class="import-history">' + completedSessionDetails(d) + '</div>';
   if (!top && !prs.length) h += '<p class="small muted">Ռեկորդ չկա, և դա նորմալ է։ Դեֆիցիտում նպատակը ուժը պահելն է, ոչ ամեն անգամ աճը։</p>';
   return h + '<button class="btn ghost block" data-act="exportWorkout" data-id="' + esc(d.id) + '">Արտահանել այս մարզումը</button>'
     + '<button class="btn block" data-act="closeSheet">Լավ</button>';
