@@ -218,10 +218,10 @@ const ACT = {
   delSession(b){ openSheet(confirmSheet('Ջնջե՞լ մարզումը', 'Մարզումը կհեռացվի պատմությունից և հաշվարկներից։ Պատճենը կմնա վերականգնման ֆայլում։', 'delSessionOk', 'Ջնջել', ' data-id="' + esc(b.dataset.id) + '"')); },
   delSessionOk(b){ markClosed(b.dataset.id); Store.del('sessions', b.dataset.id); S.draft = null; lsSet(DRAFT_KEY, null); closeSheet(); render(); },
   saveWeight(){ const dIn = $('wDate'), kIn = $('wKg'); const date = (dIn && dIn.value) || today(), kg = parseNum(kIn ? kIn.value : fv('wKg'));
-    if (!(kg > 30 && kg < 250)) { toast('Գրիր քաշը կիլոգրամներով, օրինակ՝ 76,4'); return; }
+    if (!(kg > 30 && kg < 250)) { toast(window.trainingLocale.message('progress.invalidWeight')); return; }
     const entry = S.weights[date] || {at:Date.now(),src:'gym'};
     Store.put('weights', date, {...entry,date,kg:Math.round(kg*100)/100});
-    fclear('wKg', 'wDate'); toast('Պահված է՝ ' + fmt(kg,2) + ' կգ · ' + dShort(date)); if (kIn) kIn.blur(); render(); },
+    fclear('wKg', 'wDate'); toast(window.trainingLocale.message('progress.weightSaved',{weight:fmt(kg,2),date:dShort(date)})); if (kIn) kIn.blur(); render(); },
   toggleWeighIns(){ showAllWeighIns = !showAllWeighIns; render(); },
   logWeight(){
     showRoute('today');
@@ -236,7 +236,7 @@ const ACT = {
   },
   delWeight(b){
     const date = b.dataset.id;
-    openSheet(confirmSheet('Ջնջե՞լ կշռումը', dWd(date), 'delWeightOk', 'Ջնջել', ' data-id="' + esc(date) + '"'));
+    openSheet(confirmSheet(window.trainingLocale.message('progress.deleteWeight'), workoutHistoryDate(date), 'delWeightOk', window.trainingLocale.message('workout.delete'), ' data-id="' + esc(date) + '"'));
   },
   delWeightOk(b){ Store.del('weights', b.dataset.id); closeSheet(); render(); },
   nutritionDisplay(button){
@@ -274,18 +274,18 @@ const ACT = {
       start:ctx().s.startDate, date:today(), choice, note:$('reviewNote').value.trim(),
     }});
     fclear('reviewChoice','reviewNote');
-    toast('Որոշումը պահված է');
+    toast(window.trainingLocale.message('progress.decisionSaved'));
     render();
   },
   saveInbodyDate(){
     Store.put('settings', null, {nextInbodyDate:$('nextInbodyDate').value || null});
     fclear('nextInbodyDate');
-    toast('Նշաձողի ամսաթիվը պահված է');
+    toast(window.trainingLocale.message('progress.dateSaved'));
     render();
   },
   saveBody(){ const date = $('bDate').value || today(), o = { date }; let any = false; const F = BODY_FIELDS;
-    F.forEach(([id,k]) => { const v = parseNum($(id).value); if (v > 10 && v < 250) { o[k] = Math.round(v*10)/10; any = true; } }); if (!any) { toast('Լրացրու առնվազն գոտկատեղը'); return; }
-    Store.put('body', date, Object.assign({}, S.body[date]||{}, o)); fclear('bDate', ...F.map(f => f[0])); toast('Չափումը պահված է'); render(); },
+    F.forEach(([id,k]) => { const v = parseNum($(id).value); if (v > 10 && v < 250) { o[k] = Math.round(v*10)/10; any = true; } }); if (!any) { toast(window.trainingLocale.message('progress.needMeasurement')); return; }
+    Store.put('body', date, Object.assign({}, S.body[date]||{}, o)); fclear('bDate', ...F.map(f => f[0])); toast(window.trainingLocale.message('progress.measurementSaved')); render(); },
   editBody(b){
     const entry = S.body[b.dataset.id];
     if (!entry) return;
@@ -302,16 +302,16 @@ const ACT = {
       if (!raw) continue;
       const value = Number(raw.replace(',', '.'));
       if (!(value > 0 && value <= (key === 'pbf' ? 100 : 300))) {
-        toast('Ստուգիր InBody-ի արժեքները');
+        toast(window.trainingLocale.message('progress.invalidScan'));
         $(id).focus();
         return;
       }
       values[key] = Math.round(value * 10) / 10;
     }
-    if (!Object.keys(values).length) { toast('Լրացրու առնվազն մեկ չափում'); return; }
+    if (!Object.keys(values).length) { toast(window.trainingLocale.message('progress.needMeasurement')); return; }
     Store.put('inbody', date, {...S.inbody[date], ...values, date});
     fclear('iDate', ...INBODY_FIELDS.map(([id]) => id));
-    toast('InBody-ն պահված է');
+    toast(window.trainingLocale.message('progress.scanSaved'));
     render();
   },
   editInbody(b){
@@ -324,7 +324,7 @@ const ACT = {
   },
   delInbody(b){
     const date = b.dataset.id;
-    openSheet(confirmSheet('Ջնջե՞լ InBody-ի գրառումը',dWd(date),'delInbodyOk','Ջնջել',
+    openSheet(confirmSheet(window.trainingLocale.message('progress.confirmDeleteScan'),workoutHistoryDate(date),'delInbodyOk',window.trainingLocale.message('workout.delete'),
       ' data-id="' + esc(date) + '"'));
   },
   delInbodyOk(b){ Store.del('inbody', b.dataset.id); closeSheet(); render(); },
@@ -352,7 +352,7 @@ const ACT = {
   cancelHealthSync(){ pendingAppleHealth = null; closeSheet(); render(); },
   async copyHealthTemplate(){
     const field = $('healthLinkTemplate');
-    try { await navigator.clipboard.writeText(field.value); toast('Պատճենված է'); }
+    try { await navigator.clipboard.writeText(field.value); toast(window.trainingLocale.message('progress.copied')); }
     catch { field.focus(); field.select(); }
   },
   openSettings(){ openSheet(settingsSheet()); },
@@ -476,7 +476,7 @@ const ACT = {
     if (dl) { try { await dl.save({ filename, data }); toast('Ֆայլը պահված է'); return; } catch(e){ if (e && e.code === 'declined') return; } }
     openSheet('<h2>Արտահանում</h2><p class="small muted">Ֆայլի ներբեռնումն այստեղ հասանելի չէ. պատճենիր տեքստը և պահիր։</p><textarea id="expTxt" rows="10" readonly>' + esc(data) + '</textarea><div class="row"><button class="btn" data-act="copyExp">Պատճենել</button><button class="btn quiet" data-act="closeSheet">Փակել</button></div>');
   },
-  copyExp(){ const t = $('expTxt'); try { navigator.clipboard.writeText(t.value).then(() => toast('Պատճենված է'), () => { t.select(); toast('Ընտրված է. պատճենիր ձեռքով'); }); } catch(e){ t.select(); } },
+  copyExp(){ const t = $('expTxt'); try { navigator.clipboard.writeText(t.value).then(() => toast(window.trainingLocale.message('progress.copied')), () => { t.select(); toast('Ընտրված է. պատճենիր ձեռքով'); }); } catch(e){ t.select(); } },
   importPick(){ $('importFile').click(); },
   importHistory(){ openSheet(importHistorySheet()); },
   wipe1(){ openSheet(confirmSheet('Ջնջե՞լ ամեն ինչ', 'Կմաքրվեն մարզումների պատմությունը, չափումները և կարգավորումները։ Ամպում պահված մարզումների պատճենները կմնան վերականգնման ֆայլում։', 'wipe2', 'Այո, ջնջել')); },

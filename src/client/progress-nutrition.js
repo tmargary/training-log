@@ -3,12 +3,12 @@ let showAllWeighIns = false;
 const BODY_FIELDS = [['bWaist','waist'],['bChest','chest'],['bHips','hips'],['bNeck','neck'],['bArm','arm'],['bThigh','thigh']];
 
 const INBODY_FIELDS = [
-  ['iW','weight','Քաշ, կգ'], ['iPbf','pbf','Ճարպ, %'],
-  ['iSmm','smm','Կմախքային մկան (SMM), կգ'], ['iFfm','ffm','Ոչ-ճարպային (FFM), կգ'],
+  ['iW','weight','health.weightKg'], ['iPbf','pbf','progress.fatPercent'],
+  ['iSmm','smm','progress.muscleKg'], ['iFfm','ffm','progress.leanKg'],
 ];
 const REVIEW_CHOICES = {
-  undecided:'Դեռ չեմ որոշել', continue:'Շարունակել պլանը', maintain:'Պահպանել քաշը',
-  gain:'Կենտրոնանալ մկանային աճի վրա', cut:'Քննարկել քաշի նվազեցումը',
+  undecided:'progress.undecided', continue:'progress.continue', maintain:'progress.maintain',
+  gain:'progress.gain', cut:'progress.cut',
 };
 
 function programReviewDate(c){
@@ -21,6 +21,7 @@ function progressStat(label, value, detail = ''){
 }
 
 function programReview(c, scans, lifts){
+  const {message} = window.trainingLocale;
   if (!personalPlan) return '';
   const reviewDate = programReviewDate(c);
   const saved = c.s.programReview?.start === c.s.startDate ? c.s.programReview : null;
@@ -32,17 +33,17 @@ function programReview(c, scans, lifts){
     return 100 * (peak - series.at(-1).v) / peak;
   }).filter(value => value !== null);
   const choice = fv('reviewChoice',saved?.choice || 'undecided');
-  return '<section class="sec" data-k="program-review"><header><h2>Ծրագրի վերանայում</h2><p class="lede">'
-    + (reviewDate ? 'Պլանի միջնամաս · ' + dShort(reviewDate) : 'Ամփոփիր առաջընթացը և գրանցիր հաջորդ քայլը։')
+  return '<section class="sec" data-k="program-review"><header><h2>' + message('progress.reviewTitle') + '</h2><p class="lede">'
+    + (reviewDate ? message('progress.midpoint') + ' ' + dShort(reviewDate) : message('progress.reviewIntro'))
     + '</p></header><div class="card"><div class="stats">'
-    + progressStat('Վերջին InBody · ճարպ', last ? fmt(last.pbf,1) + ' %' : '—', last ? dShort(last.date) : 'Այս ծրագրում գրառում չկա')
-    + progressStat('Ուժի անկում գագաթից', drops.length ? fmtF(median(drops),1) + ' %' : '—',
-      drops.length ? 'Հիմնական վարժությունների մեդիանը' : 'Պետք է առնվազն երեք մարզում նույն վարժությամբ')
-    + '</div><label class="f">Հաջորդ քայլը<select id="reviewChoice">' + Object.entries(REVIEW_CHOICES).map(([key,label]) =>
-      '<option value="' + key + '"' + (key === choice ? ' selected' : '') + '>' + label + '</option>').join('')
-    + '</select></label><label class="f">Որոշման նշում<textarea id="reviewNote" rows="2">'
-    + esc(fv('reviewNote',saved?.note)) + '</textarea></label><button class="btn" data-act="saveProgramReview">Պահել որոշումը</button>'
-    + (saved ? '<p class="small muted">Վերջին որոշումը · ' + esc(dShort(saved.date)) + '</p>' : '')
+    + progressStat(message('progress.latestFat'), last ? fmt(last.pbf,1) + ' %' : '—', last ? dShort(last.date) : message('progress.noEntry'))
+    + progressStat(message('progress.strengthDrop'), drops.length ? fmtF(median(drops),1) + ' %' : '—',
+      drops.length ? message('progress.medianLift') : message('progress.needThree'))
+    + '</div><label class="f">' + message('progress.nextStep') + '<select id="reviewChoice">' + Object.entries(REVIEW_CHOICES).map(([key,label]) =>
+      '<option value="' + key + '"' + (key === choice ? ' selected' : '') + '>' + esc(message(label)) + '</option>').join('')
+    + '</select></label><label class="f">' + message('progress.decisionNote') + '<textarea id="reviewNote" rows="2">'
+    + esc(fv('reviewNote',saved?.note)) + '</textarea></label><button class="btn" data-act="saveProgramReview">' + message('progress.saveDecision') + '</button>'
+    + (saved ? '<p class="small muted">' + message('progress.lastDecision') + ' ' + esc(dShort(saved.date)) + '</p>' : '')
     + '</div></section>';
 }
 
@@ -68,7 +69,8 @@ function strengthProgress(c){
 }
 
 function weightChart(s){
-  const ser = rollingSeries(S.weights).filter(point => point.date <= today()); if (!ser.length) return '<div class="empty">Կշիռ դեռ գրանցված չէ։ Գրիր այն մարզման էջում («Կշիռ դահլիճում») կամ «Այսօր» էջից։</div>';
+  const {message} = window.trainingLocale;
+  const ser = rollingSeries(S.weights).filter(point => point.date <= today()); if (!ser.length) return '<div class="empty">' + message('progress.noWeights') + '</div>';
   const W = 340, H = 180, pl = 34, pr = 10, pt = 10, pb = 22;
   const start = personalPlan ? ser[0].date : s.startDate, x0 = Math.min(0, daysBetween(start, ser[0].date)), x1 = Math.max(daysBetween(start, today()), 13);
   const ys = ser.map(p => p.kg); let y0 = Math.floor(Math.min(...ys) - 0.5), y1 = Math.ceil(Math.max(...ys) + 0.5); if (y1 - y0 < 2) { y0 -= 1; y1 += 1; }
@@ -85,13 +87,13 @@ function weightChart(s){
       const date = addDays(start, day);
       g += '<text class="axis" x="' + X(date).toFixed(1) + '" y="' + (H-6) + '" text-anchor="middle">' + dShort(date) + '</text>';
     }
-  } else for (let w = 1; (w-1)*7 <= x1; w += wStep) { const xd = (w-1)*7; if (xd < x0) continue; const xx = pl + (xd - x0)/(x1-x0)*(W-pl-pr); g += '<text class="axis" x="' + xx.toFixed(1) + '" y="' + (H-6) + '" text-anchor="middle">Շ' + w + '</text>'; }
+  } else for (let w = 1; (w-1)*7 <= x1; w += wStep) { const xd = (w-1)*7; if (xd < x0) continue; const xx = pl + (xd - x0)/(x1-x0)*(W-pl-pr); g += '<text class="axis" x="' + xx.toFixed(1) + '" y="' + (H-6) + '" text-anchor="middle">' + message('progress.weekPrefix') + w + '</text>'; }
   g += ser.map(p => '<circle class="dot" cx="' + X(p.date).toFixed(1) + '" cy="' + Y(p.kg).toFixed(1) + '" r="2.4"/>').join('');
   const ln = ser.filter(p => p.n >= 3);
   if (ln.length > 1) g += '<polyline class="line" points="' + ln.map(p => X(p.date).toFixed(1) + ',' + Y(p.avg).toFixed(1)).join(' ') + '"/>';
   if (ln.length) { const e = ln[ln.length-1]; g += '<circle class="end" cx="' + X(e.date).toFixed(1) + '" cy="' + Y(e.avg).toFixed(1) + '" r="4"/>'; }
-  return '<div class="chart"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Կշռի գրաֆիկ. կետերը՝ կշռումներ, գիծը՝ 14-օրյա միջին">' + g + '</svg></div><p class="small muted">Կետերը՝ կշռումներ, գիծը՝ 14-օրյա սահող միջին (3+ կշռումից)։'
-    + (!personalPlan && x1 > 70 && s.decision !== 'B' ? ' Դեղին գոտին՝ տոների դադարը։' : '') + '</p>';
+  return '<div class="chart"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + message('progress.weightChart') + '">' + g + '</svg></div><p class="small muted">' + message('progress.chartLegend')
+    + (!personalPlan && x1 > 70 && s.decision !== 'B' ? ' ' + message('progress.chartBreak') : '') + '</p>';
 }
 function smallLine(points, cls){
   if (points.length < 2) return '';
@@ -101,6 +103,7 @@ function smallLine(points, cls){
   return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true"><polyline class="spark' + (cls||'') + '" points="' + points.map(p => X(p.x).toFixed(1) + ',' + Y(p.y).toFixed(1)).join(' ') + '"/><circle class="sdot" cx="' + X(e.x).toFixed(1) + '" cy="' + Y(e.y).toFixed(1) + '" r="3"/></svg>';
 }
 function personalWeeklyWeight(c){
+  const {message} = window.trainingLocale;
   const byWeek = new Map();
   for (const entry of weightList(S.weights)) {
     if (entry.date > c.t) break;
@@ -110,15 +113,15 @@ function personalWeeklyWeight(c){
   }
   if (!byWeek.size) return '';
   const trend = trendWindow(S.weights, c.s, c.t, addDays(c.t, -(TREND.win-1)));
-  return '<div class="scroll"><table class="weekly-weight"><thead><tr><th>Շաբաթ</th><th>Փուլ</th>'
-    + '<th class="n">Կշռ.</th><th class="n">Միջին, կգ</th></tr></thead><tbody>'
+  return '<div class="scroll"><table class="weekly-weight"><thead><tr><th>' + message('progress.week') + '</th><th>' + message('progress.phase') + '</th>'
+    + '<th class="n">' + message('progress.weighIns') + '</th><th class="n">' + message('progress.averageKg') + '</th></tr></thead><tbody>'
     + [...byWeek].reverse().map(([week, entries]) => {
       const start = weekStart(week, c.s.startDate), end = addDays(start, 6);
-      return '<tr><td>' + dShort(start) + '–' + dShort(end) + '</td><td>' + esc(personalPhase(week))
+      return '<tr><td>' + dShort(start) + '–' + dShort(end) + '</td><td>' + esc(window.trainingLocale.text(personalPhase(week)))
         + '</td><td class="n">' + entries.length + '</td><td class="n">' + fmtF(mean(entries),1) + '</td></tr>';
     }).join('') + '</tbody></table></div>'
-    + (trend.enough ? '<p class="small muted">28-օրյա միտում · ' + sgn(trend.kgWk,2) + ' կգ/շաբաթ'
-      + (trend.se > TREND.maxSe ? ' · Բարձր տատանում' : '') + '</p>' : '');
+    + (trend.enough ? '<p class="small muted">' + message('progress.trendLabel') + ' ' + sgn(trend.kgWk,2) + ' ' + message('progress.kgWeek')
+      + (trend.se > TREND.maxSe ? ' ' + message('progress.variable') : '') + '</p>' : '');
 }
 
 function viewProgress(c){
@@ -126,29 +129,30 @@ function viewProgress(c){
   return '<div class="page">' + views[currentPane()](c) + '</div>';
 }
 function progressWeight(c){
+  const {message} = window.trainingLocale;
   const s = c.s, ev = personalPlan ? null : evaluate(s, S.weights, c.t);
-  let h = '<section class="sec"><header><div class="card-h"><h2>Կշիռ և շաբաթական միջիններ</h2><button class="btn ghost" data-act="logWeight">Գրանցել քաշը</button></div></header><div class="card">' + weightChart(s);
+  let h = '<section class="sec"><header><div class="card-h"><h2>' + message('progress.weightHeading') + '</h2><button class="btn ghost" data-act="logWeight">' + message('progress.logWeight') + '</button></div></header><div class="card">' + weightChart(s);
   if (personalPlan) h += personalWeeklyWeight(c);
   else if (ev.rows.length) {
-    h += '<div class="scroll"><table class="wide"><thead><tr><th>Շաբ.</th><th>Փուլ</th><th class="n">Կշռ.</th><th class="n">Միջին</th><th class="n">Միտում, %/շաբ</th><th>Գնահատ.</th></tr></thead><tbody>';
-    const ST = { ok:['good','թիրախում'], slow:['warn','դանդաղ'], fast:['stop','արագ'], water:['', 'ջուր (չի հաշվվում)'], maint:['slate','պահպանում'], base:['slate','Բլոկ 0'], few:['', 'քիչ տվյալ'], noisy:['', 'աղմկոտ'] };
-    h += ev.rows.slice().reverse().map(r => '<tr><td class="n">' + r.w + '</td><td>' + PH[r.phase].s + '</td><td class="n">' + r.nw + '</td><td class="n">' + fmtF(r.mean,1) + '</td><td class="n">' + (r.pct != null && r.n >= 3 ? sgn(r.pct,2) + ' ±' + fmtF(r.se,2) : '—') + '</td><td><span class="chip ' + (ST[r.status]||ST.few)[0] + '">' + (ST[r.status]||ST.few)[1] + '</span></td></tr>').join('');
-    h += '</tbody></table></div><p class="small muted">Միտումը՝ վերջին ≤ 28 օրվա կշռումների գծային ռեգրեսիա (առանց դեֆիցիտի առաջին շաբաթի և նշված իրադարձությունների)։ «±»-ը թեքության ստանդարտ սխալն է. «աղմկոտ»՝ եթե այն > 0,30%։</p>';
+    h += '<div class="scroll"><table class="wide"><thead><tr><th>' + message('progress.weekShort') + '</th><th>' + message('progress.phase') + '</th><th class="n">' + message('progress.weighIns') + '</th><th class="n">' + message('progress.average') + '</th><th class="n">' + message('progress.weeklyTrend') + '</th><th>' + message('progress.assessment') + '</th></tr></thead><tbody>';
+    const ST = { ok:['good',message('progress.onTarget')], slow:['warn',message('progress.slow')], fast:['stop',message('progress.fast')], water:['', message('progress.water')], maint:['slate',message('progress.maintenance')], base:['slate',message('progress.baseline')], few:['', message('progress.few')], noisy:['', message('progress.noisy')] };
+    h += ev.rows.slice().reverse().map(r => '<tr><td class="n">' + r.w + '</td><td>' + esc(window.trainingLocale.text(PH[r.phase].s)) + '</td><td class="n">' + r.nw + '</td><td class="n">' + fmtF(r.mean,1) + '</td><td class="n">' + (r.pct != null && r.n >= 3 ? sgn(r.pct,2) + ' ±' + fmtF(r.se,2) : '—') + '</td><td><span class="chip ' + (ST[r.status]||ST.few)[0] + '">' + (ST[r.status]||ST.few)[1] + '</span></td></tr>').join('');
+    h += '</tbody></table></div><p class="small muted">' + message('progress.trendHelp') + '</p>';
   }
   const weights = weightList(S.weights).reverse(), wf = weightFlags(S.weights);
   const visibleWeights = showAllWeighIns ? weights : weights.slice(0, 12);
-  if (visibleWeights.length) h += '<details class="note" data-k="wlist"><summary>Կշռումների պատմություն (' + weights.length + ')</summary>'
+  if (visibleWeights.length) h += '<details class="note" data-k="wlist"><summary>' + message('progress.weightHistory',{count:weights.length}) + '</summary>'
     + (weights.length > 12 ? '<button class="btn ghost" data-act="toggleWeighIns" aria-expanded="' + showAllWeighIns
-      + '">' + (showAllWeighIns ? 'Ցույց տալ միայն վերջինները' : 'Ցույց տալ բոլոր կշռումները') + '</button>' : '')
+      + '">' + (showAllWeighIns ? message('progress.recentWeights') : message('progress.allWeights')) + '</button>' : '')
     + '<div class="list">' + visibleWeights.map(entry => {
       const source = S.weights[entry.date];
-      const stamp = source.localTime ? entry.date + ' · ' + source.localTime : dWd(entry.date);
+      const stamp = source.localTime ? entry.date + ' · ' + source.localTime : workoutHistoryDate(entry.date);
       return '<div class="li" data-k="w' + esc(entry.date) + '"><div class="main"><span class="num">'
-        + fmt(entry.kg,2) + ' կգ</span> <span class="muted small">' + esc(stamp) + '</span>'
-        + (wf[entry.date] != null ? ' <span class="chip warn">' + sgn(wf[entry.date],1) + ' կգ հարևաններից. սխա՞լ է</span>' : '')
+        + fmt(entry.kg,2) + ' ' + message('workout.kg') + '</span> <span class="muted small">' + esc(stamp) + '</span>'
+        + (wf[entry.date] != null ? ' <span class="chip warn">' + sgn(wf[entry.date],1) + ' ' + message('progress.outlier') + '</span>' : '')
         + '</div><div class="row weigh-actions"><button class="btn sm ghost" data-act="editWeight" data-id="'
-        + esc(entry.date) + '">Խմբագրել</button><button class="btn sm quiet" data-act="delWeight" data-id="'
-        + esc(entry.date) + '">Ջնջել</button></div></div>';
+        + esc(entry.date) + '">' + message('workout.edit') + '</button><button class="btn sm quiet" data-act="delWeight" data-id="'
+        + esc(entry.date) + '">' + message('workout.delete') + '</button></div></div>';
     }).join('') + '</div></details>';
   h += '</div></section>';
   return h;
@@ -157,62 +161,64 @@ function inBodyEntries(){
   return Object.values(S.inbody).filter(Boolean).sort((a,b) => b.date.localeCompare(a.date));
 }
 function progressMeasurements(c){
+  const {message} = window.trainingLocale;
   const s = c.s;
   let h = '';
   const bl = Object.values(S.body).filter(Boolean).sort((a,b) => a.date < b.date ? 1 : -1);
   const lastWaist = bl.find(x => x.waist);
-  h += '<section class="sec"><header><h2>Գոտկատեղ և չափումներ</h2><p class="lede">Գոտկատեղը՝ ամեն շաբաթ նույն առավոտ, պորտի մակարդակում, հանգիստ արտաշնչման վերջում։ Մնացածը՝ InBody-ի շաբաթներին։</p></header><div class="card">';
-  h += '<div class="fields"><label class="f" for="bDate">Ամսաթիվ' + dateField('bDate',fv('bDate', c.t)) + '</label>' + [['bWaist','Գոտկատեղ'],['bChest','Կուրծք'],['bHips','Կոնք'],['bNeck','Պարանոց'],['bArm','Բազուկ'],['bThigh','Ազդր']].map(([id,l]) => '<label class="f" for="' + id + '">' + l + ', սմ<input id="' + id + '" inputmode="decimal" autocomplete="off" value="' + esc(fv(id)) + '"></label>').join('') + '</div><button class="btn" data-act="saveBody">Պահել չափումը</button>';
-  if (lastWaist) h += '<div class="stats"><div class="stat"><span class="k">Գոտկատեղ / հասակ</span><span class="v">' + fmtF(lastWaist.waist/s.heightCm, 3) + '</span><span class="d">շեմը՝ 0,500 · ' + dShort(lastWaist.date) + '</span></div><div class="stat"><span class="k">Գոտկատեղ</span><span class="v">' + fmt(lastWaist.waist,1) + ' <small>սմ</small></span><span class="d">գրանցված չափում</span></div></div>';
+  h += '<section class="sec"><header><h2>' + message('progress.measurements') + '</h2><p class="lede">' + message('progress.measureHelp') + '</p></header><div class="card">';
+  h += '<div class="fields"><label class="f" for="bDate">' + message('workout.date') + dateField('bDate',fv('bDate', c.t)) + '</label>' + [['bWaist',message('progress.waist')],['bChest',message('muscle.chest')],['bHips',message('progress.hips')],['bNeck',message('progress.neck')],['bArm',message('progress.arm')],['bThigh',message('progress.thigh')]].map(([id,l]) => '<label class="f" for="' + id + '">' + l + ', ' + message('progress.cmField') + '<input id="' + id + '" inputmode="decimal" autocomplete="off" value="' + esc(fv(id)) + '"></label>').join('') + '</div><button class="btn" data-act="saveBody">' + message('progress.saveMeasurement') + '</button>';
+  if (lastWaist) h += '<div class="stats"><div class="stat"><span class="k">' + message('progress.waistHeight') + '</span><span class="v">' + fmtF(lastWaist.waist/s.heightCm, 3) + '</span><span class="d">' + message('progress.threshold') + ' ' + dShort(lastWaist.date) + '</span></div><div class="stat"><span class="k">' + message('progress.waist') + '</span><span class="v">' + fmt(lastWaist.waist,1) + ' <small>' + message('progress.cmField') + '</small></span><span class="d">' + message('progress.recorded') + '</span></div></div>';
   const wser = bl.filter(x => x.waist).slice().reverse().map(x => ({ x: daysBetween(s.startDate, x.date), y: x.waist }));
-  if (wser.length > 1) h += '<div class="lift"><span class="t">Գոտկատեղի միտում</span>' + smallLine(wser) + '</div>';
-  if (bl.length) h += '<div class="scroll"><table class="wide"><thead><tr><th>Ամսաթիվ</th><th class="n">Գոտկ.</th><th class="n">Կուրծք</th><th class="n">Կոնք</th><th class="n">Պարանոց</th><th class="n">Բազուկ</th><th class="n">Ազդր</th><th></th></tr></thead><tbody>' + bl.map(x => '<tr><td>' + dShort(x.date) + '</td>' + ['waist','chest','hips','neck','arm','thigh'].map(k => '<td class="n">' + fmt(x[k],1) + '</td>').join('') + '<td><div class="row weigh-actions"><button class="btn sm ghost" data-act="editBody" data-id="' + esc(x.date) + '">Խմբագրել</button><button class="btn sm quiet" data-act="delBody" aria-label="Ջնջել չափումը" data-id="' + esc(x.date) + '">✕</button></div></td></tr>').join('') + '</tbody></table></div>';
+  if (wser.length > 1) h += '<div class="lift"><span class="t">' + message('progress.waistTrend') + '</span>' + smallLine(wser) + '</div>';
+  if (bl.length) h += '<div class="scroll"><table class="wide"><thead><tr><th>' + message('workout.date') + '</th><th class="n">' + message('progress.waistShort') + '</th><th class="n">' + message('muscle.chest') + '</th><th class="n">' + message('progress.hips') + '</th><th class="n">' + message('progress.neck') + '</th><th class="n">' + message('progress.arm') + '</th><th class="n">' + message('progress.thigh') + '</th><th></th></tr></thead><tbody>' + bl.map(x => '<tr><td>' + dShort(x.date) + '</td>' + ['waist','chest','hips','neck','arm','thigh'].map(k => '<td class="n">' + fmt(x[k],1) + '</td>').join('') + '<td><div class="row weigh-actions"><button class="btn sm ghost" data-act="editBody" data-id="' + esc(x.date) + '">' + message('workout.edit') + '</button><button class="btn sm quiet" data-act="delBody" aria-label="' + message('progress.deleteMeasurement') + '" data-id="' + esc(x.date) + '">✕</button></div></td></tr>').join('') + '</tbody></table></div>';
   h += '</div></section>';
   // inbody
   const il = inBodyEntries();
-  h += '<section class="sec" id="inbody"><header><h2>InBody</h2><p class="lede">Համեմատիր մի քանի չափումների միտումը։</p></header><div class="card">';
-  h += '<div class="fields"><label class="f" for="iDate">Ամսաթիվ'
+  h += '<section class="sec" id="inbody"><header><h2>InBody</h2><p class="lede">' + message('progress.scanHelp') + '</p></header><div class="card">';
+  h += '<div class="fields"><label class="f" for="iDate">' + message('workout.date')
     + dateField('iDate',fv('iDate', c.t)) + '</label>' + INBODY_FIELDS.map(([id,,label]) =>
-      '<label class="f" for="' + id + '">' + label + '<input id="' + id + '" inputmode="decimal" value="'
-      + esc(fv(id)) + '"></label>').join('') + '</div><button class="btn" data-act="saveInbody">Պահել InBody-ն</button>';
-  if (personalPlan) h += '<div class="weight-form inbody-schedule"><label class="f" for="nextInbodyDate">Հաջորդ InBody-ի ամսաթիվը'
+      '<label class="f" for="' + id + '">' + esc(message(label)) + '<input id="' + id + '" inputmode="decimal" value="'
+      + esc(fv(id)) + '"></label>').join('') + '</div><button class="btn" data-act="saveInbody">' + message('progress.saveScan') + '</button>';
+  if (personalPlan) h += '<div class="weight-form inbody-schedule"><label class="f" for="nextInbodyDate">' + message('progress.nextScan')
     + dateField('nextInbodyDate',fv('nextInbodyDate', s.nextInbodyDate)) + '</label>'
-    + '<button class="btn ghost" data-act="saveInbodyDate">Պահել ամսաթիվը</button></div>';
-  if (il.length) h += '<div class="scroll"><table class="wide"><thead><tr><th>Ամսաթիվ</th><th class="n">Շաբ.</th><th class="n">Քաշ</th><th class="n">Ճարպ %</th><th class="n">SMM</th><th class="n">FFM</th><th class="n">Ճարպ, կգ</th><th></th></tr></thead><tbody>' + il.map(x => '<tr><td>' + dShort(x.date) + '</td><td class="n">' + weekOf(x.date, s.startDate) + '</td><td class="n">' + fmt(x.weight,1) + '</td><td class="n">' + fmt(x.pbf,1) + '</td><td class="n">' + fmt(x.smm,1) + '</td><td class="n">' + fmt(x.ffm,1) + '</td><td class="n">' + (x.weight != null && x.pbf != null ? fmt(x.weight*x.pbf/100,1) : '—') + '</td><td><div class="row weigh-actions"><button class="btn sm ghost" data-act="editInbody" data-id="' + esc(x.date)
-    + '">Խմբագրել</button><button class="btn sm quiet" data-act="delInbody" data-id="' + esc(x.date) + '" aria-label="Ջնջել InBody-ի գրառումը">✕</button></div></td></tr>').join('') + '</tbody></table></div>';
-  else h += '<div class="empty">InBody դեռ գրանցված չէ։</div>';
+    + '<button class="btn ghost" data-act="saveInbodyDate">' + message('progress.saveDate') + '</button></div>';
+  if (il.length) h += '<div class="scroll"><table class="wide"><thead><tr><th>' + message('workout.date') + '</th><th class="n">' + message('progress.weekShort') + '</th><th class="n">' + message('progress.weight') + '</th><th class="n">' + message('progress.fatPct') + '</th><th class="n">SMM</th><th class="n">FFM</th><th class="n">' + message('progress.fatKg') + '</th><th></th></tr></thead><tbody>' + il.map(x => '<tr><td>' + dShort(x.date) + '</td><td class="n">' + weekOf(x.date, s.startDate) + '</td><td class="n">' + fmt(x.weight,1) + '</td><td class="n">' + fmt(x.pbf,1) + '</td><td class="n">' + fmt(x.smm,1) + '</td><td class="n">' + fmt(x.ffm,1) + '</td><td class="n">' + (x.weight != null && x.pbf != null ? fmt(x.weight*x.pbf/100,1) : '—') + '</td><td><div class="row weigh-actions"><button class="btn sm ghost" data-act="editInbody" data-id="' + esc(x.date)
+    + '">' + message('workout.edit') + '</button><button class="btn sm quiet" data-act="delInbody" data-id="' + esc(x.date) + '" aria-label="' + message('progress.deleteScan') + '">✕</button></div></td></tr>').join('') + '</tbody></table></div>';
+  else h += '<div class="empty">' + message('progress.noScans') + '</div>';
   const scanTrends = INBODY_FIELDS.slice(1).map(([,key,label]) => ({
     label, points:il.filter(scan => scan.date <= c.t && scan[key] != null).reverse()
       .map(scan => ({x:daysBetween(c.s.startDate,scan.date), y:scan[key]})),
   })).filter(item => item.points.length >= 2);
   if (scanTrends.length) h += '<div class="lifts">' + scanTrends.map(({label,points}) =>
-    '<div class="lift"><b>' + label + '</b><span class="v">' + fmt(points.at(-1).y,1) + ' · '
-    + sgn(points.at(-1).y - points[0].y,1) + ' սկզբից</span>' + smallLine(points) + '</div>').join('') + '</div>';
+    '<div class="lift"><b>' + esc(message(label)) + '</b><span class="v">' + fmt(points.at(-1).y,1) + ' · '
+    + sgn(points.at(-1).y - points[0].y,1) + ' ' + message('progress.since') + '</span>' + smallLine(points) + '</div>').join('') + '</div>';
   h += '</div></section>';
   return h;
 }
 function progressStrength(c){
-  let h = '<section class="sec"><header><h2>Ուժ (e1RM)</h2><p class="lede">Յուրաքանչյուր մարզման լավագույն գնահատված 1 կրկնության առավելագույնը (Epley + RIR)։</p></header>';
+  const {message} = window.trainingLocale;
+  let h = '<section class="sec"><header><h2>' + message('progress.strength') + '</h2><p class="lede">' + message('progress.strengthHelp') + '</p></header>';
   const recs = strengthProgress(c);
   const lifts = recs.filter(lift => lift.ser.length > 1).sort((a,b) =>
     Number(MAIN_LIFTS.includes(b.id)) - Number(MAIN_LIFTS.includes(a.id)) || b.ser.length - a.ser.length);
-  if (!lifts.length) h += '<div class="empty">Միտումը կերևա նույն վարժության երկու գրանցումից հետո։</div>';
+  if (!lifts.length) h += '<div class="empty">' + message('progress.needTwo') + '</div>';
   else h += '<div class="lifts">' + lifts.map(({id,ser}) => {
     const first = ser[0], last = ser.at(-1);
     return '<div class="lift">' + exerciseNameButton(id,'t') + '<span class="v">' + fmt(last.v,1)
-      + ' կգ · ' + sgn((last.v/first.v-1)*100,1) + '% սկզբից</span>'
+      + ' ' + message('progress.kgDot') + ' ' + sgn((last.v/first.v-1)*100,1) + message('progress.percentSince') + '</span>'
       + smallLine(ser.map(point => ({x:daysBetween(first.date,point.date), y:point.v}))) + '</div>';
   }).join('') + '</div>';
   h += '</section>';
   if (recs.length || doneSessions(S.sessions).some(session => countDone(session) > 0)) {
-    h += '<section class="sec"><header><div class="card-h"><h2>Ռեկորդներ</h2>'
-      + '<button type="button" class="btn ghost" data-act="exerciseIndex">Վարժությունների պատմություն</button></div>';
+    h += '<section class="sec"><header><div class="card-h"><h2>' + message('progress.records') + '</h2>'
+      + '<button type="button" class="btn ghost" data-act="exerciseIndex">' + message('progress.exerciseHistory') + '</button></div>';
     if (recs.length) {
-      h += '<p class="lede">Լավագույն e1RM-ը յուրաքանչյուր վարժությունում։</p></header><div class="card flat"><div class="list">'
+      h += '<p class="lede">' + message('progress.bestEstimate') + '</p></header><div class="card flat"><div class="list">'
         + recs.sort((a,b) => b.best.v - a.best.v).map(r =>
           '<button type="button" class="li exercise-record" data-act="exerciseHistory" data-id="' + esc(r.id) + '">' + exerciseThumbnail(r.id) + '<span class="main"><span class="t" translate="no">'
-          + esc(exerciseDetailName(r.id)) + '</span><span class="s">' + dShort(r.best.date) + ' · ' + r.ser.length + ' մարզում</span></span>'
-          + '<span class="record-value">' + fmt(r.best.v,1) + ' կգ</span></button>').join('') + '</div></div>';
+          + esc(exerciseDetailName(r.id)) + '</span><span class="s">' + dShort(r.best.date) + ' · ' + (r.ser.length === 1 ? message('progress.oneWorkout') : message('progress.workout',{count:r.ser.length})) + '</span></span>'
+          + '<span class="record-value">' + fmt(r.best.v,1) + ' ' + message('workout.kg') + '</span></button>').join('') + '</div></div>';
     } else {
       h += '</header>';
     }

@@ -369,3 +369,24 @@ test('planner and coverage show selected-language explanations and labels before
     context.window.trainingLocale.setLanguage('en');
   }
 });
+
+test('Progress and Apple Health render in the selected language before DOM translation',()=>{
+  const fixture = vm.createContext({...context,window:{},document:{documentElement:{lang:'en'},body:{nodeType:0}},
+    S:{weights:{},body:{},inbody:{},sessions:{},health:{sample:{date:day,steps:5000,sleep:425}}},
+    fv:()=>'',dateField:()=>'<input type="date">',location:{origin:'https://example.test'},URLSearchParams,
+    personalPlan:null,openSheet:html=>{fixture.sheet=html;}});
+  vm.runInContext(readFileSync(new URL('../scripts/locale.js',import.meta.url),'utf8'),fixture);
+  const render = vm.runInContext([read('training-domain'),read('progress-nutrition'),read('apple-health'),
+    '(language,date)=>{window.trainingLocale.setLanguage(language);const c={s:{},t:date};' +
+    'pendingAppleHealth=readHealthLink("#health-sync?weight=70&weightDate="+date,date);openHealthReview();' +
+    'return [weightChart(c.s),progressMeasurements(c),progressStrength(c),healthProgress(c),appleHealthSetup(),sheet].join("");}'].join('\n'),fixture);
+  const en=render('en',day);
+  assert.doesNotMatch(en,/[\u0531-\u0586]/u);
+  assert.match(en,/7 hr 5 min/);
+  assert.match(en,/Skeletal muscle mass/);
+  assert.match(en,/Save readings/);
+  const hy=render('hy',day);
+  assert.match(hy,/7 ժ 5 րոպե/);
+  assert.match(hy,/Պահել տվյալները/);
+  assert.doesNotMatch(hy,/Set up sync|Skeletal muscle mass|Save measurement/);
+});

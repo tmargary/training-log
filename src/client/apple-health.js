@@ -1,9 +1,9 @@
 /* ---------- Apple Health handoff ---------- */
 let pendingAppleHealth = null;
 const HEALTH_FIELDS = [
-  ['weight','weightDate','Քաշ, կգ',1,500,false],
-  ['steps','stepsDate','Քայլեր',0,200000,true],
-  ['sleep','sleepDate','Քուն, րոպե',0,1440,true],
+  ['weight','weightDate','health.weightKg',1,500,false],
+  ['steps','stepsDate','health.steps',0,200000,true],
+  ['sleep','sleepDate','health.sleepMinutes',0,1440,true],
 ];
 
 function validHealthDate(date, currentDate){
@@ -38,41 +38,43 @@ function routeHealthLink(hash){
 }
 
 function openHealthReview(){
+  const {message} = window.trainingLocale;
   const samples = pendingAppleHealth || [];
   const usable = samples.some(sample => sample.value !== null);
   const rows = samples.map(({key,label,date,value}) => {
-    if (value === null) return '<div class="li"><span>' + esc(label)
-      + '</span><p class="small muted">Shortcuts-ից թիվ չի ստացվել։</p></div>';
-    if (date) return '<div class="li"><span>' + esc(label) + ' · ' + esc(date)
+    if (value === null) return '<div class="li"><span>' + esc(message(label))
+      + '</span><p class="small muted">' + message('health.invalidReading') + '</p></div>';
+    if (date) return '<div class="li"><span>' + esc(message(label)) + ' · ' + esc(date)
       + '</span><b>' + fmt(value,2) + '</b></div>';
-    return '<div class="li"><div class="main"><b>' + esc(label) + ' · ' + fmt(value,2)
-      + '</b><label class="f">Ընտրիր չափման ամսաթիվը'
+    return '<div class="li"><div class="main"><b>' + esc(message(label)) + ' · ' + fmt(value,2)
+      + '</b><label class="f">' + message('health.chooseDate')
       + dateField('health-date-' + key,'',{max:today()}) + '</label></div></div>';
   }).join('');
   openSheet('<h2>Apple Health</h2>' + (samples.length
-    ? '<p>Ստուգիր Shortcuts-ից ստացված գրառումները։</p><div class="list">' + rows + '</div>'
+    ? '<p>' + message('health.review') + '</p><div class="list">' + rows + '</div>'
       + (usable
-        ? '<p class="small muted">Նույն ամսաթվի գրանցված քաշը կպահպանվի։ Քայլերն ու քունը կթարմացվեն ըստ ամսաթվի։</p>'
-          + '<div class="row"><button class="btn" data-act="saveHealthSync">Պահել տվյալները</button>'
-          + '<button class="btn quiet" data-act="cancelHealthSync">Չեղարկել</button></div>'
-        : '<p class="small muted">Քաշի համար ընտրիր Get Value գործողության արդյունքը և ստուգիր Health-ի թույլտվությունը։</p>'
-          + '<button class="btn quiet" data-act="closeSheet">Փակել</button>')
-    : '<p>Հղումից վավեր գրառում չի ստացվել։</p><p class="small muted">Ստուգիր Health-ի թույլտվությունը և վերջին 7 օրվա քաշի գրառումները։</p>'
-      + '<button class="btn quiet" data-act="closeSheet">Փակել</button>'));
+        ? '<p class="small muted">' + message('health.merge') + '</p>'
+          + '<div class="row"><button class="btn" data-act="saveHealthSync">' + message('health.save') + '</button>'
+          + '<button class="btn quiet" data-act="cancelHealthSync">' + message('workout.cancel') + '</button></div>'
+        : '<p class="small muted">' + message('health.weightHelp') + '</p>'
+          + '<button class="btn quiet" data-act="closeSheet">' + message('history.close') + '</button>')
+    : '<p>' + message('health.empty') + '</p><p class="small muted">' + message('health.permissionHelp') + '</p>'
+      + '<button class="btn quiet" data-act="closeSheet">' + message('history.close') + '</button>'));
 }
 
 function saveHealthSync(){
+  const {message} = window.trainingLocale;
   const samples = (pendingAppleHealth || []).filter(sample => sample.value !== null).map(sample => ({
     ...sample, date:sample.date || $('health-date-' + sample.key)?.value,
   }));
   if (!samples.length) return;
   if (samples.some(sample => !validHealthDate(sample.date,today()))) {
-    toast('Ընտրիր չափման ամսաթիվը');
+    toast(message('health.chooseDate'));
     return;
   }
   if (S.mode === 'loading' || (S.mode === 'cloud' && !S.loaded.weights && samples.some(s => s.key === 'weight'))
     || (S.mode === 'cloud' && !S.loaded.health && samples.some(s => s.key !== 'weight'))) {
-    toast('Սպասիր տվյալների բեռնմանը և փորձիր նորից։');
+    toast(message('health.loading'));
     return;
   }
   const days = new Map();
@@ -94,40 +96,42 @@ function saveHealthSync(){
   pendingAppleHealth = null;
   closeSheet();
   render();
-  toast(written ? 'Apple Health-ի տվյալները պահված են' : 'Նոր գրառումներ չկան։');
+  toast(written ? message('health.saved') : message('health.noNew'));
 }
 
 function appleHealthSetup(){
+  const {message} = window.trainingLocale;
   const template = location.origin + '/#health-sync?weight=Weight&weightDate=WeightDate&steps=Steps&stepsDate=StepsDate&sleep=SleepMinutes&sleepDate=WakeDate';
-  return '<h2>Apple Health</h2><p>iPhone-ի Shortcuts հավելվածում ստեղծիր «Sync Health» հրամանը։</p>'
+  return '<h2>Apple Health</h2><p>' + message('health.setupIntro') + '</p>'
     + '<ol class="health-instructions">'
-    + '<li>Find Health Samples գործողությամբ գտիր վերջին քաշը (կգ) և դրա ամսաթիվը։</li>'
-    + '<li>Քայլերի համար վերցրու նախորդ օրվա ամբողջ թիվը մեկ աղբյուրից։ Քնի համար գումարիր քնած հատվածների րոպեները մեկ աղբյուրից և օգտագործիր արթնանալու ամսաթիվը։</li>'
-    + '<li>Ամսաթվերը ձևաչափիր yyyy-MM-dd ձևով։ URL դաշտում փոխարինիր նշված անունները Shortcuts-ի փոփոխականներով, ապա ավելացրու Open URLs գործողությունը։</li>'
-    + '<li>Առաջին գործարկման ժամանակ թույլ տուր հասանելիությունը Health-ում։ Բացված էջում ստուգիր թվերը և պահիր։</li></ol>'
-    + '<label class="f" for="healthLinkTemplate">Shortcuts-ի հղման ձևանմուշ</label>'
+    + '<li>' + message('health.setupWeight') + '</li>'
+    + '<li>' + message('health.setupStepsSleep') + '</li>'
+    + '<li>' + message('health.setupDates') + '</li>'
+    + '<li>' + message('health.setupPermission') + '</li></ol>'
+    + '<label class="f" for="healthLinkTemplate">' + message('health.template') + '</label>'
     + '<textarea id="healthLinkTemplate" rows="3" readonly spellcheck="false" translate="no">' + esc(template) + '</textarea>'
-    + '<p class="small muted">Առանձին չափում բաց թողնելու համար դրա արժեքը թող դատարկ։</p>'
-    + '<div class="row"><button class="btn ghost" data-act="copyHealthTemplate">Պատճենել հղումը</button>'
-    + '<button class="btn quiet" data-act="closeSheet">Փակել</button></div>';
+    + '<p class="small muted">' + message('health.skip') + '</p>'
+    + '<div class="row"><button class="btn ghost" data-act="copyHealthTemplate">' + message('health.copy') + '</button>'
+    + '<button class="btn quiet" data-act="closeSheet">' + message('history.close') + '</button></div>';
 }
 
 function healthProgress(c){
+  const {message} = window.trainingLocale;
   const entries = Object.values(S.health).filter(entry => entry?.date && entry.date <= c.t)
     .sort((a,b) => b.date.localeCompare(a.date));
   const lastSteps = entries.find(entry => entry.steps != null);
   const lastSleep = entries.find(entry => entry.sleep != null);
-  const sleepValue = minutes => Math.floor(minutes / 60) + ' ժ ' + minutes % 60 + ' րոպե';
+  const sleepValue = minutes => message('health.duration',{hours:Math.floor(minutes / 60),minutes:minutes % 60});
   return '<section class="sec" data-k="apple-health"><header class="card-h"><h2>Apple Health</h2>'
-    + '<button class="btn sm ghost" data-act="healthSetup">Կարգավորել համաժամացումը</button></header><div class="card">'
+    + '<button class="btn sm ghost" data-act="healthSetup">' + message('health.setup') + '</button></header><div class="card">'
     + (entries.length ? '<div class="stats">'
-      + progressStat('Քայլեր',lastSteps ? fmt(lastSteps.steps,0) : '—',lastSteps ? esc(lastSteps.date) : '')
-      + progressStat('Քնի տևողություն',lastSleep ? sleepValue(lastSleep.sleep) : '—',lastSleep ? esc(lastSleep.date) : '')
-      + '</div><details class="note" data-k="health-history"><summary>Քայլերի և քնի պատմություն</summary>'
-      + '<div class="scroll"><table><thead><tr><th>Ամսաթիվ</th><th class="n">Քայլեր</th><th class="n">Քնի տևողություն</th></tr></thead><tbody>'
+      + progressStat(message('health.steps'),lastSteps ? fmt(lastSteps.steps,0) : '—',lastSteps ? esc(lastSteps.date) : '')
+      + progressStat(message('health.sleep'),lastSleep ? sleepValue(lastSleep.sleep) : '—',lastSleep ? esc(lastSleep.date) : '')
+      + '</div><details class="note" data-k="health-history"><summary>' + message('health.history') + '</summary>'
+      + '<div class="scroll"><table><thead><tr><th>' + message('workout.date') + '</th><th class="n">' + message('health.steps') + '</th><th class="n">' + message('health.sleep') + '</th></tr></thead><tbody>'
       + entries.map(entry => '<tr><td>' + esc(entry.date) + '</td><td class="n">' + fmt(entry.steps,0)
         + '</td><td class="n">' + (entry.sleep == null ? '—' : sleepValue(entry.sleep)) + '</td></tr>').join('')
       + '</tbody></table></div></details>'
-      : '<p class="muted">Քայլերն ու քնի տևողությունը այստեղ կերևան առաջին համաժամացումից հետո։</p>')
+      : '<p class="muted">' + message('health.firstSync') + '</p>')
     + '</div></section>';
 }
