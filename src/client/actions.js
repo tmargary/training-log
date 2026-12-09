@@ -366,9 +366,9 @@ const ACT = {
   editIntake(){ closeSheet(); $('openIntake').click(); },
   closeSheet(){ closeSheet(); render(); },
   syncInfo(){ openSheet(syncSheet()); },
-  syncRetry(){ Store.retry(); closeSheet(); toast(S.mode === 'cloud' ? 'Ուղարկում եմ…' : 'Ամպը հասանելի չէ այս դիտման մեջ'); },
-  diagShow(){ const txt = JSON.stringify({ ver: VER, mode: S.mode, pend: Object.keys(Store.pend), lastErr: Store.lastErr, errs: Diag.ring.slice(-20) }, null, 1);
-    openSheet('<h2>Ախտորոշում</h2><p class="small muted">Եթե ինչ-որ բան չաշխատի, պատճենիր և ուղարկիր ինձ։ Ամպային ռեժիմում այն նաև պահվում է քո անձնական հատվածում։</p><textarea id="expTxt" rows="10" readonly>' + esc(txt) + '</textarea><div class="row"><button class="btn" data-act="copyExp">Պատճենել</button><button class="btn quiet" data-act="closeSheet">Փակել</button></div>'); },
+  syncRetry(){ Store.retry(); closeSheet(); toast(S.mode === 'cloud' ? window.trainingLocale.message('sync.sending') : window.trainingLocale.message('sync.unavailable')); },
+  diagShow(){ const {message} = window.trainingLocale; const txt = JSON.stringify({ ver: VER, mode: S.mode, pend: Object.keys(Store.pend), lastErr: Store.lastErr, errs: Diag.ring.slice(-20) }, null, 1);
+    openSheet('<h2>' + message('sync.title') + '</h2><p class="small muted">' + message('sync.help') + '</p><textarea id="expTxt" rows="10" readonly>' + esc(txt) + '</textarea><div class="row"><button class="btn" data-act="copyExp">' + message('sync.copy') + '</button><button class="btn quiet" data-act="closeSheet">' + message('history.close') + '</button></div>'); },
   setLayout(b){ Store.put('settings', null, { layout: b.dataset.v }); openSheet(settingsSheet()); render(); toast(b.dataset.v === 'pdf' ? window.trainingLocale.message('settings.pdfRoutineLayoutSelected') : window.trainingLocale.message('settings.fullBodyLayoutEnabled')); },
   setGrouping(b){ Store.put('settings', null, { grouping: b.dataset.v === '1' }); openSheet(settingsSheet()); render(); toast(b.dataset.v === '1' ? window.trainingLocale.message('settings.newWorkoutsUseSupersetsAndDrop') : window.trainingLocale.message('settings.newWorkoutsUseStraightSets')); },
   saveSettings(){

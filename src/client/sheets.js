@@ -67,12 +67,13 @@ function settingsSheet(){
     + exerciseMediaCredit() + '<button class="btn quiet" data-act="closeSheet">' + message('history.close') + '</button>';
 }
 function syncSheet(){
-  const st = Store.state(), keys = Object.keys(Store.pend), e = Store.lastErr, ago = t => t ? Math.max(0, Math.round((Date.now() - t)/1000)) + ' վ առաջ' : '—';
-  const NM = { settings:'կարգավորումներ', weights:'կշիռ', sessions:'մարզում', body:'չափում', inbody:'InBody' };
-  return '<h2>Պահպանում</h2><div class="stats"><div class="stat"><span class="k">Վիճակ</span><span class="v" style="font-size:22px">' + esc(st.txt) + '</span><span class="d">' + (S.mode === 'cloud' ? 'ամպ · վերջին պատասխանը՝ ' + ago(Store.lastOk) : S.mode === 'local' ? 'միայն այս սարքում' : 'միանում է…') + '</span></div><div class="stat"><span class="k">Չուղարկված</span><span class="v">' + keys.length + '</span><span class="d">' + (keys.length ? keys.slice(0, 4).map(k => NM[k.split('/')[0]] || k).join(', ') + (keys.length > 4 ? '…' : '') : 'ամեն ինչ ուղարկված է') + '</span></div></div>'
-    + (e ? '<p class="small muted">Վերջին սխալը՝ ' + esc(e.code) + ' · ' + esc(e.msg).slice(0, 120) + ' · ' + ago(e.at) + '</p>' : '')
-    + '<p class="small muted">Ամեն փոփոխություն նախ պահվում է այս սարքում, հետո ուղարկվում ամպ։ Եթե կապը կտրվում է (էկրանն անջատված է, ցանց չկա), ուղարկումը կրկնվում է ինքնաբերաբար 5–60 վայրկյանը մեկ և էջին վերադառնալիս։ Այս սարքից ոչինչ չի ջնջվում, մինչև ամպը չհաստատի։</p>'
-    + '<div class="row"><button class="btn" data-act="syncRetry">Կրկնել հիմա</button><button class="btn ghost" data-act="diagShow">Ախտորոշման գրառում</button>' + recoveryExportButton() + '<button class="btn quiet" data-act="closeSheet">Փակել</button></div>';
+  const {message} = window.trainingLocale;
+  const st = Store.state(), keys = Object.keys(Store.pend), e = Store.lastErr, ago = t => t ? Math.max(0, Math.round((Date.now() - t)/1000)) + message('sync.ago') : '—';
+  const NM = { settings:message('sync.settings'), weights:message('sync.weight'), sessions:message('sync.workout'), body:message('sync.measurement'), inbody:'InBody', health:'Apple Health', exercises:message('sync.exercises') };
+  return '<h2>' + message('sync.heading') + '</h2><div class="stats"><div class="stat"><span class="k">' + message('sync.status') + '</span><span class="v" style="font-size:22px">' + esc(st.txt) + '</span><span class="d">' + (S.mode === 'cloud' ? message('sync.response') + ago(Store.lastOk) : S.mode === 'local' ? message('sync.deviceOnly') : message('sync.connection')) + '</span></div><div class="stat"><span class="k">' + message('sync.uploads') + '</span><span class="v">' + keys.length + '</span><span class="d">' + (keys.length ? keys.slice(0, 4).map(k => NM[k.split('/')[0]] || esc(k)).join(', ') + (keys.length > 4 ? '…' : '') : message('sync.sent')) + '</span></div></div>'
+    + (e ? '<p class="small muted">' + message('sync.error') + esc(e.code) + ' · ' + esc(e.msg).slice(0, 120) + ' · ' + ago(e.at) + '</p>' : '')
+    + '<p class="small muted">' + message('sync.description') + '</p>'
+    + '<div class="row"><button class="btn" data-act="syncRetry">' + message('sync.retry') + '</button><button class="btn ghost" data-act="diagShow">' + message('sync.diagnostics') + '</button>' + recoveryExportButton() + '<button class="btn quiet" data-act="closeSheet">' + message('history.close') + '</button></div>';
 }
 function workoutExerciseName(exercise){
   return exercise.displayName || exerciseDetailName(exercise.ex);

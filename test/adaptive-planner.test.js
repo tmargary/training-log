@@ -418,3 +418,18 @@ test('Nutrition and Settings render in both languages with stored targets and ev
     }
   }
 });
+
+test('sync sheet localizes pending and offline states directly',()=>{
+  const fixture=vm.createContext({...context,window:{},document:{documentElement:{lang:'en'},body:{nodeType:0}},
+    S:{mode:'cloud',loaded:{sessions:true}}, esc:String,recoveryExportButton:()=>''});
+  vm.runInContext(readFileSync(new URL('../scripts/locale.js',import.meta.url),'utf8'),fixture);
+  const store=read('store'),sheets=read('sheets');
+  const render=vm.runInContext(['const Store={pend:{"exercises/test":{}},busy:{},failedReads:new Set(),',
+    store.slice(store.indexOf('  state(){'),store.indexOf('function updateSync()')),
+    sheets.slice(sheets.indexOf('function syncSheet'),sheets.indexOf('function workoutExerciseName')),
+    '(lang,mode)=>{window.trainingLocale.setLanguage(lang); S.mode=mode;return syncSheet();}'].join('\n'),fixture);
+  assert.match(render('en','cloud'),/Pending · 1/);
+  assert.doesNotMatch(render('en','local'),/[\u0531-\u0586]/u);
+  assert.match(render('hy','local'),/միայն այս սարքում/);
+  assert.match(render('hy','cloud'),/Վարժություններ/);
+});

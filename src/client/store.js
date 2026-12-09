@@ -364,16 +364,17 @@ const Store = {
     updateSync();
   },
   state(){
+    const {message} = window.trainingLocale;
     const n = Object.keys(this.pend).length, busy = Object.values(this.busy).some(Boolean);
-    if (S.mode === 'loading') return { cls:'', txt:'կապ…' };
-    if (S.mode === 'local') return { cls:'local', txt: n ? 'տեղում · ' + n : 'տեղային' };
-    if (this.failedReads.size) return { cls:'bad', txt:'կապ չկա' + (n ? ' · ' + n : '') };
-    if (Object.values(this.pend).some(op => op.conflict)) return {cls:'bad',txt:'Պահպանման բախում'};
-    if (n && busy) return { cls:'busy', txt:'պահվում…' };
-    if (n) return { cls:'wait', txt:'սպասում · ' + n };
-    if (!S.loaded.sessions) return {cls:'busy',txt:'կապ…'};
-    return { cls:'ok', txt:'ամպ ✓' };
+    if (S.mode === 'loading') return { cls:'', txt:message('sync.connecting') };
+    if (S.mode === 'local') return { cls:'local', txt: n ? message('sync.localPending') + n : message('sync.local') };
+    if (this.failedReads.size) return { cls:'bad', txt:message('sync.offline') + (n ? ' · ' + n : '') };
+    if (Object.values(this.pend).some(op => op.conflict)) return {cls:'bad',txt:message('sync.conflict')};
+    if (n && busy) return { cls:'busy', txt:message('sync.saving') };
+    if (n) return { cls:'wait', txt:message('sync.pending') + n };
+    if (!S.loaded.sessions) return {cls:'busy',txt:message('sync.connecting')};
+    return { cls:'ok', txt:message('sync.saved') };
   }
 };
-function updateSync(){ const el = document.getElementById('sync'); if (!el) return; const st = Store.state(); el.className = 'sync ' + st.cls; const sp = el.querySelector('span'), label = window.trainingLocale.text(st.txt); if (sp && sp.textContent !== label) sp.textContent = label; updateCompletionStatus(); }
+function updateSync(){ const el = document.getElementById('sync'); if (!el) return; const st = Store.state(); el.className = 'sync ' + st.cls; const sp = el.querySelector('span'), label = st.txt; if (sp && sp.textContent !== label) sp.textContent = label; updateCompletionStatus(); }
 
