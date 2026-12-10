@@ -383,7 +383,7 @@ for (const [name, id] of [
 ]) EXERCISE_CATALOGUE.set(name, id);
 
 // Equipment labels in imported logs often use the reverse order of catalog names.
-const VISUAL_EXERCISE_ALIASES = new Map();
+const EQUIPMENT_EXERCISE_ALIASES = new Map();
 for (const [id, labels] of Object.entries({
   lat_pd:['Lat Pulldown', 'Lat Pull Down', 'Lat Pulldown (Cable)', 'Cable Lat Pulldown', 'Lat Pull Down (Cable)', 'Wide Grip Lat Pulldown (Cable)'],
   neutral_pd:['Close Neutral Grip Lat Pulldown (Cable)', 'V Bar Lat Pulldown'],
@@ -403,13 +403,13 @@ for (const [id, labels] of Object.entries({
   hip_abduction:['Hip Abductor (Machine)'], db_wrist_curl:['Dumbbell Wrist Curls'],
   back_ext:['45 Degree Back Extension'], pushdown:['Triceps Pushdown (Cable)'],
 })) {
-  for (const label of labels) VISUAL_EXERCISE_ALIASES.set(exerciseNameKey(label), id);
+  for (const label of labels) EQUIPMENT_EXERCISE_ALIASES.set(exerciseNameKey(label), id);
 }
 
 function exerciseVisualId(id){
   const custom = typeof id === 'string' && id.startsWith('custom-') ? S.exercises[id] : null;
   const key = exerciseNameKey(custom?.name ?? id);
-  return EXERCISE_CATALOGUE.get(key) ?? VISUAL_EXERCISE_ALIASES.get(key);
+  return EXERCISE_CATALOGUE.get(key) ?? EQUIPMENT_EXERCISE_ALIASES.get(key);
 }
 
 const DIAGRAM_FRAMES = Object.fromEntries(

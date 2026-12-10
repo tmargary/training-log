@@ -458,3 +458,32 @@ test('Bulgarian hack squat has its own per-side log, muscle credits, machine opt
   const media=JSON.parse(readFileSync(new URL('../src/server/guide-media.json',import.meta.url),'utf8'));
   assert.equal(Buffer.from(media[guide.photo],'base64').toString('ascii',8,12),'WEBP');
 });
+
+test('Today maps and rows open primary matches with separate direct and assisting totals',()=>{
+  const {todayMuscleDashboard,muscleLibrarySheet} = vm.runInContext('({todayMuscleDashboard,muscleLibrarySheet})',context);
+  const done = session('recent',24,{bench:[set(stamp(24)),set(stamp(24))],'Lat Pulldown (Cable)':[set(stamp(24))]});
+  const active = session('active',1,{pushdown:[set(stamp(1)),{done:false}]},'active');
+  const coverage = domain.muscleCoverage({done},active,now);
+  assert.equal(coverage.credits.triceps,1.5);
+  assert.equal(coverage.credits.lats,1);
+  for (const language of ['en','hy']) {
+    context.window.trainingLocale.setLanguage(language);
+    try {
+      const html = todayMuscleDashboard(coverage,false,'');
+      assert.match(html,/1.5\/2/);
+      for(const id of Object.keys(domain.MUSCLE_LABELS)){
+        assert.ok(html.split('data-act="muscleLibrary" data-muscle="'+id+'"').length >= 3);
+        const sheet = muscleLibrarySheet(id,coverage);
+        const matches = [...sheet.matchAll(/data-act="exerciseHistory" data-id="([^"]+)"/g)].map(match=>match[1]);
+        assert.ok(matches.length,id);
+        assert.deepEqual(matches.sort(),Object.keys(catalogue).filter(key=>domain.muscleRoles(key)[id]===1).sort());
+      }
+      const triceps = muscleLibrarySheet('triceps',coverage);
+      assert.match(triceps,/class="v">1<.*class="v">2</);
+      if(language==='en') assert.doesNotMatch(html+triceps,/[\u0531-\u0586]/u);
+      else assert.match(triceps,/Տրիցեպս/);
+    } finally {
+      context.window.trainingLocale.setLanguage('en');
+    }
+  }
+});

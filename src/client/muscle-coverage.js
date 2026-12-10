@@ -56,9 +56,7 @@ const MUSCLE_IMPORT_ALIASES = new Map([
 ]);
 
 function exerciseMuscles(id){
-  const key = exerciseNameKey(id);
-  const canonical = EXERCISE_CATALOGUE.get(key) || MUSCLE_IMPORT_ALIASES.get(key);
-  return MUSCLES_BY_EXERCISE.get(canonical || id) || [];
+  return MUSCLES_BY_EXERCISE.get(canonicalMuscleExerciseId(id)) || [];
 }
 
 const EXPOSURE_TARGET = 2;
@@ -76,7 +74,7 @@ const SECONDARY_BY_EXERCISE = new Map(SECONDARY_MUSCLES.flatMap(([groups,ids]) =
 
 function canonicalMuscleExerciseId(id){
   const key = exerciseNameKey(id);
-  return EXERCISE_CATALOGUE.get(key) || MUSCLE_IMPORT_ALIASES.get(key) || id;
+  return EXERCISE_CATALOGUE.get(key) || MUSCLE_IMPORT_ALIASES.get(key) || EQUIPMENT_EXERCISE_ALIASES.get(key) || id;
 }
 function muscleRoles(id){
   const canonical = canonicalMuscleExerciseId(id);
@@ -174,7 +172,7 @@ const MUSCLE_MAP_BACK = [
   ['calves','M34 176Q42 172 47 178L43 200L40 216L33 216L30 193Z',39,193,true],
 ];
 
-function muscleFigure(coverage, back, female){
+function muscleFigure(coverage, back, female, action = 'filterExerciseMuscle'){
   const regions = back ? MUSCLE_MAP_BACK : MUSCLE_MAP_FRONT;
   const outline = 'M47 31L46 39L29 43Q19 43 15 58L9 85L3 115L3 126Q6 132 12 127L24 91L32 69L39 96L33 118L30 150L31 173L29 196L32 222L28 230Q31 234 44 231L46 219L49 191L51 167L55 136L57 136L61 167L63 191L66 219L68 231Q81 234 84 230L80 222L83 196L81 173L82 150L79 118L73 96L80 69L88 91L100 127Q106 132 109 126L109 115L103 85L97 58Q93 43 83 43L66 39L65 31Q70 24 69 16Q69 5 56 4Q43 5 43 16Q42 24 47 31Z';
   const silhouette = female ? outline
@@ -184,11 +182,11 @@ function muscleFigure(coverage, back, female){
     .replace('Q93 43 83 43','Q92 45 79 45') : outline;
   const paths = regions.map(([id,path,,,mirror]) => {
     const shape = '<path d="' + path + '"/>';
-    return '<g class="muscle-region n' + (coverage.credits[id] >= EXPOSURE_TARGET ? 2 : Number(coverage.credits[id] > 0)) + '" data-muscle-shape="' + id + '" data-act="filterExerciseMuscle" data-muscle="' + id + '">'
+    return '<g class="muscle-region n' + (coverage.credits[id] >= EXPOSURE_TARGET ? 2 : Number(coverage.credits[id] > 0)) + '" data-muscle-shape="' + id + '" data-act="' + action + '" data-muscle="' + id + '">'
       + shape + (mirror ? '<g transform="translate(112 0) scale(-1 1)">' + shape + '</g>' : '') + '</g>';
   }).join('');
   const counters = regions.filter(([, , , , ,show]) => show !== false).map(([id,,x,y]) =>
-    '<text x="' + x + '" y="' + y + '">' + coverage.credits[id] + '×</text>').join('');
+    '<text data-act="' + action + '" data-muscle="' + id + '" x="' + x + '" y="' + y + '">' + coverage.credits[id] + '×</text>').join('');
   return '<figure><svg viewBox="0 0 112 236" aria-hidden="true" class="muscle-figure' + (female ? ' female' : '') + '">'
     + '<g class="muscle-anatomy"><path class="muscle-outline" d="' + silhouette + '"/>' + paths + '</g>'
     + counters + '</svg><figcaption>' + (back ? window.trainingLocale.message('coverage.back') : window.trainingLocale.message('coverage.front')) + '</figcaption></figure>';
@@ -213,4 +211,41 @@ function muscleCoveragePanel(coverage, female){
     + (planned.length ? '<p class="small muted"><b>' + esc(message('coverage.planned')) + '</b>' + planned.map(muscleName).map(esc).join(' · ') + '</p>' : '')
     + (coverage.unmapped.size ? '<p class="small muted">' + esc(message('coverage.unmapped')) + coverage.unmapped.size + '</p>' : '')
     + '</section>';
+}
+
+function todayMuscleDashboard(coverage, female, workoutButton){
+  const {message} = window.trainingLocale;
+  const groups = Object.keys(MUSCLE_LABELS).sort((a,b) => coverage.credits[a] - coverage.credits[b]);
+  const count = groups.filter(id => !coverage.gaps[id]).length;
+  const rows = groups.map(id => {
+    const credits = coverage.credits[id];
+    const progress = Math.min(1, credits / EXPOSURE_TARGET);
+    return '<button type="button" class="coverage-row" data-reached="' + (progress === 1) + '" data-k="coverage-' + id + '" data-act="muscleLibrary" data-muscle="' + id
+      + '" aria-haspopup="dialog"><span>' + esc(muscleName(id)) + '</span><b>' + credits + '/' + EXPOSURE_TARGET + '</b>'
+      + '<i aria-hidden="true"><i style="width:' + progress * 100 + '%"></i></i></button>';
+  }).join('');
+  return '<section class="card coverage-home" data-k="today-coverage">'
+    + '<header><h2>' + esc(message('coverage.heading')) + '</h2><p class="small muted">'
+    + esc(message('coverage.reached',{count,total:groups.length})) + '</p></header>'
+    + '<div class="muscle-maps">' + muscleFigure(coverage,false,female,'muscleLibrary')
+    + muscleFigure(coverage,true,female,'muscleLibrary') + '</div>'
+    + '<p class="small muted">' + esc(message('coverage.explore')) + '</p>' + workoutButton
+    + '<p class="small">' + esc(message('coverage.goal',{target:EXPOSURE_TARGET})) + '</p>'
+    + '<div class="coverage-grid">' + rows + '</div>'
+    + (coverage.unmapped.size ? '<p class="small muted">' + esc(message('coverage.unmapped')) + coverage.unmapped.size + '</p>' : '')
+    + '</section>';
+}
+
+function muscleLibrarySheet(id, coverage){
+  const {message} = window.trainingLocale;
+  const direct = coverage.evidence.filter(set => set.roles[id] === 1).length;
+  const assisting = coverage.workSets[id] - direct;
+  const items = Object.keys(EX).filter(key => exerciseMuscles(key).includes(id))
+    .sort((a,b) => exerciseDetailName(a).localeCompare(exerciseDetailName(b),document.documentElement.lang));
+  return '<div class="card-h"><h2>' + esc(muscleName(id)) + '</h2><button class="btn sm ghost" data-act="closeSheet">'
+    + esc(message('history.close')) + '</button></div><p>' + esc(message('coverage.earned',{credits:coverage.credits[id],target:EXPOSURE_TARGET})) + '</p>'
+    + '<div class="stats"><div class="stat"><span class="k">' + esc(message('coverage.direct')) + '</span><b class="v">' + direct + '</b></div>'
+    + '<div class="stat"><span class="k">' + esc(message('coverage.assisting')) + '</span><b class="v">' + assisting + '</b></div></div>'
+    + '<p class="muted small">' + esc(message('coverage.rule')) + '</p><h3>' + esc(message('coverage.primaryList')) + '</h3>'
+    + '<div class="list coverage-library">' + items.map(key => '<div class="li">' + exerciseNameButton(key) + '</div>').join('') + '</div>';
 }

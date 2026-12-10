@@ -18,6 +18,12 @@ function finishSession(d, at){
   return d;
 }
 const ACT = {
+  muscleLibrary(button){
+    const id = button.dataset.muscle;
+    if (!Object.hasOwn(MUSCLE_LABELS,id)) return;
+    openSheet(muscleLibrarySheet(id,muscleCoverage(S.sessions,S.draft)));
+    $('sheetIn').parentElement.scrollTop = 0;
+  },
   translationTable(){ openSheet(translationTableSheet()); renderTranslationRows(''); },
   createExercise(){ createCustomExercise(); },
   clearExerciseFilter(){
@@ -839,12 +845,19 @@ function todayMilestones(c){
     + '</span><span><b>' + event.days + '</b> օր մնաց</span></div>').join('') + '</div></section>';
 }
 
+let todayCoverageTimer;
 function planToday(c){
-  if (!personalPlan && !S.draft) return profileGate() + '<div class="page wrap"><button class="btn" data-act="adaptiveOpen">Սկսել մարզումը</button></div>';
   const {s, t, wk} = c, week = Math.max(1, wk);
-  const title = S.draft ? 'Ընթացիկ մարզում' : 'Առաջարկվող հաջորդ մարզումը';
   const button = S.draft ? '<button class="btn block" data-act="tab" data-tab="workout" data-pane="train">Շարունակել մարզումը</button>'
     : '<button class="btn block" data-act="adaptiveOpen">Սկսել մարզումը</button>';
+  const coverage = muscleCoverage(S.sessions,S.draft);
+  const female = /^(կին|female|woman)$/i.test(personalPlan?.answers?.sex || '');
+  const dashboard = todayMuscleDashboard(coverage,female,button);
+  clearTimeout(todayCoverageTimer);
+  todayCoverageTimer = setTimeout(() => {
+    if (S.tab === 'today') scheduleRender();
+  }, Math.max(20,coverage.nextChange - Date.now() + 5));
+  if (!personalPlan && !S.draft) return '<div class="page today-page">' + dashboard + '</div>' + profileGate();
   const workouts = doneSessions(S.sessions).filter(session => session.date <= t && countDone(session) > 0);
   const completed = Object.fromEntries(workouts.map(session => [session.id, session]));
   const last = workouts.at(-1);
@@ -858,10 +871,8 @@ function planToday(c){
   const change = means[wk] && means[wk - 1] ? means[wk].mean - means[wk - 1].mean : null;
   return '<div class="page today-page">'
     + (wk >= 1 && isDeload(wk, s) ? '<section class="alert warn" data-k="deload"><b>Թեթևացման շաբաթ</b><p>Այս շաբաթվա մարզումներում սեթերն ու պահուստային կրկնություններն արդեն հարմարեցված են։</p></section>' : '')
-    + '<section class="card today-workout" data-k="today-workout"><div class="workout-heading"><p class="today-meta">' + (S.draft ? 'Մարզում' : 'Հաջորդ մարզումը')
-    + '</p><h2>' + esc(title) + '</h2>'
-
-    + '</div>' + button
+    + dashboard
+    + '<section class="card flat" data-k="today-week">'
     + (last && !S.draft ? '<p class="last-workout small muted">Վերջին մարզումը · ' + esc(dWd(last.date)) + '</p>' : '')
     + '<div class="ringrow">' + ringSvg(done, target) + '<div><p class="today-meta">Այս շաբաթվա մարզումները</p>'
     + (run ? '<p class="small muted">Հաջորդական շաբաթներ · ' + run + '</p>' : '') + '</div></div></section>'
