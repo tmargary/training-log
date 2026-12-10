@@ -11,16 +11,19 @@ const ADAPTIVE_GEAR = [
   [/cables?|բլոկ|кроссовер/i,'lat_pd neutral_pd seated_row cable_fly lat_raise face_pull pushdown oh_ext straight_arm_pd cable_curl pallof cable_crunch cable_kickback'],
   [/barbells?|ձող|штанг/i,'bench incline_barbell decline_bench squat rdl conv_dl bent_barbell_row barbell_shrug ez_curl ez_skullcrusher hip_thrust'],
   [/machines?|մեքենա|тренаж/i,'machine_shrug machine_press incline_machine machine_row cs_row plate_tbar machine_ohp leg_press single_leg_press hack_squat bulgarian_hack_squat pendulum_squat smith_squat leg_extension leg_curl lying_curl seated_calf calf lp_calf pec_deck rev_pec lateral_raise_machine ab_crunch_machine hip_abduction hip_adduction hip_thrust_machine back_ext'],
-  [/dumbbells?|հանտել|гантел/i,[...ADAPTIVE_DUMBBELL].join(' ')],
+  [/dumbbells?|\bdbs?\b|հանտել|гантел/i,[...ADAPTIVE_DUMBBELL].join(' ')],
   [/kettlebells?|գիրա|гир[яи]/i,'kettlebell_swing'],
   [/back extension bench|roman chair|hyperextension bench/i,'back_ext'],
   [/pull.?up|ձգաձող|турник/i,'pull_up chin_up knee_raise'],
 ];
-const FULL_GYM = /\b(?:gym|all equipment)\b|դահլիճ|բոլոր սարք|\bзал\b/i;
+const BODYWEIGHT_ONLY = /^(?:none|no|ոչ|չկա|нет)$|no equipment|without equipment|body[ -]?weight only|միայն սեփական քաշ|առանց սարքավոր|без оборудования/i;
+const EQUIPMENT_LIMIT = /\b(?:no|without|only|just|home|except|limited)\b|don't have|do not have|չկա|առանց|միայն|տանը|без |только|дома/i;
+const FULL_GYM = /\b(?:gym|all equipment|fully equipped|everything|all available)\b|դահլիճ|բոլոր սարք|ամեն ինչ|\bзал\b/i;
 const BENCH_GEAR = new Set('bench incline_barbell decline_bench incline_db flat_db incline_db_curl incline_db_fly cs_row preacher_curl'.split(' '));
 
 function availableAdaptiveExercises(profile, approved){
-  const text = profile?.answers?.equipment || '';
+  const text = String(profile?.answers?.equipment || '').trim();
+  if (BODYWEIGHT_ONLY.test(text)) return id => ADAPTIVE_BODYWEIGHT.has(id);
   const unrestricted = FULL_GYM.test(text);
   const explicitOnly = /\bonly\b|\bjust\b|միայն|только/i.test(text)
     && !/\bgym only\b|միայն դահլիճ|только зал/i.test(text);
@@ -29,20 +32,26 @@ function availableAdaptiveExercises(profile, approved){
   const compatible = new Set(named.flatMap(([,ids]) => ids.split(' ')));
   const forbidden = new Set(ADAPTIVE_GEAR.filter(([pattern]) => missing.some(part => pattern.test(part)))
     .flatMap(([,ids]) => ids.split(' ')));
+  if (missing.some(part => /free weights|ազատ քաշ|свободн/i.test(part))) {
+    for (const id of ADAPTIVE_DUMBBELL) forbidden.add(id);
+    for (const id of ADAPTIVE_GEAR.find(([pattern]) => pattern.test('barbell'))[1].split(' ')) forbidden.add(id);
+  }
   const lacksBench = missing.some(part => /bench|նստարան|скамь/i.test(part));
   const hasBench = unrestricted || (/bench|նստարան|скамь/i.test(text) && !lacksBench);
   const bounded = explicitOnly || (named.length > 0 && !unrestricted);
   if (lacksBench || (bounded && !hasBench)) for (const id of BENCH_GEAR) forbidden.add(id);
   return id => !forbidden.has(id) && (ADAPTIVE_BODYWEIGHT.has(id) || compatible.has(id)
-    || (!bounded && (profile?.gym || (profile?.dumbbell && ADAPTIVE_DUMBBELL.has(id)) || approved.has(id))));
+    || (!bounded && (unrestricted || profile?.gym || (profile?.dumbbell && ADAPTIVE_DUMBBELL.has(id)) || approved.has(id))));
 }
 
-function adaptiveCatalogue(c, coverage){
+function adaptiveCatalogue(c, coverage, dumbbellsToday = false){
   const slots = Object.values(layoutOf(c.s)).flatMap(routine => routine.slots);
   const approved = new Set(slots.map(slot => slot.id));
   const substitutions = new Map(slots.map(slot => [slot.id,effId(slot.id,c.s)]));
-  // With no equipment list, reuse gear evidenced by the current program or recent work.
-  if (!personalPlan?.answers?.equipment?.trim()) {
+  // A weight range or an unrecognized answer can still describe a gym profile.
+  const text = String(personalPlan?.answers?.equipment || '').trim();
+  const listed = ADAPTIVE_GEAR.some(([pattern]) => pattern.test(text));
+  if (!listed && !EQUIPMENT_LIMIT.test(text) && !BODYWEIGHT_ONLY.test(text)) {
     for (const set of coverage?.evidence || []) approved.add(set.id);
     const gymLayout = approved.has('machine_row') && approved.has('machine_press');
     if (gymLayout || [...approved].some(id => ADAPTIVE_DUMBBELL.has(id))) approved.add('db_shrug');
@@ -51,7 +60,8 @@ function adaptiveCatalogue(c, coverage){
   const permitted = availableAdaptiveExercises(personalPlan,approved);
   const candidates = [];
   for (const [id,movement] of MOVEMENT_BY_ID) {
-    if (!permitted(id) || personalPlan?.isExcluded(id)) continue;
+    const confirmed = dumbbellsToday && ADAPTIVE_DUMBBELL.has(id) && !BENCH_GEAR.has(id);
+    if ((!permitted(id) && !confirmed) || personalPlan?.isExcluded(id)) continue;
     const compound = COMPOUND_PATTERNS.has(movement.pattern);
     const demand = ADAPTIVE_HEAVY.has(id) ? 3 : compound && !ADAPTIVE_BODYWEIGHT.has(id) ? 2 : 1;
     const routineSlot = slots.find(slot => slot.id === id)
@@ -137,7 +147,7 @@ function refreshAdaptivePreview(force = false){
     button.setAttribute('aria-pressed',String(k.sore.has(button.dataset.muscle))));
   const start = $('sheetIn').querySelector('[data-act="adaptiveBegin"]');
   try {
-    const coverage = muscleCoverage(S.sessions,null,now), catalog = adaptiveCatalogue(c,coverage);
+    const coverage = muscleCoverage(S.sessions,null,now), catalog = adaptiveCatalogue(c,coverage,k.dumbbellsToday);
     const preferGym = Boolean(personalPlan?.gym || FULL_GYM.test(personalPlan?.answers?.equipment || ''));
     const plan = adaptiveWorkout({coverage,catalog,checkIn:k,now,priorities:plannerPriorities(),preferGym});
     const recovery = workoutRecovery(coverage.evidence,now);
@@ -151,6 +161,9 @@ function refreshAdaptivePreview(force = false){
       items.splice(0,items.length,...plan.items.map(item => ({...item,original:item.id})));
     }
     k.plan = describeAdaptivePlan(orderAdaptiveItems(items),coverage,assessed,prefs);
+    k.plan.dumbbellsToday = !!k.dumbbellsToday;
+    k.plan.offerDumbbells = k.plan.deferred.some(({id,reason}) => reason === 'equipment' && coverage.credits[id] === 0
+      && [...ADAPTIVE_DUMBBELL].some(key => !BENCH_GEAR.has(key) && muscleRoles(key)[id] === 1 && !personalPlan?.isExcluded(key)));
     k.base = {sessions:S.sessions,settings:S.settings,profile:personalPlan,partial,nextChange:coverage.nextChange};
     start.disabled = !items.length;
     morph(element,adaptivePreviewMarkup(k.plan,assessed,prefs,partial,coverage));
@@ -184,6 +197,9 @@ function adaptivePreviewMarkup(plan,assessed,prefs,partial,coverage){
     const groups = plan.deferred.filter(item => item.reason === reason).map(item => item.id);
     return groups.length ? '<li><b>' + esc(message(label)) + '</b><span>' + names(groups) + '</span></li>' : '';
   }).join('');
+  const skipped = plan.starter ? '' : plan.deferred.filter(({id}) => coverage.credits[id] === 0).map(({id,reason}) =>
+    '<p class="small muted">' + esc(muscleName(id)) + ' · 0× · ' + esc(message(PLANNER_MESSAGES[reason])) + '</p>'
+  ).join('');
   const held = assessed.filter(item => item.compound && item.blocked
     && Object.keys(item.roles).some(id => coverage.gaps[id] > 0));
   const logged = Object.entries(coverage.credits).map(([id,credit]) =>
@@ -191,6 +207,9 @@ function adaptivePreviewMarkup(plan,assessed,prefs,partial,coverage){
   return '<p class="adaptive-estimate" role="status"><b>≈ ' + esc(message('planner.minutes',{count:plan.minutes})) + '</b><span> / ' + esc(message('planner.available',{count:prefs.minutes})) + '</span></p>'
     + (partial ? '<p class="small muted">' + esc(message('planner.partial')) + '</p>' : '')
     + (plan.starter ? '<p class="small muted">' + esc(message('planner.starter')) + '</p>' : '')
+    + skipped
+    + (plan.offerDumbbells || plan.dumbbellsToday ? '<button type="button" class="btn ghost sm" data-act="adaptiveDumbbells" aria-pressed="'
+      + String(plan.dumbbellsToday) + '">' + esc(message(plan.dumbbellsToday ? 'planner.undoDumbbells' : 'planner.addDumbbells')) + '</button>' : '')
     + (rows ? '<ol class="adaptive-exercises">' + rows + '</ol>'
       : '<p role="status">' + esc(message('planner.noFit')) + '</p>')
     + (rows && prefs.minutes - plan.minutes >= 10 ? '<p class="small muted">' + esc(message('planner.unfilled')) + '</p>' : '')

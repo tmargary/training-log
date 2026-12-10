@@ -68,6 +68,12 @@ const ACT = {
   },
   adaptiveOpen(){ openAdaptiveStart(); },
   adaptiveManual(){ showRoute('workout','train',{reset:true}); },
+  adaptiveDumbbells(){
+    if (!adaptiveStart) return;
+    adaptiveStart.dumbbellsToday = !adaptiveStart.dumbbellsToday;
+    adaptiveStart.swaps.clear();
+    refreshAdaptivePreview(true);
+  },
   adaptiveMinutes(button){
     const field = $('sheetIn').querySelector('[name="adaptive-minutes"]');
     if (!field) return;
@@ -724,7 +730,8 @@ function makePlan(answers, date){
   const priorities = read('priorities').toLowerCase();
   const fav = read('liked').toLowerCase();
   const excluded = (read('disliked')+' '+read('technique')+' '+read('limits')).toLowerCase();
-  const isExcluded = id => Object.keys(EX[id]||{}).filter(k=>['en','ru','hy'].includes(k)).some(k=>EX[id][k] && excluded.includes(EX[id][k].toLowerCase()));
+  const isExcluded = id => [EXERCISE_NAMES[id]?.en,EXERCISE_NAMES[id]?.hy,EX[id]?.ru]
+    .some(name => name && excluded.includes(name.toLowerCase()));
   const chosen = kind => {
     const options = catalog[kind].filter(id=>!isExcluded(id));
     return options.find(id=>fav.includes(EXERCISE_NAMES[id].en.toLowerCase())) || options[0];

@@ -583,3 +583,44 @@ test('a ready 0× primary beats partially covered work when only one exercise fi
     assert.equal(compute(coverage,{minutes:12},[press,direct]).items[0].id,id);
   }
 });
+
+test('saved free-text equipment reaches the preview and the actual week-two draft',()=>{
+  const actions = read('actions');
+  const start = domain.addDays(day,-7);
+  const fixture = vm.createContext({...context,crypto:{randomUUID:()=> 'fixture'},
+    S:{settings:{startDate:start},sessions:{}}, ctx:()=>({s:{startDate:start},wk:2}),
+    personalPlan:null, start,day,now});
+  const run = vm.runInContext([
+    read('training-domain'), library.slice(0,library.indexOf('function recordedExerciseGroups')),
+    read('muscle-coverage'),read('adaptive-planner'),read('adaptive-start'),
+    actions.slice(actions.indexOf('const planMuscles'),actions.indexOf('function applyProfile')),
+    read('workout').split('function findSlot')[0],
+    `(equipment,disliked='',sore=[],confirmed=false)=>{
+      personalPlan = makePlan({equipment,disliked,start,days:'3',duration:'13'},start);
+      personalPlan.workoutLayout = {...personalPlan.layout,...FOCUS_ROUTINES};
+      const coverage = muscleCoverage({},null,now);
+      coverage.usable = 1;
+      for (const id in coverage.gaps){
+        coverage.credits[id] = id==='upperTraps' ? 0 : ['lowerBack','adductors','shoulders'].includes(id) ? 1 : 2;
+        coverage.gaps[id] = 2-coverage.credits[id];
+      }
+      const catalog = adaptiveCatalogue(ctx(),coverage,confirmed);
+      const plan = adaptiveWorkout({coverage,catalog,now,checkIn:{sore}});
+      const preview = adaptivePreviewMarkup(plan,[],{minutes:60},false,coverage);
+      const draft = newDraft('adaptive',day,plan);
+      return {preview,shrugs:draft.exercises.filter(e=>e.ex.endsWith('_shrug')).map(e=>e.ex)};
+    }`
+  ].join('\n'),fixture);
+  for (const gear of ['Yes','All','Ամեն ինչ կա','Fully equipped','2–40 kg','DBs and cables']) {
+    const result=run(gear);
+    assert.equal(result.shrugs.length,1,gear);
+    assert.match(result.preview,/Shrug/);
+  }
+  for (const gear of ['Cable only','No equipment','Bodyweight only','No free weights or machines']) {
+    assert.equal(run(gear).shrugs.length,0,gear);
+  }
+  assert.equal(run('Cable only','',[],true).shrugs[0],'db_shrug');
+  assert.equal(run('Cable only','Dumbbell Shrug',[],true).shrugs.length,0);
+  assert.equal(run('Yes','Dumbbell Shrug').shrugs.length,0);
+  assert.equal(run('Yes','',['upperTraps']).shrugs.length,0);
+});

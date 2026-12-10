@@ -1378,6 +1378,8 @@
     "coverage.unmapped": {"en":"Unmapped exercises · ","hy":"Չդասակարգված վարժություններ · "},
     "coverage.back": {"en":"Back","hy":"Հետևից"},
     "coverage.front": {"en":"Front","hy":"Առջևից"},
+    "planner.addDumbbells": {"en":"I have dumbbells today","hy":"Այսօր հանտելներ ունեմ"},
+    "planner.undoDumbbells": {"en":"Use saved equipment only","hy":"Օգտագործել միայն պահպանված սարքավորումները"},
     "planner.defer.sore": {"en":"You marked this muscle sore","hy":"Նշված մկանային ցավոտություն"},
     "planner.defer.recovery": {"en":"Recent training load","hy":"Վերջին մարզումից հետո վերականգնում"},
     "planner.defer.equipment": {"en":"No option with current equipment","hy":"Առկա սարքավորմամբ տարբերակ չկա"},
