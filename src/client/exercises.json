@@ -57,6 +57,8 @@
   "bw_calf": {"ru":"","inc":0,"noE1":true},
   "db_floor_press": {"ru":"","inc":2.5,"search":"chest press dumbbells floor no bench"},
   "db_reverse_curl": {"ru":"","inc":1,"search":"forearms brachioradialis reverse grip curl dumbbells"},
+  "db_shrug": {"ru":"","inc":1,"noE1":true,"search":"upper trapezius traps shoulder elevation dumbbells"},
+  "barbell_shrug": {"ru":"","inc":2.5,"noE1":true,"search":"upper trapezius traps shoulder elevation barbell"},
   "db_wrist_curl": {"ru":"","inc":1,"search":"forearms wrist flexion curl dumbbells"},
   "heel_dig_bridge": {"ru":"","inc":0,"noE1":true,"search":"bodyweight hamstring long lever heel dig bridge posterior thigh"},
   "side_lying_adduction": {"ru":"","inc":0,"noE1":true,"unit":"side","search":"bodyweight side lying hip adduction inner thigh adductors"},

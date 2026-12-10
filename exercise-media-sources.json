@@ -84,6 +84,8 @@
       "side_plank": "side-plank",
       "db_floor_press": "dumbbell-floor-press",
       "db_reverse_curl": "db-reverse-curl",
+      "db_shrug": "db-shrug",
+      "barbell_shrug": "shrug",
       "db_wrist_curl": "dumbbell-wrist-curl",
       "side_lying_adduction": "side-lying-hip-adduction",
       "decline_bench": "decline-bench-press-barbell",

@@ -524,3 +524,28 @@ test('muscle detail lists the actual exercises and completed sets by date, separ
   assert.doesNotMatch(log,/Overhead/);
   assert.match(print('calves',data),/No completed work sets for this muscle/);
 });
+
+test('upper-trap coverage gives shrugs their own credit and preserves upper-back work',()=>{
+  const logged = session('upper-body',24,{
+    'Dumbbell Shrug':[set(stamp(24)),set(stamp(24))],
+    barbell_shrug:[{done:false}],
+    cs_row:[set(stamp(24))],
+    face_pull:[set(stamp(24))],
+  });
+  const coverage = domain.muscleCoverage({logged},null,now);
+  assert.equal(coverage.credits.upperTraps,1);
+  assert.equal(coverage.workSets.upperTraps,2);
+  assert.equal(coverage.credits.upperBack,1);
+  assert.equal(coverage.workSets.upperBack,2);
+  const sheet = vm.runInContext('muscleLibrarySheet',context)('upperTraps',coverage);
+  assert.match(sheet,/Dumbbell Shrug.*Primary sets · 2/);
+  assert.match(sheet,/data-id="barbell_shrug"/);
+  assert.doesNotMatch(sheet,/Face Pull|Chest-Supported/);
+  const dumbbellGym = domain.availableAdaptiveExercises({answers:{equipment:'dumbbells only'}},new Set());
+  assert.equal(dumbbellGym('db_shrug'),true);
+  assert.equal(dumbbellGym('barbell_shrug'),false);
+  for (const id of ['db_shrug','barbell_shrug']) {
+    assert.equal(domain.muscleRoles(id).upperTraps,1);
+    assert.equal(domain.exerciseFrames(id).length,2);
+  }
+});

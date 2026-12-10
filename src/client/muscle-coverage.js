@@ -1,6 +1,7 @@
 const MUSCLE_LABELS = {
   chest:'muscle.chest',
   shoulders:'muscle.shoulders',
+  upperTraps:'muscle.upperTraps',
   upperBack:'muscle.upperBack',
   lats:'muscle.lats',
   biceps:'muscle.biceps',
@@ -23,6 +24,7 @@ const MUSCLE_EXERCISES = [
   ['chest', 'incline_db flat_db db_floor_press incline_machine machine_press bench incline_barbell smith_incline smith_flat decline_bench push_up wall_push dip cable_fly pec_deck incline_db_fly'],
   ['shoulders', 'db_ohp machine_ohp lat_raise db_lat_raise lateral_raise_machine'],
   ['shoulders upperBack', 'face_pull rev_pec prone_w'],
+  ['upperTraps', 'db_shrug barbell_shrug shrug shrugs'],
   ['upperBack lats', 'cs_row sa_row seated_row machine_row plate_tbar bent_barbell_row'],
   ['lats', 'lat_pd neutral_pd pull_up chin_up straight_arm_pd'],
   ['biceps', 'ez_curl db_curl incline_db_curl hammer_curl preacher_curl cable_curl'],
@@ -177,6 +179,7 @@ const MUSCLE_MAP_FRONT = [
 ];
 const MUSCLE_MAP_BACK = [
   ['shoulders','M32 43Q21 42 17 61L29 66L35 53Z',23,54,true,false],
+  ['upperTraps','M47 33L65 33L66 39L77 43L62 38L56 40L50 38L35 43L46 39Z',56,34],
   ['upperBack','M34 45L50 40L56 42L62 40L78 45L70 63L56 76L42 63Z',56,54],
   ['lats','M32 57L42 65L54 77L50 94L38 89L33 74Z',40,76,true],
   ['triceps','M18 63L29 67L23 88L13 86Z',18,78,true],

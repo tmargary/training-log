@@ -15,6 +15,7 @@ const ADAPTIVE_MOVEMENTS = {
   shoulders: ['upper','db_lat_raise lat_raise lateral_raise_machine face_pull rev_pec'],
   biceps: ['upper','db_curl ez_curl incline_db_curl hammer_curl preacher_curl cable_curl'],
   triceps: ['upper','pushdown oh_ext db_oh_ext ez_skullcrusher'],
+  shrug: ['upper','db_shrug barbell_shrug'],
   lats: ['upper','straight_arm_pd'],
   calves: ['lower','bw_calf calf seated_calf lp_calf'],
   hamstrings: ['lower','leg_curl lying_curl heel_dig_bridge'],
@@ -29,7 +30,7 @@ const ADAPTIVE_MOVEMENTS = {
 const MOVEMENT_BY_ID = new Map(Object.entries(ADAPTIVE_MOVEMENTS).flatMap(([pattern,[area,ids]]) =>
   ids.split(' ').map(id => [id,{pattern,area}])));
 const ADAPTIVE_BODYWEIGHT = new Set('wall_push push_up prone_w chair_squat glute_bridge bw_calf dead_bug hyper_bw plank side_plank hollow_hold heel_dig_bridge side_lying_adduction prone_back_extension'.split(' '));
-const ADAPTIVE_DUMBBELL = new Set('db_floor_press flat_db incline_db incline_db_fly db_reverse_curl db_wrist_curl sa_row goblet db_rdl db_ohp db_lat_raise db_curl incline_db_curl hammer_curl db_oh_ext carry farmer'.split(' '));
+const ADAPTIVE_DUMBBELL = new Set('db_floor_press flat_db incline_db incline_db_fly db_reverse_curl db_wrist_curl db_shrug sa_row goblet db_rdl db_ohp db_lat_raise db_curl incline_db_curl hammer_curl db_oh_ext carry farmer'.split(' '));
 const ADAPTIVE_HEAVY = new Set('bench incline_barbell decline_bench squat hack_squat bulgarian_hack_squat smith_squat pendulum_squat rdl db_rdl trap_dl conv_dl bent_barbell_row bss pull_up chin_up plate_tbar kettlebell_swing'.split(' '));
 const GYM_ALTERNATIVES = {
   chair_squat:['leg_press','goblet','squat','hack_squat','smith_squat','pendulum_squat','single_leg_press'],

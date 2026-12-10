@@ -1,4 +1,6 @@
 const EXERCISE_GUIDES = {
+  db_shrug:{formKey:'exercise.shrugForm',mistakesKey:'exercise.shrugMistakes'},
+  barbell_shrug:{formKey:'exercise.shrugForm',mistakesKey:'exercise.shrugMistakes'},
   bulgarian_hack_squat:{
     formKey:'exercise.bulgarianHackForm', mistakesKey:'exercise.bulgarianHackMistakes',
     reel:'https://www.instagram.com/reel/Dffqg6ZyUoY/', photo:'/guide-media/bulgarian-hack-squat-reel.webp'
@@ -279,6 +281,8 @@ Object.assign(ALTS, {
 const REPDB_FRAMES = {
   db_floor_press:["/guide-media/repdb-240f8021-db_floor_press-0.webp","/guide-media/repdb-240f8021-db_floor_press-1.webp"],
   db_reverse_curl:["/guide-media/repdb-240f8021-db_reverse_curl-0.webp","/guide-media/repdb-240f8021-db_reverse_curl-1.webp"],
+  db_shrug:["/guide-media/repdb-240f8021-db_shrug-0.webp","/guide-media/repdb-240f8021-db_shrug-1.webp"],
+  barbell_shrug:["/guide-media/repdb-240f8021-barbell_shrug-0.webp","/guide-media/repdb-240f8021-barbell_shrug-1.webp"],
   db_wrist_curl:["/guide-media/repdb-240f8021-db_wrist_curl-0.webp","/guide-media/repdb-240f8021-db_wrist_curl-1.webp"],
   side_lying_adduction:["/guide-media/repdb-240f8021-side_lying_adduction-0.webp","/guide-media/repdb-240f8021-side_lying_adduction-1.webp"],
   decline_bench:["/guide-media/repdb-240f8021-decline_bench-0.webp","/guide-media/repdb-240f8021-decline_bench-1.webp"],
