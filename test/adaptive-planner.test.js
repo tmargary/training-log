@@ -487,3 +487,22 @@ test('Today maps and rows open primary matches with separate direct and assistin
     }
   }
 });
+
+test('muscle bars retain dates, same-day sessions and the partial first day of a rolling week',()=>{
+  const {coverageDays,todayMuscleDashboard} = vm.runInContext('({coverageDays,todayMuscleDashboard})',context);
+  const first = session('early',167,{bench:[set(stamp(167))]});
+  const second = session('late',2,{bench:[set(stamp(2)),set(stamp(2))],pushdown:[set(stamp(2))]});
+  const third = session('third',1,{bench:[set(stamp(1))]});
+  const coverage = domain.muscleCoverage({first,second,third},null,now);
+  const days = coverageDays(coverage);
+  assert.equal(days.length,8);
+  assert.equal(days.at(-1).values.chest,2);
+  assert.equal(days.at(-1).values.triceps,1.5);
+  assert.equal(days[0].initial,days.at(-1).initial);
+  assert.equal(days.at(-1).initial,'T');
+  for(const id of Object.keys(domain.MUSCLE_LABELS)){
+    assert.equal(days.reduce((sum,d)=>sum+(d.values[id] || 0),0),coverage.credits[id]);
+  }
+  assert.equal(coverageDays(domain.muscleCoverage({first,second,third},null,now+hour)).length,7);
+  assert.match(todayMuscleDashboard(coverage,false,''),/Thursday|Tuesday/);
+});

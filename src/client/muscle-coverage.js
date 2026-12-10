@@ -108,6 +108,7 @@ function muscleCoverage(sessions, draft = null, now = Date.now()){
   const credits = Object.fromEntries(groups.map(id => [id,0]));
   const workSets = Object.fromEntries(groups.map(id => [id,0]));
   const queued = new Set(), loggedInDraft = new Set(), unmapped = new Set(), records = new Map(), evidence = [];
+  const daily = {};
   const cutoff = now - COVERAGE_HOURS * 3600000;
   let nextChange = pd(addDays(end,1)).getTime();
   let usable = 0;
@@ -137,16 +138,23 @@ function muscleCoverage(sessions, draft = null, now = Date.now()){
         evidence.push({id:canonicalMuscleExerciseId(exercise.ex),roles,workoutId:workout.id,stamp:stamp ?? Math.min(now,pd(addDays(workout.date,1)).getTime()-1),
           effort:Number.isFinite(rir) && rir >= 0 ? rir : null});
         for (const id of ids) {
-          strongest[id] = Math.max(strongest[id] || 0,roles[id]);
+          // Attribute each workout to the first set earning its strongest role.
+          if (!strongest[id] || roles[id] > strongest[id].credit) {
+            strongest[id] = {credit:roles[id],date:stamp == null ? workout.date : iso(new Date(stamp))};
+          }
           workSets[id]++;
           if (workout === draft) loggedInDraft.add(id);
         }
       }
     }
-    for (const [id,credit] of Object.entries(strongest)) credits[id] += credit;
+    for (const [id,{credit,date}] of Object.entries(strongest)) {
+      credits[id] += credit;
+      daily[date] ??= {};
+      daily[date][id] = (daily[date][id] || 0) + credit;
+    }
   }
   const gaps = Object.fromEntries(groups.map(id => [id,Math.max(0,EXPOSURE_TARGET - credits[id])]));
-  return {start,end,credits,gaps,workSets,evidence,queued,loggedInDraft,unmapped,usable,nextChange};
+  return {start,end,credits,daily,gaps,workSets,evidence,queued,loggedInDraft,unmapped,usable,nextChange};
 }
 
 // Regions and counter positions use the same 112 × 236 coordinate space.
@@ -213,16 +221,43 @@ function muscleCoveragePanel(coverage, female){
     + '</section>';
 }
 
+function coverageDays(coverage){
+  const locale = document.documentElement.lang === 'hy' ? 'hy-AM' : 'en-GB';
+  const weekday = new Intl.DateTimeFormat(locale,{weekday:'long'});
+  const dates = Array.from({length:7},(_,index) => addDays(coverage.start,index));
+  // The rolling 168 hours can include part of the previous week's same weekday.
+  const boundary = addDays(coverage.start,-1);
+  if (coverage.daily[boundary]) dates.unshift(boundary);
+  return dates.map(date => {
+    const name = weekday.format(pd(date));
+    const initial = name.startsWith('ու') ? 'Ու' : name[0].toLocaleUpperCase(locale);
+    return {date,label:name + ' ' + dShort(date),initial,values:coverage.daily[date] || {}};
+  });
+}
+
+function trainingDates(days,id){
+  return days.filter(day => day.values[id]).map(day => day.label + ' · ' + day.values[id] + '×').join(', ');
+}
+
 function todayMuscleDashboard(coverage, female, workoutButton){
   const {message} = window.trainingLocale;
   const groups = Object.keys(MUSCLE_LABELS).sort((a,b) => coverage.credits[a] - coverage.credits[b]);
   const count = groups.filter(id => !coverage.gaps[id]).length;
+  const days = coverageDays(coverage);
+  const maximum = Math.max(1,...days.flatMap(day => Object.values(day.values)));
   const rows = groups.map(id => {
     const credits = coverage.credits[id];
-    const progress = Math.min(1, credits / EXPOSURE_TARGET);
-    return '<button type="button" class="coverage-row" data-reached="' + (progress === 1) + '" data-k="coverage-' + id + '" data-act="muscleLibrary" data-muscle="' + id
-      + '" aria-haspopup="dialog"><span>' + esc(muscleName(id)) + '</span><b>' + credits + '/' + EXPOSURE_TARGET + '</b>'
-      + '<i aria-hidden="true"><i style="width:' + progress * 100 + '%"></i></i></button>';
+    const bars = days.map(day => {
+      const value = day.values[id] || 0;
+      return '<span class="coverage-day" data-today="' + (day.date === coverage.end) + '" data-trained="' + (value > 0)
+        + '" title="' + esc(day.label) + ' · ' + value + '×"><i style="height:' + (100 * value / maximum) + '%"></i>'
+        + '<span>' + esc(day.initial) + '</span></span>';
+    }).join('');
+    const total = credits + '/' + EXPOSURE_TARGET;
+    const label = [muscleName(id),total,trainingDates(days,id)].filter(Boolean).join(' · ');
+    return '<button type="button" class="coverage-row" data-reached="' + (credits >= EXPOSURE_TARGET) + '" data-k="coverage-' + id + '" data-act="muscleLibrary" data-muscle="' + id
+      + '" aria-haspopup="dialog" aria-label="' + esc(label) + '"><span>' + esc(muscleName(id)) + '</span><b>' + total + '</b>'
+      + '<span class="coverage-bars" aria-hidden="true">' + bars + '</span></button>';
   }).join('');
   return '<section class="card coverage-home" data-k="today-coverage">'
     + '<header><h2>' + esc(message('coverage.heading')) + '</h2><p class="small muted">'
@@ -238,12 +273,14 @@ function todayMuscleDashboard(coverage, female, workoutButton){
 
 function muscleLibrarySheet(id, coverage){
   const {message} = window.trainingLocale;
+  const dates = trainingDates(coverageDays(coverage),id);
   const direct = coverage.evidence.filter(set => set.roles[id] === 1).length;
   const assisting = coverage.workSets[id] - direct;
   const items = Object.keys(EX).filter(key => exerciseMuscles(key).includes(id))
     .sort((a,b) => exerciseDetailName(a).localeCompare(exerciseDetailName(b),document.documentElement.lang));
   return '<div class="card-h"><h2>' + esc(muscleName(id)) + '</h2><button class="btn sm ghost" data-act="closeSheet">'
     + esc(message('history.close')) + '</button></div><p>' + esc(message('coverage.earned',{credits:coverage.credits[id],target:EXPOSURE_TARGET})) + '</p>'
+    + (dates ? '<p class="small muted">' + esc(dates) + '</p>' : '')
     + '<div class="stats"><div class="stat"><span class="k">' + esc(message('coverage.direct')) + '</span><b class="v">' + direct + '</b></div>'
     + '<div class="stat"><span class="k">' + esc(message('coverage.assisting')) + '</span><b class="v">' + assisting + '</b></div></div>'
     + '<p class="muted small">' + esc(message('coverage.rule')) + '</p><h3>' + esc(message('coverage.primaryList')) + '</h3>'
