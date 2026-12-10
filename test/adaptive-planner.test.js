@@ -506,3 +506,21 @@ test('muscle bars retain dates, same-day sessions and the partial first day of a
   assert.equal(coverageDays(domain.muscleCoverage({first,second,third},null,now+hour)).length,7);
   assert.match(todayMuscleDashboard(coverage,false,''),/Thursday|Tuesday/);
 });
+
+test('muscle detail lists the actual exercises and completed sets by date, separately from library matches',()=>{
+  const print = vm.runInContext('muscleLibrarySheet',context);
+  const earlier = session('earlier',25,{bench:[set(stamp(25)),set(stamp(25)),set(stamp(25),{warmup:true})]});
+  earlier.exercises[0].displayName = 'Bench · paused <variation>';
+  const expired = session('expired',169,{oh_ext:[set(stamp(169))]});
+  const draft = session('active',1,{pushdown:[set(stamp(1))],db_oh_ext:[{done:false}]},'active');
+  const data = domain.muscleCoverage({earlier,expired},draft,now);
+  const sheet = print('triceps',data);
+  const log = sheet.slice(sheet.indexOf('Exercises logged'),sheet.indexOf('Each workout'));
+  assert.match(log,/Primary sets · 1/);
+  assert.match(log,/Assisting sets · 2/);
+  assert.match(log,/Bench · paused &lt;variation&gt;/);
+  assert.ok(log.indexOf('Primary sets · 1') < log.indexOf('Bench · paused'));
+  assert.equal((log.match(/<li /g) || []).length,2);
+  assert.doesNotMatch(log,/Overhead/);
+  assert.match(print('calves',data),/No completed work sets for this muscle/);
+});

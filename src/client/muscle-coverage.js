@@ -135,12 +135,19 @@ function muscleCoverage(sessions, draft = null, now = Date.now()){
         if (!ids.length) { unmapped.add(exerciseNameKey(exercise.ex)); continue; }
         usable++;
         const rir = set.rir == null || set.rir === '' ? null : Number(set.rir);
-        evidence.push({id:canonicalMuscleExerciseId(exercise.ex),roles,workoutId:workout.id,stamp:stamp ?? Math.min(now,pd(addDays(workout.date,1)).getTime()-1),
-          effort:Number.isFinite(rir) && rir >= 0 ? rir : null});
+        const date = stamp == null ? workout.date : iso(new Date(stamp));
+        evidence.push({
+          id:canonicalMuscleExerciseId(exercise.ex),
+          exerciseId:exercise.ex,
+          displayName:exercise.displayName,
+          date, roles, workoutId:workout.id,
+          stamp:stamp ?? Math.min(now,pd(addDays(workout.date,1)).getTime()-1),
+          effort:Number.isFinite(rir) && rir >= 0 ? rir : null,
+        });
         for (const id of ids) {
           // Attribute each workout to the first set earning its strongest role.
           if (!strongest[id] || roles[id] > strongest[id].credit) {
-            strongest[id] = {credit:roles[id],date:stamp == null ? workout.date : iso(new Date(stamp))};
+            strongest[id] = {credit:roles[id],date};
           }
           workSets[id]++;
           if (workout === draft) loggedInDraft.add(id);
@@ -271,10 +278,36 @@ function todayMuscleDashboard(coverage, female, workoutButton){
     + '</section>';
 }
 
+function muscleExerciseLog(sets, muscle, days){
+  const {message} = window.trainingLocale;
+  if (!sets.length) return '<p class="muted small">' + esc(message('coverage.noLoggedExercises')) + '</p>';
+  const byDate = new Map();
+  for (const set of sets) {
+    if (!byDate.has(set.date)) byDate.set(set.date,new Map());
+    const exercises = byDate.get(set.date);
+    const key = JSON.stringify([set.exerciseId,set.displayName || '']);
+    if (!exercises.has(key)) exercises.set(key,{...set,count:0});
+    exercises.get(key).count++;
+  }
+  const locale = document.documentElement.lang === 'hy' ? 'hy-AM' : 'en-GB';
+  const weekday = new Intl.DateTimeFormat(locale,{weekday:'long'});
+  const labels = new Map(days.map(day => [day.date,day.label]));
+  return [...byDate.keys()].sort().reverse().map(date =>
+    '<h4 class="small muted coverage-log-date">' + esc(labels.get(date) || weekday.format(pd(date)) + ' ' + dShort(date)) + '</h4>'
+    + '<ul class="list coverage-log">' + [...byDate.get(date).values()].map(set =>
+      '<li class="li"><div class="main">' + exerciseIdentity(set.exerciseId,set.displayName || exerciseDetailName(set.exerciseId))
+      + '<p class="small muted">' + esc(message(set.roles[muscle] === 1 ? 'coverage.loggedPrimary' : 'coverage.loggedAssisting',
+        {count:set.count})) + '</p></div></li>'
+    ).join('') + '</ul>'
+  ).join('');
+}
+
 function muscleLibrarySheet(id, coverage){
   const {message} = window.trainingLocale;
-  const dates = trainingDates(coverageDays(coverage),id);
-  const direct = coverage.evidence.filter(set => set.roles[id] === 1).length;
+  const days = coverageDays(coverage);
+  const dates = trainingDates(days,id);
+  const sets = coverage.evidence.filter(set => set.roles[id]);
+  const direct = sets.filter(set => set.roles[id] === 1).length;
   const assisting = coverage.workSets[id] - direct;
   const items = Object.keys(EX).filter(key => exerciseMuscles(key).includes(id))
     .sort((a,b) => exerciseDetailName(a).localeCompare(exerciseDetailName(b),document.documentElement.lang));
@@ -283,6 +316,7 @@ function muscleLibrarySheet(id, coverage){
     + (dates ? '<p class="small muted">' + esc(dates) + '</p>' : '')
     + '<div class="stats"><div class="stat"><span class="k">' + esc(message('coverage.direct')) + '</span><b class="v">' + direct + '</b></div>'
     + '<div class="stat"><span class="k">' + esc(message('coverage.assisting')) + '</span><b class="v">' + assisting + '</b></div></div>'
+    + '<h3>' + esc(message('coverage.loggedExercises')) + '</h3>' + muscleExerciseLog(sets,id,days)
     + '<p class="muted small">' + esc(message('coverage.rule')) + '</p><h3>' + esc(message('coverage.primaryList')) + '</h3>'
     + '<div class="list coverage-library">' + items.map(key => '<div class="li">' + exerciseNameButton(key) + '</div>').join('') + '</div>';
 }

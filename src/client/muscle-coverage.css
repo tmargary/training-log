@@ -44,3 +44,7 @@
 .coverage-day[data-today="true"] span{text-decoration:underline;text-underline-offset:3px;font-weight:800}
 .coverage-row:active,.coverage-library .li:active{background:var(--surface-2)}
 .coverage-library .exercise-link{width:100%;text-decoration:none;color:var(--ink)}
+.coverage-log-date{margin-block:12px 0}
+.coverage-log{list-style:none;padding:0;margin:0 0 12px}
+.coverage-log .main{display:grid;gap:4px}
+.coverage-log p{margin:0}
