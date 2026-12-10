@@ -42,6 +42,10 @@ function recoveryExportButton(){
   return '<button class="btn ghost" data-act="recoveryExport">' + message('settings.downloadRecoveryBundle') + '</button>';
 }
 
+function timerAlertTestButton(){
+  const {message} = window.trainingLocale;
+  return '<button class="btn ghost" data-act="timerAlertTest">' + message('settings.testTimerAlert') + '</button>';
+}
 function settingsSheet(){
   const {message} = window.trainingLocale;
   if(personalPlan){
@@ -49,7 +53,7 @@ function settingsSheet(){
     return '<h2>' + message('settings.settings') + '</h2>' + languageSettings()
       + '<section class="settings-group"><h3>Apple Health</h3><button class="btn ghost" data-act="healthSetup">' + message('health.setup') + '</button></section>'
       + '<section class="settings-group"><h3>' + message('settings.program') + '</h3><div><button class="btn ghost" data-act="editIntake">' + message('settings.myAnswers') + '</button></div></section>'
-      + '<section class="settings-group"><h3>' + message('settings.timer') + '</h3><label class="settings-check"><input type="checkbox" id="personalBeep"'+checked+'>' + message('settings.restTimerAlert') + '</label></section>'
+      + '<section class="settings-group"><h3>' + message('settings.timer') + '</h3><label class="settings-check"><input type="checkbox" id="personalBeep"'+checked+'>' + message('settings.timerAlertsEnabled') + '</label>' + timerAlertTestButton() + '</section>'
       + '<section class="settings-group"><h3>' + message('settings.data') + '</h3><div class="row"><button class="btn ghost" data-act="importPick">' + message('settings.importJson') + '</button><button class="btn ghost" data-act="importHistory">' + message('settings.importedWorkouts') + '</button><button class="btn ghost" data-act="export">' + message('settings.exportJson') + '</button>' + workoutBackupsButton() + recoveryExportButton() + '</div></section>'
       + exerciseMediaCredit() + '<button class="btn quiet" data-act="closeSheet">' + message('history.close') + '</button>';
   }
@@ -58,7 +62,7 @@ function settingsSheet(){
       + '<section class="settings-group"><h3>Apple Health</h3><button class="btn ghost" data-act="healthSetup">' + message('health.setup') + '</button></section>'
     + '<div><span class="small muted">' + message('settings.setFormatForNewWorkouts') + '</span><div class="seg" role="group"><button data-act="setGrouping" data-v="1" aria-pressed="' + (s.grouping !== false) + '">' + message('settings.supersetsAndDropSets') + '</button><button data-act="setGrouping" data-v="0" aria-pressed="' + (s.grouping === false) + '">' + message('settings.straightSets') + '</button></div><p class="small muted" style="margin-top:6px">' + message('settings.exerciseHistoryCarriesOverWhenYou') + '</p></div>'
     + '<div class="fields"><label class="f" for="sStart">' + message('settings.programStart') + dateField('sStart',fv('sStart', s.startDate)) + '</label><label class="f" for="sBed">' + message('settings.bedtime') + '<input type="time" id="sBed" value="' + esc(fv('sBed', s.bedtime)) + '"></label><label class="f" for="sH">' + message('settings.heightCm') + '<input id="sH" inputmode="decimal" value="' + esc(fv('sH', s.heightCm)) + '"></label><label class="f" for="sM">' + message('settings.baselineMaintenanceKcal') + '<input id="sM" inputmode="numeric" value="' + esc(fv('sM', s.M)) + '"></label><label class="f" for="sW">' + message('settings.referenceWeightKg') + '<input id="sW" inputmode="decimal" value="' + esc(fv('sW', fmtF(s.Wref,1))) + '"></label></div>'
-    + '<label class="row" for="sBeep" style="gap:10px"><input type="checkbox" id="sBeep" style="width:22px;min-height:22px" ' + (fv('sBeep', s.beep) ? 'checked' : '') + '> ' + message('settings.soundAndVibrationAfterRest') + '</label>'
+    + '<label class="row" for="sBeep" style="gap:10px"><input type="checkbox" id="sBeep" style="width:22px;min-height:22px" ' + (fv('sBeep', s.beep) ? 'checked' : '') + '> ' + message('settings.timerAlertsEnabled') + '</label>' + timerAlertTestButton()
     + '<button class="btn" data-act="saveSettings">' + message('settings.save') + '</button>'
     + '<hr style="border:0;border-top:1px solid var(--rule);width:100%">'
     + '<div class="prose"><p><b>' + message('settings.dataLabel') + '</b> ' + (S.mode === 'cloud' ? message('settings.cloudStorageDescription') : message('settings.localStorageDescription')) + '</p><p class="small muted">' + message('settings.version') + ' ' + VER + '</p></div>'

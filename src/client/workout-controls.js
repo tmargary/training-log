@@ -1,11 +1,70 @@
 /* ---------- timer + dock ---------- */
 let audioCtx = null;
-function unlockAudio(){ try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); } catch(e){} }
-function beep(mode){
-  try { if (S.settings.beep && navigator.vibrate) navigator.vibrate(mode === 'go' ? 120 : [180, 90, 180]); } catch(e){}
-  if (!S.settings.beep || !audioCtx) return;
-  try { (mode === 'go' ? [1040] : [880, 880]).forEach((f, i) => { const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.frequency.value = f; g.gain.value = 0.09; o.connect(g); g.connect(audioCtx.destination); const t0 = audioCtx.currentTime + i*0.3; o.start(t0); o.stop(t0 + 0.2); }); } catch(e){}
+let audioResume = null;
+function unlockAudio(preview = false){
+  if (!preview && S.settings.beep === false) return;
+  try {
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!audioCtx || audioCtx.state === 'closed') {
+      if (!Audio) return;
+      audioCtx = new Audio();
+      audioResume = null;
+    }
+    if (audioCtx.state !== 'running' && !audioResume) {
+      const pending = Promise.resolve(audioCtx.resume()).catch(() => {});
+      audioResume = pending;
+      pending.then(() => { if (audioResume === pending) audioResume = null; });
+    }
+    return audioCtx;
+  } catch {}
 }
+
+const TIMER_CUES = {
+  tick: {tones:[1040], duration:0.07, volume:0.08},
+  go: {tones:[1040], vibration:120, duration:0.18, volume:0.22},
+  rest: {tones:[740, 990], vibration:[160, 90, 200], duration:0.19, volume:0.22},
+  hold: {tones:[990, 740], vibration:[160, 90, 200], duration:0.19, volume:0.22},
+};
+function playTimerCue(mode, stillCurrent = () => true, preview = false){
+  const enabled = () => preview || S.settings.beep !== false;
+  if (!enabled() || !stillCurrent()) return;
+  const {tones, vibration, duration, volume} = TIMER_CUES[mode] || TIMER_CUES.rest;
+  if (vibration) {
+    try { window.navigator?.vibrate?.(vibration); } catch {}
+  }
+  const requestedAt = Date.now();
+  const context = unlockAudio(preview);
+  if (!context) return;
+  const play = () => {
+    if (context.state !== 'running' || !enabled() ||
+        Date.now() - requestedAt > 1000 || !stillCurrent()) return;
+    try {
+      const start = context.currentTime + 0.01;
+      tones.forEach((frequency, index) => {
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        const at = start + index * (duration + 0.07);
+        oscillator.frequency.value = frequency;
+        gain.gain.setValueAtTime(0, at);
+        gain.gain.linearRampToValueAtTime(volume, at + 0.012);
+        gain.gain.linearRampToValueAtTime(0, at + duration);
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+        oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
+        oscillator.start(at);
+        oscillator.stop(at + duration);
+      });
+    } catch {}
+  };
+  if (context.state === 'running') play();
+  else audioResume?.then(play);
+}
+
+function timerFinished(mode, key, stillCurrent){
+  toast(window.trainingLocale.message(key));
+  playTimerCue(mode, stillCurrent);
+}
+
 function startTimer(sec, label, mode){ S.timer = { end: Date.now() + sec*1000, total: sec, label, mode: mode || 'rest', beeped:false }; renderDock(); }
 function timerTxt(){ const t = S.timer; if (!t) return ''; const left = t.hold ? Math.max(0,Math.ceil((t.end - Date.now())/1000)) : Math.round((t.end - Date.now())/1000), a = Math.abs(left); return (!t.hold && left <= 0 ? '+' : '') + Math.floor(a/60) + ':' + String(a%60).padStart(2,'0'); }
 function timerLab(timer = S.timer, now = Date.now()){
@@ -21,7 +80,13 @@ function timerLab(timer = S.timer, now = Date.now()){
 }
 function renderTimer(){
   const t = S.timer, tab = document.querySelector('.tab[data-tab="workout"] .tab-timer'), txt = timerTxt();
-  if (t && !t.hold && t.end <= Date.now() && !t.beeped) { t.beeped = true; beep(t.mode); }
+  if (t && !t.hold && t.end <= Date.now() && !t.beeped) {
+    t.beeped = true;
+    const end = t.end;
+    const isTransition = t.mode === 'go';
+    timerFinished(t.mode, isTransition ? 'timer.transitionComplete' : 'timer.restComplete',
+      () => S.timer === t && t.end === end);
+  }
   const box = document.querySelector('#dock .tbox');
   if (box && t) { box.classList.toggle('over', t.end <= Date.now()); const tt = box.querySelector('.tt'), tm = box.querySelector('.tm'), lab = timerLab(); if (tt && tt.textContent !== txt) tt.textContent = txt; if (tm && tm.textContent !== lab) tm.textContent = lab; }
   if (tab) {
@@ -71,16 +136,24 @@ function advanceHold(early = false){
   if (!next) {
     const remaining = Math.ceil((timer.end-now)/1000);
     if (timer.mode === 'work' && remaining > 0 && remaining <= 3 && timer.lastTick !== remaining) {
-      timer.lastTick = remaining; beep('go');
+      timer.lastTick = remaining; playTimerCue('tick', () => S.timer === timer && Date.now() < timer.end);
     }
     return;
   }
   if (next.mode) {
-    S.timer = next; beep('go'); renderDock(); return;
+    S.timer = next;
+    if (now >= timer.end) timerFinished('go', next.mode === 'switch' ? 'timer.switchSide' : 'timer.startSecondSide',
+      () => S.timer === next);
+    renderDock(); return;
   }
   S.timer = null;
   enterSetValue(target.st,'seconds',next.seconds);
-  if (tickSet(target.nx.ei,target.nx.si)) { beep('rest'); afterTick(target.nx.ei,target.nx.si); }
+  if (tickSet(target.nx.ei,target.nx.si)) {
+    afterTick(target.nx.ei,target.nx.si);
+    const rest = S.timer;
+    if (now >= timer.end) timerFinished('hold', 'timer.holdComplete',
+      () => S.draft === hold.draft && S.timer === rest);
+  }
   else renderDock();
 }
 

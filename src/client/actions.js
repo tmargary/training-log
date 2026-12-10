@@ -498,7 +498,8 @@ const ACT = {
     completions.clear();
     S.draft = null; lsSet(DRAFT_KEY, null); await Store.put('settings', null, Object.assign({}, DEFAULTS)); toast('Հավելվածի պատմությունը մաքրված է'); render();
   },
-  timerAdd(){ if (S.timer && !S.timer.hold) { S.timer.end = Math.max(S.timer.end, Date.now()) + 30000; S.timer.beeped = false; renderDock(); } },
+  timerAlertTest(){ playTimerCue('rest', undefined, true); },
+  timerAdd(){ if (S.timer && !S.timer.hold) { unlockAudio(); S.timer.end = Math.max(S.timer.end, Date.now()) + 30000; S.timer.beeped = false; renderDock(); } },
   timerStop(){ S.timer = null; renderDock(); }
 };
 function closeSheet(){ adaptiveStart = null; clearTimeout(coverageTimer); exercisePicker = null; $('sheet').hidden = true; $('sheetIn').innerHTML = ''; fclear('sStart','sBed','sH','sM','sW','sBeep'); }
