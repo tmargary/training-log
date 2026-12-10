@@ -549,3 +549,37 @@ test('upper-trap coverage gives shrugs their own credit and preserves upper-back
     assert.equal(domain.exerciseFrames(id).length,2);
   }
 });
+
+test('week two with 11 of 15 groups at target reserves one direct shrug even outside routine slots',()=>{
+  const snapshot = domain.muscleCoverage({row:session('row',100,{machine_row:[set(stamp(100))]})},null,now);
+  for (const id of Object.keys(snapshot.credits)) {
+    snapshot.credits[id] = id==='upperTraps' ? 0 : ['lowerBack','adductors','shoulders'].includes(id) ? 1 : 2;
+    snapshot.gaps[id] = 2 - snapshot.credits[id];
+  }
+  try {
+    for (const [equipment,expected] of [['','db_shrug'],['Dumbbells only','db_shrug'],['Barbells only','barbell_shrug'],['Machines only','machine_shrug'],['Cable only',null],['Full gym, no dumbbells','barbell_shrug']]) {
+      context.testGear = equipment;
+      vm.runInContext('personalPlan = {answers:{equipment:testGear},gym:!!testGear,workoutLayout:FOCUS_ROUTINES,isExcluded:()=>false}',context);
+      const options = domain.adaptiveCatalogue({s:{},wk:2},snapshot);
+      const plan = compute(snapshot,{minutes:60},options);
+      assert.deepEqual(plain(plan.items.filter(i=>i.pattern==='shrug').map(i=>i.id)),expected?[expected]:[],equipment);
+      assert.ok(plan.minutes<=60);
+      if (expected) {
+        assert.equal(plan.projected.upperTraps,1);
+        assert.ok(!compute(snapshot,{minutes:60,energy:'high',sore:['upperTraps']},options).items.some(i=>i.pattern==='shrug'));
+      }
+    }
+  } finally {
+    vm.runInContext('personalPlan = null',context);
+    delete context.testGear;
+  }
+});
+
+test('a ready 0× primary beats partially covered work when only one exercise fits',()=>{
+  const coverage = domain.muscleCoverage({done:session('chest',110,{bench:[set(stamp(110))]})},null,now);
+  for (const id of ['db_shrug','calf']) {
+    const direct = item(id,id,'upper',1,200);
+    const press = item('bench','push','upper',2,200);
+    assert.equal(compute(coverage,{minutes:12},[press,direct]).items[0].id,id);
+  }
+});

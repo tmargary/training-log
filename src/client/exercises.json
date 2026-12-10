@@ -57,6 +57,7 @@
   "bw_calf": {"ru":"","inc":0,"noE1":true},
   "db_floor_press": {"ru":"","inc":2.5,"search":"chest press dumbbells floor no bench"},
   "db_reverse_curl": {"ru":"","inc":1,"search":"forearms brachioradialis reverse grip curl dumbbells"},
+  "machine_shrug": {"ru":"","inc":5,"noE1":true,"search":"plate loaded machine upper trapezius traps shoulder elevation"},
   "db_shrug": {"ru":"","inc":1,"noE1":true,"search":"upper trapezius traps shoulder elevation dumbbells"},
   "barbell_shrug": {"ru":"","inc":2.5,"noE1":true,"search":"upper trapezius traps shoulder elevation barbell"},
   "db_wrist_curl": {"ru":"","inc":1,"search":"forearms wrist flexion curl dumbbells"},

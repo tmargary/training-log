@@ -24,7 +24,7 @@ const MUSCLE_EXERCISES = [
   ['chest', 'incline_db flat_db db_floor_press incline_machine machine_press bench incline_barbell smith_incline smith_flat decline_bench push_up wall_push dip cable_fly pec_deck incline_db_fly'],
   ['shoulders', 'db_ohp machine_ohp lat_raise db_lat_raise lateral_raise_machine'],
   ['shoulders upperBack', 'face_pull rev_pec prone_w'],
-  ['upperTraps', 'db_shrug barbell_shrug shrug shrugs'],
+  ['upperTraps', 'db_shrug barbell_shrug machine_shrug shrug shrugs'],
   ['upperBack lats', 'cs_row sa_row seated_row machine_row plate_tbar bent_barbell_row'],
   ['lats', 'lat_pd neutral_pd pull_up chin_up straight_arm_pd'],
   ['biceps', 'ez_curl db_curl incline_db_curl hammer_curl preacher_curl cable_curl'],

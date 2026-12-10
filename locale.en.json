@@ -1581,6 +1581,7 @@
     "bw_calf": {"en":"Supported Calf Raise","hy":"Սրունքների բարձրացում հենարանով"},
     "db_floor_press": {"en":"Dumbbell Floor Press","hy":"Հանտելներով հրում՝ հատակին պառկած"},
     "db_reverse_curl": {"en":"Dumbbell Reverse Curl","hy":"Հանտելներով ծալում՝ վերևից բռնած"},
+    "machine_shrug": {"en":"Plate-Loaded Machine Shrug","hy":"Ուսերի բարձրացում սկավառակներով բեռնվող մարզասարքով"},
     "db_shrug": {"en":"Dumbbell Shrug","hy":"Ուսերի բարձրացում հանտելներով"},
     "barbell_shrug": {"en":"Barbell Shrug","hy":"Ուսերի բարձրացում ձողով"},
     "db_wrist_curl": {"en":"Dumbbell Wrist Curl","hy":"Դաստակների ծալում հանտելներով"},

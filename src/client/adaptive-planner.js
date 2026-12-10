@@ -15,7 +15,7 @@ const ADAPTIVE_MOVEMENTS = {
   shoulders: ['upper','db_lat_raise lat_raise lateral_raise_machine face_pull rev_pec'],
   biceps: ['upper','db_curl ez_curl incline_db_curl hammer_curl preacher_curl cable_curl'],
   triceps: ['upper','pushdown oh_ext db_oh_ext ez_skullcrusher'],
-  shrug: ['upper','db_shrug barbell_shrug'],
+  shrug: ['upper','db_shrug barbell_shrug machine_shrug'],
   lats: ['upper','straight_arm_pd'],
   calves: ['lower','bw_calf calf seated_calf lp_calf'],
   hamstrings: ['lower','leg_curl lying_curl heel_dig_bridge'],
@@ -135,7 +135,9 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
       const usefulFollowUp = newWork && !item.sore.length && item.load < PLANNER.followUpLoadLimit;
       const value = (item.compound ? 0.65 : 0) + (newArea ? 0.7 : 0) + freshness;
       const cost = 1 + item.seconds/390;
-      return {item,gap,
+      const untrained = !starter && !item.sore.length && item.load < PLANNER.followUpLoadLimit
+        && primary.some(([id]) => coverage.gaps[id] === EXPOSURE_TARGET && projected[id] !== 1);
+      return {item,gap,untrained,
         score:(gap*3 + breadth + energy + preference - item.penalty)/cost,
         followUp:usefulFollowUp ? (value + energy + preference - item.penalty)/cost : 0,
       };
@@ -154,7 +156,8 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
       && !areas.has(item.area) && item.penalty < 2);
     const followUpChoices = candidates.filter(entry => entry.followUp > 0);
     const followUps = followUpChoices.filter(entry => !hasGymAlternative(entry,followUpChoices)).sort(compare('followUp'));
-    const choice = balanced || gaps[0] || followUps[0];
+    const directGap = gaps.find(entry => entry.untrained);
+    const choice = directGap || balanced || gaps[0] || followUps[0];
     if (!choice) break;
     record(choice.item);
   }

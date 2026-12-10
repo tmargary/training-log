@@ -1,4 +1,5 @@
 const EXERCISE_GUIDES = {
+  machine_shrug:{formKey:'exercise.shrugForm',mistakesKey:'exercise.shrugMistakes'},
   db_shrug:{formKey:'exercise.shrugForm',mistakesKey:'exercise.shrugMistakes'},
   barbell_shrug:{formKey:'exercise.shrugForm',mistakesKey:'exercise.shrugMistakes'},
   bulgarian_hack_squat:{
@@ -281,6 +282,7 @@ Object.assign(ALTS, {
 const REPDB_FRAMES = {
   db_floor_press:["/guide-media/repdb-240f8021-db_floor_press-0.webp","/guide-media/repdb-240f8021-db_floor_press-1.webp"],
   db_reverse_curl:["/guide-media/repdb-240f8021-db_reverse_curl-0.webp","/guide-media/repdb-240f8021-db_reverse_curl-1.webp"],
+  machine_shrug:["/guide-media/repdb-240f8021-machine_shrug-0.webp", "/guide-media/repdb-240f8021-machine_shrug-1.webp"],
   db_shrug:["/guide-media/repdb-240f8021-db_shrug-0.webp","/guide-media/repdb-240f8021-db_shrug-1.webp"],
   barbell_shrug:["/guide-media/repdb-240f8021-barbell_shrug-0.webp","/guide-media/repdb-240f8021-barbell_shrug-1.webp"],
   db_wrist_curl:["/guide-media/repdb-240f8021-db_wrist_curl-0.webp","/guide-media/repdb-240f8021-db_wrist_curl-1.webp"],
@@ -403,6 +405,8 @@ for (const [id, labels] of Object.entries({
   cable_curl:['Bicep Curl (Cable)', 'Biceps Curl (Cable)'],
   leg_curl:['Seated Leg Curl (Machine)', 'Seated Hamstring Curl'],
   lying_curl:['Lying Leg Curl (Machine)', 'Lying Hamstring Curl'],
+  machine_shrug:['Machine Shrug','Shrug (Machine)','Plate-Loaded Shrug'],
+  db_shrug:['Shrug (Dumbbell)','Dumbbell Shrugs'], barbell_shrug:['Shrug (Barbell)','Barbell Shrugs'],
   seated_calf:['Seated Calf Raise (Machine)'], hip_adduction:['Hip Adductor (Machine)'],
   hip_abduction:['Hip Abductor (Machine)'], db_wrist_curl:['Dumbbell Wrist Curls'],
   back_ext:['45 Degree Back Extension'], pushdown:['Triceps Pushdown (Cable)'],

@@ -10,7 +10,7 @@ const ADAPTIVE_GEAR = [
   [/hack[ -]?squat|հաք մեքենա/i,'hack_squat bulgarian_hack_squat'],
   [/cables?|բլոկ|кроссовер/i,'lat_pd neutral_pd seated_row cable_fly lat_raise face_pull pushdown oh_ext straight_arm_pd cable_curl pallof cable_crunch cable_kickback'],
   [/barbells?|ձող|штанг/i,'bench incline_barbell decline_bench squat rdl conv_dl bent_barbell_row barbell_shrug ez_curl ez_skullcrusher hip_thrust'],
-  [/machines?|մեքենա|тренаж/i,'machine_press incline_machine machine_row cs_row plate_tbar machine_ohp leg_press single_leg_press hack_squat bulgarian_hack_squat pendulum_squat smith_squat leg_extension leg_curl lying_curl seated_calf calf lp_calf pec_deck rev_pec lateral_raise_machine ab_crunch_machine hip_abduction hip_adduction hip_thrust_machine back_ext'],
+  [/machines?|մեքենա|тренаж/i,'machine_shrug machine_press incline_machine machine_row cs_row plate_tbar machine_ohp leg_press single_leg_press hack_squat bulgarian_hack_squat pendulum_squat smith_squat leg_extension leg_curl lying_curl seated_calf calf lp_calf pec_deck rev_pec lateral_raise_machine ab_crunch_machine hip_abduction hip_adduction hip_thrust_machine back_ext'],
   [/dumbbells?|հանտել|гантел/i,[...ADAPTIVE_DUMBBELL].join(' ')],
   [/kettlebells?|գիրա|гир[яи]/i,'kettlebell_swing'],
   [/back extension bench|roman chair|hyperextension bench/i,'back_ext'],
@@ -37,10 +37,17 @@ function availableAdaptiveExercises(profile, approved){
     || (!bounded && (profile?.gym || (profile?.dumbbell && ADAPTIVE_DUMBBELL.has(id)) || approved.has(id))));
 }
 
-function adaptiveCatalogue(c){
+function adaptiveCatalogue(c, coverage){
   const slots = Object.values(layoutOf(c.s)).flatMap(routine => routine.slots);
   const approved = new Set(slots.map(slot => slot.id));
   const substitutions = new Map(slots.map(slot => [slot.id,effId(slot.id,c.s)]));
+  // With no equipment list, reuse gear evidenced by the current program or recent work.
+  if (!personalPlan?.answers?.equipment?.trim()) {
+    for (const set of coverage?.evidence || []) approved.add(set.id);
+    const gymLayout = approved.has('machine_row') && approved.has('machine_press');
+    if (gymLayout || [...approved].some(id => ADAPTIVE_DUMBBELL.has(id))) approved.add('db_shrug');
+    if (['bench','squat','rdl','conv_dl','bent_barbell_row'].some(id => approved.has(id))) approved.add('barbell_shrug');
+  }
   const permitted = availableAdaptiveExercises(personalPlan,approved);
   const candidates = [];
   for (const [id,movement] of MOVEMENT_BY_ID) {
@@ -130,7 +137,7 @@ function refreshAdaptivePreview(force = false){
     button.setAttribute('aria-pressed',String(k.sore.has(button.dataset.muscle))));
   const start = $('sheetIn').querySelector('[data-act="adaptiveBegin"]');
   try {
-    const coverage = muscleCoverage(S.sessions,null,now), catalog = adaptiveCatalogue(c);
+    const coverage = muscleCoverage(S.sessions,null,now), catalog = adaptiveCatalogue(c,coverage);
     const preferGym = Boolean(personalPlan?.gym || FULL_GYM.test(personalPlan?.answers?.equipment || ''));
     const plan = adaptiveWorkout({coverage,catalog,checkIn:k,now,priorities:plannerPriorities(),preferGym});
     const recovery = workoutRecovery(coverage.evidence,now);
