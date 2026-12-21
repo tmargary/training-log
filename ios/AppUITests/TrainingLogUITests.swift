@@ -45,7 +45,8 @@ final class TrainingLogUITests: XCTestCase {
         let finish = app.buttons["finish-workout"]
         if !finish.isHittable { app.swipeUp() }
         finish.tap()
-        let confirmation = app.buttons["finish-confirm"].exists ? app.buttons["finish-confirm"] : app.buttons["Finish"]
+        // SwiftUI confirmation dialogs can expose nested accessibility buttons for one action.
+        let confirmation = app.sheets["Finish this workout?"].buttons.matching(identifier: "finish-confirm").firstMatch
         XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
         confirmation.tap()
         app.tabBars.buttons["History"].tap()
