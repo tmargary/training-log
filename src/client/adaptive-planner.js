@@ -14,7 +14,7 @@ const ADAPTIVE_MOVEMENTS = {
   chest: ['upper','pec_deck cable_fly incline_db_fly'],
   shoulders: ['upper','db_lat_raise lat_raise lateral_raise_machine face_pull rev_pec'],
   biceps: ['upper','db_curl ez_curl incline_db_curl hammer_curl preacher_curl cable_curl'],
-  triceps: ['upper','pushdown oh_ext db_oh_ext ez_skullcrusher'],
+  triceps: ['upper','pushdown single_arm_pushdown oh_ext db_oh_ext ez_skullcrusher'],
   shrug: ['upper','db_shrug barbell_shrug machine_shrug'],
   lats: ['upper','straight_arm_pd'],
   calves: ['lower','bw_calf calf seated_calf lp_calf'],
@@ -39,6 +39,49 @@ const GYM_ALTERNATIVES = {
   prone_back_extension:['back_ext'],
 };
 const COMPOUND_PATTERNS = new Set(['push','pull','row','knee','hinge','press']);
+
+const LATERAL_RAISES = new Set(['db_lat_raise','lat_raise','lateral_raise_machine']);
+const SUGGESTED_BACK_EXCLUSIONS = new Set([
+  'rdl','db_rdl','trap_dl','conv_dl','back_ext','prone_back_extension','heel_dig_bridge','kettlebell_swing'
+]);
+const BACK_SENSITIVE_LIFTS = new Set(['bent_barbell_row','plate_tbar','squat','smith_squat','goblet','carry','farmer']);
+const REPEATABLE_PATTERNS = new Set(['push','pull','row','knee','quads','hamstrings','calves']);
+
+function suggestedWorkoutPolicy(evidence,now){
+  const last = new Map(), visits = new Map(), lateralDays = new Set();
+  let rated = 0, hard = 0, recentBackWork = false;
+  for (const set of evidence) {
+    last.set(set.id,Math.max(last.get(set.id) || 0,set.stamp));
+    if (!visits.has(set.id)) visits.set(set.id,new Set());
+    visits.get(set.id).add(set.workoutId);
+    if (LATERAL_RAISES.has(set.id)) lateralDays.add(set.date);
+    if (set.effort != null) {
+      rated++;
+      if (set.effort <= PLANNER.hardRir) hard++;
+    }
+    if (now - set.stamp < EXERCISE_REPEAT_WINDOW &&
+        (SUGGESTED_BACK_EXCLUSIONS.has(set.id) || BACK_SENSITIVE_LIFTS.has(set.id))) recentBackWork = true;
+  }
+  return {last,visits,recentBackWork,needsLateralRaises:lateralDays.size < 2,
+    easeOff:rated >= 4 && hard * 2 >= rated};
+}
+
+function adjustSuggestedCandidates(catalog,policy,now,recentIds){
+  return catalog.filter(item => !SUGGESTED_BACK_EXCLUSIONS.has(item.id)).map(item => {
+    const lateral = LATERAL_RAISES.has(item.id);
+    const repeatable = REPEATABLE_PATTERNS.has(item.pattern) || lateral;
+    const last = policy.last.get(item.id);
+    const repeats = repeatable && last != null && now - last >= PLANNER.fatigueHours*3600000;
+    const increment = policy.visits.get(item.id)?.size || 0;
+    return {...item,
+      continuity:repeats ? 1.25 + Math.min(increment,2)*0.25 : 0,
+      directLateral:lateral && policy.needsLateralRaises,
+      backSensitive:BACK_SENSITIVE_LIFTS.has(item.id),
+      backRecovering:policy.recentBackWork,
+      recentlyTrained:recentIds.has(exerciseNameKey(item.id)) && !repeats
+    };
+  });
+}
 
 function checkInValues({energy, minutes, sore} = {}){
   const blank = String(minutes ?? '').trim() === '';
@@ -85,10 +128,13 @@ function evaluatePlannerCandidate(item, recovery, checkIn){
   const soreOverlap = Math.max(0,...sore.map(([,credit]) => credit));
   const localLoad = Math.max(0,...roles.map(([id,credit]) => (recovery.muscles[id]?.load || 0) * credit));
   const load = Math.max(localLoad,(recovery.exercises[exerciseNameKey(item.id)] || 0));
-  const blocked = (item.demand >= 2 && (soreOverlap === 1 || sore.length > 1)) || (item.demand === 3 && soreOverlap > 0)
+  const blocked = item.backSensitive && checkIn.sore.has('lowerBack') ? 'sore'
+    : item.backSensitive && item.backRecovering ? 'recovery'
+    : item.directLateral && checkIn.sore.has('shoulders') ? 'sore'
+    : (item.demand >= 2 && (soreOverlap === 1 || sore.length > 1)) || (item.demand === 3 && soreOverlap > 0)
     ? 'sore' : item.demand >= 2 && load >= (item.demand === 3 ? PLANNER.difficultThreshold : PLANNER.moderateThreshold)
       ? 'recovery' : '';
-  return {...item,blocked,load,sore:sore.map(([id]) => id),penalty:load * (0.35 + item.demand * 0.19) + soreOverlap * item.demand * 3.3};
+  return {...item,blocked:blocked || (item.recentlyTrained ? 'recent' : ''),load,sore:sore.map(([id]) => id),penalty:load * (0.35 + item.demand * 0.19) + soreOverlap * item.demand * 3.3};
 }
 
 function adaptiveSeconds(items){
@@ -132,20 +178,28 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
         return Math.min(1,days/4) + 1/(1+(volume[id]||0)/4);
       }));
       const newWork = primary.some(([id]) => (projected[id] || 0) < 1);
-      const usefulFollowUp = newWork && !item.sore.length && item.load < PLANNER.followUpLoadLimit;
+      // A tired assisting muscle can lower rank without vetoing light work for a fresh primary.
+      const primaryLoad = Math.max(0,...primary.map(([id]) => recovery.muscles[id]?.load || 0));
+      const lightAlternative = item.demand === 1 && primaryLoad < PLANNER.followUpLoadLimit
+        && item.load < PLANNER.moderateThreshold;
+      const usefulFollowUp = newWork && !item.sore.length
+        && (item.load < PLANNER.followUpLoadLimit || lightAlternative);
       const value = (item.compound ? 0.65 : 0) + (newArea ? 0.7 : 0) + freshness;
       const cost = 1 + item.seconds/390;
+      const continuity = item.continuity || 0;
+      const preferenceCost = item.suggestLess ? 2 : 1;
       const untrained = !starter && !item.sore.length && item.load < PLANNER.followUpLoadLimit
         && primary.some(([id]) => coverage.gaps[id] === EXPOSURE_TARGET && projected[id] !== 1);
       return {item,gap,untrained,
-        score:(gap*3 + breadth + energy + preference - item.penalty)/cost,
-        followUp:usefulFollowUp ? (value + energy + preference - item.penalty)/cost : 0,
+        score:(gap*3 + breadth + energy + preference + continuity - item.penalty)/(cost * preferenceCost),
+        followUp:usefulFollowUp ? (value + energy + preference + continuity)/(cost * preferenceCost * (1 + item.penalty)) : 0,
       };
     });
     const compare = key => (a,b) => b[key] - a[key] || (a.item.id < b.item.id ? -1 : 1);
     const hasGymAlternative = (entry,pool) => preferGym && !entry.item.preferred
       && Object.hasOwn(GYM_ALTERNATIVES,entry.item.id) && pool.some(other =>
         GYM_ALTERNATIVES[entry.item.id].includes(other.item.id)
+        && (!other.item.suggestLess || entry.item.suggestLess)
         && !other.item.sore.length && other.item.load < PLANNER.followUpLoadLimit
         && Object.entries(entry.item.roles).every(([id,credit]) => credit < 1 || other.item.roles[id] === 1
           || projected[id] === 1 || (entry.gap > 0 && coverage.gaps[id] === 0)));
@@ -157,7 +211,10 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
     const followUpChoices = candidates.filter(entry => entry.followUp > 0);
     const followUps = followUpChoices.filter(entry => !hasGymAlternative(entry,followUpChoices)).sort(compare('followUp'));
     const directGap = gaps.find(entry => entry.untrained);
-    const choice = directGap || balanced || gaps[0] || followUps[0];
+    const lateral = (selected.length >= 2 || !balanced) && !patterns.has('shoulders')
+      && candidates.filter(({item}) => item.directLateral && !item.sore.length && item.load < PLANNER.moderateThreshold)
+        .sort(compare('score'))[0];
+    const choice = lateral || directGap || balanced || gaps[0] || followUps[0];
     if (!choice) break;
     record(choice.item);
   }
@@ -186,9 +243,10 @@ function describeAdaptivePlan(items,coverage,assessed,prefs){
   const covered = Object.keys(projected).filter(id => coverage.gaps[id] > 0);
   // A single session can add at most one exposure per muscle, even when its rolling gap is larger.
   const deferred = Object.entries(coverage.gaps).filter(([id,gap]) => gap > 0 && !projected[id]).map(([id]) => {
-    const options = assessed.filter(item => item.roles[id] > 0);
+    const matching = assessed.filter(item => item.roles[id] > 0);
+    const options = matching.filter(item => item.blocked !== 'recent');
     const workable = options.filter(item => !item.blocked && item.penalty < 3);
-    const reason = !options.length ? 'equipment' : workable.length ? 'time'
+    const reason = !options.length ? (matching.length ? 'recent' : 'equipment') : workable.length ? 'time'
       : options.some(item => item.blocked === 'sore' || item.sore.length) ? 'sore' : 'recovery';
     return {id,reason};
   });

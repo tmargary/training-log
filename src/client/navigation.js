@@ -1,7 +1,7 @@
 const SECTIONS = {
   today: {},
   workout: {train:'nav.train', history:'nav.history'},
-  progress: {weight:'nav.weight', strength:'nav.strength', measurements:'nav.measurements', health:'Apple Health'},
+  progress: {weight:'nav.weight', strength:'nav.strength', measurements:'nav.measurements'},
   food: {meals:'nav.meals', targets:'nav.targets', checkin:'nav.checkin'},
   program: {overview:'nav.overview', routines:'nav.routines', review:'nav.review', library:'nav.library'},
 };
@@ -49,10 +49,10 @@ function showRoute(tab, pane = currentPane(tab), {write = true, reset = false} =
 
 function sectionNav(tab){
   const selected = currentPane(tab);
-  return '<nav class="section-nav' + (tab === 'program' ? ' program-nav' : '') + '" aria-label="' + window.trainingLocale.message('nav.sections') + '" data-k="section-nav" data-gesture="sections">'
+  return '<nav class="section-nav" aria-label="' + window.trainingLocale.message('nav.sections') + '" data-k="section-nav" data-gesture="sections">'
     + Object.entries(SECTIONS[tab]).map(([pane,label]) =>
       '<button type="button" data-act="pane" data-k="' + pane + '" data-pane="' + pane + '" aria-current="'
-      + (selected === pane ? 'page' : 'false') + '">' + (label === 'Apple Health' ? label : window.trainingLocale.message(label)) + '</button>').join('') + '</nav>';
+      + (selected === pane ? 'page' : 'false') + '">' + window.trainingLocale.message(label) + '</button>').join('') + '</nav>';
 }
 
 function routeNext(surface, step){

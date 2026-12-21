@@ -136,6 +136,23 @@ test('recovery exports device-only sets uploaded with a removal',async () => {
   assert.deepEqual((await exported())[0].history[0].workout,original);
 });
 
+test('retired health sync keeps past measurements recoverable and imported weigh-ins usable',async () => {
+  const {bucket,request,store,exported} = setup();
+  const date = '2026-12-05';
+  const healthPath = base + 'log/health/' + date;
+  const weightPath = base + 'log/weights/' + date;
+  const legacy = {date,steps:3200,sleep:440};
+  const weight = {date,kg:69,src:'apple_health_shortcut'};
+  await bucket.put(healthPath,JSON.stringify(legacy));
+  await bucket.put(weightPath,JSON.stringify(weight));
+  assert.equal((await store('GET',base + 'log/health/')).status,400);
+  assert.equal((await store('PUT',healthPath,{date,steps:9000})).status,400);
+  assert.deepEqual(await (await store('GET',weightPath)).json(),weight);
+  assert.deepEqual((await exported()).find(record => record.path === 'log/health/' + date).data,legacy);
+  const html = await (await request('GET','/')).text();
+  assert.doesNotMatch(html,/Apple Health|healthSetup|health-sync/);
+});
+
 test('validates writes, isolates accounts, and emits syntactically valid frontend scripts',async () => {
   const {request,store,exported,bucket} = setup();
   assert.equal((await request('GET','/api/recovery-export',undefined,{},null)).status,401);

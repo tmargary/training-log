@@ -24,7 +24,11 @@ function morphNode(a, b){
   if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
   const tag = a.tagName, focused = a === document.activeElement;
   for (const at of Array.from(b.attributes)) { if ((tag === 'DETAILS' && at.name === 'open') || (tag === 'INPUT' && at.name === 'value')) continue; if (a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value); }
-  for (const at of Array.from(a.attributes)) { if (tag === 'DETAILS' && at.name === 'open') continue; if (!b.hasAttribute(at.name)) a.removeAttribute(at.name); }
+  for (const at of Array.from(a.attributes)) {
+    if (tag === 'DETAILS' && at.name === 'open') continue;
+    if (at.name === 'data-revealed' && b.dataset.gesture === 'set-delete') continue;
+    if (!b.hasAttribute(at.name)) a.removeAttribute(at.name);
+  }
   if (tag === 'INPUT') {
     const ty = (b.getAttribute('type') || '').toLowerCase();
     if (ty === 'checkbox' || ty === 'radio') { const ch = b.hasAttribute('checked'); if (!focused && a.checked !== ch) a.checked = ch; }
@@ -123,12 +127,21 @@ function ctx(){
 }
 function render(){
   S.renderPending = false;
+  document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-current', b.dataset.tab === S.tab ? 'page' : 'false'));
+  if (profileStatus === 'loading') {
+    updateSync();
+    return;
+  }
+  document.querySelector('[data-act="openSettings"]').disabled = false;
   let c = null;
   try {
     c = ctx();
-    $('mark').textContent = c.wk >= 1 ? String(c.wk) : '0';
-    $('hdrSub').textContent = c.wk >= 1 ? 'Շ. ' + c.wk + (personalPlan?.weeks ? '/'+personalPlan.weeks : '') + ' · ' + (personalPlan ? personalPhase(c.wk) : PH[c.phase].s) : 'Մեկնարկը՝ ' + dShort(c.s.startDate);
-    document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-current', b.dataset.tab === S.tab ? 'page' : 'false'));
+    const {message} = window.trainingLocale;
+    $('mark').textContent = personalPlan && c.wk >= 1 ? String(c.wk) : '';
+    $('hdrSub').textContent = profileStatus === 'unavailable' ? message('profile.unavailableShort')
+      : !personalPlan ? message('profile.setupShort')
+      : c.wk >= 1 ? 'Շ. ' + c.wk + (personalPlan.weeks ? '/'+personalPlan.weeks : '') + ' · ' + personalPhase(c.wk)
+      : 'Մեկնարկը՝ ' + dShort(c.s.startDate);
     const key = S.tab + '/' + currentPane() + (S.tab === 'workout' ? (S.draft ? ':d:' + S.draft.id : ':home') : '');
     const view = S.tab === 'progress' ? viewProgress : viewWorkout;
     const html = S.tab === 'today' ? planToday(c) : S.tab === 'food' ? planFood(c) : S.tab === 'program' ? planProgram(c) : view(c);

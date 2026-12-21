@@ -60,9 +60,12 @@ function playTimerCue(mode, stillCurrent = () => true, preview = false){
   else audioResume?.then(play);
 }
 
-function timerFinished(mode, key, stillCurrent){
-  toast(window.trainingLocale.message(key));
-  playTimerCue(mode, stillCurrent);
+function timerFinished(mode, key, stillCurrent, exercise){
+  if (document.hidden) return;
+  const {message} = window.trainingLocale;
+  const heading = message(key);
+  toast(exercise ? message('timer.withNextExercise',{heading,exercise:workoutExerciseName(exercise)}) : heading, exercise?.ex);
+  playTimerCue(mode, () => !document.hidden && stillCurrent());
 }
 
 function startTimer(sec, label, mode){ S.timer = { end: Date.now() + sec*1000, total: sec, label, mode: mode || 'rest', beeped:false }; renderDock(); }
@@ -80,12 +83,17 @@ function timerLab(timer = S.timer, now = Date.now()){
 }
 function renderTimer(){
   const t = S.timer, tab = document.querySelector('.tab[data-tab="workout"] .tab-timer'), txt = timerTxt();
-  if (t && !t.hold && t.end <= Date.now() && !t.beeped) {
+  const elapsed = document.querySelector('[data-workout-elapsed]');
+  if (elapsed && S.draft?.startedAt) {
+    const duration = workoutElapsed(S.draft.startedAt);
+    if (elapsed.textContent !== duration) elapsed.textContent = duration;
+  }
+  if (S.draft?.status === 'active' && t && !t.hold && t.end <= Date.now() && !t.beeped && !document.hidden) {
     t.beeped = true;
-    const end = t.end;
-    const isTransition = t.mode === 'go';
-    timerFinished(t.mode, isTransition ? 'timer.transitionComplete' : 'timer.restComplete',
-      () => S.timer === t && t.end === end);
+    const draft = S.draft, end = t.end;
+    const key = t.mode === 'go' ? 'timer.transitionComplete' : 'timer.restComplete';
+    timerFinished(t.mode,key,
+      () => S.draft === draft && S.timer === t && t.end === end,dkTarget()?.e);
   }
   const box = document.querySelector('#dock .tbox');
   if (box && t) { box.classList.toggle('over', t.end <= Date.now()); const tt = box.querySelector('.tt'), tm = box.querySelector('.tm'), lab = timerLab(); if (tt && tt.textContent !== txt) tt.textContent = txt; if (tm && tm.textContent !== lab) tm.textContent = lab; }
@@ -101,7 +109,7 @@ function startHold(){
   if (!target || target.d.status !== 'active') return;
   const info = exInfo(target.e.ex);
   if (info.unit !== 's') return;
-  const rx = rxFor(holdPrescription(slotOf(target.d,target.e),info),target.d.week,S.settings);
+  const rx = rxFor(holdPrescription(slotOf(target.d,target.e,S.settings),info),target.d.week,S.settings);
   const duration = holdSeconds(target.st) === '' ? rx.lo : Number(holdSeconds(target.st));
   if (!Number.isInteger(duration) || duration < 1 || duration > 300) { toast('Մուտքագրիր 1–300 վայրկյան։'); return; }
   unlockAudio();
@@ -135,8 +143,8 @@ function advanceHold(early = false){
   const next = holdTransition(timer,now,early);
   if (!next) {
     const remaining = Math.ceil((timer.end-now)/1000);
-    if (timer.mode === 'work' && remaining > 0 && remaining <= 3 && timer.lastTick !== remaining) {
-      timer.lastTick = remaining; playTimerCue('tick', () => S.timer === timer && Date.now() < timer.end);
+    if (!document.hidden && timer.mode === 'work' && remaining > 0 && remaining <= 3 && timer.lastTick !== remaining) {
+      timer.lastTick = remaining; playTimerCue('tick', () => !document.hidden && S.timer === timer && Date.now() < timer.end);
     }
     return;
   }
@@ -166,8 +174,8 @@ function renderDock(){
 function moveDockSelection(direction) {
   const target = dkTarget();
   if (!target) return;
-  const {d,nx} = target;
-  const open = orderOf(d).filter(({ei,si}) => !d.exercises[ei].sets[si].done);
+  const {d,nx,sequence} = target;
+  const open = sequence.pending();
   if (open.length < 2) {
     toast('Սա վերջին բաց սեթն է');
     return;
@@ -181,34 +189,34 @@ function moveDockSelection(direction) {
 
 function dockHtml(d){
   const {message} = window.trainingLocale;
-  const nx = nextSet(d), t = S.timer;
+  const sequence = new WorkoutSequence(d,S.settings);
+  const nx = sequence.next(), t = S.timer;
+  const progress = workoutProgress(d);
+  const track = progress.total ? workoutProgressTrack(progress) : '';
   const tbox = t ? (t.hold ? '' : '<button class="dk-sm" data-act="timerAdd" aria-label="' + esc(message('timer.addThirty')) + '">+30</button>') + '<button class="tbox' + (t.mode === 'go' ? ' go' : '') + (t.end <= Date.now() ? ' over' : '') + '" data-act="timerStop" aria-label="' + esc(message('timer.stop')) + '"><span class="tt">' + timerTxt() + '</span><span class="tm">' + timerLab() + '</span></button>' : '';
-  if (!nx) return '<div class="dock-in"><div class="dk-top"><span class="dk-what"><b>' + esc(message('workout.allDone')) + '</b><span>' + esc(message('workout.doneCount',{count:countDone(d)})) + ' · ' + esc(message('workout.finishToSave')) + '</span></span>' + tbox + '</div><div class="dk-done"><button class="btn brass block" data-act="finish">' + esc(message('workout.finish')) + '</button></div></div>';
-  const e = d.exercises[nx.ei], st = e.sets[nx.si], info = exInfo(e.ex), timed = info.unit === 's', rx = rxFor(holdPrescription(slotOf(d,e),info),d.week,S.settings);
+  if (!nx) return '<div class="dock-in">' + track + '<div class="dk-top"><span class="dk-what"><b>' + esc(message('workout.allDone')) + '</b><span>' + esc(message('workout.doneCount',{count:countDone(d)})) + ' · ' + esc(message('workout.finishToSave')) + '</span></span>' + tbox + '</div><div class="dk-done"><button class="btn brass block" data-act="finish">' + esc(message('workout.finish')) + '</button></div></div>';
+  const e = d.exercises[nx.ei], st = e.sets[nx.si], info = exInfo(e.ex), timed = info.unit === 's', rx = rxFor(holdPrescription(slotOf(d,e,S.settings),info),d.week,S.settings);
   const nReg = e.sets.filter(x => !x.drop).length, idx = e.sets.slice(0, nx.si + 1).filter(x => !x.drop).length;
   const wn = parseNum(st.w), rn = parseNum(timed ? (holdSeconds(st) === '' ? rx.lo : holdSeconds(st)) : st.r), wv = isFinite(wn) ? fmt(wn, 2) : '—', rv = isFinite(rn) ? fmt(rn, 0) : '—';
   const tgt = st.drop ? message('workout.dropTarget') : message('workout.setPosition',{index:idx,total:nReg}) + ' · ' + rx.lo + '–' + rx.hi + workoutTargetUnit(info) + (rx.rlo != null ? ' · RIR ' + (rx.rlo === rx.rhi ? rx.rlo : rx.rlo + '–' + rx.rhi) : '');
-  const rnd = roundOpen(d, nx);
-  let h = '<div class="dock-in"><div class="dk-top"><span class="dk-badge' + (st.drop ? ' drop' : '') + '">' + esc(blockLabel(d, nx.ei)) + '</span><button class="dk-what" data-gesture="sets" data-act="dkGo" aria-label="' + esc(message('workout.showSet')) + '"><span class="exercise-identity">' + exerciseThumbnail(e.ex) + '<span class="exercise-name"><b translate="no">' + esc(workoutExerciseName(e)) + '</b><span>' + esc(tgt) + '</span></span></span></button>' + tbox + '</div>';
+  const rnd = sequence.openRound(nx);
+  let h = '<div class="dock-in">' + track + '<div class="dk-top"><span class="dk-badge' + (st.drop ? ' drop' : '') + '">' + esc(sequence.labelFor(nx.ei)) + '</span><button class="dk-what" data-gesture="sets" data-act="dkGo" aria-label="' + esc(message('workout.showSet')) + '"><span class="exercise-identity">' + exerciseThumbnail(e.ex) + '<span class="exercise-name"><b translate="no">' + esc(workoutExerciseName(e)) + '</b><span>' + esc(tgt) + '</span></span></span></button>' + tbox + '</div>';
   h += '<div class="dk-ctl'+(timed?' timed':'')+'">';
-  if(!timed) h += '<div class="stp"><button data-act="dkW" data-d="-1" aria-label="' + esc(message('workout.lessWeight')) + '">−</button><span class="v">' + wv + '<small>' + esc(message('workout.kg')) + '</small></span><button data-act="dkW" data-d="1" aria-label="' + esc(message('workout.moreWeight')) + '">+</button></div>';
-  h += '<div class="stp"><button data-act="dkR" data-d="-1" aria-label="' + esc(timed ? message('workout.lessTime') : message('workout.lessReps')) + '">−</button><span class="v">' + rv + '<small>' + esc(workoutAmountUnit(info)) + '</small></span><button data-act="dkR" data-d="1" aria-label="' + esc(timed ? message('workout.moreTime') : message('workout.moreReps')) + '">+</button></div>';
-  if (timed && !t?.hold) h += '<button class="dk-ok" data-act="dkWork" aria-label="' + esc(message('workout.startHold')) + '">▶ ' + rv + '</button>';
+  if(!timed) h += '<div class="stp"><button data-act="dkW" data-d="-1" aria-label="' + esc(message('workout.lessWeight')) + '">' + workoutIcon('minus') + '</button><span class="v">' + wv + '<small>' + esc(message('workout.kg')) + '</small></span><button data-act="dkW" data-d="1" aria-label="' + esc(message('workout.moreWeight')) + '">' + workoutIcon('plus') + '</button></div>';
+  h += '<div class="stp"><button data-act="dkR" data-d="-1" aria-label="' + esc(timed ? message('workout.lessTime') : message('workout.lessReps')) + '">' + workoutIcon('minus') + '</button><span class="v">' + rv + '<small>' + esc(workoutAmountUnit(info)) + '</small></span><button data-act="dkR" data-d="1" aria-label="' + esc(timed ? message('workout.moreTime') : message('workout.moreReps')) + '">' + workoutIcon('plus') + '</button></div>';
+  if (timed && !t?.hold) h += '<button class="dk-ok" data-act="dkWork" aria-label="' + esc(message('workout.startHold')) + '">' + workoutIcon('play') + ' ' + rv + '</button>';
   else h += '<button class="dk-ok" data-act="dkDone" aria-label="' + esc(t?.hold ? message('workout.finishHold') : message('workout.markDone'))
-    + '"' + (t?.mode === 'switch' ? ' disabled' : '') + '><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>';
+    + '"' + (t?.mode === 'switch' ? ' disabled' : '') + '>' + workoutIcon('check') + '</button>';
   h += '</div>';
   h += '<div class="dk-bot">' + (timed?'':'<div class="rir"><span class="lab">RIR</span>' + [0,1,2,3,4].map(v => '<button data-act="dkRir" data-v="' + v + '" aria-pressed="' + (st.rir === v) + '">' + (v === 4 ? '4+' : v) + '</button>').join('') + '</div>')
     + (rnd.length > 1 ? '<button class="dk-rnd" data-act="dkRound" aria-label="' + esc(message('workout.markRound')) + '">' + esc(message('workout.roundCount',{count:rnd.length})) + '</button>' : '')
-    + '<button class="dk-sm" data-act="dkSkip" aria-label="' + esc(message('workout.skipSet')) + '">»</button></div></div>';
+    + '<button class="dk-sm" data-act="dkSkip" aria-label="' + esc(message('workout.skipSet')) + '">' + workoutIcon('skip') + '</button></div></div>';
   return h;
 }
-// open sets of the dock's current round in its block (for "tick the whole round" in tri-/giant sets)
-function roundOpen(d, nx){ return orderOf(d).filter(o => o.bi === nx.bi && o.round === nx.round && !d.exercises[o.ei].sets[o.si].done); }
-
 /* ---------- marking a set: validation, timer, records ---------- */
 function tickSet(ei, si, stamp){
   const d = S.draft, e = d.exercises[ei], t = e && e.sets[si]; if (!t || t.done) return false;
-  const info = exInfo(e.ex), r = parseNum(t.r), lab = blockLabel(d, ei) + ' ' + workoutExerciseName(e) + '. ';
+  const info = exInfo(e.ex), r = parseNum(t.r), lab = new WorkoutSequence(d,S.settings).labelFor(ei) + ' ' + workoutExerciseName(e) + '. ';
   const exerciseToast = msg => toast(msg,e.ex);
   if(info.unit==='s'){
     const seconds=Number(holdSeconds(t));
@@ -231,11 +239,12 @@ function tickSet(ei, si, stamp){
   return true;
 }
 function afterTick(ei, si){
-  const d = S.draft, e = d.exercises[ei], nn = nextAfter(d, ei, si), cur = nn.cur, nx = nn.next;
+  const d = S.draft, e = d.exercises[ei], sequence = new WorkoutSequence(d,S.settings);
+  const {cur,next:nx} = sequence.after(ei,si);
   if (nx && cur) {
-    const b = sessBlocks(d)[cur.bi], sameRound = nx.bi === cur.bi && nx.round === cur.round, lab = blockLabel(d, nx.ei) + ' · ' + workoutExerciseName(d.exercises[nx.ei]);
+    const b = sequence.blocks[cur.bi], sameRound = nx.bi === cur.bi && nx.round === cur.round, lab = sequence.labelFor(nx.ei) + ' · ' + workoutExerciseName(d.exercises[nx.ei]);
     if (sameRound) startTimer(nx.ei === ei ? 10 : (b.meta.go || 15), lab, 'go');
-    else startTimer(b.members.length > 1 ? b.meta.rest : rxFor(slotOf(d, e), d.week, S.settings).rest, lab, 'rest');
+    else startTimer(workoutRestSeconds(e,b.meta.rest), lab, 'rest');
   } else S.timer = null;
   saveDraft(true); render();
 }
@@ -245,14 +254,68 @@ function markSet(ei, si){
   if (t.done) { if (Date.now() - (t.at || 0) < 1200) return; t.done = false; delete t.at; delete t.warn; saveDraft(true); render(); return; }
   if (tickSet(ei, si)) afterTick(ei, si);
 }
-function dkTarget(){ const d = S.draft, nx = d && nextSet(d); return nx ? { d, nx, e: d.exercises[nx.ei], st: d.exercises[nx.ei].sets[nx.si] } : null; }
+function dkTarget(){
+  const d = S.draft;
+  if (!d) return null;
+  const sequence = new WorkoutSequence(d,S.settings);
+  const nx = sequence.next();
+  if (!nx) return null;
+  const e = d.exercises[nx.ei];
+  return {d,sequence,nx,e,st:e.sets[nx.si]};
+}
 function enterSetValue(set, field, value){
   set[field] = value;
   (set.entered ||= {})[field] = true;
 }
-function setWeight(e, si, nw){
-  const st = e.sets[si], old = st.w; enterSetValue(st,'w',String(nw));
-  if (st.drop) { st.auto = false; return; }
-  for (let k = si + 1; k < e.sets.length; k++) { const x = e.sets[k]; if (x.done) continue; if (x.drop) { if (x.auto !== false) x.w = String(dropLoad(nw, incOf(e.ex, S.settings))); } else if (!x.entered?.w && x.w === old) x.w = String(nw); }
-}
+function setReps(exercise, index, value, draft = S.draft){
+  const set = exercise.sets[index];
+  enterSetValue(set,'r',String(value));
+  const unit = exInfo(exercise.ex).unit, reps = Number(value);
+  if (draft?.status !== 'active' || set.drop || unit === 's' || unit === 'm'
+      || !Number.isInteger(reps) || reps < 1 || reps > 30) return false;
 
+  let updated = false;
+  for (const next of exercise.sets.slice(index+1)) {
+    if (next.done || next.drop || next.entered?.r) continue;
+    next.r = String(reps);
+    // Later weight changes should use the new rep suggestion as their reference.
+    next.loadSuggestionBase = {weight:parseNum(next.w) || 0,reps};
+    updated = true;
+  }
+  return updated;
+}
+function setWeight(exercise, index, value, draft = S.draft){
+  const set = exercise.sets[index];
+  enterSetValue(set,'w',String(value));
+  if (set.drop) {
+    set.auto = false;
+    return false;
+  }
+  const raw = String(value).trim().replace(',', '.');
+  const weight = Number(raw);
+  if (draft?.status !== 'active' || set.done || !/^\d*\.?\d+$/.test(raw) || weight > 400) return false;
+
+  const unit = exInfo(exercise.ex).unit;
+  const repBased = unit !== 's' && unit !== 'm';
+  const repLimit = Math.min(30, slotOf(draft,exercise,S.settings).hi || 30);
+  let updated = false;
+  for (const next of exercise.sets.slice(index+1)) {
+    if (next.done || next.entered?.w) continue;
+    if (next.drop) {
+      if (next.auto !== false) {
+        next.w = String(dropLoad(weight,incOf(exercise.ex,S.settings)));
+        updated = true;
+      }
+      continue;
+    }
+    const base = next.loadSuggestionBase ??= {weight:parseNum(next.w) || 0,reps:parseNum(next.r) || 0};
+    next.w = String(weight);
+    if (repBased && !next.entered?.r && base.reps > 0) {
+      // Keep the original reference across edits to avoid accumulating rounding errors.
+      const estimate = weight > 0 && base.weight > 0 ? Math.round((base.weight/weight)*(30+base.reps)-30) : base.reps;
+      next.r = String(clamp(estimate,1,Math.max(repLimit,base.reps)));
+    }
+    updated = true;
+  }
+  return updated;
+}

@@ -1,15 +1,20 @@
 .form-link{font-size:.875rem;min-height:44px;padding:4px 8px;white-space:nowrap;color:var(--slate)}
-#exerciseGuide{overflow:hidden;color:var(--ink);background:var(--paper);border:1px solid var(--rule);border-radius:18px;padding:18px;width:min(520px,calc(100% - 24px));max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overscroll-behavior:contain}
+#exerciseGuide{overflow:hidden;color:var(--ink);background:var(--paper);border:1px solid var(--rule);border-radius:18px;
+  padding:0;width:min(560px,calc(100% - 24px));max-height:86vh;max-height:86dvh;box-shadow:0 18px 52px #0008}
 #exerciseGuide[open]{display:flex;flex-direction:column}
-#exerciseGuide::backdrop{background:#000b}
-#exerciseGuide .guide-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding-bottom:8px}
-#exerciseGuide h2{min-width:0;overflow-wrap:anywhere}
-#exerciseGuideContent{min-height:0;overflow:auto;overscroll-behavior:contain}
-.exercise-modes,.set-history{margin-bottom:8px}
-.exercise-modes .btn,.set-history .btn{min-height:44px}
-.exercise-modes [aria-pressed="true"],.set-history [aria-pressed="true"]{border-color:var(--slate);background:var(--surface-2)}
+#exerciseGuide::backdrop{background:#000a}
+#exerciseGuide .guide-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:12px clamp(12px,4vw,20px);background:var(--surface);border-bottom:1px solid var(--rule-soft)}
+#exerciseGuide h2{min-width:0;overflow-wrap:anywhere;font-size:clamp(1.1rem,5vw,1.4rem)}
+#exerciseGuideContent{min-height:0;overflow:auto;overscroll-behavior:contain;padding:14px clamp(12px,4vw,20px) 20px}
+#exerciseDetailModes{flex:none}
+.exercise-modes,.history-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;border-radius:10px;background:var(--sunk)}
+.exercise-modes{margin:8px clamp(12px,4vw,20px) 0}
+:is(.exercise-modes,.history-metrics) .btn{min-height:44px;padding-inline:4px;font-size:.875rem;line-height:1.2;
+  background:transparent;border-color:transparent;color:var(--ink-2);overflow-wrap:anywhere}
+:is(.exercise-modes,.history-metrics) .btn[aria-pressed="true"]{color:var(--ink);background:var(--surface-2);box-shadow:inset 0 -2px var(--red-hi)}
 .set-history{display:grid;gap:10px;min-width:0}
-.set-history .history-chart{overflow-x:auto;border:1px solid var(--rule);border-radius:10px;background:var(--surface);padding:4px}
+.set-history .history-chart{overflow-x:auto;overscroll-behavior-inline:contain;border:1px solid var(--rule);border-radius:10px;background:var(--surface);padding:4px}
 .set-history .history-chart svg{display:block;width:100%;height:auto}
 .set-history .history-chart text{fill:var(--ink-2);font-family:var(--mono);font-size:12px;font-variant-numeric:tabular-nums}
 .set-history .chart-grid{stroke:var(--rule);stroke-width:1}
@@ -17,7 +22,7 @@
 .set-history .chart-dot{fill:var(--slate)}
 .set-history .chart-dot.drop{fill:var(--yellow)}
 .set-history .history-pages{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
-.set-history .history-pages button{flex:1}
+.set-history .history-pages button{flex:1;min-height:44px}
 .set-history details{border:1px solid var(--rule);border-radius:10px;padding:0 8px}
 .set-history summary{min-height:44px;align-content:center;cursor:pointer;overflow-wrap:anywhere}
 .set-history table{width:100%;font-variant-numeric:tabular-nums}
@@ -34,10 +39,6 @@
 #exerciseGuide .guide-stage [data-image-status]{grid-area:1/1;padding:12px;text-align:center}
 #exerciseGuide .guide-stage figure{grid-area:1/1}
 #exerciseGuide .guide-head .btn{flex:none}
-@media (prefers-reduced-motion:no-preference){
-  #exerciseGuide[open]{animation:guide-enter 160ms var(--ease-out)}
-}
-@keyframes guide-enter{from{opacity:.55}}
 #exerciseGuide .guide-credit{overflow-wrap:anywhere;color:var(--ink-2);font-size:.82rem;margin-top:8px}
 #exerciseGuide figure{margin:0;min-width:0}
 #exerciseGuide img:not([hidden]){display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:contain;background:#f4f4f6;border-radius:8px}

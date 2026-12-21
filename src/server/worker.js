@@ -163,7 +163,7 @@ async function storeRequest(request, env, url, uid, json) {
   const base = 'data/users/' + uid;
   if (!path.startsWith(base + '/') || path.includes('..') || path.length > 1024) return json({error:'Forbidden'},403);
   const tail = path.slice(base.length + 1);
-  if (!/^(settings|profile|diag|log\/(weights|sessions|body|inbody|health|exercises)\/[^/]{0,200})$/.test(tail)) return json({error:'Invalid path'},400);
+  if (!/^(settings|profile|diag|log\/(weights|sessions|body|inbody|exercises)\/[^/]{0,200})$/.test(tail)) return json({error:'Invalid path'},400);
 
   const workouts = tail.startsWith('log/sessions/');
   const collection = path.endsWith('/');

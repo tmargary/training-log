@@ -1,5 +1,8 @@
-<!doctype html><html lang="hy"><head><title>Մարզման օրագիր</title>
+<!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Training Log</title>
+<!-- shell-messages -->
+<!-- inline:src/client/language.js -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+Armenian:wdth,wght@75,600;75,700;75,800;100,400;100,500;100,600;100,700&display=swap">
@@ -13,38 +16,38 @@
 <div class="app-shell">
 <header class="top">
   <div class="wrap">
-    <div class="mark" id="mark" title="Ընթացիկ շաբաթը">1</div>
+    <div class="mark" id="mark" data-title="week"></div>
     <div class="brand">
-      <div class="t">Մարզման օրագիր</div>
-      <div class="s" id="hdrSub">Բեռնվում է…</div>
+      <div class="t"><span data-label="title"></span></div>
+      <div class="s" id="hdrSub"><span data-label="loading"></span></div>
     </div>
-    <button id="sync" class="sync" data-act="syncInfo" aria-label="Պահպանման կարգավիճակ"><i></i><span>կապ…</span></button>
-    <button class="icon-btn" data-act="openSettings" aria-label="Կարգավորումներ">
+    <button id="sync" class="sync" data-act="syncInfo" data-aria-label="sync"><i></i><span data-label="connecting"></span></button>
+    <button class="icon-btn" data-act="openSettings" data-aria-label="settings" disabled>
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg>
     </button>
   </div>
 </header>
 
-<div id="profileBanner"><div class="wrap"><p id="profileNotice">Ծրագիրը դեռ օրինակ է։ Լրացրու հարցաշարը՝ անհատականացման համար։</p><button class="btn" id="openIntake">Լրացնել հարցաշարը</button></div></div>
-<main id="main" class="wrap" aria-live="polite"></main>
+<main id="main" class="wrap" aria-live="polite"><p class="startup-status" role="status"><span data-label="loading"></span></p></main>
 
 <div id="workout-footer">
 <div id="dock" hidden></div>
 
-<nav class="tabs" data-gesture="areas" aria-label="Բաժիններ">
+<nav class="tabs" data-gesture="areas" data-aria-label="sections">
   <div class="row">
-    <button class="tab" data-act="tab" data-tab="today"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><circle cx="12" cy="14.5" r="1.6"/></svg>Այսօր</button>
-    <button class="tab" data-act="tab" data-tab="workout"><svg viewBox="0 0 24 24"><path d="M6.5 12h11M3 9.5v5M6.5 7v10M17.5 7v10M21 9.5v5"/></svg><span>Մարզում</span><span class="tab-timer" aria-hidden="true" hidden></span></button>
-    <button class="tab" data-act="tab" data-tab="progress"><svg viewBox="0 0 24 24"><path d="M3.5 19.5h17"/><path d="M5 15.5l4.5-4.5 3.5 3 6-7"/><path d="M15 7h4v4"/></svg>Առաջընթաց</button>
-    <button class="tab" data-act="tab" data-tab="food"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/></svg>Սնունդ</button>
-    <button class="tab" data-act="tab" data-tab="program"><svg viewBox="0 0 24 24"><path d="M5 4.5h10.5a3 3 0 013 3v12H8a3 3 0 01-3-3z"/><path d="M5 16.5a3 3 0 013-3h10.5M9 8h6"/></svg>Ծրագիր</button>
+    <button class="tab" data-act="tab" data-tab="today"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><circle cx="12" cy="14.5" r="1.6"/></svg><span data-label="today"></span></button>
+    <button class="tab" data-act="tab" data-tab="workout"><svg viewBox="0 0 24 24"><path d="M6.5 12h11M3 9.5v5M6.5 7v10M17.5 7v10M21 9.5v5"/></svg><span data-label="workout"></span><span class="tab-timer" aria-hidden="true" hidden></span></button>
+    <button class="tab" data-act="tab" data-tab="progress"><svg viewBox="0 0 24 24"><path d="M3.5 19.5h17"/><path d="M5 15.5l4.5-4.5 3.5 3 6-7"/><path d="M15 7h4v4"/></svg><span data-label="progress"></span></button>
+    <button class="tab" data-act="tab" data-tab="food"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/></svg><span data-label="food"></span></button>
+    <button class="tab" data-act="tab" data-tab="program"><svg viewBox="0 0 24 24"><path d="M5 4.5h10.5a3 3 0 013 3v12H8a3 3 0 01-3-3z"/><path d="M5 16.5a3 3 0 013-3h10.5M9 8h6"/></svg><span data-label="program"></span></button>
   </div>
 </nav>
 </div>
 
 </div>
 
-<dialog id="intake" aria-labelledby="intakeTitle"><form id="intakeForm"><div id="intakeContent"></div><p id="intakeStatus" role="status" aria-live="polite"></p><div class="intake-actions"><button type="button" class="btn quiet" id="intakeBack">Հետ</button><button type="submit" class="btn" id="intakeNext">Շարունակել</button><button type="button" class="btn quiet" id="intakeLater">Պահել և փակել</button></div></form></dialog>
+<!-- inline:src/client/shell.js -->
+<dialog id="intake" aria-labelledby="intakeTitle"><form id="intakeForm"><div id="intakeContent"></div><footer class="intake-footer"><p id="intakeStatus" role="status" aria-live="polite"></p><div class="intake-actions"><button type="button" class="btn quiet" id="intakeBack">Հետ</button><button type="submit" class="btn" id="intakeNext">Շարունակել</button><button type="button" class="btn quiet" id="intakeLater">Պահել և փակել</button></div></footer></form></dialog>
 
 <dialog id="exerciseGuide" aria-labelledby="exerciseGuideTitle">
   <header class="guide-head">
@@ -55,17 +58,19 @@
   <div id="exerciseGuideContent"></div>
 </dialog>
 
-<div id="sheet" hidden><div class="sheet-bg" data-act="closeSheet"></div><div class="sheet-panel" role="dialog" aria-modal="true"><div class="in" id="sheetIn"></div></div></div>
+<div id="sheet" hidden><div class="sheet-bg" data-act="closeSheet"></div><div class="sheet-panel" role="dialog" aria-modal="true" tabindex="-1"><div class="in" id="sheetIn"></div></div></div>
 <div id="toast" hidden role="status"></div>
 <input type="file" id="importFile" accept="application/json,.json" hidden>
 
-<script src="/locale.js"></script>
+<!-- locale-runtime -->
 <!-- exercise-catalogue -->
 <!-- inline:src/client/platform.js -->
 <!-- inline:src/client/training-domain.js -->
+<!-- inline:src/client/workout-session.js -->
 <!-- inline:src/client/store.js -->
 <!-- inline:src/client/navigation.js -->
 <!-- inline:src/client/render.js -->
+<!-- inline:src/client/workout-icons.js -->
 <!-- inline:src/client/workout.js -->
 <!-- inline:src/client/progress-nutrition.js -->
 <!-- inline:src/client/muscle-coverage.js -->
@@ -73,11 +78,11 @@
 <!-- inline:src/client/adaptive-start.js -->
 <!-- inline:src/client/sheets.js -->
 <!-- inline:src/client/workout-controls.js -->
-<!-- inline:src/client/apple-health.js -->
 <!-- inline:src/client/actions.js -->
 <!-- inline:src/client/exercise-technique.js -->
 <!-- inline:src/client/exercise-library.js -->
 <!-- inline:src/client/gestures.js -->
+<!-- inline:src/client/exercise-order.js -->
 <!-- inline:src/client/boot.js -->
 <!-- inline:src/client/intake.js -->
 

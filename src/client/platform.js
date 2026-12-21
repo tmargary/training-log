@@ -56,13 +56,21 @@ function cloudReference(path, collection = false) {
   };
 }
 
+let signedInUser;
 window.trainingPlatform = {
   async use(name) {
     if (name === 'db') return {doc:path => cloudReference(path)};
     if (name === 'user') {
-      const response = await fetch('/api/me',{signal:AbortSignal.timeout(9000)});
-      if (!response.ok) throw new Error('Sign in required');
-      const user = await response.json();
+      signedInUser ??= fetch('/api/me',{cache:'no-store',signal:AbortSignal.timeout(9000)}).then(async response => {
+        if (!response.ok) throw new Error('Sign in required');
+        const user = await response.json();
+        if (typeof user?.id !== 'string' || !user.id) throw new Error('Account unavailable');
+        return user;
+      }).catch(error => {
+        signedInUser = null;
+        throw error;
+      });
+      const user = await signedInUser;
       return {id:async () => user.id};
     }
     if (name === 'downloads') return {

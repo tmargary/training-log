@@ -1,6 +1,5 @@
 (() => {
-  const storageKey = 'training.ui.language';
-  const supported = new Set(['hy', 'en']);
+  const preference = window.trainingLanguage;
   const attributes = ['aria-label', 'title', 'alt', 'placeholder'];
   const ignored = 'script,style,textarea,[translate="no"],option:not([value])';
   const original = new WeakMap();
@@ -20,11 +19,6 @@
     '(' + patterns(otherKeys) + ')|(^|[^Ա-Ֆա-և])(' + patterns(wordKeys) + ')','g'
   );
 
-  let language = 'en';
-  try {
-    const saved = localStorage.getItem(storageKey);
-    if (supported.has(saved)) language = saved;
-  } catch {}
 
   function translate(value) {
     if (!/[Ա-Ֆա-և։՝՞՛՜]/.test(value)) return value;
@@ -38,11 +32,14 @@
 
   function localizeProperty(node, property) {
     const isText = property === 'nodeValue';
+    // Explicit shell labels are owned by shell.js, not the legacy translator.
+    if (isText ? node.parentElement?.closest('[data-label]') :
+      node.hasAttribute('data-' + property)) return;
     const current = isText ? node.nodeValue : node.getAttribute(property);
     const saved = original.get(node)?.get(property);
     if (current == null) return;
     const source = saved?.translated === current ? saved.source : current;
-    const replacement = language === 'en' ? translate(source) : source;
+    const replacement = preference.current === 'en' ? translate(source) : source;
     if (replacement === current) return;
     if (!original.has(node)) original.set(node, new Map());
     original.get(node).set(property, {source, translated:replacement});
@@ -68,16 +65,14 @@
   }
 
   function setLanguage(value) {
-    if (!supported.has(value)) return;
-    language = value;
-    document.documentElement.lang = value;
-    document.title = value === 'en' ? ENGLISH['Մարզման օրագիր'] : 'Մարզման օրագիր';
-    try { localStorage.setItem(storageKey, value); } catch {}
+    if (!preference.select(value)) return false;
+    window.renderShell?.();
     localizeTree(document.body);
+    return true;
   }
 
   function message(key, values = {}) {
-    return UI_MESSAGES[key][language].replace(/\{([a-zA-Z]+)\}/g, (placeholder, name) =>
+    return UI_MESSAGES[key][preference.current].replace(/\{([a-zA-Z]+)\}/g, (placeholder, name) =>
       Object.hasOwn(values,name) ? String(values[name]) : placeholder);
   }
 
@@ -85,10 +80,10 @@
     ...Object.entries(ENGLISH),
     ...Object.values(EXERCISE_NAMES).map(({hy,en}) => [hy,en]),
     ...Object.values(UI_MESSAGES).map(({hy,en}) => [hy,en]),
-  ])].sort(([a],[b]) => a.localeCompare(b,'hy')), message, text: value => language === 'en' ? translate(value) : value};
-  setLanguage(language);
+  ])].sort(([a],[b]) => a.localeCompare(b,'hy')), message, text: value => preference.current === 'en' ? translate(value) : value};
+  localizeTree(document.body);
   const observer = new MutationObserver(records => {
-    if (language !== 'en') return;
+    if (preference.current !== 'en') return;
     for (const record of records) {
       if (!record.target.isConnected) continue;
       if (record.type === 'childList') {

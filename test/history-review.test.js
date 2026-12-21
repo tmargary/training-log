@@ -11,9 +11,9 @@ test('opening a finished workout reviews completed sets and preserves any active
   ]};
   const context = vm.createContext({
     S:{sessions:{finished:session},draft:null}, window:{trainingLocale:{message:(key,args)=>args ? Object.values(args).join(' ') : key}},
-    esc:String, workoutHistoryTitle:()=> 'Workout', workoutHistoryDate:()=> 'Date',
+    esc:String, workoutHistoryTitle:()=> 'Workout', workoutHistoryDate:()=> 'Date', perfIndex:()=>null,
     exerciseNameButton:id=>id, workoutExerciseName:e=>e.ex, holdSeconds:()=>'',
-    exInfo:()=>({}), openSheet:html=>{context.html=html;},
+    exInfo:()=>({}), workoutMuscleMap:()=>'<div class="session-muscle-map"></div>', openSheet:html=>{context.html=html;},
   });
   vm.runInContext(actions.slice(actions.indexOf('const ACT ='),actions.indexOf('  delSession(b)'))+'};',context);
   vm.runInContext(actions.slice(actions.indexOf('function workoutHistoryPreview'),actions.indexOf('async function importBackup')),context);
@@ -22,6 +22,7 @@ test('opening a finished workout reviews completed sets and preserves any active
     vm.runInContext("ACT.openSession({dataset:{id:'finished'}})",context);
     assert.equal(context.S.draft,draft);
     assert.match(context.html,/bench.*20 × 8/s);
+    assert.match(context.html,/session-muscle-map/);
     assert.doesNotMatch(context.html,/skipped|90|<input/);
     assert.equal(context.html.includes('editFinishedWorkout'),!draft);
   }

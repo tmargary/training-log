@@ -3,7 +3,7 @@ let showAllWeighIns = false;
 const BODY_FIELDS = [['bWaist','waist'],['bChest','chest'],['bHips','hips'],['bNeck','neck'],['bArm','arm'],['bThigh','thigh']];
 
 const INBODY_FIELDS = [
-  ['iW','weight','health.weightKg'], ['iPbf','pbf','progress.fatPercent'],
+  ['iW','weight','progress.weightKg'], ['iPbf','pbf','progress.fatPercent'],
   ['iSmm','smm','progress.muscleKg'], ['iFfm','ffm','progress.leanKg'],
 ];
 const REVIEW_CHOICES = {
@@ -102,49 +102,24 @@ function smallLine(points, cls){
   const e = points[points.length-1];
   return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true"><polyline class="spark' + (cls||'') + '" points="' + points.map(p => X(p.x).toFixed(1) + ',' + Y(p.y).toFixed(1)).join(' ') + '"/><circle class="sdot" cx="' + X(e.x).toFixed(1) + '" cy="' + Y(e.y).toFixed(1) + '" r="3"/></svg>';
 }
-function personalWeeklyWeight(c){
-  const {message} = window.trainingLocale;
-  const byWeek = new Map();
-  for (const entry of weightList(S.weights)) {
-    if (entry.date > c.t) break;
-    const week = Math.floor(daysBetween(c.s.startDate, entry.date) / 7) + 1;
-    if (!byWeek.has(week)) byWeek.set(week, []);
-    byWeek.get(week).push(entry.kg);
-  }
-  if (!byWeek.size) return '';
-  const trend = trendWindow(S.weights, c.s, c.t, addDays(c.t, -(TREND.win-1)));
-  return '<div class="scroll"><table class="weekly-weight"><thead><tr><th>' + message('progress.week') + '</th><th>' + message('progress.phase') + '</th>'
-    + '<th class="n">' + message('progress.weighIns') + '</th><th class="n">' + message('progress.averageKg') + '</th></tr></thead><tbody>'
-    + [...byWeek].reverse().map(([week, entries]) => {
-      const start = weekStart(week, c.s.startDate), end = addDays(start, 6);
-      return '<tr><td>' + dShort(start) + '–' + dShort(end) + '</td><td>' + esc(window.trainingLocale.text(personalPhase(week)))
-        + '</td><td class="n">' + entries.length + '</td><td class="n">' + fmtF(mean(entries),1) + '</td></tr>';
-    }).join('') + '</tbody></table></div>'
-    + (trend.enough ? '<p class="small muted">' + message('progress.trendLabel') + ' ' + sgn(trend.kgWk,2) + ' ' + message('progress.kgWeek')
-      + (trend.se > TREND.maxSe ? ' ' + message('progress.variable') : '') + '</p>' : '');
+function labeledDataTable(label){
+  return '<div class="scroll" data-row-label tabindex="0" role="region" aria-label="' + esc(label) + '">';
 }
-
 function viewProgress(c){
-  const views = {weight:progressWeight, strength:progressStrength, measurements:progressMeasurements, health:healthProgress};
+  const views = {weight:progressWeight, strength:progressStrength, measurements:progressMeasurements};
   return '<div class="page">' + views[currentPane()](c) + '</div>';
 }
 function progressWeight(c){
   const {message} = window.trainingLocale;
-  const s = c.s, ev = personalPlan ? null : evaluate(s, S.weights, c.t);
-  let h = '<section class="sec"><header><div class="card-h"><h2>' + message('progress.weightHeading') + '</h2><button class="btn ghost" data-act="logWeight">' + message('progress.logWeight') + '</button></div></header><div class="card">' + weightChart(s);
-  if (personalPlan) h += personalWeeklyWeight(c);
-  else if (ev.rows.length) {
-    h += '<div class="scroll"><table class="wide"><thead><tr><th>' + message('progress.weekShort') + '</th><th>' + message('progress.phase') + '</th><th class="n">' + message('progress.weighIns') + '</th><th class="n">' + message('progress.average') + '</th><th class="n">' + message('progress.weeklyTrend') + '</th><th>' + message('progress.assessment') + '</th></tr></thead><tbody>';
-    const ST = { ok:['good',message('progress.onTarget')], slow:['warn',message('progress.slow')], fast:['stop',message('progress.fast')], water:['', message('progress.water')], maint:['slate',message('progress.maintenance')], base:['slate',message('progress.baseline')], few:['', message('progress.few')], noisy:['', message('progress.noisy')] };
-    h += ev.rows.slice().reverse().map(r => '<tr><td class="n">' + r.w + '</td><td>' + esc(window.trainingLocale.text(PH[r.phase].s)) + '</td><td class="n">' + r.nw + '</td><td class="n">' + fmtF(r.mean,1) + '</td><td class="n">' + (r.pct != null && r.n >= 3 ? sgn(r.pct,2) + ' ±' + fmtF(r.se,2) : '—') + '</td><td><span class="chip ' + (ST[r.status]||ST.few)[0] + '">' + (ST[r.status]||ST.few)[1] + '</span></td></tr>').join('');
-    h += '</tbody></table></div><p class="small muted">' + message('progress.trendHelp') + '</p>';
-  }
+  let h = '<section class="sec"><header><div class="card-h"><h2>' + message('progress.weightHeading')
+    + '</h2><button class="btn ghost" data-act="logWeight">' + message('progress.logWeight')
+    + '</button></div></header><div class="card">' + weightChart(c.s);
   const weights = weightList(S.weights).reverse(), wf = weightFlags(S.weights);
   const visibleWeights = showAllWeighIns ? weights : weights.slice(0, 12);
-  if (visibleWeights.length) h += '<details class="note" data-k="wlist"><summary>' + message('progress.weightHistory',{count:weights.length}) + '</summary>'
-    + (weights.length > 12 ? '<button class="btn ghost" data-act="toggleWeighIns" aria-expanded="' + showAllWeighIns
+  if (visibleWeights.length) h += '<section class="weigh-in-history" data-k="wlist"><h3>' + message('progress.weightHistory',{count:weights.length}) + '</h3>'
+    + (weights.length > 12 ? '<button class="btn ghost" data-act="toggleWeighIns" aria-controls="weigh-in-history-entries" aria-expanded="' + showAllWeighIns
       + '">' + (showAllWeighIns ? message('progress.recentWeights') : message('progress.allWeights')) + '</button>' : '')
-    + '<div class="list">' + visibleWeights.map(entry => {
+    + '<div class="list" id="weigh-in-history-entries">' + visibleWeights.map(entry => {
       const source = S.weights[entry.date];
       const stamp = source.localTime ? entry.date + ' · ' + source.localTime : workoutHistoryDate(entry.date);
       return '<div class="li" data-k="w' + esc(entry.date) + '"><div class="main"><span class="num">'
@@ -153,7 +128,7 @@ function progressWeight(c){
         + '</div><div class="row weigh-actions"><button class="btn sm ghost" data-act="editWeight" data-id="'
         + esc(entry.date) + '">' + message('workout.edit') + '</button><button class="btn sm quiet" data-act="delWeight" data-id="'
         + esc(entry.date) + '">' + message('workout.delete') + '</button></div></div>';
-    }).join('') + '</div></details>';
+    }).join('') + '</div></section>';
   h += '</div></section>';
   return h;
 }
@@ -171,7 +146,7 @@ function progressMeasurements(c){
   if (lastWaist) h += '<div class="stats"><div class="stat"><span class="k">' + message('progress.waistHeight') + '</span><span class="v">' + fmtF(lastWaist.waist/s.heightCm, 3) + '</span><span class="d">' + message('progress.threshold') + ' ' + dShort(lastWaist.date) + '</span></div><div class="stat"><span class="k">' + message('progress.waist') + '</span><span class="v">' + fmt(lastWaist.waist,1) + ' <small>' + message('progress.cmField') + '</small></span><span class="d">' + message('progress.recorded') + '</span></div></div>';
   const wser = bl.filter(x => x.waist).slice().reverse().map(x => ({ x: daysBetween(s.startDate, x.date), y: x.waist }));
   if (wser.length > 1) h += '<div class="lift"><span class="t">' + message('progress.waistTrend') + '</span>' + smallLine(wser) + '</div>';
-  if (bl.length) h += '<div class="scroll"><table class="wide"><thead><tr><th>' + message('workout.date') + '</th><th class="n">' + message('progress.waistShort') + '</th><th class="n">' + message('muscle.chest') + '</th><th class="n">' + message('progress.hips') + '</th><th class="n">' + message('progress.neck') + '</th><th class="n">' + message('progress.arm') + '</th><th class="n">' + message('progress.thigh') + '</th><th></th></tr></thead><tbody>' + bl.map(x => '<tr><td>' + dShort(x.date) + '</td>' + ['waist','chest','hips','neck','arm','thigh'].map(k => '<td class="n">' + fmt(x[k],1) + '</td>').join('') + '<td><div class="row weigh-actions"><button class="btn sm ghost" data-act="editBody" data-id="' + esc(x.date) + '">' + message('workout.edit') + '</button><button class="btn sm quiet" data-act="delBody" aria-label="' + message('progress.deleteMeasurement') + '" data-id="' + esc(x.date) + '">✕</button></div></td></tr>').join('') + '</tbody></table></div>';
+  if (bl.length) h += labeledDataTable(message('progress.measurements')) + '<table class="wide"><thead><tr><th>' + message('workout.date') + '</th><th class="n">' + message('progress.waistShort') + '</th><th class="n">' + message('muscle.chest') + '</th><th class="n">' + message('progress.hips') + '</th><th class="n">' + message('progress.neck') + '</th><th class="n">' + message('progress.arm') + '</th><th class="n">' + message('progress.thigh') + '</th><th></th></tr></thead><tbody>' + bl.map(x => '<tr><td>' + dShort(x.date) + '</td>' + ['waist','chest','hips','neck','arm','thigh'].map(k => '<td class="n">' + fmt(x[k],1) + '</td>').join('') + '<td><div class="row weigh-actions"><button class="btn sm ghost" data-act="editBody" data-id="' + esc(x.date) + '">' + message('workout.edit') + '</button><button class="btn sm quiet" data-act="delBody" aria-label="' + message('progress.deleteMeasurement') + '" data-id="' + esc(x.date) + '">✕</button></div></td></tr>').join('') + '</tbody></table></div>';
   h += '</div></section>';
   // inbody
   const il = inBodyEntries();
@@ -183,7 +158,7 @@ function progressMeasurements(c){
   if (personalPlan) h += '<div class="weight-form inbody-schedule"><label class="f" for="nextInbodyDate">' + message('progress.nextScan')
     + dateField('nextInbodyDate',fv('nextInbodyDate', s.nextInbodyDate)) + '</label>'
     + '<button class="btn ghost" data-act="saveInbodyDate">' + message('progress.saveDate') + '</button></div>';
-  if (il.length) h += '<div class="scroll"><table class="wide"><thead><tr><th>' + message('workout.date') + '</th><th class="n">' + message('progress.weekShort') + '</th><th class="n">' + message('progress.weight') + '</th><th class="n">' + message('progress.fatPct') + '</th><th class="n">SMM</th><th class="n">FFM</th><th class="n">' + message('progress.fatKg') + '</th><th></th></tr></thead><tbody>' + il.map(x => '<tr><td>' + dShort(x.date) + '</td><td class="n">' + weekOf(x.date, s.startDate) + '</td><td class="n">' + fmt(x.weight,1) + '</td><td class="n">' + fmt(x.pbf,1) + '</td><td class="n">' + fmt(x.smm,1) + '</td><td class="n">' + fmt(x.ffm,1) + '</td><td class="n">' + (x.weight != null && x.pbf != null ? fmt(x.weight*x.pbf/100,1) : '—') + '</td><td><div class="row weigh-actions"><button class="btn sm ghost" data-act="editInbody" data-id="' + esc(x.date)
+  if (il.length) h += labeledDataTable('InBody') + '<table class="wide"><thead><tr><th>' + message('workout.date') + '</th><th class="n">' + message('progress.weekShort') + '</th><th class="n">' + message('progress.weight') + '</th><th class="n">' + message('progress.fatPct') + '</th><th class="n">SMM</th><th class="n">FFM</th><th class="n">' + message('progress.fatKg') + '</th><th></th></tr></thead><tbody>' + il.map(x => '<tr><td>' + dShort(x.date) + '</td><td class="n">' + weekOf(x.date, s.startDate) + '</td><td class="n">' + fmt(x.weight,1) + '</td><td class="n">' + fmt(x.pbf,1) + '</td><td class="n">' + fmt(x.smm,1) + '</td><td class="n">' + fmt(x.ffm,1) + '</td><td class="n">' + (x.weight != null && x.pbf != null ? fmt(x.weight*x.pbf/100,1) : '—') + '</td><td><div class="row weigh-actions"><button class="btn sm ghost" data-act="editInbody" data-id="' + esc(x.date)
     + '">' + message('workout.edit') + '</button><button class="btn sm quiet" data-act="delInbody" data-id="' + esc(x.date) + '" aria-label="' + message('progress.deleteScan') + '">✕</button></div></td></tr>').join('') + '</tbody></table></div>';
   else h += '<div class="empty">' + message('progress.noScans') + '</div>';
   const scanTrends = INBODY_FIELDS.slice(1).map(([,key,label]) => ({
@@ -280,7 +255,7 @@ function foodDetails(c, targets, pane){
     + '<button data-act="nutritionDisplay" data-unit="grams" aria-pressed="' + grams + '">' + message('nutrition.grams') + '</button></div>';
   const hasPortions = columns.some(([key]) => targets[key] != null);
   const mealTable = !hasPortions ? '<p class="muted">' + (grams ? message('nutrition.emptyGrams') : message('nutrition.emptyPortions')) + '</p>'
-    : '<div class="scroll"><table class="meal-table"><thead><tr><th>' + message('nutrition.nutrition') + '</th>'
+    : labeledDataTable(message('nutrition.dailyMealBreakdown')) + '<table class="meal-table"><thead><tr><th>' + message('nutrition.nutrition') + '</th>'
       + columns.map(([,,label]) => '<th class="n">' + message(label) + '</th>').join('') + '</tr></thead><tbody>'
       + mealSplit(targets,columns).map((meal,i) => '<tr><th scope="row">'
         + [message('nutrition.breakfast'),message('nutrition.lunch'),message('nutrition.aroundYourWorkout'),message('nutrition.dinner')][i] + '</th>'
@@ -311,7 +286,7 @@ function foodDetails(c, targets, pane){
       + ' · ' + dShort(event.date) + '</span><button class="btn sm quiet" data-act="delEvent" data-i="' + index
       + '">' + message('workout.delete') + '</button></div>').join('') + '</div>' : '') + '</section>';
   const targetHistory = '<details class="card" data-k="target-history"><summary>' + message('nutrition.targetChangeHistory') + '</summary>'
-    + (changes.length ? '<div class="scroll"><table><thead><tr><th>' + message('workout.date') + '</th>'
+    + (changes.length ? labeledDataTable(message('nutrition.targetChangeHistory')) + '<table><thead><tr><th>' + message('workout.date') + '</th>'
       + NUTRITION_FIELDS.map(([,label]) => '<th class="n">' + message(label) + '</th>').join('') + '</tr></thead><tbody>'
       + changes.map(entry => '<tr><td>' + esc(entry.date) + '</td>' + NUTRITION_FIELDS.map(([key]) =>
         '<td class="n">' + fmt(entry.targets?.[key],2) + '</td>').join('') + '</tr>').join('')

@@ -1,7 +1,8 @@
 /* ---------- state & storage ---------- */
-const COLLS = ['weights','sessions','body','inbody','health','exercises'];
+const COLLS = ['weights','sessions','body','inbody','exercises'];
 const LS_KEY = 'w26.cache.v1', Q_KEY = 'w26.queue.v1', PEND_KEY = 'w26.pend.v2', DRAFT_KEY = 'w26.draft.v1', TAB_KEY = 'w26.tab', CLOSED_KEY = 'w26.closed.v1', DIAG_KEY = 'w26.diag.v1';
-const S = { mode:'loading', settings: Object.assign({}, DEFAULTS), weights:{}, sessions:{}, body:{}, inbody:{}, health:{}, exercises:{}, draft:null, tab:'today', loaded:{}, timer:null, renderPending:false, readonly:false, form:{}, remoteDraft:null, view:'' };
+const S = { mode:'loading', settings: Object.assign({}, DEFAULTS), weights:{}, sessions:{}, body:{}, inbody:{}, exercises:{}, draft:null, tab:'today', loaded:{}, timer:null, renderPending:false, readonly:false, form:{}, remoteDraft:null, view:'' };
+let profileStatus = 'loading';
 const TS = (typeof window !== 'undefined' && window.__qaScale) || 1;   // QA only: compresses timeouts
 function lsGet(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e){ return d; } }
 function lsSet(k, v){
@@ -13,7 +14,31 @@ function lsSet(k, v){
     return false;
   }
 }
-function saveCache(){ lsSet(LS_KEY, { settings:S.settings, weights:S.weights, sessions:S.sessions, body:S.body, inbody:S.inbody, health:S.health, exercises:S.exercises }); }
+// Keep old steps and sleep in the device recovery export after retiring the integration.
+let archivedHealth;
+function saveCache(){ lsSet(LS_KEY, { settings:S.settings, weights:S.weights, sessions:S.sessions, body:S.body, inbody:S.inbody, health:archivedHealth, exercises:S.exercises }); }
+let pendingDraftSave;
+function cancelPendingDraftSave(){
+  clearTimeout(pendingDraftSave);
+  pendingDraftSave = undefined;
+}
+function saveDraft(immediate){
+  const draft = S.draft;
+  if (!draft) return;
+  const active = draft.status === 'active';
+  const saved = lsSet(DRAFT_KEY,active ? draft : null);
+  if (!saved && active) {
+    toast('Այս սարքում պահելը չհաջողվեց։ Մարզումն ավարտելուց հետո ստուգիր ամպային պահպանումը։');
+  }
+  cancelPendingDraftSave();
+  if (!active) return;
+  const sync = () => {
+    pendingDraftSave = undefined;
+    if (S.draft === draft && draft.status === 'active') Store.put('sessions',draft.id,clone(draft));
+  };
+  if (immediate) sync();
+  else pendingDraftSave = setTimeout(sync,1500);
+}
 function today(){ return iso(new Date()); }
 function clone(o){ return JSON.parse(JSON.stringify(o)); }
 function withTimeout(p, ms){ return new Promise((res, rej) => { const t = setTimeout(() => rej({ code:'timeout', message:'no answer in ' + Math.round(ms/1000) + ' s' }), ms); Promise.resolve(p).then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); }); }); }
@@ -148,7 +173,16 @@ const Store = {
     if (c) { S.settings = Object.assign({}, DEFAULTS, c.settings||{}); for (const k of COLLS) S[k] = c[k] || {}; }
     this.pend = lsGet(PEND_KEY, {}) || {};
     const q = lsGet(Q_KEY, null);
-    if (Array.isArray(q) && q.length) { for (const op of q) if (op && op.c) this.pend[op.c + '/' + (op.id||'')] = { c: op.c, id: op.id || null, data: op.data, v: ++this.seq, tries: 0, next: 0 }; lsSet(Q_KEY, null); this.savePend(); }
+    if (Array.isArray(q) && q.length) { for (const op of q) if (op && op.c) this.pend[op.c + '/' + (op.id||'')] = { c: op.c, id: op.id || null, data: op.data, v: ++this.seq, tries: 0, next: 0 }; lsSet(Q_KEY, null); }
+    archivedHealth = c?.health;
+    let retiredWrites = false;
+    for (const [key, op] of Object.entries(this.pend)) {
+      if (op.c !== 'health') continue;
+      if (op.id && op.data) (archivedHealth ??= {})[op.id] = op.data;
+      delete this.pend[key];
+      retiredWrites = true;
+    }
+    if (retiredWrites) saveCache();
     this.loadWorkoutOutbox();
     for (const op of Object.values(this.pend)) {
       if (op.c !== 'sessions' || op.mutationId) continue;
@@ -357,7 +391,7 @@ const Store = {
   arm(ms){ const at = Date.now() + Math.max(300, ms); if (this.timerAt > Date.now() && this.timerAt <= at) return; clearTimeout(this.timer); this.timerAt = at; this.timer = setTimeout(() => { this.timerAt = 0; this.flushAll(); }, at - Date.now()); },
   flushAll(force){ if (S.mode !== 'cloud') return; for (const k in this.pend) { if (force) this.pend[k].next = 0; this.kick(k); } },
   retry(){
-    if (S.mode === 'local') { this.connect(); return; }
+    if (S.mode === 'local') { this.connect(); updateSync(); return; }
     if (S.mode !== 'cloud') return;
     if (this.failedReads.size) this.subscribe();
     this.flushAll(true);
@@ -365,16 +399,31 @@ const Store = {
   },
   state(){
     const {message} = window.trainingLocale;
-    const n = Object.keys(this.pend).length, busy = Object.values(this.busy).some(Boolean);
-    if (S.mode === 'loading') return { cls:'', txt:message('sync.connecting') };
-    if (S.mode === 'local') return { cls:'local', txt: n ? message('sync.localPending') + n : message('sync.local') };
-    if (this.failedReads.size) return { cls:'bad', txt:message('sync.offline') + (n ? ' · ' + n : '') };
-    if (Object.values(this.pend).some(op => op.conflict)) return {cls:'bad',txt:message('sync.conflict')};
-    if (n && busy) return { cls:'busy', txt:message('sync.saving') };
-    if (n) return { cls:'wait', txt:message('sync.pending') + n };
-    if (!S.loaded.sessions) return {cls:'busy',txt:message('sync.connecting')};
-    return { cls:'ok', txt:message('sync.saved') };
+    const count = Object.keys(this.pend).length;
+    const status = (kind,cls,label,suffix = '') => ({kind,cls,txt:message(label) + suffix,count});
+    if (S.mode === 'loading' || this.connecting) return status('connecting','','sync.connecting');
+    if (S.mode === 'local') return count ? status('device','local','sync.localPending',count) : status('device','local','sync.local');
+    if (Object.values(this.pend).some(op => op.conflict)) return status('conflict','bad','sync.conflict');
+    if (this.failedReads.size || navigator.onLine === false) return status('offline','bad','sync.offline',count ? ' · ' + count : '');
+    if (count && Object.values(this.busy).some(Boolean)) return status('saving','busy','sync.saving');
+    if (count) return status('pending','wait','sync.pending',count);
+    if (!S.loaded.sessions) return status('connecting','busy','sync.connecting');
+    return status('saved','ok','sync.saved');
   }
 };
-function updateSync(){ const el = document.getElementById('sync'); if (!el) return; const st = Store.state(); el.className = 'sync ' + st.cls; const sp = el.querySelector('span'), label = st.txt; if (sp && sp.textContent !== label) sp.textContent = label; updateCompletionStatus(); }
+function updateSync(){
+  const el = document.getElementById('sync');
+  if (!el) return;
+  const state = Store.state();
+  el.className = 'sync ' + state.cls;
+  const label = el.querySelector('span');
+  if (label && label.textContent !== state.txt) label.textContent = state.txt;
+  const panel = $('syncCurrent');
+  if (panel) {
+    const hadFocus = panel.contains(document.activeElement);
+    morph(panel,syncCurrent(state));
+    if (hadFocus && !panel.contains(document.activeElement)) panel.querySelector('.sync-summary').focus({preventScroll:true});
+  }
+  updateCompletionStatus();
+}
 

@@ -44,5 +44,9 @@ npm run build
 - [Automated tests](test/)
 - [Published app](https://tigran-training-log.resplendentginger4.chatgpt.site)
 
-Exercise cards use bundled illustrations from [RepDB](https://repdb.co/). See the [media sources](exercise-media-sources.json) for provenance.
+Language preference is managed by `src/client/language.js`; `shell.js` renders the startup labels, and `locale.js` handles dictionary messages and legacy DOM translations. The build embeds the locale with the HTML to avoid mismatched versions; the compatibility endpoint also initializes the language controller for older pages. `npm test` rebuilds the worker before running regression tests.
+
+Exercise cards use illustrations from [RepDB](https://repdb.co/). The full RepDB catalog is searchable by name or equipment in Add Exercise and the exercise library. New illustrations load on demand from the pinned release in [media sources](exercise-media-sources.json).
+
+To refresh the in-app catalog, download the matching RepDB `exercises.json`, run `python scripts/import-repdb.py /path/to/exercises.json`, and run `npm run build`. Keep the existing ID mappings when updating the pinned release.
 

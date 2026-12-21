@@ -62,6 +62,8 @@ const EXERCISE_GUIDES = {
     "form": "Պարանը դիր մոտ աչքերի բարձրությանը։ Քաշիր դեպի դեմքը, պարանի ծայրերը տար քունքերի երկու կողմ և դանդաղ վերադարձրու։",
     "mistakes": "Իրանով հետ ընկնելը, ուսերը բարձրացնելը, պարանն ուղղակի դեպի կուրծք քաշելը։"
   },
+  db_pullover:{formKey:'exercise.dumbbellPulloverForm',mistakesKey:'exercise.dumbbellPulloverMistakes'},
+  single_arm_pushdown:{formKey:'exercise.singleArmPushdownForm',mistakesKey:'exercise.singleArmPushdownMistakes'},
   "pushdown": {
     "form": "Արմունկները պահիր կողքերիդ մոտ։ Ուղղիր նախաբազուկները դեպի ներքև, ապա դանդաղ ծալիր արմունկները։",
     "mistakes": "Իրանով սեղմելը, արմունկներն առաջ ու հետ տանելն ու դաստակները կոտրելը։"
@@ -306,6 +308,7 @@ const REPDB_FRAMES = {
   lat_raise:["/guide-media/repdb-240f8021-lat_raise-0.webp","/guide-media/repdb-240f8021-lat_raise-1.webp"],
   cable_fly:["/guide-media/repdb-240f8021-cable_fly-0.webp","/guide-media/repdb-240f8021-cable_fly-1.webp"],
   face_pull:["/guide-media/repdb-240f8021-face_pull-0.webp","/guide-media/repdb-240f8021-face_pull-1.webp"],
+  single_arm_pushdown:["/guide-media/repdb-240f8021-single_arm_pushdown-0.webp", "/guide-media/repdb-240f8021-single_arm_pushdown-1.webp"],
   pushdown:["/guide-media/repdb-240f8021-pushdown-0.webp","/guide-media/repdb-240f8021-pushdown-1.webp"],
   trap_dl:["/guide-media/repdb-240f8021-trap_dl-0.webp","/guide-media/repdb-240f8021-trap_dl-1.webp"],
   flat_db:["/guide-media/repdb-240f8021-flat_db-0.webp","/guide-media/repdb-240f8021-flat_db-1.webp"],
@@ -346,6 +349,7 @@ const REPDB_FRAMES = {
   dip:["/guide-media/repdb-240f8021-dip-0.webp","/guide-media/repdb-240f8021-dip-1.webp"],
   pull_up:["/guide-media/repdb-240f8021-pull_up-0.webp","/guide-media/repdb-240f8021-pull_up-1.webp"],
   chin_up:["/guide-media/repdb-240f8021-chin_up-0.webp","/guide-media/repdb-240f8021-chin_up-1.webp"],
+  db_pullover:["/guide-media/repdb-db_pullover-0.webp","/guide-media/repdb-db_pullover-1.webp"],
   straight_arm_pd:["/guide-media/repdb-240f8021-straight_arm_pd-0.webp","/guide-media/repdb-240f8021-straight_arm_pd-1.webp"],
   bent_barbell_row:["/guide-media/repdb-240f8021-bent_barbell_row-0.webp","/guide-media/repdb-240f8021-bent_barbell_row-1.webp"],
   leg_extension:["/guide-media/repdb-240f8021-leg_extension-0.webp","/guide-media/repdb-240f8021-leg_extension-1.webp"],
@@ -388,11 +392,22 @@ for (const [name, id] of [
   ['cable fly crossovers','cable_fly']
 ]) EXERCISE_CATALOGUE.set(name, id);
 
+// Explicit equivalents share history, including entries created as custom cards.
+const EXERCISE_EQUIVALENTS = {
+  single_arm_pushdown:['Triceps Pushdown (single arm)','Tricep Pushdown (single arm)','Single Arm Tricep Pushdown','Single Arm Cable Pushdown','Single Arm Triceps Pressdown'],
+  'repdb-single-leg-extension':[
+    'Single-Leg Extensions','Single-Leg Extension (Machine)','Machine Single-Leg Extension',
+    'Leg Extension (Single Leg)','Leg Extension (Machine, Single Leg)',
+    'One-Leg Extension','One-Legged Extension','Unilateral Leg Extension',
+  ],
+};
+
 // Equipment labels in imported logs often use the reverse order of catalog names.
 const EQUIPMENT_EXERCISE_ALIASES = new Map();
 for (const [id, labels] of Object.entries({
   lat_pd:['Lat Pulldown', 'Lat Pull Down', 'Lat Pulldown (Cable)', 'Cable Lat Pulldown', 'Lat Pull Down (Cable)', 'Wide Grip Lat Pulldown (Cable)'],
   neutral_pd:['Close Neutral Grip Lat Pulldown (Cable)', 'V Bar Lat Pulldown'],
+  db_pullover:['Pullover (Dumbbell)','Dumbbell Pullover (Bench)','Dumbbell Pull-Over','DB Pullover'],
   straight_arm_pd:['Straight Arm Pulldown (Cable)'],
   seated_row:['Seated Row (Cable)', 'Seated Cable Row (Cable)'],
   bench:['Bench Press (Barbell)'], flat_db:['Bench Press (Dumbbell)'],
@@ -409,15 +424,26 @@ for (const [id, labels] of Object.entries({
   db_shrug:['Shrug (Dumbbell)','Dumbbell Shrugs'], barbell_shrug:['Shrug (Barbell)','Barbell Shrugs'],
   seated_calf:['Seated Calf Raise (Machine)'], hip_adduction:['Hip Adductor (Machine)'],
   hip_abduction:['Hip Abductor (Machine)'], db_wrist_curl:['Dumbbell Wrist Curls'],
+  ...EXERCISE_EQUIVALENTS,
   back_ext:['45 Degree Back Extension'], pushdown:['Triceps Pushdown (Cable)'],
 })) {
   for (const label of labels) EQUIPMENT_EXERCISE_ALIASES.set(exerciseNameKey(label), id);
 }
 
+const REPDB_ALIASES = new Map(Object.entries(REPDB_EXERCISES).flatMap(([id,entry]) =>
+  [id,entry.slug,entry.en].map(name => [exerciseNameKey(name),id])
+));
+
 function exerciseVisualId(id){
-  const custom = typeof id === 'string' && id.startsWith('custom-') ? S.exercises[id] : null;
+  const custom = typeof id === 'string' && id.startsWith('custom-') && typeof S !== 'undefined' ? S.exercises?.[id] : null;
   const key = exerciseNameKey(custom?.name ?? id);
-  return EXERCISE_CATALOGUE.get(key) ?? EQUIPMENT_EXERCISE_ALIASES.get(key);
+  return EXERCISE_CATALOGUE.get(key) ?? EQUIPMENT_EXERCISE_ALIASES.get(key) ?? REPDB_ALIASES.get(key);
+}
+
+// Only explicit equivalents share history with a custom card.
+function sharedExerciseId(id){
+  const visual = exerciseVisualId(id);
+  return Object.hasOwn(EXERCISE_EQUIVALENTS,visual) ? visual : null;
 }
 
 const DIAGRAM_FRAMES = Object.fromEntries(
@@ -430,15 +456,18 @@ function exerciseFrames(id){
   if (Object.hasOwn(REPDB_FRAMES,key)) return REPDB_FRAMES[key];
   if (Object.hasOwn(DIAGRAM_FRAMES,key)) return DIAGRAM_FRAMES[key];
   const photo = EXERCISE_GUIDES[key]?.photo || GYM_THUMBNAILS[key];
-  return typeof photo === 'string' ? [photo] : [];
+  if (typeof photo === 'string') return [photo];
+  const entry = repDbExercise(key);
+  return entry ? entry.frames.map(pose => 'https://raw.githubusercontent.com/RepDB/exercise-dataset/'
+    + REPDB_CATALOG.revision + '/images/flat/' + entry.slug + '-' + pose + '.webp') : [];
 }
 
 function exerciseGuideKey(id){
   const catalogueId = exerciseVisualId(id);
-  return Object.hasOwn(EXERCISE_GUIDES, catalogueId) ? catalogueId : null;
+  return Object.hasOwn(EXERCISE_GUIDES,catalogueId) || repDbExercise(catalogueId) ? catalogueId : null;
 }
 function exerciseDetailName(id){
-  const catalogueId = EXERCISE_CATALOGUE.get(exerciseNameKey(id));
+  const catalogueId = sharedExerciseId(id) ?? EXERCISE_CATALOGUE.get(exerciseNameKey(id));
   return EXERCISE_NAMES[catalogueId]?.[document.documentElement.lang]
     ?? exInfo(id).en;
 }
@@ -447,7 +476,10 @@ function exerciseSearchTerms(id){
   const catalogueId = EXERCISE_CATALOGUE.get(exerciseNameKey(id));
   const info = exInfo(catalogueId ?? id);
   const names = EXERCISE_NAMES[catalogueId];
-  return [id,names?.en ?? info.en,names?.hy,info.ru,info.search];
+  const visual = exerciseVisualId(id);
+  const source = repDbExercise(visual);
+  return [id,names?.en ?? info.en,names?.hy,info.ru,info.search,source?.en,source?.equipment,source?.category,
+    ...(EXERCISE_EQUIVALENTS[visual] ?? [])];
 }
 function exerciseMediaCredit(){
   return '<p class="small muted guide-credit"><a href="https://repdb.co/" rel="noopener">Exercise data by RepDB (repdb.co)</a></p>';
@@ -457,7 +489,7 @@ function exerciseThumbnail(id){
   const alternative = Object.hasOwn(GYM_THUMBNAILS,exerciseVisualId(id));
   const frame = exerciseFrames(id).at(-1);
   return '<span class="exercise-thumb' + (frame ? ' has-frame' : '') + (alternative ? ' gym-frame' : '') + '" aria-hidden="true">'
-    + (frame ? '<img src="' + esc(frame) + '" alt="" width="48" height="48" loading="lazy" decoding="async" draggable="false">' : '')
+    + (frame ? '<img src="' + esc(frame) + '" alt="" width="48" height="48" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer">' : '')
     + '</span>';
 }
 
@@ -466,27 +498,83 @@ function exerciseIdentity(id, name = exerciseDetailName(id)){
     + '<span class="exercise-name" translate="no">' + esc(name) + '</span></span>';
 }
 
-function exerciseLibraryRows(query){
+function exerciseListIds(includeRepDb = false, additional = []){
+  const ids = new Set([...Object.keys(EX),...Object.keys(S.exercises),...additional]);
+  if (includeRepDb) Object.keys(REPDB_EXERCISES).forEach(id => ids.add(id));
+  // Keep other custom cards separate from their matching catalogue entries.
+  for (const customId of Object.keys(S.exercises)) {
+    if (sharedExerciseId(customId)) continue;
+    const match = exerciseVisualId(customId);
+    if (repDbExercise(match) || match === 'db_pullover') ids.delete(match);
+  }
+  return [...new Set([...ids].map(id => sharedExerciseId(id) ?? id))];
+}
+
+const EXERCISE_SEARCH_LIMIT = 60;
+
+function exerciseLibraryRows(query, muscle = ''){
   const words = exerciseSearchKey(query).split(' ').filter(Boolean);
-  const ids = [...Object.keys(EX),...Object.keys(S.exercises)];
-  return ids.map(id => ({id,name:exerciseDetailName(id),muscles:exerciseMuscles(id)}))
+  const matches = exerciseListIds(words.length > 0 || !!muscle).map(id => ({id,name:exerciseDetailName(id),muscles:exerciseMuscles(id)}))
     .filter(({id,muscles}) => {
+      if (muscle && !muscles.includes(muscle)) return false;
+      if (!words.length) return true;
       const key = exerciseSearchKey([...exerciseSearchTerms(id),...muscles.flatMap(group => {
         return Object.values(UI_MESSAGES[MUSCLE_LABELS[group]]);
       })].join(' '));
       return words.every(word => key.includes(word));
     })
-    .sort((a,b) => a.name.localeCompare(b.name))
-    .map(({id,muscles}) => '<div class="li"><div class="main">' + exerciseNameButton(id)
-      + (muscles.length ? '<p class="small muted">' + muscles.map(muscleName).map(esc).join(' · ') + '</p>' : '')
-      + '</div></div>').join('') || '<p class="empty">Վարժություն չի գտնվել։</p>';
+    .sort((a,b) => Number(!Object.hasOwn(EX,a.id) && !Object.hasOwn(S.exercises,a.id))
+      - Number(!Object.hasOwn(EX,b.id) && !Object.hasOwn(S.exercises,b.id)) || a.name.localeCompare(b.name));
+  const rows = words.length || muscle ? matches.slice(0,EXERCISE_SEARCH_LIMIT) : matches;
+  return rows.map(({id,name,muscles}) => '<button type="button" class="list-entry" data-k="' + esc(id)
+      + '" data-act="exerciseHistory" data-id="' + esc(id) + '">' + exerciseThumbnail(id)
+      + '<span class="list-entry-text"><b translate="no">' + esc(name) + '</b>'
+      + (muscles.length ? '<span class="small muted">' + muscles.map(muscleName).map(esc).join(' · ') + '</span>' : '')
+      + '</span></button>').join('') + (rows.length < matches.length ? '<p class="small muted">'
+        + esc(window.trainingLocale.message('picker.moreMatches',{shown:rows.length,total:matches.length})) + '</p>' : '')
+    || '<p class="empty">' + esc(window.trainingLocale.message('picker.empty')) + '</p>';
+}
+
+function exerciseExportRows(session){
+  const entries = session
+    ? (session.exercises || []).filter(exercise => exercise.sets?.some(set => set?.done))
+    : exerciseListIds().map(ex => ({ex}));
+  const seen = new Set();
+  return entries.flatMap(exercise => {
+    const id = exercise.ex;
+    if (typeof id !== 'string' || !id.trim()) return [];
+    const canonicalId = canonicalMuscleExerciseId(id);
+    const shared = sharedExerciseId(id);
+    const name = shared ? exerciseDetailName(shared) : exercise.displayName || exerciseDetailName(id);
+    const key = shared ?? JSON.stringify([canonicalId,exerciseNameKey(name)]);
+    if (seen.has(key)) return [];
+    seen.add(key);
+    const muscleGroups = Object.entries(muscleRoles(id));
+    return [{id,name,
+      libraryId:Object.hasOwn(EX,canonicalId) || repDbExercise(canonicalId) ? canonicalId : Object.hasOwn(S.exercises,id) ? id : null,
+      primaryMuscles:muscleGroups.filter(([,role]) => role === 1).map(([muscle]) => muscle),
+      assistingMuscles:muscleGroups.filter(([,role]) => role === 0.5).map(([muscle]) => muscle),
+    }];
+  });
 }
 
 function exerciseLibraryPage(){
   const query = S.form.librarySearch || '';
+  const muscle = S.form.libraryMuscle || '';
+  const {message} = window.trainingLocale;
+  const latest = doneSessions(S.sessions).at(-1);
   return '<div class="page"><section class="sec"><header><h2>Վարժությունների գրադարան</h2></header>'
-    + '<label class="f">Որոնել վարժություն<input type="search" name="librarySearch" value="' + esc(query) + '" autocomplete="off"></label>'
-    + '<div class="list" id="libraryResults">' + exerciseLibraryRows(query) + '</div>' + exerciseMediaCredit() + '</section></div>';
+    + '<div class="browse-toolbar"><label class="f">' + esc(message('picker.search')) + '<input type="search" id="librarySearch" value="' + esc(query)
+    + '" placeholder="' + esc(message('picker.searchHint')) + '" autocomplete="off" enterkeyhint="search"></label>'
+    + '<label class="f">' + esc(message('exerciseLibrary.muscleFilter')) + '<select id="libraryMuscle"><option value="">'
+    + esc(message('exerciseLibrary.allMuscles')) + '</option>' + Object.keys(MUSCLE_LABELS).map(id =>
+      '<option value="' + id + '"' + (id === muscle ? ' selected' : '') + '>' + esc(muscleName(id)) + '</option>').join('')
+    + '</select></label></div>'
+    + '<details class="browse-export"><summary>' + esc(message('exerciseLibrary.export')) + '</summary>'
+    + '<div class="row"><button type="button" class="btn ghost" data-act="exportExerciseList">' + esc(message('exerciseExport.library')) + '</button>'
+    + (latest ? '<button type="button" class="btn ghost" data-act="exportExerciseList" data-id="' + esc(latest.id) + '">' + esc(message('exerciseExport.latest')) + '</button>' : '')
+    + '</div></details><div class="browse-list" id="libraryResults">' + exerciseLibraryRows(query,muscle) + '</div>'
+    + exerciseMediaCredit() + '</section></div>';
 }
 
 function techniqueDetails(key){
@@ -523,14 +611,22 @@ function formButton(id){
   return '<button type="button" class="btn sm ghost form-link" data-act="exerciseGuide" data-id="' + esc(id)
     + '" aria-label="' + esc(exerciseDetailName(id) + ' · ' + label) + '">' + esc(label) + '</button>';
 }
+function exerciseHistoryKey(id){
+  const shared = sharedExerciseId(id);
+  if (shared) return shared;
+  const name = exerciseNameKey(id);
+  if (Object.hasOwn(S.exercises || {},id)) return name;
+  const visual = exerciseVisualId(id);
+  return repDbExercise(visual) ? visual : EXERCISE_CATALOGUE.get(name) ?? name;
+}
+
 function recordedExerciseGroups(){
   const groups = new Map();
   for (const session of doneSessions(S.sessions).reverse()) {
     for (const exercise of session.exercises || []) {
       const sets = (exercise.sets || []).filter(set => set?.done);
       if (!sets.length) continue;
-      const nameKey = exerciseNameKey(exercise.ex);
-      const key = EXERCISE_CATALOGUE.get(nameKey) ?? nameKey;
+      const key = exerciseHistoryKey(exercise.ex);
       if (!key) continue;
       if (!groups.has(key)) groups.set(key, {id:exercise.ex, entries:new Map()});
       const entries = groups.get(key).entries;
@@ -548,11 +644,6 @@ function exerciseHistoryIndex(){
       + '<span class="small muted">'+group.entries.size+' մարզում</span></div>').join('')
     + '</div><button type="button" class="btn quiet" data-act="closeSheet">Փակել</button>';
 }
-function exerciseHistoryButton(id){
-  return '<button type="button" class="btn sm ghost form-link" data-act="exerciseHistory" data-id="'+esc(id)
-    +'" aria-label="'+esc(exerciseDetailName(id))+' · Սեթերի պատմություն">Սեթերի պատմություն</button>';
-}
-
 const EXERCISE_HISTORY_PAGE_SIZE = 5;
 const HISTORY_METRICS = {
   weight:{title:'Քաշ, կգ',button:'Քաշ',value:set=>set.w},
@@ -600,7 +691,7 @@ function historyChart(entries, metric, type){
     });
     x += span;
   });
-  return '<div class="history-chart" tabindex="0" role="region" aria-label="'+title+'"><svg role="img" aria-label="'+title
+  return '<div class="history-chart" data-k="history-chart" tabindex="0" role="region" aria-label="'+title+'"><svg role="img" aria-label="'+title
     +'՝ ըստ սեթերի և մարզումների" viewBox="0 0 '+width+' 192" style="min-width:'+Math.max(245,width-48)+'px">'+marks+'</svg></div>'
     + '<p class="small muted">Յուրաքանչյուր կետ մեկ սեթ է։ Կետերը խմբավորված են ըստ մարզման և դասավորված ըստ սեթերի հերթի։</p>';
 }
@@ -609,7 +700,7 @@ function historySetTable({session,sets}, type, expanded){
   const timed = type === 'duration';
   const columns = timed ? '<th scope="col">Վրկ</th>'
     : '<th scope="col">Կգ</th><th scope="col">'+(type==='distance'?'Մ':'Կրկն.')+'</th>';
-  return '<details'+(expanded?' open':'')+'><summary><b>'+esc(session.date)+'</b> · '+esc(workoutHistoryTitle(session))+' · '
+  return '<details data-k="set-history-'+esc(session.id)+'"'+(expanded?' open':'')+'><summary><b>'+esc(session.date)+'</b> · '+esc(workoutHistoryTitle(session))+' · '
     +sets.length+' սեթ</summary><table aria-label="Մարզման սեթերը"><thead><tr><th scope="col">Սեթ</th>'+columns+'</tr></thead><tbody>'
     +sets.map((set,i) => '<tr><th scope="row">'+(i+1)+(set.drop?' · Drop':'')+'</th>'
       +(timed ? '<td>'+fmt(parseNum(holdSeconds(set)),2)+'</td>'
@@ -626,16 +717,18 @@ function renderExerciseHistory(trigger){
   }
   const start = page*EXERCISE_HISTORY_PAGE_SIZE;
   const visible = entries.slice(start,start+EXERCISE_HISTORY_PAGE_SIZE);
-  const modes = type === 'duration' ? '' : '<div class="row" role="group" aria-label="Գծապատկերի չափում">'
+  const modes = type === 'duration' ? '' : '<div class="history-metrics" data-k="history-metrics" role="group" aria-label="Գծապատկերի չափում">'
     + ['weight',type].map(key => '<button type="button" class="btn ghost" data-act="historyMetric" data-metric="'+key
       +'" aria-pressed="'+(metric===key)+'">'+HISTORY_METRICS[key].button+'</button>').join('')+'</div>';
-  const pages = entries.length <= EXERCISE_HISTORY_PAGE_SIZE ? '' : '<div class="history-pages">'
+  const pages = entries.length <= EXERCISE_HISTORY_PAGE_SIZE ? '' : '<div class="history-pages" data-k="history-pages">'
     + '<button type="button" class="btn quiet" data-act="historyPage" data-step="1"'+(start+visible.length>=entries.length?' disabled':'')+'>Ավելի հին</button>'
     + '<span class="small muted">'+(start+1)+'–'+(start+visible.length)+' / '+entries.length+'</span>'
     + '<button type="button" class="btn quiet" data-act="historyPage" data-step="-1"'+(!page?' disabled':'')+'>Ավելի նոր</button></div>';
-  content.innerHTML = '<div class="set-history">'+modes+historyChart([...visible].reverse(),metric,type)+pages
+  const html = '<div class="set-history">'+modes+historyChart([...visible].reverse(),metric,type)+pages
     +visible.map((entry,i)=>historySetTable(entry,type,i===0)).join('')+'</div>';
+  if (!trigger) content.innerHTML = html;
   if (trigger) {
+    morph(content,html);
     const candidates = [...content.querySelectorAll('[data-act="'+trigger.dataset.act+'"]:enabled')];
     const next = candidates.find(button => button.dataset.metric===trigger.dataset.metric && button.dataset.step===trigger.dataset.step);
     (next || candidates[0])?.focus({preventScroll:true});
@@ -643,11 +736,10 @@ function renderExerciseHistory(trigger){
 }
 
 function openExerciseHistory(id){
-  const nameKey = exerciseNameKey(id);
-  const catalogueId = EXERCISE_CATALOGUE.get(nameKey);
-  const group = recordedExerciseGroups().get(catalogueId ?? nameKey);
+  const key = exerciseHistoryKey(id);
+  const group = recordedExerciseGroups().get(key);
   const entries = group ? [...group.entries.values()] : [];
-  const unit = exInfo(catalogueId ?? id).unit;
+  const unit = exInfo(Object.hasOwn(EX,key) || repDbExercise(key) ? key : id).unit;
   const timed = unit === 's' || entries.some(entry => entry.sets.some(set => holdSeconds(set) !== ''));
   const type = timed ? 'duration' : unit === 'm' ? 'distance' : 'reps';
   const hasWeights = entries.some(entry => entry.sets.some(set => {
@@ -716,7 +808,8 @@ document.addEventListener('visibilitychange', () => {
 function showExerciseGuide(id, historyMode = false){
   const key=exerciseGuideKey(id);
   const custom = Object.hasOwn(S.exercises,id) ? S.exercises[id] : null;
-  const guide = custom || (key ? EXERCISE_GUIDES[key] : null);
+  const source = repDbExercise(key);
+  const guide = custom || (key ? EXERCISE_GUIDES[key] || source : null);
   const name = exerciseDetailName(id);
   const dialog=$('exerciseGuide'), content=$('exerciseGuideContent');
   stopGuidePlayback();
@@ -746,8 +839,8 @@ function showExerciseGuide(id, historyMode = false){
         +repDbFrames.map((_,i)=>'<button type="button" class="btn ghost" data-act="guideFrame" data-frame="'+i+'" aria-pressed="'+String(i===0)+'">Դիրք '+(i+1)+'</button>').join('')
         +'<button type="button" class="btn ghost" data-act="guidePlay" disabled>Նվագարկել</button></div>':'')
       + '<div class="guide-stage"' + (repDbFrames.length > 1 ? ' data-gesture="frames"' : '') + '>'+repDbFrames.map((url,i)=>'<figure data-guide-frame="'+i+'"'+(i?' hidden':'')+'>'
-        +'<img draggable="false" src="'+esc(url)+'" alt="'+esc(name+' · դիրք '+(i+1))+'" decoding="async"></figure>').join('')
-      + imageFallback + '</div>' + (Object.hasOwn(REPDB_FRAMES,key) ? exerciseMediaCredit() : '') + '</div>'
+        +'<img draggable="false" src="'+esc(url)+'" alt="'+esc(name+' · դիրք '+(i+1))+'" decoding="async" referrerpolicy="no-referrer"></figure>').join('')
+      + imageFallback + '</div>' + ((Object.hasOwn(REPDB_FRAMES,key) || source) ? exerciseMediaCredit() : '') + '</div>'
     : '<p class="small muted">Այս տարբերակի համար հասանելի է գրավոր ուղեցույցը։</p>';
   if (custom) {
     content.innerHTML = (repDbFrames.length ? frames : '') + (!custom.form && !custom.mistakes ? '<p class="small muted">Վարժության քարտը դեռ դատարկ է։</p>' : '')
@@ -755,6 +848,9 @@ function showExerciseGuide(id, historyMode = false){
       + esc(custom.form) + '</textarea></label><label class="f">Տարածված սխալներ<textarea name="exerciseCardMistakes" maxlength="2000" rows="3" translate="no">'
       + esc(custom.mistakes) + '</textarea></label>'
       + '<button type="button" class="btn" data-act="saveExerciseCard" data-id="' + esc(id) + '">Պահել վարժության քարտը</button></div>';
+  } else if (guide === source) {
+    content.innerHTML = frames + '<a href="https://exercise-dataset.com/exercise/' + esc(source.slug)
+      + '/" target="_blank" rel="noopener noreferrer">' + esc(message('exercise.repDbGuide')) + '</a>';
   } else {
     const detail = techniqueDetails(key);
     content.innerHTML = frames + (detail.setup || '') + '<section><h3>Ճիշտ կատարում</h3><p>'+esc(guide.formKey ? message(guide.formKey) : guide.form)+'</p></section>'

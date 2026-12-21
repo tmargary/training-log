@@ -5,6 +5,10 @@ import vm from 'node:vm';
 
 const read = name => readFileSync(new URL('../src/client/' + name + '.js', import.meta.url),'utf8');
 const library = read('exercise-library');
+const sheetsSource = read('sheets');
+const actionsSource = read('actions');
+const completedDetailsSource = actionsSource.slice(actionsSource.indexOf('function completedSessionDetails'),actionsSource.indexOf('async function importBackup'));
+const exerciseSearchSource = sheetsSource.slice(sheetsSource.indexOf('function exerciseSearchKey'),sheetsSource.indexOf('function workoutExerciseCatalogue'));
 const catalogue = JSON.parse(readFileSync(new URL('../src/client/exercises.json',import.meta.url),'utf8'));
 const {exerciseNames, messages, ...english} = JSON.parse(readFileSync(new URL('../locale.en.json',import.meta.url),'utf8'));
 const context = vm.createContext({
@@ -12,7 +16,12 @@ const context = vm.createContext({
   document:{documentElement:{lang:'en'},body:{nodeType:0}},window:{},
   Node:{ELEMENT_NODE:1},MutationObserver:class { observe(){} },
 });
-vm.runInContext(readFileSync(new URL('../scripts/locale.js',import.meta.url),'utf8'),context);
+function loadLocale(target) {
+  target.SHELL_MESSAGES = {title:{en:'Training Log',hy:'Մարզման օրագիր'}};
+  vm.runInContext(read('language'),target);
+  vm.runInContext(read('locale'),target);
+}
+loadLocale(context);
 const domain = vm.runInContext([
   read('training-domain'),
   library.slice(0,library.indexOf('function recordedExerciseGroups')),
@@ -164,6 +173,47 @@ test('a mostly covered week still yields a useful hour-long gym suggestion',()=>
   vm.runInContext("personalPlan = null;",context);
 });
 
+test('suggested workouts repeat recovered lifts, fill direct lateral work and protect the lower back',()=>{
+  const {suggestedWorkoutPolicy,adjustSuggestedCandidates} = vm.runInContext(
+    '({suggestedWorkoutPolicy,adjustSuggestedCandidates})',context);
+  const older = session('older',55,{machine_press:[set(stamp(55))],face_pull:[set(stamp(55))]});
+  const hard = session('hard',26,{rdl:Array.from({length:4},()=>set(stamp(26),{rir:0}))});
+  const coverage = domain.muscleCoverage({older,hard},null,now);
+  const policy = suggestedWorkoutPolicy(coverage.evidence,now);
+  assert.equal(policy.easeOff,true);
+  assert.equal(policy.needsLateralRaises,true);
+  const candidates = [...catalog,item('db_lat_raise','shoulders','upper',1,190),
+    item('back_ext','lowerBack','lower',1,160),item('bent_barbell_row','row','upper',3,260,true)];
+  const prepared = adjustSuggestedCandidates(candidates,policy,now,new Set(['machine press','rdl']));
+  const press = prepared.find(item=>item.id==='machine_press');
+  assert.equal(press.recentlyTrained,false);
+  assert.ok(press.continuity > 0);
+  assert.ok(!prepared.some(item=>['back_ext','rdl'].includes(item.id)));
+  const plan = compute(coverage,{minutes:30},prepared);
+  assert.ok(plan.items.some(item=>item.id==='db_lat_raise'));
+  assert.ok(plan.items.every(item=>item.id!=='bent_barbell_row'));
+  assert.ok(plan.minutes<=30);
+  assert.ok(compute(coverage,{sore:['shoulders']},prepared).items.every(item=>item.id!=='db_lat_raise'));
+});
+
+test('suggested load increases require two visits at the rep ceiling with reserve',()=>{
+  const {rxFor,suggest,suggestedWeightPace} = vm.runInContext('({rxFor,suggest,suggestedWeightPace})',context);
+  const rx = rxFor({id:'machine_press',coached:true,sets:2,lo:8,hi:12,rir:[3,4]},2,{});
+  assert.equal(rx.rlo,3);
+  const visit = rir => ({sets:[{w:50,r:12,rir:null},{w:50,r:12,rir}]});
+  assert.equal(suggest('machine_press',rx,[visit(3)],{}).load,50);
+  assert.equal(suggest('machine_press',rx,[visit(null),visit(3)],{}).load,50);
+  assert.ok(suggest('machine_press',rx,[visit(0),visit(3)],{}).load<50);
+  assert.ok(suggest('machine_press',rx,[visit(3),visit(4)],{}).load>50);
+  const settings = {startDate:domain.addDays(day,-20)};
+  const weights = Object.fromEntries(Array.from({length:8},(_,i)=>[
+    domain.addDays(day,(i-7)*3),{kg:69+i*0.18}
+  ]));
+  assert.equal(suggestedWeightPace(weights,settings,day,'Build muscle'),true);
+  assert.equal(suggestedWeightPace(weights,settings,day,'Maintenance'),false);
+  assert.equal(suggestedWeightPace({},settings,day,'Build muscle'),false);
+});
+
 test('new library entries and legacy names contribute to the appropriate coverage groups',()=>{
   const a = session('a',100,{hyperextension:[set(stamp(100))],'Dumbbell Wrist Curl':[set(stamp(100))]});
   const b = session('b',101,{heel_dig_bridge:[set(stamp(101))],'Side-Lying Hip Adduction':[set(stamp(101))]});
@@ -308,7 +358,7 @@ test('meal splits preserve entered totals for both hand portions and grams',()=>
 test('exercise picker renders one selected language and searches names in either language',()=>{
   const sheets = read('sheets');
   const fixture = vm.createContext({...context,document:{documentElement:{lang:'en'},body:{nodeType:0}},window:{}});
-  vm.runInContext(readFileSync(new URL('../scripts/locale.js',import.meta.url),'utf8'),fixture);
+  loadLocale(fixture);
   const runPicker = vm.runInContext([
     read('training-domain'),
     library.slice(0,library.indexOf('function recordedExerciseGroups')),
@@ -329,30 +379,92 @@ test('exercise picker renders one selected language and searches names in either
   assert.match(armenianRows,/Ինչպես կատարել/);
   assert.doesNotMatch(armenianRows,/>Plank<|>Side Plank<|How to do it/);
   assert.match(runPicker('en','Original custom movement'),/Create exercise.*Original custom movement/);
+  const runSwap = vm.runInContext(`(query) => {
+    exercisePicker = {draft,exercise:{ex:'bench',slot:'bench'},muscle:null};
+    renderExerciseChoices(query);
+    return result.innerHTML;
+  }`,fixture);
+  assert.match(runSwap(''),/data-id="incline_db"/);
+  assert.doesNotMatch(runSwap(''),/data-id="(?:lat_pd|bench)"/);
+  assert.match(runSwap('lat pulldown'),/data-id="lat_pd"/);
+
 });
 
 test('workout timer and history use selected-language labels before rendering',()=>{
   const fixture = vm.createContext({
     ...context,document:{documentElement:{lang:'en'},body:{nodeType:0}},window:{},setInterval(){},
   });
-  vm.runInContext(readFileSync(new URL('../scripts/locale.js',import.meta.url),'utf8'),fixture);
+  loadLocale(fixture);
   const render = vm.runInContext([
-    read('training-domain'),read('workout'),read('workout-controls'),
+    read('training-domain'),read('workout-session'),read('workout'),read('workout-controls'),read('workout-icons'),completedDetailsSource,
+    exerciseSearchSource,
     "const record = {id:'csv-20261126-1910',day:'Imported',layout:'full',status:'done',date:'2026-11-26',week:1,deload:true,exercises:[]};",
-    "const S = {sessions:{[record.id]:record},timer:{end:Date.now()+60000,mode:'rest'}};",
+    "const S = {form:{},sessions:{[record.id]:record},timer:{end:Date.now()+60000,mode:'rest'}};",
     "(language) => { window.trainingLocale.setLanguage(language); return { history:viewWorkoutHistory(), dock:dockHtml(record), side:timerLab({hold:{sides:2,side:2},mode:'work'},0), next:timerLab({end:0},0) }; }",
   ].join('\n'),fixture);
   const englishUI = render('en');
-  assert.match(englishUI.history,/Shoulders, Chest &amp; Legs.*Deload.*Week 1.*Sets logged: 0/);
+  assert.match(englishUI.history,/November 2026.*Shoulders, Chest &amp; Legs.*Sets logged: 0.*Deload/);
   assert.match(englishUI.dock,/aria-label="Add 30 seconds".*aria-label="Stop timer".*>Rest<.*Finish workout/);
   assert.equal(englishUI.side,'Side 2');
   assert.equal(englishUI.next,'Next set');
   assert.doesNotMatch(englishUI.history + englishUI.dock,/[\u0531-\u0586]/u);
   const armenianUI = render('hy');
-  assert.match(armenianUI.history,/Ուսեր, կուրծք և ոտքեր.*Թեթևացման շաբաթ.*Շաբաթ 1/);
+  assert.match(armenianUI.history,/Ուսեր, կուրծք և ոտքեր.*Թեթևացման շաբաթ/);
   assert.match(armenianUI.dock,/aria-label="Ավելացնել 30 վայրկյան".*>Հանգիստ<.*Ավարտել մարզումը/);
   assert.equal(armenianUI.side,'Կողմ 2');
   assert.equal(armenianUI.next,'Հաջորդ սեթը');
+});
+
+test('history search reaches older workouts and searches only logged exercises',()=>{
+  const fixture = vm.createContext({...context,S:{exercises:{}}});
+  const search = vm.runInContext([
+    read('training-domain'),library.slice(0,library.indexOf('function recordedExerciseGroups')),
+    read('workout'),exerciseSearchSource,
+    '(records, query) => matchWorkoutHistory(doneSessions(records).reverse(),query).map(session => session.id)',
+  ].join('\n'),fixture);
+  const past = workout('old','2026-09-01',{bench:[{done:true}]});
+  const skipped = workout('skipped','2026-12-05',{bench:[{done:false}]});
+  const draft = workout('draft','2026-12-07',{bench:[{done:true}]},'active');
+  const recent = Array.from({length:45},(_,i)=>workout('new-'+i,'2026-12-06',{calf:[{done:true}]}));
+  const sessions = Object.fromEntries([past,skipped,draft,...recent].map(record=>[record.id,record]));
+  assert.deepEqual(plain(search(sessions,'bench')),['old']);
+  assert.deepEqual(plain(search(sessions,'2026-09-01')),['old']);
+});
+
+test('history calendar supports leap days and shows each completed workout on the chosen date',()=>{
+  const fixture = vm.createContext({...context});
+  const render = vm.runInContext([
+    read('training-domain'),read('workout-session'),read('workout'),read('workout-icons'),completedDetailsSource,
+    "function workoutExerciseName(exercise){return exercise.ex;} function exerciseNameButton(id){return esc(id);}",
+    '(records,day) => { workoutHistoryDay = day; return {html:workoutHistoryCalendar(doneSessions(records).reverse()),cells:historyCalendarDays(day)}; }',
+  ].join('\n'),fixture);
+  const sessions = Object.fromEntries([
+    {...workout('first','2024-02-29',{bench:[{done:true,w:30,r:8}],squat:[{done:false}]}),day:'A'},
+    {...workout('second','2024-02-29',{calf:[{done:true,w:10,r:15}]}),day:'B'},
+    {...workout('active','2024-02-29',{rdl:[{done:true,w:40,r:8}]},'active'),day:'C'},
+  ].map(record=>[record.id,record]));
+  const chosen = render(sessions,'2024-02-29');
+  assert.equal(chosen.cells[0],'');
+  assert.equal(chosen.cells[3],'2024-02-01');
+  assert.equal(chosen.cells.filter(Boolean).length,29);
+  assert.match(chosen.html,/data-day="2024-02-29"[^>]+(?:2)[^>]+aria-pressed="true"[^>]*><span>29<\/span><span class="history-day-dots"[^>]*><i><\/i><i><\/i>/);
+  assert.match(chosen.html,/<dt>bench<\/dt>/);
+  assert.match(chosen.html,/<dt>calf<\/dt>/);
+  assert.doesNotMatch(chosen.html,/<dt>(?:squat|rdl)<\/dt>/);
+  assert.equal((chosen.html.match(/class="session-muscle-map"/g) || []).length,1);
+  assert.match(chosen.html,/class="muscle-region n2" data-muscle-shape="chest"/);
+  assert.match(chosen.html,/class="muscle-region n2" data-muscle-shape="calves"/);
+  assert.match(chosen.html,/class="muscle-region n1" data-muscle-shape="triceps"/);
+  assert.match(chosen.html,/class="muscle-region n0" data-muscle-shape="quads"/);
+  assert.match(render(sessions,'2024-02-28').html,/No workouts logged on this day/);
+});
+
+test('the session body map uses the strongest completed work role across its workouts',()=>{
+  const {workoutMuscleRoles,workoutMuscleMap} = vm.runInContext('({workoutMuscleRoles,workoutMuscleMap})',context);
+  const first = workout('one','2025-02-01',{bench:[{done:true}],calf:[{done:true,type:'warm-up'}],squat:[{done:false}]});
+  const second = workout('two','2025-02-01',{pushdown:[{done:true}]});
+  assert.deepEqual(plain(workoutMuscleRoles([first,second])),{triceps:1,shoulders:0.5,chest:1});
+  assert.equal(workoutMuscleMap([workout('empty','2025-02-01',{bench:[{done:false}]})]),'');
 });
 
 test('planner and coverage show selected-language explanations and labels before DOM translation',()=>{
@@ -380,25 +492,18 @@ test('planner and coverage show selected-language explanations and labels before
   }
 });
 
-test('Progress and Apple Health render in the selected language before DOM translation',()=>{
+test('Progress renders in the selected language before DOM translation',()=>{
   const fixture = vm.createContext({...context,window:{},document:{documentElement:{lang:'en'},body:{nodeType:0}},
-    S:{weights:{},body:{},inbody:{},sessions:{},health:{sample:{date:day,steps:5000,sleep:425}}},
-    fv:()=>'',dateField:()=>'<input type="date">',location:{origin:'https://example.test'},URLSearchParams,
-    personalPlan:null,openSheet:html=>{fixture.sheet=html;}});
-  vm.runInContext(readFileSync(new URL('../scripts/locale.js',import.meta.url),'utf8'),fixture);
-  const render = vm.runInContext([read('training-domain'),read('progress-nutrition'),read('apple-health'),
+    S:{weights:{},body:{},inbody:{},sessions:{}},fv:()=>'',dateField:()=>'<input type="date">',personalPlan:null});
+  loadLocale(fixture);
+  const render = vm.runInContext([read('training-domain'),read('progress-nutrition'),read('navigation'),
     '(language,date)=>{window.trainingLocale.setLanguage(language);const c={s:{},t:date};' +
-    'pendingAppleHealth=readHealthLink("#health-sync?weight=70&weightDate="+date,date);openHealthReview();' +
-    'return [weightChart(c.s),progressMeasurements(c),progressStrength(c),healthProgress(c),appleHealthSetup(),sheet].join("");}'].join('\n'),fixture);
+    'return [sectionNav("progress"),weightChart(c.s),progressMeasurements(c),progressStrength(c)].join("");}'].join('\n'),fixture);
   const en=render('en',day);
-  assert.doesNotMatch(en,/[\u0531-\u0586]/u);
-  assert.match(en,/7 hr 5 min/);
+  assert.doesNotMatch(en,/[\u0531-\u0586]|Apple Health/u);
   assert.match(en,/Skeletal muscle mass/);
-  assert.match(en,/Save readings/);
   const hy=render('hy',day);
-  assert.match(hy,/7 ժ 5 րոպե/);
-  assert.match(hy,/Պահել տվյալները/);
-  assert.doesNotMatch(hy,/Set up sync|Skeletal muscle mass|Save measurement/);
+  assert.doesNotMatch(hy,/Apple Health|Skeletal muscle mass|Save measurement/);
 });
 
 test('Nutrition and Settings render in both languages with stored targets and events',()=>{
@@ -407,12 +512,13 @@ test('Nutrition and Settings render in both languages with stored targets and ev
     S:{weights:{},settings:{nutritionTargets:{kcal:2200,palms:4,cups:5,thumbs:3,fists:4,proteinG:100},
       nutritionChanges:[{date:day,targets:{kcal:2200}}],events:[{date:day,type:'travel'}]}},
     personalPlan:{answers:{}},currentPane:()=>fixture.pane});
-  vm.runInContext(readFileSync(new URL('../scripts/locale.js',import.meta.url),'utf8'),fixture);
+  loadLocale(fixture);
   const actions=read('actions'),sheets=read('sheets');
   const render=vm.runInContext([read('training-domain'),read('progress-nutrition'),
     actions.slice(actions.indexOf('const MACRO_FIELDS'),actions.indexOf('function routineProgram')),
+    read('workout-icons'),
     sheets.slice(sheets.indexOf('function languageSettings'),sheets.indexOf('function syncSheet')),
-    '(language,date)=>{window.trainingLocale.setLanguage(language);return planFood({s:S.settings,t:date,wk:1})+settingsSheet();}'].join('\n'),fixture);
+    '(language,date)=>{window.trainingLocale.setLanguage(language);const pages=[undefined,"program","timer","data","advanced"];return planFood({s:S.settings,t:date,wk:1})+pages.map(settingsSheet).join("");}'].join('\n'),fixture);
   for (const unit of ['hand','grams']) {
     fixture.S.settings.nutritionDisplay=unit;
     for (const pane of ['meals','targets','checkin']) {
@@ -429,19 +535,30 @@ test('Nutrition and Settings render in both languages with stored targets and ev
   }
 });
 
-test('sync sheet localizes pending and offline states directly',()=>{
+test('save status distinguishes synced, queued, offline and conflicting changes',()=>{
   const fixture=vm.createContext({...context,window:{},document:{documentElement:{lang:'en'},body:{nodeType:0}},
-    S:{mode:'cloud',loaded:{sessions:true}}, esc:String,recoveryExportButton:()=>''});
-  vm.runInContext(readFileSync(new URL('../scripts/locale.js',import.meta.url),'utf8'),fixture);
+    navigator:{onLine:true},S:{mode:'cloud',loaded:{sessions:true}},esc:String});
+  loadLocale(fixture);
   const store=read('store'),sheets=read('sheets');
-  const render=vm.runInContext(['const Store={pend:{"exercises/test":{}},busy:{},failedReads:new Set(),',
+  const render=vm.runInContext([read('workout-icons'),
+    'const Store={pend:{},busy:{},failedReads:new Set(),',
     store.slice(store.indexOf('  state(){'),store.indexOf('function updateSync()')),
-    sheets.slice(sheets.indexOf('function syncSheet'),sheets.indexOf('function workoutExerciseName')),
-    '(lang,mode)=>{window.trainingLocale.setLanguage(lang); S.mode=mode;return syncSheet();}'].join('\n'),fixture);
-  assert.match(render('en','cloud'),/Pending · 1/);
-  assert.doesNotMatch(render('en','local'),/[\u0531-\u0586]/u);
-  assert.match(render('hy','local'),/միայն այս սարքում/);
-  assert.match(render('hy','cloud'),/Վարժություններ/);
+    sheets.slice(sheets.indexOf('const SYNC_PRESENTATION'),sheets.indexOf('function syncSheet')),
+    '(lang,{mode="cloud",online=true,pending={},busy={}}={})=>{window.trainingLocale.setLanguage(lang);' +
+    'S.mode=mode;navigator.onLine=online;Store.pend=pending;Store.busy=busy;return syncCurrent(Store.state());}'
+  ].join('\n'),fixture);
+  const saved=render('en');
+  assert.match(saved,/Saved to the cloud/);
+  assert.doesNotMatch(saved,/awaiting confirmation|Retry now/);
+  assert.match(render('en',{pending:{a:{}}}),/1 change awaiting confirmation/);
+  assert.match(render('en',{pending:{a:{},b:{}}}),/2 changes awaiting confirmation/);
+  assert.match(render('en',{pending:{a:{}},busy:{a:1}}),/Syncing changes/);
+  const offline=render('en',{online:false,pending:{a:{}}});
+  assert.match(offline,/Cloud connection interrupted/);
+  assert.doesNotMatch(offline,/Retry now|Saved to the cloud/);
+  assert.match(render('en',{pending:{a:{conflict:true}}}),/Two versions of a workout/);
+  assert.match(render('hy',{mode:'local'}),/Այս սարքում/);
+  assert.doesNotMatch(render('hy',{mode:'local'}),/On this device|Retry now/);
 });
 
 test('Bulgarian hack squat has its own per-side log, muscle credits, machine option and reel image',()=>{
@@ -594,7 +711,7 @@ test('saved free-text equipment reaches the preview and the actual week-two draf
     read('training-domain'), library.slice(0,library.indexOf('function recordedExerciseGroups')),
     read('muscle-coverage'),read('adaptive-planner'),read('adaptive-start'),
     actions.slice(actions.indexOf('const planMuscles'),actions.indexOf('function applyProfile')),
-    read('workout').split('function findSlot')[0],
+    read('workout').split('function hhmm')[0],
     `(equipment,disliked='',sore=[],confirmed=false)=>{
       personalPlan = makePlan({equipment,disliked,start,days:'3',duration:'13'},start);
       personalPlan.workoutLayout = {...personalPlan.layout,...FOCUS_ROUTINES};
@@ -623,4 +740,268 @@ test('saved free-text equipment reaches the preview and the actual week-two draf
   assert.equal(run('Cable only','Dumbbell Shrug',[],true).shrugs.length,0);
   assert.equal(run('Yes','Dumbbell Shrug').shrugs.length,0);
   assert.equal(run('Yes','',['upperTraps']).shrugs.length,0);
+});
+
+test('exercise JSON exports identify library entries and omit unlogged workout exercises',()=>{
+  const fixture = vm.createContext({...context,S:{exercises:{'custom-fixture':{name:'Custom fixture'},'custom-pushdown':{name:'Triceps Pushdown (single arm)'}}}});
+  const rows = vm.runInContext([
+    read('training-domain'),
+    library.slice(0,library.indexOf('function recordedExerciseGroups')),
+    read('muscle-coverage'),
+    'exerciseExportRows',
+  ].join('\n'),fixture);
+  const list = rows({exercises:[
+    {ex:'bench',sets:[{done:true,w:'80'}]},
+    {ex:'bench',sets:[{done:true}]},
+    {ex:'machine_row',sets:[{done:false}]},
+    {ex:'custom-pushdown',sets:[{done:true}]},
+    {ex:'Imported Unknown',displayName:'Imported exercise',sets:[{done:true}]},
+  ]});
+  assert.equal(list.length,3);
+  assert.equal(list[0].libraryId,'bench');
+  assert.ok(list[0].primaryMuscles.includes('chest'));
+  assert.equal(list[1].libraryId,'single_arm_pushdown');
+  assert.deepEqual(plain(list[1].primaryMuscles),['triceps']);
+  assert.equal(list[2].libraryId,null);
+  assert.equal(list[2].name,'Imported exercise');
+  assert.ok(!Object.hasOwn(list[0],'sets'));
+  assert.ok(rows().some(item=>item.libraryId==='custom-fixture'));
+});
+
+test('automatic suggestions exclude recently logged exercises and their aliases for 72 hours',()=>{
+  const recentExerciseHistory = vm.runInContext('recentExerciseHistory',context);
+  const recent = session('recent',71,{'Lat Pulldown (Cable)':[set(stamp(71))],bench:[{done:false}]});
+  const expired = session('expired',72,{calf:[set(stamp(72))]});
+  const active = session('active',1,{pushdown:[set(stamp(1))]},'active');
+  const history = recentExerciseHistory({recent,expired},active,now);
+  assert.ok(history.ids.has('lat pd'));
+  assert.ok(history.ids.has('pushdown'));
+  assert.ok(!history.ids.has('bench'));
+  assert.ok(!history.ids.has('calf'));
+  assert.equal(history.nextChange,now+hour);
+  const coverage = domain.muscleCoverage({recent},null,now);
+  const repeated = {...item('lat_pd','pull','upper',1,180),recentlyTrained:true};
+  assert.equal(compute(coverage,{},[repeated]).items.length,0);
+  assert.ok(compute(coverage,{},[repeated]).deferred.some(entry=>entry.id==='lats' && entry.reason==='recent'));
+});
+
+test('recent routine exercises rotate to fresh options on equipment seen in earlier workouts',()=>{
+  const old = session('old',240,{db_curl:[set(stamp(240))],leg_extension:[set(stamp(240))],bench:[{done:false}]});
+  const ids = ['wall_push','chair_squat','prone_w','glute_bridge','bw_calf','dead_bug','side_plank','prone_back_extension'];
+  const recent = session('recent',54,Object.fromEntries(ids.map(id=>[id,[set(stamp(54))]])));
+  const sessions = {old,recent};
+  const coverage = domain.muscleCoverage(sessions,null,now);
+  const recentIds = vm.runInContext('recentExerciseHistory',context)(sessions,null,now).ids;
+  const key = vm.runInContext('exerciseNameKey',context);
+  try {
+    vm.runInContext("personalPlan={answers:{equipment:'Yes'},layout:{A:{slots:[]}},isExcluded:()=>false}",context);
+    const pool = domain.adaptiveCatalogue({s:{},wk:2},coverage,false,sessions);
+    const plan = compute(coverage,{minutes:60},pool.map(i=>({...i,recentlyTrained:recentIds.has(key(i.id))})));
+    assert.ok(pool.some(i=>i.id==='leg_extension'));
+    assert.ok(pool.some(i=>i.id==='db_rdl'));
+    assert.ok(!pool.some(i=>i.id==='bench' || i.id==='flat_db'));
+    assert.ok(plan.items.length>=6 && plan.minutes>=45 && plan.minutes<=60);
+    assert.ok(plan.items.every(i=>!recentIds.has(key(i.id))));
+  } finally {vm.runInContext('personalPlan=null',context);}
+});
+
+test('a fresh primary can get light work when an assisting muscle trained recently',()=>{
+  const prior=session('prior',2,{db_wrist_curl:Array.from({length:3},()=>set(stamp(2),{rir:0}))});
+  const coverage=domain.muscleCoverage({prior},null,now);
+  for (const group of Object.keys(coverage.gaps)) coverage.gaps[group]=0;
+  const curl={...item('db_curl','biceps','upper',1,180),roles:{biceps:1,forearms:0.5}};
+  assert.equal(compute(coverage,{},[curl]).items.length,1);
+  assert.equal(compute(coverage,{sore:['forearms']},[curl]).items.length,0);
+  assert.equal(compute(coverage,{},[{...curl,recentlyTrained:true}]).items.length,0);
+});
+
+test('upper body and calf routines are selectable and start with individual workout prescriptions',()=>{
+  const actions = read('actions');
+  const fixture = vm.createContext({
+    ...context,crypto:{randomUUID:()=> 'routine-fixture'},window:{},
+    document:{documentElement:{lang:'en'},body:{nodeType:0}},scheduleRender(){},
+  });
+  loadLocale(fixture);
+  const run = vm.runInContext([
+    read('training-domain'),library.slice(0,library.indexOf('function recordedExerciseGroups')),read('muscle-coverage'),
+    actions.slice(actions.indexOf('let personalPlan'),actions.indexOf('function profileGate')),
+    read('workout').split('function hhmm')[0],
+    read('workout').slice(read('workout').indexOf('const HISTORY_TITLES'),read('workout').indexOf('function workoutHistoryDate')),
+    "const S = {settings:{...DEFAULTS,startDate:'2026-12-04'},sessions:{}}; const ctx = () => ({s:S.settings});",
+    `(language) => {
+      window.trainingLocale.setLanguage(language);
+      applyProfile({complete:true,updatedAt:'2026-12-12T00:00:00Z',answers:{start:'2026-12-04',days:'3',minutes:'80',equipment:'Gym'}});
+      const layout = layoutOf(S.settings);
+      const ids = workoutRoutineIds(layout);
+      const drafts = ['U1','U2','U3'].map(day => ({
+        draft:newDraft(day,'2026-12-27'),
+        minutes:Math.ceil(estMinutes(day,S.settings,4)*1.4),
+        title:workoutHistoryTitle({day}),
+      }));
+      return {ids,drafts,next:nextDay({f:{day:'F5',status:'done',date:'2026-12-12'}},S.settings)};
+    }`
+  ].join('\n'),fixture);
+
+  const englishPlan = run('en');
+  assert.deepEqual(plain(englishPlan.ids),['A','B','C','U1','U2','U3','F1','F2','F3','F4','F5']);
+  assert.equal(englishPlan.next,'A');
+  assert.deepEqual(plain(englishPlan.drafts.map(entry=>entry.title)),[
+    'Chest & Calves','Back, Arms & Calves','Chest, Shoulders & Calves',
+  ]);
+  for (const {draft,minutes} of englishPlan.drafts) {
+    assert.ok(minutes >= 45 && minutes <= 80, String(minutes));
+    assert.equal(draft.exercises.length,7);
+    assert.ok(draft.exercises.some(e=>domain.muscleRoles(e.ex).calves===1));
+    assert.ok(draft.exercises.every(e=>catalogue[e.ex] && !e.g && !/^(rdl|db_rdl|conv_dl|trap_dl)$/.test(e.ex)
+      && e.sets.length===e.prescription.sets && e.sets.every(s=>!s.done && !s.w)));
+  }
+  assert.equal(run('hy').drafts[0].title,'Կուրծք և սրունքներ');
+});
+
+test('Add Exercise shows home coverage bars with completed active sets and keeps muscle filtering',()=>{
+  const {muscleCoveragePanel,todayMuscleDashboard} = vm.runInContext('({muscleCoveragePanel,todayMuscleDashboard})',context);
+  const past = session('past',24,{bench:[set(stamp(24))]});
+  const draft = session('active',1,{
+    bench:[set(stamp(1)),set(stamp(1)),set(stamp(1),{warmup:true}),{done:false}],
+    lat_pd:[{done:false}],
+  },'active');
+  const coverage = domain.muscleCoverage({past,stale:draft},draft,now);
+  const picker = muscleCoveragePanel(coverage,false,draft.id);
+  const home = todayMuscleDashboard(coverage,false,'');
+  const row = (html,id) => html.match(new RegExp('<button[^>]*data-k="coverage-'+id+'".*?</button>'))[0];
+  const bars = (html,id) => row(html,id).match(/<span class="coverage-bars".*?<\/button>/)[0].split('<small')[0].replace('</button>','');
+  assert.equal(bars(picker,'chest'),bars(home,'chest'));
+  assert.match(row(picker,'chest'),/data-act="filterExerciseMuscle".*aria-pressed="false".*>2\/2<.*Sets this workout · 2/);
+  assert.match(row(picker,'lats'),/>0\/2</);
+  assert.doesNotMatch(row(picker,'lats'),/Sets this workout/);
+  assert.doesNotMatch(home,/Sets this workout/);
+});
+
+test('Dumbbell Pullover is illustrated and appears once in the picker when already saved as a custom exercise',()=>{
+  const sheets = read('sheets');
+  const fixture = vm.createContext({...context,S:{exercises:{},sessions:{}}});
+  const getChoices = vm.runInContext([
+    read('training-domain'),
+    library.slice(0,library.indexOf('function recordedExerciseGroups')),
+    read('muscle-coverage'),
+    sheets.slice(sheets.indexOf('const EXERCISE_SEARCH_ALIASES'),sheets.indexOf('let exercisePicker')),
+    "workoutExerciseCatalogue",
+  ].join('\n'),fixture);
+  const draft = {exercises:[{ex:'Pullover (Dumbbell)',sets:[]}]};
+  assert.equal(getChoices(draft).filter(x=>x.id==='db_pullover').length,1);
+  assert.deepEqual(plain(domain.muscleRoles('db_pullover')),{chest:1,lats:1,triceps:0.5});
+  const media = JSON.parse(readFileSync(new URL('../src/server/guide-media.json',import.meta.url),'utf8'));
+  const frames = domain.exerciseFrames('db_pullover');
+  assert.equal(frames.length,2);
+  assert.ok(frames.every(path=>Buffer.from(media[path],'base64').toString('ascii',8,12)==='WEBP'));
+  fixture.S.exercises['custom-pullover'] = {name:'Pullover (Dumbbell)'};
+  assert.deepEqual(plain(getChoices(draft).filter(x=>x.id.includes('pullover')).map(x=>x.id)),['custom-pullover']);
+});
+
+test('the RepDB catalog is searchable without crowding the default picker or duplicating linked history',()=>{
+  const repDb = JSON.parse(readFileSync(new URL('../src/client/repdb-catalog.json',import.meta.url),'utf8'));
+  const sheets = read('sheets');
+  const fixture = vm.createContext({...context,REPDB_CATALOG:repDb,S:{exercises:{},sessions:{}}});
+  const app = vm.runInContext([
+    read('training-domain'), read('muscle-coverage'), library.slice(0,library.indexOf('function recordedExerciseGroups')),
+    sheets.slice(sheets.indexOf('const EXERCISE_SEARCH_ALIASES'),sheets.indexOf('let exercisePicker')),
+    '({workoutExerciseCatalogue,exerciseFrames,exerciseGuideKey,exerciseWorkoutHistory,muscleRoles,exInfo})',
+  ].join('\n'),fixture);
+  const draft = {exercises:[]};
+  const all = app.workoutExerciseCatalogue(draft,null,true);
+  const standard = app.workoutExerciseCatalogue(draft,null);
+  const added = all.find(entry=>entry.name==='Barbell Pullover');
+  assert.equal(Object.keys(repDb.exercises).length,708);
+  assert.equal(all.length-standard.length,619);
+  assert.ok(added?.search.includes('barbell pullover'));
+  assert.ok(!standard.some(entry=>entry.id===added.id));
+  assert.ok(!all.some(entry=>entry.id==='repdb-db-pullover'));
+  assert.equal(app.exerciseGuideKey(added.id),added.id);
+  assert.ok(app.exerciseFrames(added.id).every(url=>url.includes(repDb.revision)));
+  assert.ok(app.exerciseFrames('db_pullover').every(url=>url.startsWith('/guide-media/')));
+  assert.equal(app.exInfo('repdb-treadmill-running').unit,'s');
+  assert.deepEqual(plain(app.muscleRoles('repdb-treadmill-running')),{});
+
+  fixture.S.sessions = {old:workout('old','2026-11-15',{'Barbell Pullover':[{done:true,w:'15',r:'10'}]})};
+  assert.equal(app.exerciseWorkoutHistory(added.id,fixture.S.sessions)[0].sets[0].r,10);
+  assert.equal(app.workoutExerciseCatalogue(draft,null).filter(entry=>entry.id===added.id).length,1);
+  fixture.S.exercises['custom-barbell-pullover'] = {name:'Barbell Pullover'};
+  assert.deepEqual(plain(app.workoutExerciseCatalogue(draft,null,true)
+    .filter(entry=>entry.name==='Barbell Pullover').map(entry=>entry.id)),['custom-barbell-pullover']);
+});
+
+test('single-arm pushdown shares one picker option and both kinds of set history while two-arm pushdown stays separate',()=>{
+  const fixture = vm.createContext({...context,S:{exercises:{'custom-pushdown':{name:'Triceps Pushdown (single arm)'}},sessions:{}}});
+  const libraryCode = library.slice(0,library.indexOf('function exerciseHistoryIndex'));
+  const app = vm.runInContext([
+    read('training-domain'), read('muscle-coverage'), libraryCode,
+    sheetsSource.slice(sheetsSource.indexOf('const EXERCISE_SEARCH_ALIASES'),sheetsSource.indexOf('let exercisePicker')),
+    '({workoutExerciseCatalogue,exerciseWorkoutHistory,recordedExerciseGroups,exerciseExportRows})',
+  ].join('\n'),fixture);
+  const record = workout('logged','2026-11-15',{
+    'custom-pushdown':[{done:true,w:'10',r:'8'}],
+    'single_arm_pushdown':[{done:true,w:'12',r:'9'}],
+    'Triceps Pushdown (single arm)':[ {done:true,w:'11',r:'10'} ],
+    pushdown:[{done:true,w:'25',r:'10'}],
+  });
+  fixture.S.sessions = {logged:record};
+  const choices = app.workoutExerciseCatalogue({exercises:[]},null,true);
+  assert.deepEqual(plain(choices.filter(entry => entry.search.includes('single arm') && entry.search.includes('pushdown'))
+    .map(entry=>entry.id)),['single_arm_pushdown']);
+  assert.ok(choices.some(entry=>entry.id==='pushdown'));
+  const grouped = app.recordedExerciseGroups().get('single_arm_pushdown');
+  assert.deepEqual(plain(grouped.entries.get(record.id).sets.map(set=>set.w)),['10','12','11']);
+  for (const id of ['single_arm_pushdown','Triceps Pushdown (single arm)','custom-pushdown']) {
+    assert.deepEqual(plain(app.exerciseWorkoutHistory(id,fixture.S.sessions)[0].sets.map(set=>set.w)),[10,12,11]);
+  }
+  assert.deepEqual(plain(app.exerciseWorkoutHistory('pushdown',fixture.S.sessions)[0].sets.map(set=>set.w)),[25]);
+  assert.equal(app.exerciseExportRows(record).filter(entry=>entry.libraryId==='single_arm_pushdown').length,1);
+});
+
+test('single-leg extensions share a card and history while bilateral extensions stay separate',()=>{
+  const id = 'repdb-single-leg-extension';
+  const repDb = JSON.parse(readFileSync(new URL('../src/client/repdb-catalog.json',import.meta.url),'utf8'));
+  const fixture = vm.createContext({...context,REPDB_CATALOG:repDb,
+    S:{exercises:{'custom-extension':{name:'Leg Extension (Single Leg)'}},sessions:{}}});
+  const app = vm.runInContext([
+    read('training-domain'),read('muscle-coverage'),library.slice(0,library.indexOf('function exerciseHistoryIndex')),
+    sheetsSource.slice(sheetsSource.indexOf('const EXERCISE_SEARCH_ALIASES'),sheetsSource.indexOf('let exercisePicker')),
+    '({workoutExerciseCatalogue,exerciseWorkoutHistory,recordedExerciseGroups,exerciseExportRows,exerciseFrames,muscleRoles})',
+  ].join('\n'),fixture);
+  const record = workout('logged','2026-12-06',{
+    'Single Leg Extensions':[{done:true,w:'20',r:'12'}],
+    'custom-extension':[{done:true,w:'22.5',r:'10'},{done:false,w:'22.5',r:'9'}],
+    [id]:[{done:true,w:'25',r:'8'}],
+    leg_extension:[{done:true,w:'50',r:'10'}],
+  });
+  fixture.S.sessions = {logged:record};
+  const original = JSON.stringify(record);
+  const choices = app.workoutExerciseCatalogue({exercises:[]},null,true);
+  assert.deepEqual(plain(choices.filter(entry => entry.name === 'Single-Leg Extension').map(entry=>entry.id)),[id]);
+  assert.ok(!choices.some(entry=>entry.id==='custom-extension' || entry.id==='Single Leg Extensions'));
+  assert.ok(choices.find(entry=>entry.id===id).search.includes('unilateral leg extension'));
+  assert.ok(choices.some(entry=>entry.id==='leg_extension'));
+  assert.ok(app.exerciseFrames('Single Leg Extensions').every(url=>url.includes('/single-leg-extension-')));
+  assert.equal(app.exerciseFrames('custom-extension').length,2);
+  assert.deepEqual(plain(app.muscleRoles('custom-extension')),{quads:1});
+  assert.deepEqual(plain(app.exerciseWorkoutHistory(id,fixture.S.sessions)[0].sets.map(({w,r})=>[w,r])),
+    [[20,12],[22.5,10],[25,8]]);
+  assert.deepEqual(plain(app.recordedExerciseGroups().get(id).entries.get(record.id).sets.map(set=>set.w)),
+    ['20','22.5','25']);
+  assert.deepEqual(plain(app.exerciseWorkoutHistory('leg_extension',fixture.S.sessions)[0].sets.map(set=>set.w)),[50]);
+  assert.equal(app.exerciseExportRows(record).filter(entry=>entry.libraryId===id).length,1);
+  assert.equal(JSON.stringify(record),original);
+});
+
+test('suggest less lowers recommendation rank while allowing a useful remaining option',()=>{
+  const coverage = domain.muscleCoverage({},null,now);
+  const first = item('db_curl','biceps','upper',1,170);
+  const second = {...first,id:'hammer_curl'};
+  const muted = {...first,suggestLess:true};
+  assert.equal(compute(coverage,{},[first,second]).items[0].id,first.id);
+  assert.equal(compute(coverage,{},[muted,second]).items[0].id,second.id);
+  assert.equal(compute(coverage,{},[muted]).items[0].id,first.id);
+  const prefersLess = vm.runInContext('suggestsLess',context);
+  assert.equal(prefersLess({suggestLess:['lat_pd']},'Lat Pulldown (Cable)'),true);
+  assert.equal(prefersLess({suggestLess:['lat_pd']},'neutral_pd'),false);
 });

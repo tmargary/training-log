@@ -10,13 +10,6 @@ function startSheet(day, date){
   return h + '<div class="row sheet-start-actions"><button type="button" class="btn brass" data-act="startDayOk" data-day="' + esc(day) + '" data-date="' + esc(date) + '">Սկսել մարզումը</button><button class="btn quiet" data-act="closeSheet">Չեղարկել</button></div>';
 }
 function reqWake(){ try { if (navigator.wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').catch(() => {}); } catch(e){} }
-function finishSession(d, at){
-  const ats = []; (d.exercises||[]).forEach(e => (e.sets||[]).forEach(t => { if (t.done && t.at) ats.push(t.at); }));
-  d.status = 'done'; d.finishedAt = at || d.finishedAt || Date.now(); if (ats.length) { d.firstAt = Math.min(...ats); d.lastAt = Math.max(...ats); }
-  if(d.layout!=='personal'){d.week = weekOf(d.date, S.settings.startDate); d.deload = isDeload(Math.max(1, d.week), S.settings);}
-  (d.exercises||[]).forEach(e => { delete e.prToast; (e.sets||[]).forEach(t => { delete t.auto; delete t.entered; }); });
-  return d;
-}
 const ACT = {
   muscleLibrary(button){
     const id = button.dataset.muscle;
@@ -29,7 +22,7 @@ const ACT = {
   clearExerciseFilter(){
     if (!exercisePicker) return;
     exercisePicker.muscle = null;
-    refreshPickerCoverage(true);
+    refreshPickerCoverage();
     renderExerciseChoices($('sheetIn').querySelector('[name="exerciseSearch"]').value);
   },
   saveExerciseCard(button){
@@ -46,6 +39,28 @@ const ACT = {
   historyMetric(b){ exerciseHistoryView.metric = b.dataset.metric; renderExerciseHistory(b); },
   historyPage(b){ exerciseHistoryView.page += Number(b.dataset.step); renderExerciseHistory(b); },
   exerciseIndex(){ openSheet(exerciseHistoryIndex()); },
+  moreWorkoutHistory(){
+    const results = $('historyResults');
+    const previous = workoutHistoryLimit;
+    workoutHistoryLimit += HISTORY_BATCH_SIZE;
+    morph(results,workoutHistoryRows(doneSessions(S.sessions).reverse(),S.form.historySearch || ''));
+    results.querySelectorAll('[data-act="openSession"]')[previous]?.focus();
+  },
+  historyCalendarDay(button){
+    if (!historyCalendarDate(button.dataset.day)) return;
+    workoutHistoryDay = button.dataset.day;
+    render();
+  },
+  historyCalendarMonth(button){
+    const first = button.dataset.month + '-01', step = Number(button.dataset.step);
+    if (!historyCalendarDate(first) || Math.abs(step) !== 1) return;
+    const date = pd(first);
+    date.setMonth(date.getMonth() + step);
+    const day = iso(date), month = day.slice(0,7);
+    workoutHistoryDay = doneSessions(S.sessions).reverse().find(session =>
+      historyCalendarDate(session.date) && session.date.startsWith(month))?.date || day;
+    render();
+  },
   guideFrame(b){ stopGuidePlayback(); selectGuideFrame(b); },
   guidePlay(b){ if (guidePlayback) stopGuidePlayback(); else startGuidePlayback(b); },
   closeGuide(){ stopGuidePlayback(); $('exerciseGuide').close(); },
@@ -66,7 +81,7 @@ const ACT = {
     if(!layoutOf(ctx().s)[b.dataset.day]){closeSheet();return;}
     activateWorkout(newDraft(b.dataset.day,date));
   },
-  adaptiveOpen(){ openAdaptiveStart(); },
+  adaptiveOpen(button){ openAdaptiveStart(button); },
   adaptiveManual(){ showRoute('workout','train',{reset:true}); },
   adaptiveDumbbells(){
     if (!adaptiveStart) return;
@@ -109,7 +124,7 @@ const ACT = {
   setDone(b){ markSet(+b.dataset.ei, +b.dataset.si); },
   dkWork(){ startHold(); },
   dkDone(){ if (S.timer?.hold) { advanceHold(true); return; } const x = dkTarget(); if (x) markSet(x.nx.ei, x.nx.si); },
-  dkRound(){ const x = dkTarget(); if (!x) return; unlockAudio(); const items = roundOpen(x.d, x.nx), t0 = Date.now(); let last = null;
+  dkRound(){ const x = dkTarget(); if (!x) return; unlockAudio(); const items = x.sequence.openRound(x.nx), t0 = Date.now(); let last = null;
     let miss = null; for (let i = 0; i < items.length; i++) { if (tickSet(items[i].ei, items[i].si, t0 + i)) last = items[i]; else if (!miss) miss = items[i]; }
     if (miss) x.d.ptr = { ei: miss.ei, si: miss.si };   // the dock stays on the set that still needs a number
     if (last) afterTick(last.ei, last.si); else render(); },
@@ -120,12 +135,12 @@ const ACT = {
   dkR(b){ const x = dkTarget(); if (!x) return;
     if(exInfo(x.e.ex).unit==='s'){
       if (S.timer?.hold) return;
-      const starting = Number(holdSeconds(x.st)) || holdPrescription(slotOf(x.d,x.e),exInfo(x.e.ex)).lo;
+      const starting = Number(holdSeconds(x.st)) || holdPrescription(slotOf(x.d,x.e,S.settings),exInfo(x.e.ex)).lo;
       enterSetValue(x.st,'seconds',clamp(starting+(+b.dataset.d)*5,1,300));
       saveDraft(); render(); return;
     }
     const m = exInfo(x.e.ex).unit === 'm', cur = parseNum(x.st.r), step = m ? 5 : 1;
-    enterSetValue(x.st,'r',String(clamp((isFinite(cur) ? cur : 0) + (+b.dataset.d)*step, 0, m ? 200 : 30))); saveDraft(); render(); },
+    setReps(x.e,x.nx.si,clamp((isFinite(cur) ? cur : 0) + (+b.dataset.d)*step, 0, m ? 200 : 30)); saveDraft(); render(); },
   dkRir(b){ const x = dkTarget(); if (!x) return; const v = +b.dataset.v; x.st.rir = x.st.rir === v ? null : v; saveDraft(); render(); },
   dkGo(){
     const target = dkTarget();
@@ -137,45 +152,151 @@ const ACT = {
     const top = main.scrollTop + rowRect.top - main.getBoundingClientRect().top - (main.clientHeight - rowRect.height) / 2;
     main.scrollTo({top, behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
   },
-  addSet(b){ const e = S.draft.exercises[+b.dataset.ei], regs = e.sets.filter(t => !t.drop), l = regs[regs.length-1] || { w:'', r:'' }, di = e.sets.findIndex(t => t.drop);
-    e.sets.splice(di >= 0 ? di : e.sets.length, 0, { w:l.w, r:l.r, ...(exInfo(e.ex).unit==='s'?{seconds:holdSeconds(l)}:{}), rir:null, done:false }); saveDraft(); render(); },
-  delSet(b){ const e = S.draft.exercises[+b.dataset.ei], idx = []; e.sets.forEach((t, i) => { if (!t.drop) idx.push(i); });
-    if (idx.length <= 1) return; const i = idx[idx.length-1]; if (e.sets[i].done) { toast('Նշված սեթը չի ջնջվում. նախ հանիր ✓-ը'); return; } e.sets.splice(i, 1); saveDraft(); render(); },
-  dropToggle(b){ const e = S.draft.exercises[+b.dataset.ei], di = e.sets.findIndex(t => t.drop);
-    if (di >= 0) { if (e.sets[di].done) { toast('Նշված drop-ը չի ջնջվում. նախ հանիր ✓-ը'); return; } e.sets.splice(di, 1); }
-    else { const regs = e.sets.filter(t => !t.drop), l = regs[regs.length-1], w = l ? parseNum(l.w) : NaN, slot = slotOf(S.draft, e);
+  exerciseRest(button){
+    const draft = S.draft, ei = Number(button.dataset.ei), exercise = draft?.exercises[ei];
+    if (draft?.status !== 'active' || !exercise) return;
+    const seconds = clamp(Number(button.dataset.seconds) || 90,15,600);
+    const group = new WorkoutSequence(draft,S.settings).blocks.find(block => block.members.includes(ei));
+    openSheet(exerciseRestSheet(exercise,ei,seconds,group?.members.length > 1),button);
+  },
+  exerciseRestChange(button){
+    const output = $('restDuration');
+    const seconds = clamp(Number(button.dataset.seconds ?? (Number(output.dataset.seconds) + Number(button.dataset.step))),15,600);
+    output.dataset.seconds = String(seconds);
+    output.value = workoutClock(seconds);
+    for (const choice of $('sheetIn').querySelectorAll('[data-act="exerciseRestChange"]')) {
+      if (choice.dataset.step) choice.disabled = Number(choice.dataset.step) < 0 ? seconds === 15 : seconds === 600;
+      else choice.setAttribute('aria-pressed',String(Number(choice.dataset.seconds) === seconds));
+    }
+  },
+  exerciseRestSave(button){
+    const draft = S.draft, ei = Number(button.dataset.ei), exercise = draft?.exercises[ei];
+    const seconds = Number($('restDuration')?.dataset.seconds);
+    if (draft?.status !== 'active' || !exercise || !Number.isInteger(seconds) || seconds < 15 || seconds > 600) return;
+    const group = new WorkoutSequence(draft,S.settings).blocks.find(block => block.members.includes(ei));
+    for (const member of group?.members || [ei]) draft.exercises[member].restSeconds = seconds;
+    saveDraft();
+    closeSheet();
+    if (button.hasAttribute('data-start') && !S.timer?.hold) {
+      unlockAudio();
+      startTimer(seconds,workoutExerciseName(exercise),'rest');
+    }
+    render();
+  },
+  exerciseNote(summary,event){
+    event.preventDefault();
+    const note = summary.parentElement;
+    note.open = !note.open;
+    if (note.open) note.querySelector('textarea').focus();
+  },
+  addSet(button){
+    const draft = S.draft, ei = Number(button.dataset.ei), exercise = draft?.exercises[ei];
+    if (!exercise) return;
+    const last = exercise.sets.findLast(set => !set.drop) || {w:'',r:''};
+    const dropIndex = exercise.sets.findIndex(set => set.drop);
+    const index = dropIndex < 0 ? exercise.sets.length : dropIndex;
+    exercise.sets.splice(index,0,{w:last.w,r:last.r,...(exInfo(exercise.ex).unit === 's' ? {seconds:holdSeconds(last)} : {}),rir:null,done:false});
+    if (draft.ptr?.ei === ei && draft.ptr.si >= index) draft.ptr.si++;
+    saveDraft();
+    if (!$('sheet').hidden) closeSheet();
+    render();
+  },
+  removeSetRow(button){
+    const ei = Number(button.dataset.ei), si = Number(button.dataset.si);
+    const row = button.closest('.set-swipe-row');
+    const animate = typeof row.animate === 'function' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const height = animate ? row.getBoundingClientRect().height : 0;
+    const tray = animate ? button.parentElement.cloneNode(true) : null;
+    if (!removeWorkoutSet(S.draft,ei,si,S.timer?.hold)) return;
+    if (row.contains(document.activeElement)) document.activeElement.blur();
+    row.removeAttribute('data-revealed');
+    saveDraft(); render();
+    const list = document.querySelector('#ex' + ei + ' .sets');
+    const nextRow = Math.min(si,S.draft.exercises[ei].sets.length - 1);
+    const focusTarget = nextRow >= 0 ? list?.querySelector('[data-act="dkAim"][data-si="' + nextRow + '"]')
+      : document.querySelector('#ex' + ei + ' .exercise-more');
+    focusTarget?.focus({preventScroll:true});
+    if (!tray || !list || !height) return;
+
+    // Update the real controls immediately. Only the departing row's visual remains.
+    const exit = document.createElement('div');
+    exit.className = 'set-removal-exit';
+    exit.inert = true;
+    exit.setAttribute('aria-hidden','true');
+    exit.append(tray);
+    list.insertBefore(exit,list.querySelector('[data-k="set-row-' + si + '"]'));
+    const gap = parseFloat(getComputedStyle(list).rowGap) || 0;
+    exit.animate([
+      {height:height + 'px',marginBottom:'0px',opacity:1,translate:'0 0'},
+      {height:'0px',marginBottom:-gap + 'px',opacity:0,translate:'-14px 0'},
+    ],{duration:190,easing:'cubic-bezier(.2,.75,.25,1)',fill:'forwards'})
+      .finished.then(() => exit.remove(),() => exit.remove());
+  },
+  delSet(button){
+    const ei = Number(button.dataset.ei), exercise = S.draft.exercises[ei];
+    if (!removeWorkoutSet(S.draft,ei,exercise.sets.findLastIndex(set => !set.drop),S.timer?.hold)) return;
+    saveDraft(); closeSheet(); render();
+  },
+  dropToggle(b){ const ei = Number(b.dataset.ei), e = S.draft.exercises[ei], di = e.sets.findIndex(t => t.drop);
+    if (di >= 0) {
+      if (!removeWorkoutSet(S.draft,ei,di,S.timer?.hold)) return;
+    } else { const regs = e.sets.filter(t => !t.drop), l = regs[regs.length-1], w = l ? parseNum(l.w) : NaN, slot = slotOf(S.draft,e,S.settings);
       e.sets.push({ w: isFinite(w) ? String(dropLoad(w, incOf(e.ex, S.settings))) : '', r: String(Math.max(6, (slot.lo || 10) - 2)), rir:null, done:false, drop:true, auto:true }); }
-    saveDraft(); render(); },
-  swapOpen(b){ openSheet(exerciseMenu(+b.dataset.ei)); },
+    saveDraft(); closeSheet(); render(); },
+  swapOpen(b){ openSheet(exerciseMenu(+b.dataset.ei),b); },
+  delExerciseOpen(button){
+    const ei = Number(button.dataset.ei), draft = S.draft, exercise = draft?.exercises[ei];
+    if (!exercise) return;
+    const {message} = window.trainingLocale;
+    openSheet(confirmSheet(
+      esc(message('workout.confirmRemoveExercise',{exercise:workoutExerciseName(exercise)})),
+      esc(message('workout.removeExerciseSets')),
+      'delExerciseOk',
+      esc(message('workout.menuRemoveExercise')),
+      ' data-ei="' + ei + '" data-draft="' + esc(draft.id) + '" data-exercise="' + esc(exercise.ex) + '"',
+    ));
+  },
+  delExerciseOk(button){
+    const ei = Number(button.dataset.ei), draft = S.draft;
+    if (!draft || draft.id !== button.dataset.draft || draft.exercises[ei]?.ex !== button.dataset.exercise) {
+      closeSheet();
+      return;
+    }
+    const removed = removeWorkoutExercise(draft,ei);
+    const hold = S.timer?.hold;
+    if (hold?.draft === draft) {
+      if (hold.exercise === removed) S.timer = null;
+      else draft.ptr = {ei:draft.exercises.indexOf(hold.exercise),si:hold.exercise.sets.indexOf(hold.set)};
+    }
+    if (draft.status === 'active' && !dkTarget()) S.timer = null;
+    saveDraft(true);
+    closeSheet();
+    render();
+    const nextIndex = Math.min(ei,draft.exercises.length - 1);
+    (document.querySelector('#ex' + nextIndex + ' .exercise-more')
+      || $('main').querySelector('[data-act="addExOpen"]'))?.focus({preventScroll:true});
+  },
+  toggleSuggestLess(button){
+    const exercise = S.draft?.exercises[Number(button.dataset.ei)];
+    if (!exercise) return;
+    const id = canonicalMuscleExerciseId(exercise.ex);
+    const previous = Array.isArray(S.settings.suggestLess) ? S.settings.suggestLess : [];
+    const restore = suggestsLess(S.settings,id);
+    const suggestLess = restore ? previous.filter(entry => entry !== id) : [...previous,id];
+    Store.put('settings',null,{suggestLess});
+    closeSheet();
+    toast(window.trainingLocale.message(restore ? 'workout.suggestionsRestored' : 'workout.suggestLessSaved',
+      {exercise:workoutExerciseName(exercise)}));
+  },
   swapSearch(b){ openExercisePicker(b,true); },
   chooseExercise(b){ applyExerciseChoice(b.dataset.id); },
-  exerciseOrder(){ openSheet(exerciseOrderSheet(S.draft)); },
-  moveExerciseOpen(b){
-    const d = S.draft, i = +b.dataset.ei, e = d.exercises[i];
-    openSheet('<h2>Տեղափոխել վարժությունը</h2><p>' + exerciseIdentity(e.ex,workoutExerciseName(e)) + '</p>'
-      + exercisePositionField(d,i)
-      + (e.g ? '<p class="small muted">Տեղափոխված վարժությունն առանձին կկատարվի։</p>' : '')
-      + '<button class="btn" data-act="moveExercise" data-ei="' + i + '">Տեղափոխել</button>'
-      + '<button class="btn quiet" data-act="exerciseOrder">Վարժությունների հերթը</button>');
-    const position = $('sheetIn').querySelector('[name="exercisePosition"]');
-    if ([...position.options].some(option => option.value === String(i-1))) position.value = String(i-1);
-    updatePositionImages(position,d);
-  },
-  moveExercise(b){
-    const d = S.draft, from = +b.dataset.ei;
-    const after = Number($('sheetIn').querySelector('[name="exercisePosition"]').value);
-    const dest = after < from ? after + 1 : after;
-    if (from !== dest) {
-      const [exercise] = d.exercises.splice(from,1);
-      delete exercise.g;
-      d.exercises.splice(dest,0,exercise);
-      const pending = orderOf(d).find(({ei,si}) => !d.exercises[ei].sets[si].done);
-      d.ptr = pending ? {ei:pending.ei,si:pending.si} : null;
-      saveDraft(true);
-      render();
-    }
-    ACT.exerciseOrder();
-  },
+  exerciseOrder(button){ openExerciseOrder(button); },
+  moveExerciseOpen(button){ openExerciseOrder(button,Number(button.dataset.ei)); },
+  exerciseOrderControls(button){ toggleExerciseOrderControls(Number(button.dataset.index)); },
+  exerciseOrderMove(button){ stepExerciseOrder(Number(button.dataset.index),Number(button.dataset.direction)); },
+  exerciseOrderRemove(button){ removeExerciseOrderRow(Number(button.dataset.index)); },
+  exerciseOrderDone(){ finishExerciseOrder(true); },
+  exerciseOrderCancel(){ finishExerciseOrder(false); },
   renameExerciseOpen(b){
     const i = +b.dataset.ei, e = S.draft.exercises[i];
     openSheet('<h2>Վերանվանել վարժությունը</h2><p>' + exerciseIdentity(e.ex,workoutExerciseName(e)) + '</p><form class="exercise-options" data-exercise-rename="' + i + '">'
@@ -192,7 +313,7 @@ const ACT = {
     const id = button.dataset.muscle;
     exercisePicker.muscle = exercisePicker.muscle === id ? null : id;
     const sheet = $('sheetIn');
-    sheet.querySelectorAll('.muscle-filter').forEach(filter => {
+    sheet.querySelectorAll('.coverage-row[aria-pressed]').forEach(filter => {
       filter.setAttribute('aria-pressed', String(filter.dataset.muscle === exercisePicker.muscle));
     });
     sheet.querySelectorAll('[data-muscle-shape]').forEach(region => {
@@ -208,7 +329,7 @@ const ACT = {
   },
   finishOk(b, ev, at){
     const d = S.draft; if (!d) { closeSheet(); render(); return; }
-    clearTimeout(draftT); finishSession(d, at);
+    cancelPendingDraftSave(); finishSession(d,S.settings,at);
     if (d.bw !== '' && d.bw != null) { const bw = parseNum(d.bw); if (bw > 30 && bw < 250) Store.put('weights', d.date, { date: d.date, kg: Math.round(bw*10)/10, at: Date.now(), src:'gym' }); else toast('Կշիռը (' + d.bw + ') չպահվեց. ստուգիր թիվը'); }
     saveCompletedWorkout(d); S.draft = null; lsSet(DRAFT_KEY, null); S.timer = null;
     closeSheet(); render(); $('main').scrollTop = 0;
@@ -217,13 +338,13 @@ const ACT = {
   staleFinish(){ const d = S.draft; if (d) ACT.finishOk(null, null, lastActivity(d)); },
   staleKeep(){ if (S.draft) { S.draft.staleOk = Date.now(); saveDraft(); render(); } },
   discard(){ if (!S.draft) return; openSheet(confirmSheet(S.draft.status === 'done' ? 'Չեղարկե՞լ փոփոխությունները' : 'Ջնջե՞լ այս մարզումը', S.draft.status === 'done' ? 'Պատմության մեջ կմնա նախկին տարբերակը։' : 'Մարզումը կհեռացվի ցուցակից։ Ամպ հասած մարզումը կմնա վերականգնման ֆայլում։', 'discardOk', 'Այո')); },
-  discardOk(){ const d = S.draft; clearTimeout(draftT); if (d) { if (d.status !== 'done') { markClosed(d.id); Store.del('sessions', d.id); } } S.draft = null; lsSet(DRAFT_KEY, null); S.timer = null; closeSheet(); render(); },
+  discardOk(){ const d = S.draft; cancelPendingDraftSave(); if (d) { if (d.status !== 'done') { markClosed(d.id); Store.del('sessions', d.id); } } S.draft = null; lsSet(DRAFT_KEY, null); S.timer = null; closeSheet(); render(); },
   adoptRemote(){ if (S.draft) { toast('Նախ ավարտիր ընթացիկ մարզումը'); return; } const x = S.remoteDraft && S.sessions[S.remoteDraft]; if (!x) return; S.draft = clone(x); S.remoteDraft = null; lsSet(DRAFT_KEY, S.draft); showRoute('workout', 'train', {reset:true}); },
-  closeRemote(){ const x0 = S.remoteDraft && S.sessions[S.remoteDraft]; if (!x0) return; const x = finishSession(clone(x0), lastActivity(x0)); saveCompletedWorkout(x); S.remoteDraft = null; toast('Մարզումը փակված է գրանցված սեթերով'); render(); },
+  closeRemote(){ const x0 = S.remoteDraft && S.sessions[S.remoteDraft]; if (!x0) return; const x = finishSession(clone(x0),S.settings,lastActivity(x0)); saveCompletedWorkout(x); S.remoteDraft = null; toast('Մարզումը փակված է գրանցված սեթերով'); render(); },
   openSession(b){
     const session = S.sessions[b.dataset.id];
     if (!session) return;
-    openSheet(workoutHistoryPreview(session));
+    openSheet(workoutHistoryPreview(session),b);
   },
   editFinishedWorkout(b){
     const session = S.sessions[b.dataset.id];
@@ -364,33 +485,45 @@ const ACT = {
   },
   decide(b){ Store.put('settings', null, { decision: b.dataset.v || null }); render(); },
   manualDeload(){ const wk = weekOf(today(), S.settings.startDate), md = (S.settings.manualDeloads||[]).slice(); if (!md.includes(wk)) md.push(wk); Store.put('settings', null, { manualDeloads: md }); toast('Շաբաթ ' + wk + '-ը նշված է որպես deload'); render(); },
-  healthSetup(){ openSheet(appleHealthSetup()); },
-  saveHealthSync,
-  cancelHealthSync(){ pendingAppleHealth = null; closeSheet(); render(); },
-  async copyHealthTemplate(){
-    const field = $('healthLinkTemplate');
-    try { await navigator.clipboard.writeText(field.value); toast(window.trainingLocale.message('progress.copied')); }
-    catch { field.focus(); field.select(); }
+  openSettings(button){ openSheet(settingsSheet(),button); },
+  settingsPage(button){
+    const parent = button.closest('.settings-header');
+    const previous = parent?.dataset.settingsPage;
+    const {page} = button.dataset;
+    openSheet(page === 'sync' || page === 'settingsSync' ? syncSheet(page === 'settingsSync') : settingsSheet(page));
+    if (previous) {
+      $('sheetIn').querySelector('.settings-option[data-page="' + previous + '"]')?.focus({preventScroll:true});
+    }
   },
-  openSettings(){ openSheet(settingsSheet()); },
   setLanguage(button){
     const language = button.dataset.language;
-    window.trainingLocale.setLanguage(language);
+    if (!window.trainingLocale.setLanguage(language)) return;
     render();
-    openSheet(settingsSheet());
+    openSheet(settingsSheet('language'));
     $('sheetIn').querySelector('[data-language="'+language+'"]')?.focus({preventScroll:true});
   },
-  editIntake(){ closeSheet(); $('openIntake').click(); },
+  editIntake(){ closeSheet(); return Intake.open(); },
+  async retryProfile(button){
+    button.disabled = true;
+    try { await Intake.load(); }
+    finally { button.disabled = false; }
+  },
   closeSheet(){ closeSheet(); render(); },
-  syncInfo(){ openSheet(syncSheet()); },
-  syncRetry(){ Store.retry(); closeSheet(); toast(S.mode === 'cloud' ? window.trainingLocale.message('sync.sending') : window.trainingLocale.message('sync.unavailable')); },
-  diagShow(){ const {message} = window.trainingLocale; const txt = JSON.stringify({ ver: VER, mode: S.mode, pend: Object.keys(Store.pend), lastErr: Store.lastErr, errs: Diag.ring.slice(-20) }, null, 1);
-    openSheet('<h2>' + message('sync.title') + '</h2><p class="small muted">' + message('sync.help') + '</p><textarea id="expTxt" rows="10" readonly>' + esc(txt) + '</textarea><div class="row"><button class="btn" data-act="copyExp">' + message('sync.copy') + '</button><button class="btn quiet" data-act="closeSheet">' + message('history.close') + '</button></div>'); },
+  syncInfo(button){ openSheet(syncSheet(button.classList.contains('settings-option')),button); },
+  syncRetry(){ Store.retry(); },
+  diagShow(button){
+    const {message} = window.trainingLocale;
+    const log = JSON.stringify({ver:VER,mode:S.mode,pend:Object.keys(Store.pend),lastErr:Store.lastErr,errs:Diag.ring.slice(-20)},null,1);
+    openSheet(settingsHeader('sync.title',button.dataset.page)
+      + '<p class="small muted">' + esc(message('sync.help')) + '</p>'
+      + '<textarea id="expTxt" rows="10" readonly aria-label="' + esc(message('sync.diagnostics')) + '">' + esc(log) + '</textarea>'
+      + '<button type="button" class="btn block" data-act="copyExp">' + esc(message('sync.copy')) + '</button>');
+  },
   setLayout(b){ Store.put('settings', null, { layout: b.dataset.v }); openSheet(settingsSheet()); render(); toast(b.dataset.v === 'pdf' ? window.trainingLocale.message('settings.pdfRoutineLayoutSelected') : window.trainingLocale.message('settings.fullBodyLayoutEnabled')); },
-  setGrouping(b){ Store.put('settings', null, { grouping: b.dataset.v === '1' }); openSheet(settingsSheet()); render(); toast(b.dataset.v === '1' ? window.trainingLocale.message('settings.newWorkoutsUseSupersetsAndDrop') : window.trainingLocale.message('settings.newWorkoutsUseStraightSets')); },
+  setGrouping(b){ Store.put('settings', null, { grouping: b.dataset.v === '1' }); openSheet(settingsSheet('program')); render(); toast(b.dataset.v === '1' ? window.trainingLocale.message('settings.newWorkoutsUseSupersetsAndDrop') : window.trainingLocale.message('settings.newWorkoutsUseStraightSets')); },
   saveSettings(){
     const st = $('sStart').value, bed = $('sBed').value, H = parseNum($('sH').value), M = parseNum($('sM').value), Wr = parseNum($('sW').value);
-    const patch = { beep: $('sBeep').checked };
+    const patch = {};
     if (/^\d{4}-\d{2}-\d{2}$/.test(st)) patch.startDate = st; if (/^\d{2}:\d{2}$/.test(bed)) patch.bedtime = bed;
     if (H > 120 && H < 230) patch.heightCm = H; if (M > 1200 && M < 5000) patch.M = Math.round(M); if (Wr > 30 && Wr < 250) patch.Wref = Math.round(Wr*10)/10;
     Store.put('settings', null, patch); closeSheet(); toast(window.trainingLocale.message('settings.settingsSaved')); render();
@@ -407,10 +540,12 @@ const ACT = {
     for (const [id,receipt] of completions) {
       if (!receipt.seen && (!receipt.confirmed || sessions[id]) && sessions[id]?.status !== 'done') sessions[id] = receipt.workout;
     }
-    return ACT.exportBackup({settings:S.settings,weights:S.weights,sessions,body:S.body,inbody:S.inbody,health:S.health,exercises:S.exercises},'26-shabat-' + today() + '.json');
+    return ACT.exportBackup({settings:S.settings,weights:S.weights,sessions,body:S.body,inbody:S.inbody,exercises:S.exercises},'26-shabat-' + today() + '.json');
   },
-  async recoveryExport(){
-    openSheet('<section class="recovery-export"><div class="row recovery-heading"><h2>Վերականգնման ֆայլ</h2><button type="button" class="btn quiet" data-act="closeSheet">Փակել</button></div><p id="recoveryStatus" role="status">Հավաքվում են այս սարքի և ամպի տվյալները…</p><div id="recoveryActions" class="row"></div></section>');
+  async recoveryExport(button){
+    const {message} = window.trainingLocale;
+    openSheet('<section class="recovery-export">' + settingsHeader('settings.recoveryTitle',button?.dataset.page || (button?.classList.contains('settings-option') ? 'data' : null))
+      + '<p id="recoveryStatus" role="status">' + esc(message('settings.preparingRecovery')) + '</p><div id="recoveryActions" class="row"></div></section>');
     const status = $('recoveryStatus');
     const actions = $('recoveryActions');
     const bundle = {
@@ -487,6 +622,15 @@ const ACT = {
     });
     observer.observe($('sheetIn'),{childList:true});
   },
+  exportExerciseList(button){
+    const id = button.dataset.id;
+    const session = id ? S.sessions[id] : null;
+    if (id && session?.status !== 'done') return;
+    const scope = session ? 'completed-workout-exercises' : 'exercise-library';
+    const contents = {scope,exercises:exerciseExportRows(session)};
+    if (session) contents.workoutDate = session.date;
+    return ACT.exportBackup(contents,'training-log-' + scope + '-' + (session?.date || today()) + '.json');
+  },
   async exportBackup(contents,filename){
     const data = JSON.stringify({app:'w26',version:1,exportedAt:new Date().toISOString(),...contents},null,1);
     let dl = null; try { dl = await window.trainingPlatform.use('downloads'); } catch(e){}
@@ -508,7 +652,36 @@ const ACT = {
   timerAdd(){ if (S.timer && !S.timer.hold) { unlockAudio(); S.timer.end = Math.max(S.timer.end, Date.now()) + 30000; S.timer.beeped = false; renderDock(); } },
   timerStop(){ S.timer = null; renderDock(); }
 };
-function closeSheet(){ adaptiveStart = null; clearTimeout(coverageTimer); exercisePicker = null; $('sheet').hidden = true; $('sheetIn').innerHTML = ''; fclear('sStart','sBed','sH','sM','sW','sBeep'); }
+function closeSheet(){
+  resetExerciseOrder();
+  resetSheetDrag();
+  adaptiveStart = null;
+  clearTimeout(coverageTimer);
+  exercisePicker = null;
+  $('sheet').hidden = true;
+  $('sheetIn').innerHTML = '';
+  document.querySelector('.app-shell').inert = false;
+  if (sheetOpener?.isConnected) sheetOpener.focus({preventScroll:true});
+  sheetOpener = null;
+  fclear('sStart','sBed','sH','sM','sW');
+}
+$('sheet').addEventListener('keydown',event => {
+  if (event.defaultPrevented || $('exerciseGuide').open || $('intake').open) return;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    closeSheet();
+  }
+  if (event.key !== 'Tab') return;
+  const panel = $('sheetIn').parentElement;
+  const stops = [...panel.querySelectorAll('button,a[href],input,select,textarea,summary,[tabindex]')]
+    .filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length);
+  const first = stops[0], last = stops.at(-1);
+  if (!first || (event.shiftKey ? document.activeElement === first || document.activeElement === panel
+    : document.activeElement === last)) {
+    event.preventDefault();
+    (event.shiftKey ? last || panel : first || panel).focus();
+  }
+});
 function handleAction(e){
   const b = e.target.closest?.('[data-act]');
   if (!b || b.disabled) return;
@@ -524,10 +697,6 @@ for (const root of [document.body, $('sheet'), $('exerciseGuide')]) {
   });
 }
 $('sheetIn').addEventListener('input', e => {
-  if (e.target.name === 'librarySearch') {
-    S.form.librarySearch = e.target.value;
-    morph($('libraryResults'),exerciseLibraryRows(e.target.value));
-  }
   if (e.target.name === 'translationSearch') renderTranslationRows(e.target.value);
   if (e.target.name === 'exerciseSearch') renderExerciseChoices(e.target.value);
   if (e.target.name === 'adaptive-minutes') plannerInputsChanged();
@@ -553,33 +722,41 @@ function saveSetInput(input, immediate = false){
   const {ei, si, f:field} = input.dataset;
   const exercise = S.draft?.exercises[+ei], set = exercise?.sets[+si];
   if (!set) return;
+  let suggestionsUpdated = false;
   if (field === 'rir') set.rir = input.value === '' ? null : +input.value;
   else {
-    enterSetValue(set,field,input.value);
+    if (field === 'w') suggestionsUpdated = setWeight(exercise,+si,input.value);
+    else if (field === 'r') suggestionsUpdated = setReps(exercise,+si,input.value);
+    else enterSetValue(set,field,input.value);
     if (input.hasAttribute('data-suggestion')) {
       input.removeAttribute('data-suggestion');
       input.placeholder = field === 'w' ? window.trainingLocale.text(set.drop ? '≈75%' : 'կգ')
         : field === 'seconds' ? window.trainingLocale.text('վրկ') : '';
     }
   }
-  let dropUpdated = false;
-  if (field === 'w') {
-    if (set.drop) set.auto = false;
-    else {
-      const drop = exercise.sets.find(next => next.drop && !next.done && next.auto !== false);
-      const weight = parseNum(input.value);
-      if (drop && Number.isFinite(weight)) {
-        drop.w = String(dropLoad(weight,incOf(exercise.ex,S.settings)));
-        dropUpdated = true;
-      }
-    }
-  }
   saveDraft(immediate);
-  if (immediate || dropUpdated || input.tagName === 'SELECT') scheduleRender();
+  if (immediate || suggestionsUpdated || input.tagName === 'SELECT') scheduleRender();
 }
 $('main').addEventListener('input', e => {
-  const t = e.target, d = S.draft; if (!d) return;
+  const t = e.target, d = S.draft;
+  if (t.id === 'librarySearch' || t.id === 'libraryMuscle') {
+    morph($('libraryResults'),exerciseLibraryRows(S.form.librarySearch || '',S.form.libraryMuscle || ''));
+    return;
+  }
+  if (t.id === 'historySearch') {
+    workoutHistoryLimit = HISTORY_BATCH_SIZE;
+    morph($('historyResults'),workoutHistoryResults(doneSessions(S.sessions).reverse(),t.value));
+    return;
+  }
+  if (!d) return;
   if (t.dataset.f) saveSetInput(t);
+  else if (t.dataset.exNote != null) {
+    const exercise = d.exercises[Number(t.dataset.exNote)];
+    if (!exercise) return;
+    exercise.sessionNote = t.value;
+    t.parentElement.querySelector('.exercise-note-mark').hidden = !t.value.trim();
+    saveDraft();
+  }
   else if (t.dataset.df) { d[t.dataset.df] = t.value; if (t.dataset.df === 'date' && t.value) d.week = weekOf(t.value, d.layout==='personal' ? ctx().s.startDate : S.settings.startDate); saveDraft(); }
 });
 $('main').addEventListener('change', e => { const t = e.target; if (t.id === 'wDate' || t.id === 'startDate') { scheduleRender(); return; } if (!S.draft) return; if (t.dataset.df === 'date' || (t.dataset.f === 'w' && t.dataset.si === '0')) scheduleRender(); });
@@ -597,12 +774,12 @@ $('main').addEventListener('keydown', e => {
 });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (S.draft) lsSet(DRAFT_KEY, S.draft.status === 'active' ? S.draft : null); return; } Store.retry(); renderTimer(); if (S.draft && S.draft.status === 'active') reqWake(); scheduleRender(); });
 window.addEventListener('online', () => { Store.retry(); scheduleRender(); });
-window.addEventListener('offline', scheduleRender);
+window.addEventListener('offline', () => { updateSync(); scheduleRender(); });
 window.addEventListener('pageshow', () => Store.retry());
 function importHistorySheet(receipt){
   const items = doneSessions(S.sessions).reverse().filter(session =>
     receipt ? receipt.ids.has(session.id) : ['csv','notion'].includes(session.source));
-  let h = '<h2>Ներմուծված մարզումներ</h2>';
+  let h = settingsHeader('settings.importedWorkouts',receipt ? null : 'data');
   if (receipt) {
     h += '<p role="status">Ավելացվել է՝ ' + receipt.added + ' մարզում։ Արդեն կար՝ ' + receipt.existing + '։</p>';
     if (items.some(x => Store.pend['sessions/' + x.id]) || S.mode !== 'cloud') {
@@ -617,14 +794,18 @@ function importHistorySheet(receipt){
         + ' սեթ</summary>' + exercises + '</details>';
     }).join('') + '</div>';
   }
-  return h + '<div class="row"><button class="btn quiet" data-act="closeSheet">Փակել</button></div>';
+  return h;
 }
 
 function workoutHistoryPreview(session){
   const {message} = window.trainingLocale;
-  return '<h2>' + esc(workoutHistoryTitle(session)) + '</h2><p class="muted">' + esc(workoutHistoryDate(session.date))
-    + '</p><div class="import-history">' + completedSessionDetails(session)
-    + '</div>' + (S.draft ? '' : '<button class="btn ghost" data-act="editFinishedWorkout" data-id="' + esc(session.id) + '">' + esc(message('history.editWorkout')) + '</button>')
+  const index = perfIndex(session,S.sessions);
+  const detail = [workoutHistoryDate(session.date),session.week > 0 ? message('workout.week',{week:session.week}) : '',
+    index != null ? 'e1RM ' + sgn(index,1) + '%' : '',session.sleep ? message('workout.sleep',{hours:session.sleep}) : ''];
+  return '<h2>' + esc(workoutHistoryTitle(session)) + '</h2><p class="muted">' + esc(detail.filter(Boolean).join(' · '))
+    + '</p>' + workoutMuscleMap([session]) + '<div class="import-history">' + completedSessionDetails(session)
+    + '</div><button type="button" class="btn ghost" data-act="exportExerciseList" data-id="' + esc(session.id) + '">' + esc(message('exerciseExport.workout')) + '</button>'
+    + (S.draft ? '' : '<button class="btn ghost" data-act="editFinishedWorkout" data-id="' + esc(session.id) + '">' + esc(message('history.editWorkout')) + '</button>')
     + '<button class="btn quiet" data-act="closeSheet">' + esc(message('history.close')) + '</button>';
 }
 
@@ -639,7 +820,8 @@ function completedSessionDetails(session){
       return weight + esc(amount) + (set.rir != null && set.rir !== '' ? ' · RIR ' + esc(set.rir) : '');
     });
     if (!sets.length) return '';
-    return '<dt>' + exerciseNameButton(exercise.ex,'',workoutExerciseName(exercise)) + '</dt><dd>' + sets.join(' · ') + '</dd>';
+    return '<dt>' + exerciseNameButton(exercise.ex,'',workoutExerciseName(exercise)) + '</dt><dd>' + sets.join(' · ')
+      + (exercise.sessionNote ? '<p class="small" translate="no">' + esc(exercise.sessionNote) + '</p>' : '') + '</dd>';
   }).join('');
   return (exercises ? '<dl>' + exercises + '</dl>' : '<p>' + esc(message('history.noLoggedSets')) + '</p>') + (session.note ? '<p class="small" translate="no">' + esc(session.note) + '</p>' : '');
 }
@@ -687,7 +869,6 @@ $('importFile').addEventListener('change', async e => {
   }
 });
 window.addEventListener('hashchange', () => {
-  if (routeHealthLink(location.hash)) return;
   const route = readRoute(location.hash);
   if (route && (route.tab !== S.tab || route.pane !== currentPane())) {
     showRoute(route.tab, route.pane, {write:false});
@@ -785,7 +966,7 @@ function applyProfile(profile){
       if (p.days !== 4) routine.displayName = names[day] || routine.name + ' · ' + day;
       else routine.displayName = routine.name + ' · ' + day;
     }
-    p.workoutLayout = {...p.layout, ...FOCUS_ROUTINES};
+    p.workoutLayout = {...p.layout, ...FOCUS_ROUTINES, ...UPPER_CALF_ROUTINES};
     PLAN.decision=null;
     PLAN.inbody=[];
     PLAN.phases=[{from:1,to:3,p:'base'}];
@@ -796,7 +977,12 @@ function applyProfile(profile){
 }
 
 function profileGate(){
-  return '<div class="page"><section class="card"><h2>Անհատական ծրագիր</h2><p>Լրացրու հարցաշարը և պահիր պատասխանները։</p><button class="btn" onclick="document.getElementById(\'openIntake\').click()">Բացել հարցաշարը</button></section></div>';
+  const {message} = window.trainingLocale;
+  const unavailable = profileStatus === 'unavailable';
+  return '<div class="page"><section class="card"><h2>' + esc(message('profile.setupShort')) + '</h2><p>'
+    + (unavailable ? esc(message('profile.unavailable')) : 'Լրացրու հարցաշարը և պահիր պատասխանները։')
+    + '</p><button class="btn" data-act="' + (unavailable ? 'retryProfile' : 'editIntake') + '">'
+    + (unavailable ? esc(message('profile.retry')) : 'Բացել հարցաշարը') + '</button></section></div>';
 }
 function personalPhase(w){
   return w < 1 ? PH.pre.s : w <= 3 ? 'Վերաադապտացիա' : 'Ուժային մարզում';
@@ -857,15 +1043,20 @@ let todayCoverageTimer;
 function planToday(c){
   const {s, t, wk} = c, week = Math.max(1, wk);
   const button = S.draft ? '<button class="btn block" data-act="tab" data-tab="workout" data-pane="train">Շարունակել մարզումը</button>'
-    : '<button class="btn block" data-act="adaptiveOpen">Սկսել մարզումը</button>';
+    : profileStatus === 'unavailable' ? '' : '<button class="btn block" data-act="adaptiveOpen">Սկսել մարզումը</button>';
   const coverage = muscleCoverage(S.sessions,S.draft);
   const female = /^(կին|female|woman)$/i.test(personalPlan?.answers?.sex || '');
-  const dashboard = todayMuscleDashboard(coverage,female,button);
+  const {message} = window.trainingLocale;
+  const workoutHeading = '<div class="today-workout-heading"><h2>' + esc(message('today.workoutHeading'))
+    + '</h2><p class="small">' + esc(dateFieldLabel(t)) + '</p></div>';
+  const dashboard = todayMuscleDashboard(coverage,female);
   clearTimeout(todayCoverageTimer);
   todayCoverageTimer = setTimeout(() => {
     if (S.tab === 'today') scheduleRender();
   }, Math.max(20,coverage.nextChange - Date.now() + 5));
-  if (!personalPlan && !S.draft) return '<div class="page today-page">' + dashboard + '</div>' + profileGate();
+  if (!personalPlan && !S.draft) return '<div class="page today-page">'
+    + (button ? '<section class="card today-workout" data-k="today-workout">' + workoutHeading + button + '</section>' : '')
+    + dashboard + profileGate() + '</div>';
   const workouts = doneSessions(S.sessions).filter(session => session.date <= t && countDone(session) > 0);
   const completed = Object.fromEntries(workouts.map(session => [session.id, session]));
   const last = workouts.at(-1);
@@ -879,13 +1070,13 @@ function planToday(c){
   const change = means[wk] && means[wk - 1] ? means[wk].mean - means[wk - 1].mean : null;
   return '<div class="page today-page">'
     + (wk >= 1 && isDeload(wk, s) ? '<section class="alert warn" data-k="deload"><b>Թեթևացման շաբաթ</b><p>Այս շաբաթվա մարզումներում սեթերն ու պահուստային կրկնություններն արդեն հարմարեցված են։</p></section>' : '')
-    + dashboard
-    + '<section class="card flat" data-k="today-week">'
+    + '<section class="card today-workout" data-k="today-workout">' + workoutHeading + button
+    + '<div class="today-week"><div class="ringrow">' + ringSvg(done,target) + '<div><p class="today-meta">Այս շաբաթվա մարզումները</p>'
+    + (run ? '<p class="small muted">Հաջորդական շաբաթներ · ' + run + '</p>' : '')
     + (last && !S.draft ? '<p class="last-workout small muted">Վերջին մարզումը · ' + esc(dWd(last.date)) + '</p>' : '')
-    + '<div class="ringrow">' + ringSvg(done, target) + '<div><p class="today-meta">Այս շաբաթվա մարզումները</p>'
-    + (run ? '<p class="small muted">Հաջորդական շաբաթներ · ' + run + '</p>' : '') + '</div></div></section>'
-    + '<div class="route-links"><button class="btn ghost" data-act="tab" data-tab="workout" data-pane="history">Մարզումների պատմություն</button>'
-    + '<button class="btn ghost" data-act="tab" data-tab="progress" data-pane="health">Apple Health</button></div>'
+    + '</div></div></div></section>'
+    + dashboard
+    + '<div class="route-links" data-k="today-links"><button class="btn quiet" data-act="tab" data-tab="workout" data-pane="history">Մարզումների պատմություն</button></div>'
     + '<section class="card today-weight" data-k="today-weight"><div class="card-h"><h2>Մարմնի քաշ</h2><button class="btn quiet trend-link" data-act="tab" data-tab="progress" data-pane="weight">Քաշի միտում</button></div><div class="weight-form">'
     + '<label class="f" for="wDate">Ամսաթիվ' + dateField('wDate',weightDate) + '</label>'
     + '<label class="f" for="wKg">Քաշ, կգ<input id="wKg" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="' + esc(weight) + '"></label>'

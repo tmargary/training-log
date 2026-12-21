@@ -5,5 +5,4 @@
   if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
   browserAtStartup = captureBrowserData();
   Store.init();
-  routeHealthLink(location.hash);
 })();

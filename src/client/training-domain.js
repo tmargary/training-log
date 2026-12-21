@@ -8,7 +8,7 @@
      targetFor / portions / rxFor   կալորիայի, սպիտակուցի և վերաադապտացիայի կանոնները, եթե նպատակն այլ է
    ՉԻ ՓՈԽՎՈՒՄ (շարժիչ, անցել է 29 ավտոմատ թեստ).
      Store, Diag, morph/morphChildren/morphNode, render, scheduleRender, pointer/keyboard guards,
-     dock (dockHtml, renderDock, renderTimer), tickSet/afterTick/markSet, orderOf/nextSet/nextAfter,
+     dock (dockHtml, renderDock, renderTimer), tickSet/afterTick/markSet, WorkoutSequence,
      trendWindow/trendCheck/regress/evaluate, saveDraft, finishSession
    ============================================================================================ */
 
@@ -100,7 +100,24 @@ const FOCUS_ROUTINES = {
     ['seated_calf',2,12,15,75], ['incline_machine',2,8,12,90], ['leg_press',2,10,12,120]
   ]}
 };
-for (const routine of Object.values(FOCUS_ROUTINES)) {
+const UPPER_CALF_ROUTINES = {
+  U1: {nameKey:'routine.upperCalvesChest', slots:[
+    ['incline_db',3,8,12,120], ['lat_pd',3,8,12,120], ['calf',3,10,15,90],
+    ['pec_deck',2,12,15,90], ['db_lat_raise',3,12,18,75], ['pushdown',2,10,15,75],
+    ['db_curl',2,10,15,75],
+  ]},
+  U2: {nameKey:'routine.upperCalvesBack', slots:[
+    ['machine_row',3,8,12,120], ['neutral_pd',2,8,12,120], ['machine_press',2,8,12,120],
+    ['seated_calf',3,12,18,90], ['rev_pec',2,12,18,75], ['hammer_curl',2,10,15,75],
+    ['db_shrug',2,10,15,90],
+  ]},
+  U3: {nameKey:'routine.upperCalvesShoulders', slots:[
+    ['flat_db',3,8,12,120], ['seated_row',3,8,12,120], ['calf',3,10,15,90],
+    ['machine_ohp',2,8,12,120], ['lat_raise',2,12,18,75], ['single_arm_pushdown',2,10,15,90],
+    ['incline_db_curl',2,10,15,75],
+  ]},
+};
+for (const routine of [...Object.values(FOCUS_ROUTINES),...Object.values(UPPER_CALF_ROUTINES)]) {
   routine.slots = routine.slots.map(([id,sets,low,high,rest]) => sl(id,sets,low,high,[3,4],rest,''));
 }
 const FOCUS_ORDER = Object.keys(FOCUS_ROUTINES);
@@ -265,16 +282,20 @@ function rxFor(slot, week, s){
   const w = Math.max(1, week);
   if (w <= 3) { if (w === 1) sets = Math.max(2, sets-1); if (rlo != null) { rlo++; rhi++; } flags.push('readapt'); }
   if (isDeload(w, s)) { sets = Math.ceil(slot.sets/2); if (slot.rir) { rlo = Math.min(4, slot.rir[0]+1); rhi = Math.min(4, slot.rir[1]+1); } flags.push('deload'); }
+  if (slot.coached && slot.rir) { [rlo,rhi] = slot.rir; }
   if (slot.id === 'trap_dl' && w <= 6 && rlo != null) { rlo = Math.max(rlo,3); rhi = Math.max(rhi,3); flags.push('tech'); }
   const drop = !!slot.drop && s.grouping !== false && w >= 4 && !isDeload(w, s);
-  return { sets, lo: slot.lo, hi: slot.hi, rlo, rhi, rest: slot.rest, flags, baseRlo: slot.rir ? slot.rir[0] : null, drop };
+  return { sets, coached:slot.coached === true, lo: slot.lo, hi: slot.hi, rlo, rhi, rest: slot.rest, flags, baseRlo: slot.rir ? slot.rir[0] : null, drop };
 }
 function effId(slotId, s){ return (s.swaps && s.swaps[slotId]) || slotId; }
+const REPDB_EXERCISES = typeof REPDB_CATALOG === 'undefined' ? {} : REPDB_CATALOG.exercises;
+function repDbExercise(id){ return Object.hasOwn(REPDB_EXERCISES,id) ? REPDB_EXERCISES[id] : null; }
+
 function exInfo(id){
   if (typeof id === 'string' && id.startsWith('custom-') && Object.hasOwn(S.exercises,id))
     return {en:S.exercises[id].name,ru:'',hy:'',inc:2.5};
   const key = typeof id === 'string' ? id.trim().toLowerCase().replace(/[\s-]+/g,'_') : '';
-  return EX[id] || (key === 'plank' || key === 'forearm_plank' ? EX.plank : key === 'side_plank' ? EX.side_plank : { en:formatImportedExerciseName(id), ru:'', hy:'', inc:2.5 });
+  return EX[id] || repDbExercise(id) || (key === 'plank' || key === 'forearm_plank' ? EX.plank : key === 'side_plank' ? EX.side_plank : { en:formatImportedExerciseName(id), ru:'', hy:'', inc:2.5 });
 }
 const IMPORTED_EXERCISE_TITLES = new Map([
   ['barbell bent over row', 'Barbell Bent-Over Row'],
@@ -323,11 +344,16 @@ function suggestedHold(id,rx,sessions,draft){
 function setAmountUnit(info){ return info.unit === 's' ? 'վրկ' : info.unit === 'm' ? 'մետր' : 'կրկն.'; }
 function incOf(id, s){ const v = s.inc && s.inc[id]; return typeof v === 'number' && isFinite(v) ? v : exInfo(id).inc; }
 function sessKey(x){ return (x.date||'') + '|' + String(x.startedAt||0).padStart(15,'0'); }
-function exerciseWorkoutHistory(exId, sessions, cur){
+function exerciseWorkoutHistory(exId, sessions, cur, workingOnly = false){
   const curKey = cur ? sessKey(cur) : '9999';
+  const visual = typeof REPDB_CATALOG !== 'undefined' && !String(exId).startsWith('custom-')
+    ? exerciseVisualId(exId) : null;
+  const catalogId = repDbExercise(visual) ? visual : null;
+  const shared = typeof sharedExerciseId === 'function' ? sharedExerciseId(exId) : null;
   return Object.values(sessions||{}).filter(x => x && x.status === 'done' && (!cur || x.id !== cur.id) && sessKey(x) < curKey && Array.isArray(x.exercises))
     .map(x => {
-      const sets = x.exercises.filter(entry => entry.ex === exId).flatMap(setsOf);
+      const sets = x.exercises.filter(entry => entry.ex === exId || (shared && sharedExerciseId(entry.ex) === shared) || (catalogId
+        && !String(entry.ex).startsWith('custom-') && exerciseVisualId(entry.ex) === catalogId)).flatMap(entry => setsOf(workingOnly ? {...entry,sets:entry.sets?.filter(completedWork)} : entry));
       return sets.length ? { date:x.date, id:x.id, key:sessKey(x), week:x.week, deload:!!x.deload, sets } : null; })
     .filter(Boolean).sort((a,b) => a.key < b.key ? 1 : -1);
 }
@@ -335,6 +361,29 @@ function modeLoad(sets){
   const c = new Map(); for (const t of sets) c.set(t.w, (c.get(t.w)||0)+1);
   let best = null, bc = -1; for (const [w,n] of c) if (n > bc || (n === bc && w > best)) { best = w; bc = n; } return best;
 }
+function suggestCoachedLoad(rx,hist,load,increment,sets){
+  const last = hist[0];
+  const reps = Array(rx.sets).fill(rx.lo);
+  if (sets.some(set => set.rir != null && set.rir < rx.rlo)) {
+    const lighter = increment > 0 && increment <= load * 0.15 ? load-increment : load;
+    return {kind:'recover',load:Math.round(lighter*100)/100,reps,last};
+  }
+  const qualifies = visit => {
+    if (!visit || visit.deload || modeLoad(visit.sets) !== load) return false;
+    const work = visit.sets.filter(set => set.w === load);
+    return work.length >= rx.sets && work.at(-1).rir != null && work.at(-1).rir >= rx.rlo
+      && work.every(set => set.r >= rx.hi && (set.rir == null || set.rir >= rx.rlo));
+  };
+  if (increment > 0 && qualifies(last) && qualifies(hist[1])) {
+    return {kind:'up',load:Math.round((load+increment)*100)/100,reps,last,inc:increment};
+  }
+  const comfortable = sets.at(-1).rir != null && sets.at(-1).rir >= rx.rlo;
+  return {kind:comfortable ? 'reps' : 'steady',load,last,reps:reps.map((fallback,index) => {
+    const previous = sets[index];
+    return previous ? Math.max(fallback,Math.min(rx.hi,previous.r + (comfortable && previous.rir !== rx.rlo ? 1 : 0))) : fallback;
+  })};
+}
+
 function suggest(exId, rx, hist, s){
   const inc = incOf(exId, s), n = rx.sets, fill = v => Array(n).fill(v);
   if (!hist.length) return { kind:'first', load:null, reps: fill(rx.lo) };
@@ -342,6 +391,7 @@ function suggest(exId, rx, hist, s){
   if (rx.flags.includes('deload')) return { kind:'deload', load:L, reps: fill(rx.lo), last };
   if (last.deload) return { kind:'resume', load:L, reps: fill(rx.lo), last };
   const atL = last.sets.filter(t => t.w === L), sets = atL.length ? atL : last.sets;
+  if (rx.coached) return suggestCoachedLoad(rx,hist,L,inc,sets);
   const tooHard = rx.baseRlo != null && sets.some(t => t.rir != null && t.rir < rx.baseRlo - 1);
   const allTop = sets.every(t => t.r >= rx.hi), allIn = sets.every(t => t.r >= rx.lo);
   if (allTop && !tooHard) {
@@ -379,15 +429,17 @@ function liftSeries(exId, sessions){
     const v = exInfo(exId).noE1 ? null : bestE1(setsOf(e)); return v ? { date:x.date, v } : null; }).filter(Boolean);
 }
 function workoutRoutineIds(layout, includeFocus = !!personalPlan){
-  return [...ORDER,...(includeFocus ? FOCUS_ORDER : [])].filter(id => Object.hasOwn(layout,id));
+  return [...ORDER,...(includeFocus ? [...Object.keys(UPPER_CALF_ROUTINES),...FOCUS_ORDER] : [])].filter(id => Object.hasOwn(layout,id));
 }
 
 function workoutRoutineName(id, layout){
-  return layout[id]?.displayName || layout[id]?.name || id;
+  const routine = layout[id];
+  return routine?.nameKey ? window.trainingLocale.message(routine.nameKey) : routine?.displayName || routine?.name || id;
 }
 
 function nextDay(sessions, s){
-  const days = workoutRoutineIds(layoutOf(s));
+  const layout = layoutOf(s);
+  const days = [...ORDER,...(personalPlan ? FOCUS_ORDER : [])].filter(id => Object.hasOwn(layout,id));
   const last = doneSessions(sessions).findLast(session => days.includes(session.day));
   if (!last) return days.includes(s.nextDay) ? s.nextDay : days[0];
   return days[(days.indexOf(last.day) + 1) % days.length];

@@ -2,9 +2,9 @@ import {mkdir, readFile, writeFile} from 'node:fs/promises';
 
 const root = new URL('../', import.meta.url);
 const read = path => readFile(new URL(path, root), 'utf8');
-const [template, dictionary, locale, exercises, media, records, worker] = await Promise.all([
-  'app.html', 'locale.en.json', 'scripts/locale.js', 'src/client/exercises.json', 'src/server/guide-media.json',
-  'src/server/workout-records.js', 'src/server/worker.js',
+const [template, dictionary, locale, exercises, media, records, worker, repDb, language] = await Promise.all([
+  'app.html', 'locale.en.json', 'src/client/locale.js', 'src/client/exercises.json', 'src/server/guide-media.json',
+  'src/server/workout-records.js', 'src/server/worker.js', 'src/client/repdb-catalog.json', 'src/client/language.js',
 ].map(read));
 
 // Preserve the execution order of classic scripts and the single-Worker deployment format.
@@ -23,19 +23,38 @@ function requireBilingual(entries, key){
 for (const key of Object.keys(messages)) requireBilingual(messages,key);
 for (const id of Object.keys(catalogue)) requireBilingual(exerciseNames,id);
 for (const source of sources) {
-  for (const [,key] of source.matchAll(/'((?:health|progress|nav|nutrition|settings|sync)\.[a-zA-Z.]+)'/g)) requireBilingual(messages,key);
+  for (const [,key] of source.matchAll(/'((?:progress|nav|nutrition|settings|sync)\.[a-zA-Z.]+)'/g)) requireBilingual(messages,key);
   for (const [,key] of source.matchAll(/(?:\bmessage\('|:\s*'(?=(?:history\.title|planner\.defer|muscle)\.))([a-zA-Z.]+)'/g)) requireBilingual(messages,key);
 }
-const catalogueScript = 'const EX = ' + JSON.stringify(catalogue).replaceAll('<','\\u003c') + ';';
-let html = template.replace('<!-- exercise-catalogue -->', () => '<script>\n' + catalogueScript + '</script>');
+const scriptJson = value => JSON.stringify(value).replaceAll('<','\\u003c');
+const catalogueScript = 'const EX = ' + scriptJson(catalogue) + ';\n'
+  + 'const REPDB_CATALOG = ' + scriptJson(JSON.parse(repDb)) + ';';
+const shellMessages = {
+  title:'Մարզման օրագիր', week:'Ընթացիկ շաբաթը', loading:'Բեռնվում է', connecting:'կապ',
+  sync:'Պահպանման կարգավիճակ', sections:'Բաժիններ', today:'Այսօր', workout:'Մարզում',
+  progress:'Առաջընթաց', food:'nutrition.nutrition', program:'settings.program', settings:'settings.settings',
+};
+for (const [key, source] of Object.entries(shellMessages)) {
+  shellMessages[key] = messages[source] ?? {hy:source, en:english[source]};
+  requireBilingual(shellMessages,key);
+}
+let html = template.replace('<!-- shell-messages -->', () =>
+  '<script>const SHELL_MESSAGES = ' + scriptJson(shellMessages) + ';</script>'
+).replace('<!-- exercise-catalogue -->', () => '<script>\n' + catalogueScript + '</script>');
 for (const [index, [marker, path]] of markers.entries()) {
   const tag = path.endsWith('.js') ? 'script' : 'style';
   if (sources[index].toLowerCase().includes('</' + tag)) throw new Error('Unsafe inline source in ' + path);
   html = html.replace(marker, () => '<' + tag + '>\n' + sources[index] + '</' + tag + '>');
 }
-const localeScript = 'const ENGLISH = ' + JSON.stringify(english) + ';\n'
-  + 'const EXERCISE_NAMES = ' + JSON.stringify(exerciseNames) + ';\n'
-  + 'const UI_MESSAGES = ' + JSON.stringify(messages) + ';\n' + locale;
+// Bundle matching dictionaries and runtime with the HTML, avoiding mixed deploy revisions.
+// Keep the locale endpoint self-contained for clients with a previously loaded HTML shell.
+const localeScript = '(() => {\nconst SHELL_MESSAGES = ' + scriptJson(shellMessages) + ';\n'
+  + 'const ENGLISH = ' + scriptJson(english) + ';\n'
+  + 'const EXERCISE_NAMES = ' + scriptJson(exerciseNames) + ';\n'
+  + 'const UI_MESSAGES = ' + scriptJson(messages) + ';\n'
+  + language + '\n' + locale + '\n})();';
+if (localeScript.toLowerCase().includes('</script')) throw new Error('Unsafe inline locale runtime');
+html = html.replace('<!-- locale-runtime -->', () => '<script id="locale-runtime">\n' + localeScript + '</script>');
 const result = [
   'const HTML=' + JSON.stringify(html) + ';',
   'const LOCALE_SCRIPT=' + JSON.stringify(localeScript) + ';',

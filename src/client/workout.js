@@ -18,7 +18,7 @@ function newDraft(day, date, adaptive = null){
 function buildEx(slot, exId, d){
   const info = exInfo(exId), timed = info.unit === 's';
   slot = holdPrescription(slot, info);
-  const s = d.layout === 'personal' ? {...S.settings,grouping:false} : S.settings, rx = rxFor(slot, d.week, s), sg = timed ? null : suggest(exId, rx, exerciseWorkoutHistory(exId, S.sessions, d), s);
+  const s = d.layout === 'personal' ? {...S.settings,grouping:false} : S.settings, rx = rxFor(slot, d.week, s), sg = timed ? null : suggest(exId, rx, exerciseWorkoutHistory(exId, S.sessions, d, rx.coached), s);
   const seconds = timed ? suggestedHold(exId,rx,S.sessions,d) : '';
   const sets = []; for (let i = 0; i < rx.sets; i++) sets.push(timed ? {seconds,w:'',r:'',rir:null,done:false} : {w:sg.load != null ? String(sg.load) : '',r:String(sg.reps[i] ?? rx.lo),rir:null,done:false});
   if (rx.drop) sets.push({ w: sg.load != null ? String(dropLoad(sg.load, incOf(exId, s))) : '', r: String(Math.max(6, rx.lo - 2)), rir: null, done: false, drop: true, auto: true });
@@ -26,56 +26,7 @@ function buildEx(slot, exId, d){
   if (slot.g && s.grouping !== false && D && D.groups && D.slots.includes(slot)) e.g = slot.g;
   return e;
 }
-function findSlot(id, pref){ for (const lay of [pref, 'full', 'pdf']) { const L = LAYOUTS[lay]; if (!L) continue; for (const k of ORDER) { const x = L[k]?.slots.find(z => z.id === id || (ALTS[z.id]||[]).includes(id)); if (x) return x; } } return null; }
-function slotOf(d, e){ if(e.prescription)return e.prescription; const L = LAYOUTS[d.layout] || layoutOf(S.settings); return (L[d.day] && L[d.day].slots.find(x => x.id === e.slot)) || findSlot(e.slot, d.layout) || { id:e.slot, sets:3, lo:8, hi:12, rir:[1,2], rest:90, why:'' }; }
-/* blocks of the session as it was built (e.g = block letter of the plan) */
-function sessBlocks(d){
-  const D = (LAYOUTS[d.layout] || layoutOf(S.settings))[d.day] || {}, out = [];
-  (d.exercises || []).forEach((e, ei) => { const g = e.g || null, last = out[out.length-1]; if (g && last && last.g === g) last.members.push(ei); else out.push({ g: g || '#' + ei, members:[ei] }); });
-  out.forEach((b, bi) => { b.letter = String.fromCharCode(65 + bi);
-    if (b.members.length > 1) b.meta = Object.assign({ t:'superset', rest:90, go:20 }, (D.groups && D.groups[b.g]) || {});
-    else b.meta = { t:'single', rest: rxFor(slotOf(d, d.exercises[b.members[0]]), d.week, S.settings).rest, go:0 }; });
-  return out;
-}
-function memberSeq(e){ const reg = [], out = []; (e.sets||[]).forEach((t, si) => { if (!t.drop) reg.push(si); }); reg.forEach((si, r) => out.push({ si, round:r })); (e.sets||[]).forEach((t, si) => { if (t.drop) out.push({ si, round: Math.max(0, reg.length - 1), drop:true }); }); return out; }
-// the order sets are meant to be done in: round by round inside a block (B1 s1, B2 s1, B1 s2 …), a drop right after its top set
-function orderOf(d){
-  const list = [];
-  sessBlocks(d).forEach((b, bi) => {
-    const seqs = b.members.map(ei => memberSeq(d.exercises[ei]));
-    const R = Math.max(0, ...seqs.map(q => q.reduce((m, x) => Math.max(m, x.round + 1), 0)));
-    for (let r = 0; r < R; r++) b.members.forEach((ei, mi) => seqs[mi].filter(x => x.round === r).sort((x, y) => (x.drop ? 1 : 0) - (y.drop ? 1 : 0)).forEach(x => list.push({ ei, si: x.si, bi, round: r, drop: !!x.drop })));
-  });
-  return list;
-}
-function lastTicked(d){ let b = null; (d.exercises||[]).forEach((e, ei) => (e.sets||[]).forEach((t, si) => { if (t && t.done && t.at && (!b || t.at >= b.at)) b = { ei, si, at: t.at }; })); return b; }
-// the dock follows the lifter: an explicit aim (tap on a set number / skip), else the first open set after the last ticked one, else the first open set
-function nextSet(d){
-  const L = orderOf(d), pend = o => !d.exercises[o.ei].sets[o.si].done;
-  if (d.ptr) { const p = L.find(o => o.ei === d.ptr.ei && o.si === d.ptr.si); if (p && pend(p)) return p; }
-  const lt = lastTicked(d), i = lt ? L.findIndex(o => o.ei === lt.ei && o.si === lt.si) : -1;
-  return L.slice(i + 1).find(pend) || L.find(pend) || null;
-}
-function nextAfter(d, ei, si){ const L = orderOf(d), i = L.findIndex(o => o.ei === ei && o.si === si), pend = o => !d.exercises[o.ei].sets[o.si].done; return { cur: L[i] || null, next: L.slice(i + 1).find(pend) || L.slice(0, Math.max(0, i)).find(pend) || null }; }
-function blockLabel(d, ei){ for (const b of sessBlocks(d)) { const i = b.members.indexOf(ei); if (i >= 0) return b.letter + (b.members.length > 1 ? (i + 1) : ''); } return ''; }
-function countDone(x){ return (x.exercises||[]).reduce((t,e) => t + (e.sets||[]).filter(z => z && z.done).length, 0); }
-function lastActivity(d){ let m = d.startedAt || 0; for (const e of d.exercises || []) for (const t of e.sets || []) if (t && t.at && t.at > m) m = t.at; return m; }
-function isStale(d){ return !!d && d.status === 'active' && Date.now() - lastActivity(d) > 6*3600e3 && !(d.staleOk && Date.now() - d.staleOk < 6*3600e3); }
-function hoursOpen(d){ return Math.max(1, Math.round((Date.now() - (d.startedAt || Date.now()))/3600e3)); }
 function hhmm(ts){ const d = new Date(ts); return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0'); }
-function sessMinutes(x){ if (x.firstAt && x.lastAt) return Math.max(1, Math.round((x.lastAt - x.firstAt)/60000) + 1); if (x.finishedAt && x.startedAt) { const m = Math.round((x.finishedAt - x.startedAt)/60000); return m > 0 && m < 240 ? m : null; } return null; }
-let draftT = 0;
-function saveDraft(immediate){
-  if (!S.draft) return;
-  const saved = lsSet(DRAFT_KEY,S.draft.status === 'active' ? S.draft : null);
-  if (!saved && S.draft.status === 'active') {
-    toast('Այս սարքում պահելը չհաջողվեց։ Մարզումն ավարտելուց հետո ստուգիր ամպային պահպանումը։');
-  }
-  clearTimeout(draftT);
-  if (S.draft.status !== 'active') return;
-  const go = () => { if (S.draft && S.draft.status === 'active') Store.put('sessions', S.draft.id, clone(S.draft)); };
-  if (immediate) go(); else draftT = setTimeout(go, 1500);
-}
 const HISTORY_TITLES = {
   'csv-20261126-1910':'history.title.shouldersChestLegs',
   'csv-20261130-2234':'history.title.backRearDelts',
@@ -89,6 +40,7 @@ const HISTORY_TITLES = {
 function workoutHistoryTitle(session){
   const {message} = window.trainingLocale;
   if (session.day === 'adaptive') return message('history.title.suggested');
+  if (Object.hasOwn(UPPER_CALF_ROUTINES,session.day)) return workoutRoutineName(session.day,UPPER_CALF_ROUTINES);
   return Object.hasOwn(HISTORY_TITLES,session.id) ? message(HISTORY_TITLES[session.id])
     : Object.hasOwn(FOCUS_ROUTINES,session.day) ? FOCUS_ROUTINES[session.day].name : session.day;
 }
@@ -136,6 +88,7 @@ function viewWorkoutHome(c){
   let h = '<div class="page">';
   const rd = S.remoteDraft && S.sessions[S.remoteDraft];
   if (rd) h += '<div class="alert warn" data-k="remote"><b>Կա չավարտված մարզում՝ այլ սարքից կամ նախորդ բացումից</b><p>' + esc(rd.day) + ' · ' + dWd(rd.date) + ' · նշված է ' + countDone(rd) + ' սեթ։ Ինքնաբերաբար չի բացվում, որ մի սարքի փոփոխությունները չջնջեն մյուսինը։</p><div class="row"><button class="btn sm brass" data-act="adoptRemote">Շարունակել այստեղ</button><button class="btn sm ghost" data-act="closeRemote">Ավարտել գրանցվածով</button></div></div>';
+  if (profileStatus === 'unavailable') return h + profileGate() + '</div>';
   h += '<button class="btn block" data-act="adaptiveOpen">Սկսել առաջարկվող մարզումը</button>';
   h += '<section class="sec" data-k="pick"><header class="workout-picker-heading"><h2>Ընտրիր մարզումը</h2>'
     + '</header>';
@@ -146,15 +99,119 @@ function viewWorkoutHome(c){
   h += '<label class="f" for="startDate">Ամսաթիվ (եթե գրանցում ես անցյալ մարզում)' + dateField('startDate',fv('startDate', c.t)) + '</label></section>';
   return h + '</div>';
 }
+const HISTORY_BATCH_SIZE = 24;
+let workoutHistoryLimit = HISTORY_BATCH_SIZE;
+let workoutHistoryDay = '';
+
+function historyCalendarDays(day){
+  const first = pd(day);
+  first.setDate(1);
+  const offset = (first.getDay() + 6) % 7;
+  const days = new Date(first.getFullYear(),first.getMonth() + 1,0).getDate();
+  return Array.from({length:Math.ceil((offset + days) / 7) * 7},(_,index) =>
+    index >= offset && index < offset + days ? addDays(iso(first),index - offset) : '');
+}
+
+function historyCalendarDate(value){
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && iso(pd(value)) === value;
+}
+
+function workoutHistoryCalendar(sessions){
+  const {message} = window.trainingLocale;
+  const records = new Map();
+  for (const workout of sessions) {
+    if (!historyCalendarDate(workout.date)) continue;
+    if (!records.has(workout.date)) records.set(workout.date,[]);
+    records.get(workout.date).push(workout);
+  }
+  const today = iso(new Date());
+  const day = workoutHistoryDay || records.keys().next().value || today;
+  const month = day.slice(0,7);
+  const locale = document.documentElement.lang === 'hy' ? 'hy-AM' : 'en-GB';
+  const monthLabel = new Intl.DateTimeFormat(locale,{month:'long',year:'numeric'}).format(pd(day));
+  const weekday = new Intl.DateTimeFormat(locale,{weekday:'short'});
+  const header = Array.from({length:7},(_,index) => '<span aria-hidden="true">'
+    + esc(weekday.format(new Date(2024,0,index + 1))) + '</span>').join('');
+  const cells = historyCalendarDays(day).map(date => {
+    if (!date) return '<span aria-hidden="true"></span>';
+    const count = records.get(date)?.length || 0;
+    const dots = count ? '<span class="history-day-dots" aria-hidden="true">' + '<i></i>'.repeat(Math.min(3,count)) + '</span>' : '';
+    const label = workoutHistoryDate(date) + (count ? ' · ' + message('history.calendarCount',{count}) : '');
+    return '<button type="button" class="history-calendar-day" data-k="' + date + '" data-act="historyCalendarDay" data-day="' + date
+      + '" aria-label="' + esc(label) + '" aria-pressed="' + (date === day) + '"' + (date === today ? ' aria-current="date"' : '')
+      + '><span>' + Number(date.slice(-2)) + '</span>' + dots + '</button>';
+  }).join('');
+  const move = (direction,label) => '<button type="button" class="icon-btn history-calendar-arrow" data-act="historyCalendarMonth" data-month="'
+      + month + '" data-step="' + direction + '" aria-label="' + esc(message(label)) + '">'
+      + workoutIcon(direction < 0 ? 'chevronLeft' : 'chevronRight') + '</button>';
+  const workouts = records.get(day) || [];
+  return '<section class="history-calendar" data-k="history-calendar"><header>'
+    + move(-1,'history.previousMonth') + '<h3 aria-live="polite">' + esc(monthLabel) + '</h3>' + move(1,'history.nextMonth')
+    + '</header><div class="history-calendar-weekdays">' + header + '</div><div class="history-calendar-grid">' + cells + '</div></section>'
+    + '<section class="history-day-detail" data-k="history-day-detail"><h3>' + esc(workoutHistoryDate(day)) + '</h3>'
+    + (workouts.length ? workoutMuscleMap(workouts) + workouts.map(session => '<article class="history-day-workout" data-k="' + esc(session.id) + '"><header><div><h4>'
+      + esc(workoutHistoryTitle(session)) + '</h4><span class="small muted">'
+      + esc(message('workout.doneCount',{count:countDone(session)})) + '</span></div>'
+      + (session.deload ? '<span class="chip brass">' + esc(message('workout.deload')) + '</span>' : '') + '</header>'
+      + '<div class="import-history">' + completedSessionDetails(session)
+      + '</div><button type="button" class="btn sm ghost" data-act="openSession" data-id="' + esc(session.id) + '">'
+      + esc(message('history.open')) + '</button></article>').join('')
+      : '<p class="empty" role="status">' + esc(message('history.calendarEmptyDay')) + '</p>') + '</section>';
+}
+
+function workoutHistoryResults(sessions,query){
+  return query.trim() ? workoutHistoryRows(sessions,query) : workoutHistoryCalendar(sessions);
+}
+
+function matchWorkoutHistory(sessions, query){
+  const terms = exerciseSearchKey(query).split(' ').filter(Boolean);
+  return sessions.filter(session => {
+    if (!terms.length) return true;
+    const exercises = (session.exercises || []).filter(exercise => exercise.sets?.some(set => set?.done));
+    const fields = [workoutHistoryTitle(session),session.date,workoutHistoryDate(session.date),dShort(session.date),
+      ...exercises.flatMap(exercise => [exercise.displayName,...exerciseSearchTerms(exercise.ex)])];
+    const text = exerciseSearchKey(fields.join(' '));
+    return terms.every(term => text.includes(term));
+  });
+}
+
+function workoutHistoryRows(sessions,query){
+  const {message} = window.trainingLocale;
+  const matches = matchWorkoutHistory(sessions,query);
+  if (!matches.length) return '<p class="empty" role="status">' + esc(message('history.noMatches')) + '</p>';
+  const months = new Map();
+  for (const workout of matches.slice(0,workoutHistoryLimit)) {
+    const month = String(workout.date || '').slice(0,7);
+    if (!months.has(month)) months.set(month,[]);
+    months.get(month).push(workout);
+  }
+  const locale = document.documentElement.lang === 'hy' ? 'hy-AM' : 'en-GB';
+  const label = new Intl.DateTimeFormat(locale,{month:'long',year:'numeric'});
+  return [...months].map(([month,workouts]) => {
+    const date = pd(workouts[0].date);
+    return '<section class="history-month" data-k="' + esc(month) + '">'
+      + (Number.isFinite(date.getTime()) ? '<h3>' + esc(label.format(date)) + '</h3>' : '')
+      + '<div class="browse-list">' + workouts.map(workout => {
+        const minutes = sessMinutes(workout);
+        const summary = [workoutHistoryDate(workout.date),message('workout.doneCount',{count:countDone(workout)}),
+          minutes ? message('workout.minutes',{minutes}) : ''];
+        return '<button type="button" class="list-entry" data-k="' + esc(workout.id) + '" data-act="openSession" data-id="' + esc(workout.id) + '">'
+          + '<span class="list-entry-text"><b>' + esc(workoutHistoryTitle(workout)) + '</b>'
+          + '<span class="small muted">' + esc(summary.filter(Boolean).join(' · ')) + '</span>'
+          + '</span>' + (workout.deload ? '<span class="chip brass">' + esc(message('workout.deload')) + '</span>' : '') + '</button>';
+      }).join('') + '</div></section>';
+  }).join('') + (matches.length > workoutHistoryLimit ? '<button type="button" class="btn ghost block" data-act="moreWorkoutHistory">'
+    + esc(message('history.showMore')) + '</button>' : '');
+}
+
 function viewWorkoutHistory(){
   const {message} = window.trainingLocale;
-  const ds = doneSessions(S.sessions).reverse();
-  let h = '<div class="page"><section class="sec" data-k="hist"><header><h2>' + esc(message('history.heading')) + '</h2></header>';
-  if (!ds.length) h += '<div class="empty">' + esc(message('history.empty')) + '</div>';
-  else { h += '<div class="card flat"><div class="list">' + ds.slice(0, 40).map(x => { const n = countDone(x), pi = perfIndex(x, S.sessions), mins = sessMinutes(x);
-      return '<div class="li" data-k="h' + esc(x.id) + '"><div class="main"><div class="t">' + esc(workoutHistoryTitle(x)) + (x.deload ? ' <span class="chip brass">' + esc(message('workout.deload')) + '</span>' : '') + '</div><div class="s">' + esc(workoutHistoryDate(x.date)) + (x.week > 0 ? ' · ' + esc(message('workout.week',{week:x.week})) : '') + ' · ' + esc(message('workout.doneCount',{count:n})) + (mins ? ' · ' + esc(message('workout.minutes',{minutes:mins})) : '') + (pi != null ? ' · e1RM ' + sgn(pi,1) + '%' : '') + (x.sleep ? ' · ' + esc(message('workout.sleep',{hours:x.sleep})) : '') + '</div></div><button class="btn sm ghost" data-act="openSession" data-id="' + esc(x.id) + '">' + esc(message('history.open')) + '</button></div>'; }).join('') + '</div></div>'; }
-  h += '</section></div>';
-  return h;
+  const sessions = doneSessions(S.sessions).reverse(), query = S.form.historySearch || '';
+  return '<div class="page"><section class="sec" data-k="hist"><header><h2>' + esc(message('history.heading')) + '</h2></header>'
+    + (sessions.length ? '<label class="f">' + esc(message('history.search')) + '<input type="search" id="historySearch" value="' + esc(query)
+      + '" placeholder="' + esc(message('history.searchHint')) + '" autocomplete="off" enterkeyhint="search"></label>' : '')
+    + '<div class="history-results" id="historyResults">' + workoutHistoryResults(sessions,sessions.length ? query : '') + '</div>'
+    + '</section></div>';
 }
 function setNumberInput(field, value, set, editing, ei, si, label, placeholder = ''){
   const proposed = !editing && !set.done && !set.entered?.[field] && value != null && value !== '';
@@ -165,67 +222,141 @@ function setNumberInput(field, value, set, editing, ei, si, label, placeholder =
     + ' placeholder="' + esc(proposed ? value : placeholder) + '"'
     + (proposed ? ' data-suggestion="' + esc(value) + '"' : '') + '>';
 }
-function exCard(d, ei, label, nx, editing, s, single){
+function exCard(d, ei, label, nx, editing, s, groupRest){
   const {message} = window.trainingLocale;
-  const e = d.exercises[ei], info = exInfo(e.ex), slot = holdPrescription(slotOf(d,e),info), rx = rxFor(slot, d.week, s), hist = exerciseWorkoutHistory(e.ex, S.sessions, d), sg = suggest(e.ex, rx, hist, s);
+  const e = d.exercises[ei], info = exInfo(e.ex), slot = holdPrescription(slotOf(d,e,S.settings),info), rx = rxFor(slot, d.week, s), hist = exerciseWorkoutHistory(e.ex, S.sessions, d, rx.coached), sg = suggest(e.ex, rx, hist, s);
   const timed = info.unit === 's', regularSets = e.sets.filter(set => !set.drop).length;
   const allDone = e.sets.length && e.sets.every(t => t.done), isCur = !!nx && nx.ei === ei, hasDrop = e.sets.some(t => t.drop);
   let prevBest = null; for (const x of hist) { const v = bestE1(x.sets); if (v != null && (prevBest == null || v > prevBest)) prevBest = v; }
   const nowBest = info.noE1 ? null : bestE1(setsOf(e)), isPR = prevBest != null && nowBest != null && nowBest > prevBest + 0.05;
   const rirTxt = rx.rlo == null ? '' : ' · RIR ' + (rx.rlo === rx.rhi ? rx.rlo : rx.rlo + '–' + rx.rhi);
-  const lastTxt = sg.last ? 'Նախորդ մարզումը (' + dShort(sg.last.date) + ')՝ ' + sg.last.sets.map(t => fmt(t.w,2) + '×' + t.r + (t.rir != null ? '@' + t.rir : '')).join(', ') : '';
   const loadTxt = sg.load != null ? 'Առաջարկվող քաշը՝ <span class="num">' + (sg.load === 0 ? 'սեփական քաշ' : fmt(sg.load, 2) + ' կգ') + '</span> · Կրկնություններ ըստ սեթերի՝ <span class="num">' + sg.reps.slice(0,regularSets).join(', ') + '</span>' : '';
   let h = '<div class="excard' + (isPR ? ' pr' : isCur ? ' cur' : allDone ? ' done' : '') + '" data-k="e' + ei + '-' + esc(e.ex) + '" id="ex' + ei + '"><div class="ex-h"><div class="nm"><button type="button" class="exercise-link exercise-identity" data-act="exerciseHistory" data-id="' + esc(e.ex) + '">' + exerciseThumbnail(e.ex) + '<span class="exercise-name"><b><span class="lbl">' + esc(label) + '</span><span translate="no">' + esc(workoutExerciseName(e)) + '</span></b></span></button>';
+  const optionsLabel = message('workout.exerciseOptions',{exercise:workoutExerciseName(e)});
+  h += '</div><button type="button" class="icon-btn exercise-more" data-act="swapOpen" data-ei="' + ei
+    + '" aria-haspopup="dialog" aria-label="' + esc(optionsLabel) + '">' + workoutIcon('more') + '</button>';
   const chips = []; if (e.optional) chips.push('<span class="chip">' + esc(message('workout.optional')) + '</span>'); if (hasDrop) chips.push('<span class="tech drop">' + esc(message('workout.dropSet')) + '</span>'); if (slot.ser && e.g) chips.push('<span class="tech ser">' + esc(message('workout.sameMuscle')) + '</span>');
+  if (!editing && allDone) chips.push('<span class="exercise-complete">' + workoutIcon('check') + esc(message('workout.exerciseComplete')) + '</span>');
   if (isPR) chips.push('<span class="prchip">Նոր ռեկորդ · e1RM ' + fmt(nowBest,1) + '</span>');
-  if (chips.length) h += '<span class="row" style="margin-top:6px;gap:6px">' + chips.join('') + '</span>';
-  h += '</div><div class="ex-actions">' + formButton(e.ex) + exerciseHistoryButton(e.ex) + '<button class="btn sm ghost" data-act="swapOpen" data-ei="' + ei + '" aria-label="' + esc(message('workout.editExercise')) + '">' + esc(message('workout.edit')) + '</button></div></div>';
-  if(!editing) h += '<div class="rx">' + regularSets + ' × ' + rx.lo + '–' + rx.hi + esc(workoutTargetUnit(info)) + rirTxt + (single ? ' · ' + esc(message('workout.prescribedRest',{time:window.trainingLocale.text(restTxt(rx.rest))})) : '') + (rx.flags.includes('tech') ? ' · ' + esc(message('workout.techniqueFlag')) : '') + (barOf(e.ex, s) != null ? ' · ' + esc(message('workout.barWeight')) : '') + '</div>';
-  if(!editing && !timed) h += '<div class="sug ' + sg.kind + '"><span class="main">' + KIND[sg.kind] + (sg.kind === 'up' ? ' (+' + fmt(sg.inc,2) + ' կգ)' : '') + '</span>' + (loadTxt ? '<span>' + loadTxt + '</span>' : '') + (lastTxt ? '<span class="last">' + esc(lastTxt) + '</span>' : '') + '</div>';
+  if (chips.length) h += '<div class="exercise-card-chips row">' + chips.join('') + '</div>';
+  h += '</div>';
+  const rest = workoutRestSeconds(e,groupRest ?? rx.rest);
+  h += '<div class="exercise-log-tools" data-k="tools">'
+    + (editing ? '' : '<button type="button" class="exercise-log-tool" data-act="exerciseRest" data-ei="' + ei
+      + '" data-seconds="' + rest + '">' + workoutIcon('timer')
+      + esc(message('workout.prescribedRest',{time:workoutClock(rest)})) + '</button>')
+    + '<details class="exercise-log-note"><summary class="exercise-log-tool" data-act="exerciseNote">'
+    + workoutIcon('note') + esc(message('workout.exerciseNote')) + '<span class="exercise-note-mark"' + (e.sessionNote?.trim() ? '' : ' hidden') + '></span>'
+    + '</summary><textarea data-ex-note="' + ei + '" rows="2" maxlength="1000" aria-label="' + esc(message('workout.exerciseNote'))
+    + '" placeholder="' + esc(message('workout.exerciseNotePlaceholder')) + '">' + esc(e.sessionNote || '') + '</textarea></details></div>';
+  if(!editing) h += '<div class="rx">' + regularSets + ' × ' + rx.lo + '–' + rx.hi + esc(workoutTargetUnit(info)) + rirTxt + (rx.flags.includes('tech') ? ' · ' + esc(message('workout.techniqueFlag')) : '') + (barOf(e.ex, s) != null ? ' · ' + esc(message('workout.barWeight')) : '') + '</div>';
+  if(!editing && !timed) h += '<details class="sug ' + sg.kind + '"><summary>' + esc(message('workout.trainingSuggestion')) + '</summary><span class="main">' + (sg.kind === 'recover' ? esc(message('planner.loadRecover')) : sg.kind === 'steady' || (rx.coached && sg.kind === 'reps')
+    ? esc(message('planner.loadSteady')) : KIND[sg.kind]) + (sg.kind === 'up' ? ' (+' + fmt(sg.inc,2) + ' կգ)' : '') + '</span>' + (loadTxt ? '<span>' + loadTxt + '</span>' : '') + '</details>';
   if (!editing && !timed && barOf(e.ex, s) != null) { const w0 = parseNum(e.sets[0] && e.sets[0].w); h += plateStrip(isFinite(w0) && w0 > 0 ? w0 : sg.load, e.ex, s); }
-  h += '<div class="sets"><div class="set hdr'+(timed?' timed':'')+'" data-k="hdr"><span>#</span>'
-    +(timed?'<span>' + esc(message('workout.durationSeconds')) + '</span>':'<span>'+esc(message('workout.kg'))+'</span><span>'+esc(workoutAmountUnit(info))+'</span><span>RIR</span>')+'<span></span></div>';
+  const setGrid = timed ? ' timed' : ' with-previous';
+  h += '<div class="sets"><div class="set hdr'+setGrid+'" data-k="hdr"><span>#</span>'
+    +(timed?'<span>' + esc(message('workout.durationSeconds')) + '</span>':'<span>' + esc(message('workout.previousSet')) + '</span><span>'+esc(message('workout.kg'))+'</span><span>'+esc(workoutAmountUnit(info))+'</span><span>RIR</span>')+'<span class="set-header-check">'+workoutIcon('check')+'</span></div>';
   let reg = 0;
   e.sets.forEach((t, si) => {
     if (!t.drop) reg++;
     const isNext = isCur && nx.si === si, lab = t.drop ? '↓' : String(reg), nm = t.drop ? message('workout.dropSet') : message('workout.setNumber',{number:reg});
-    h += '<div class="set ' + (timed?'timed ':'') + (t.done ? 'ok' : 'pending') + (t.drop ? ' drop' : '') + (isNext ? ' next' : '') + (t.warn ? ' warn' : '') + '" data-k="r' + si + (t.drop ? 'd' : '') + '"><button class="i" data-act="dkAim" data-ei="' + ei + '" data-si="' + si + '" aria-label="' + esc(message('workout.focusSet',{set:nm})) + '">' + lab + '</button>';
+    const removable = canRemoveWorkoutSet(t,S.timer?.hold);
+    h += '<div class="set-swipe-row" data-k="set-row-' + si + '"' + (removable ? ' data-gesture="set-delete"' : '') + '>';
+    h += '<div class="set ' + setGrid + ' ' + (t.done ? 'ok' : 'pending') + (t.drop ? ' drop' : '') + (isNext ? ' next' : '') + (t.warn ? ' warn' : '') + '" data-k="r' + si + (t.drop ? 'd' : '') + '"><button class="i" data-act="dkAim" data-ei="' + ei + '" data-si="' + si + '" aria-label="' + esc(message('workout.focusSet',{set:nm})) + '">' + lab + '</button>';
     if(timed){
       h += setNumberInput('seconds',holdSeconds(t),t,editing,ei,si,message('workout.setDuration',{set:nm}),message('workout.seconds'));
     } else {
+      const previous = t.drop ? null : hist[0]?.sets[reg - 1];
+      h += '<span class="set-previous">' + (previous ? esc(fmt(previous.w,2)) + ' × ' + esc(previous.r) : '—') + '</span>';
       h += setNumberInput('w',t.w,t,editing,ei,si,message('workout.setWeight',{set:nm}),t.drop ? '≈75%' : message('workout.kg'));
       h += setNumberInput('r',t.r,t,editing,ei,si,message('workout.setReps',{set:nm}));
-      h += '<select aria-label="' + esc(nm) + ' RIR" data-f="rir" data-ei="' + ei + '" data-si="' + si + '"><option value=""' + (t.rir == null ? ' selected' : '') + '>' + (rx.rlo == null ? '—' : 'RIR') + '</option>' + [0,1,2,3,4].map(v => '<option value="' + v + '"' + (t.rir === v ? ' selected' : '') + '>' + (v === 4 ? '4+' : v) + '</option>').join('') + '</select>';
+      h += '<span class="set-rir-select"><select aria-label="' + esc(nm) + ' RIR" data-f="rir" data-ei="' + ei + '" data-si="' + si + '"><option value=""' + (t.rir == null || t.rir === '' ? ' selected' : '') + '>—</option>'
+        + [0,1,2,3,4].map(v => '<option value="' + v + '"' + (t.rir !== '' && t.rir != null && Number(t.rir) === v ? ' selected' : '') + '>' + (v === 4 ? '4+' : v) + '</option>').join('')
+        + '</select>' + workoutIcon('chevronDown') + '</span>';
     }
-    h += '<button class="chk" data-act="setDone" data-ei="' + ei + '" data-si="' + si + '" aria-label="' + esc(message('workout.setComplete',{set:nm})) + '" aria-pressed="' + (t.done ? 'true' : 'false') + '"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button></div>';
+    h += '<button class="chk" data-act="setDone" data-ei="' + ei + '" data-si="' + si + '" aria-label="' + esc(message('workout.setComplete',{set:nm})) + '" aria-pressed="' + (t.done ? 'true' : 'false') + '">' + workoutIcon('check') + '</button></div>';
+    if (removable) {
+      h += '<div class="set-swipe-tray"><span aria-hidden="true">' + esc(nm)
+        + '</span><button type="button" class="set-swipe-action" data-act="removeSetRow" data-ei="' + ei
+        + '" data-si="' + si + '" aria-label="' + esc(message('workout.deleteSetLabel',{set:nm})) + '">'
+        + workoutIcon('trash') + esc(message('workout.delete')) + '</button></div>';
+    }
+    h += '</div>';
   });
-  h += '</div><div class="ex-f"><button class="btn sm ghost" data-act="addSet" data-ei="' + ei + '">' + esc(message('workout.addSet')) + '</button><button class="btn sm quiet" data-act="delSet" data-ei="' + ei + '">' + esc(message('workout.removeSet')) + '</button>' + (info.noE1 ? '' : '<button class="btn sm quiet" data-act="dropToggle" data-ei="' + ei + '">' + (hasDrop ? esc(message('workout.removeDrop')) : esc(message('workout.addDrop'))) + '</button>') + '<span class="spacer"></span></div>';
+  h += '</div><button type="button" class="exercise-add-set" data-act="addSet" data-ei="' + ei + '">'
+    + workoutIcon('plus') + esc(message('workout.menuAddSet')) + '</button>';
   const notes = [info.note, slot.why ? 'Ինչու այստեղ. ' + slot.why : '', hasDrop ? 'Drop-սեթ. վերջին սեթից անմիջապես հետո քաշը ≈ 25%-ով իջեցրու և շարունակիր մինչև RIR 0–1։ Այն չի մտնում քաշի առաջարկի և e1RM-ի հաշվարկի մեջ։' : ''].filter(Boolean);
   if (notes.length) h += '<details class="note"><summary>' + esc(message('workout.technique')) + '</summary><p>' + notes.map(esc).join('</p><p>') + '</p></details>';
   return h + '</div>';
 }
+function workoutProgressTrack(progress){
+  return '<div class="session-progress-track" aria-hidden="true" style="--completion:' + progress.fraction + '"><span></span></div>';
+}
+function workoutClock(seconds){
+  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2,'0');
+}
+function workoutElapsed(startedAt, now = Date.now()){
+  return workoutClock(Math.max(0,Math.floor((now - startedAt) / 1000)));
+}
+function workoutSessionMetrics(draft, progress){
+  const {message} = window.trainingLocale;
+  const volume = draft.exercises.reduce((total,exercise) => {
+    if (['m','s'].includes(exInfo(exercise.ex).unit)) return total;
+    return total + exercise.sets.reduce((sum,set) => sum + (completedWork(set) ? num(set.w) * num(set.r) : 0),0);
+  },0);
+  return '<dl class="workout-metrics" data-k="metrics"><div><dt>' + esc(message('workout.sessionDuration')) + '</dt>'
+    + '<dd data-workout-elapsed>' + (draft.startedAt ? workoutElapsed(draft.startedAt) : '—') + '</dd></div>'
+    + '<div><dt>' + esc(message('workout.sessionVolume')) + '</dt><dd>' + esc(message('workout.weightValue',{weight:fmt(volume,1)})) + '</dd></div>'
+    + '<div><dt>' + esc(message('workout.sessionSets')) + '</dt><dd>' + progress.completed + '<small> / ' + progress.total + '</small></dd></div></dl>';
+}
+function workoutProgressCard(progress){
+  const {message} = window.trainingLocale;
+  if (progress.stage === 'empty') return '';
+  const milestoneKeys = {
+    start:'workout.progress.start', underway:'workout.progress.underway', half:'workout.progress.half',
+    last:'workout.progress.last', complete:'workout.progress.complete',
+  };
+  const title = message('workout.progressTitle');
+  const tally = message('workout.progressCount',{completed:progress.completed,total:progress.total});
+  return '<div class="session-progress" data-k="session-progress" data-stage="' + progress.stage + '">'
+    + '<div class="session-progress-heading"><span>' + esc(title) + '</span><strong>' + esc(tally) + '</strong></div>'
+    + '<div role="progressbar" aria-label="' + esc(title) + '" aria-valuemin="0" aria-valuemax="' + progress.total + '" aria-valuenow="' + progress.completed + '" aria-valuetext="' + esc(tally) + '">'
+    + workoutProgressTrack(progress) + '</div>'
+    + '<p class="session-progress-note" role="status">' + esc(message(milestoneKeys[progress.stage])) + '</p></div>';
+}
 function viewLogger(c){
   const {message} = window.trainingLocale;
   const d = S.draft, s = c.s, editing = d.status === 'done', D = (LAYOUTS[d.layout] || layoutOf(s))[d.day] || { name: d.day };
-  const title = d.day === 'adaptive' || (editing && Object.hasOwn(HISTORY_TITLES, d.id)) ? workoutHistoryTitle(d)
+  const title = d.day === 'adaptive' || Object.hasOwn(UPPER_CALF_ROUTINES,d.day)
+    || (editing && Object.hasOwn(HISTORY_TITLES, d.id)) ? workoutHistoryTitle(d)
     : d.day === D.name ? d.day : d.day + ' · ' + D.name;
   const flags = []; if (d.week >= 1 && d.week <= 3) flags.push('<span class="chip">' + esc(message('workout.readaptation')) + '</span>'); if (d.deload) flags.push('<span class="chip brass">' + esc(message('workout.deload')) + '</span>');
-  const nx = editing ? null : nextSet(d), em = d.estimatedMinutes || estMinutes(d.day, s, Math.max(1, d.week || 1));
-  let h = '<div class="page">';
+  const sequence = new WorkoutSequence(d,S.settings);
+  const nx = editing ? null : sequence.next(), em = d.estimatedMinutes || estMinutes(d.day, s, Math.max(1, d.week || 1));
+  let h = '<div class="page workout-page">';
   if (!editing && isStale(d)) { const la = lastActivity(d); h += '<div class="alert warn" data-k="stale"><b>Այս մարզումը բաց է ' + hoursOpen(d) + ' ժամ</b><p>Վերջին գործողությունը՝ ' + dWd(iso(new Date(la))) + ', ' + hhmm(la) + '։ Եթե մարզումն արդեն ավարտվել է, փակիր այն գրանցված սեթերով. տևողությունը կհաշվվի մինչև վերջին նշված սեթը։</p><div class="row"><button class="btn sm brass" data-act="staleFinish">Ավարտել գրանցվածով</button><button class="btn sm ghost" data-act="staleKeep">Շարունակել</button><button class="btn sm quiet" data-act="discard">Ջնջել</button></div></div>'; }
-  h += '<section class="sess-head" data-k="head"><span class="eyebrow">' + esc(editing ? message('workout.editing') : message('workout.active')) + '</span><h2>' + esc(title) + '</h2><div class="row">' + flags.join('') + (d.week>0?'<span class="chip">'+esc(message('workout.week',{week:d.week}))+'</span>':'') + (em && !editing ? '<span class="chip">≈ ' + esc(message('workout.minutes',{minutes:em})) + '</span>' : '') + '<span class="chip">' + esc(message('workout.doneCount',{count:countDone(d)})) + '</span></div><button class="btn sm ghost" data-act="exerciseOrder">' + esc(message('workout.order')) + '</button>';
-  h += '<div class="sess-meta"><label class="f" for="dDate">' + esc(message('workout.date')) + dateField('dDate',d.date,{draftField:'date'}) + '</label><label class="f" for="dBw">' + esc(message('workout.bodyWeight')) + '<input id="dBw" data-df="bw" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="' + (c.Wt ? fmtF(c.Wt,1) : '—') + '" value="' + esc(d.bw||'') + '"></label><label class="f" for="dSleep">' + esc(message('workout.sleepHours')) + '<input id="dSleep" data-df="sleep" inputmode="decimal" enterkeyhint="done" placeholder="—" value="' + esc(d.sleep||'') + '"></label></div></section>';
-  sessBlocks(d).forEach((b, bi) => {
+  const progress = workoutProgress(d);
+  h += '<section class="sess-head" data-k="head"><div class="workout-session-title"><div><span class="eyebrow">' + esc(editing ? message('workout.editing') : message('workout.active')) + '</span><h2>' + esc(title) + '</h2></div>'
+    + (editing ? '' : '<button type="button" class="btn brass" data-act="finish">' + esc(message('workout.finishShort')) + '</button>') + '</div>'
+    + (editing ? '' : workoutSessionMetrics(d,progress) + workoutProgressCard(progress))
+    + '<details class="workout-session-details"><summary>' + esc(message('workout.sessionDetails')) + '</summary><div class="row">' + flags.join('') + (d.week>0?'<span class="chip">'+esc(message('workout.week',{week:d.week}))+'</span>':'') + (em && !editing ? '<span class="chip">≈ ' + esc(message('workout.minutes',{minutes:em})) + '</span>' : '') + (editing ? '<span class="chip">' + esc(message('workout.doneCount',{count:countDone(d)})) + '</span>' : '') + '</div>' + '<button class="btn sm ghost" data-act="exerciseOrder">' + esc(message('workout.order')) + '</button>';
+  h += '<div class="sess-meta"><label class="f" for="dDate">' + esc(message('workout.date')) + dateField('dDate',d.date,{draftField:'date'}) + '</label><label class="f" for="dBw">' + esc(message('workout.bodyWeight')) + '<input id="dBw" data-df="bw" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="' + (c.Wt ? fmtF(c.Wt,1) : '—') + '" value="' + esc(d.bw||'') + '"></label><label class="f" for="dSleep">' + esc(message('workout.sleepHours')) + '<input id="dSleep" data-df="sleep" inputmode="decimal" enterkeyhint="done" placeholder="—" value="' + esc(d.sleep||'') + '"></label></div></details></section>';
+  sequence.blocks.forEach((b, bi) => {
     const multi = b.members.length > 1;
     if (multi) { const R = Math.max(...b.members.map(ei => d.exercises[ei].sets.filter(t => !t.drop).length));
-      h += '<section class="blk ' + b.meta.t + '" data-k="b' + bi + '-' + esc(b.g) + '"><div class="blk-h"><span class="bl">' + b.letter + '</span><span class="bt">' + GT[b.meta.t] + '</span><span class="bs">' + R + ' շրջան · ' + b.members.map((ei, i) => b.letter + (i+1)).join(' → ') + ' → հանգիստ ' + restTxt(b.meta.rest) + (b.meta.hy ? ' · ' + esc(b.meta.hy) : '') + '</span></div>'; }
-    b.members.forEach((ei, mi) => { h += exCard(d, ei, multi ? b.letter + (mi + 1) : b.letter, nx, editing, s, !multi); });
+      h += '<section class="blk ' + b.meta.t + '" data-k="b' + bi + '-' + esc(b.g) + '"><div class="blk-h"><span class="bl">' + b.letter + '</span><span class="bt">' + GT[b.meta.t] + '</span><span class="bs">' + R + ' շրջան · ' + b.members.map((ei, i) => b.letter + (i+1)).join(' → ') + ' → հանգիստ ' + workoutClock(workoutRestSeconds(d.exercises[b.members[0]],b.meta.rest)) + (b.meta.hy ? ' · ' + esc(b.meta.hy) : '') + '</span></div>'; }
+    b.members.forEach((ei, mi) => { h += exCard(d, ei, multi ? b.letter + (mi + 1) : b.letter, nx, editing, s, multi ? b.meta.rest : null); });
     if (multi) h += '</section>';
   });
   h += '<button class="btn ghost block" data-act="addExOpen" data-k="addEx">+ Ավելացնել վարժություն</button>';
   h += '<label class="f" for="dNote" data-k="note">' + esc(message('workout.notes')) + '<textarea id="dNote" data-df="note" rows="2">' + esc(d.note||'') + '</textarea></label>';
-  h += '<div class="sticky-actions" data-k="acts"><button class="btn danger" data-act="discard">' + esc(editing ? message('workout.cancel') : message('workout.delete')) + '</button><button class="btn brass block" data-act="finish">' + esc(editing ? message('workout.saveChanges') : message('workout.finish')) + '</button></div>';
-  if (editing) h += '<button class="btn quiet" data-act="delSession" data-id="' + esc(d.id) + '" data-k="delS">' + esc(message('workout.deleteHistory')) + '</button>';
+  h += '<div class="workout-actions" data-k="acts">'
+    + (editing ? '<button class="btn quiet" data-act="discard">' + esc(message('workout.cancel')) + '</button>' : '')
+    + '<button class="btn brass block" data-act="finish">' + esc(editing ? message('workout.saveChanges') : message('workout.finish')) + '</button></div>';
+  h += '<div class="workout-discard" data-k="workout-discard">'
+    + (editing ? '<button class="btn quiet" data-act="delSession" data-id="' + esc(d.id) + '">' + esc(message('workout.deleteHistory')) + '</button>'
+      : '<button class="btn quiet" data-act="discard">' + esc(message('workout.discardActive')) + '</button>')
+    + '</div>';
   h += '</div>';
   return h;
 }

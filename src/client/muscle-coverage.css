@@ -4,13 +4,26 @@
 .muscle-maps figure{margin:0;text-align:center;min-width:0}
 .muscle-maps figcaption{font-size:12px;color:var(--ink-2)}
 .muscle-figure{display:block;width:100%;height:auto;max-height:224px}
-.muscle-outline{fill:var(--surface-2);stroke:var(--ink-3);stroke-width:1.1}
+.muscle-outline{fill:var(--surface-2);stroke:var(--ink-3);stroke-width:1.3;stroke-linejoin:round}
 .muscle-region{cursor:pointer}
 .muscle-region path{fill:var(--steel);stroke:var(--sunk);stroke-width:1.15}
-.muscle-region.n1 path{fill:#80502c}
-.muscle-region.n2 path{fill:#275d48}
+.muscle-region.n1 path{fill:#a45f22}
+.muscle-region.n2 path{fill:#248257}
 .muscle-region.selected path{stroke:var(--ink);stroke-width:1.6}
-.muscle-figure text{fill:var(--ink);paint-order:stroke;stroke:#14171a;stroke-width:1.7;stroke-linejoin:round;pointer-events:none;text-anchor:middle;dominant-baseline:central;font:700 10px var(--sans);font-variant-numeric:tabular-nums}
+.session-muscle-map{
+  --primary-muscle:#e75854;--secondary-muscle:#ffb144;--untargeted-muscle:#565960;
+  display:grid;gap:10px;padding:12px;border:1px solid var(--rule);border-radius:12px;background:var(--sunk);
+}
+.session-muscle-map h4{margin:0;font-size:1rem}
+.session-muscle-map .muscle-region{cursor:default}
+.session-muscle-map .muscle-region.n2 path,.muscle-key-2{fill:var(--primary-muscle);background:var(--primary-muscle)}
+.session-muscle-map .muscle-region.n1 path,.muscle-key-1{fill:var(--secondary-muscle);background:var(--secondary-muscle)}
+.session-muscle-map .muscle-region.n0 path,.muscle-key-0{fill:var(--untargeted-muscle);background:var(--untargeted-muscle)}
+.muscle-map-key{display:grid;gap:5px;list-style:none;padding:0;margin:0;font-size:.8125rem;line-height:1.35}
+.muscle-map-key li{display:flex;align-items:baseline;gap:7px}
+.muscle-map-key i{width:9px;height:9px;border-radius:50%;flex:none}
+.muscle-key-groups{color:var(--ink-2)}
+.muscle-figure text{fill:var(--ink);paint-order:stroke;stroke:#14171a;stroke-width:1.7;stroke-linejoin:round;pointer-events:auto;cursor:pointer;text-anchor:middle;dominant-baseline:central;font:700 10px var(--sans);font-variant-numeric:tabular-nums}
 .muscle-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
 .muscle-filter{display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:44px;padding:4px 7px;border:1px solid var(--rule);border-radius:8px;background:var(--surface);text-align:start;font-size:12px;line-height:1.2;cursor:pointer;overflow-wrap:anywhere}
 .muscle-filter b{color:var(--ink-2);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -21,15 +34,22 @@
 
 .muscle-coverage[hidden]{display:none}
 
-.coverage-home h2{font-size:1.3rem;line-height:1.2}
-.coverage-home header p{margin-top:4px}
-.coverage-home .muscle-figure{max-height:260px}
-.coverage-home .muscle-figure text{fill:white;pointer-events:auto;cursor:pointer}
-.coverage-home .muscle-region.n2 path{fill:#248257}
-.coverage-home .muscle-region.n1 path{fill:#a45f22}
+.coverage-home{border-radius:18px}
+.coverage-home h2{font-size:1.25rem;line-height:1.2}
+.coverage-home header p{margin-top:5px;font-size:.875rem;color:var(--ink-2)}
+.coverage-progress{height:4px;margin-top:10px;background:var(--rule);overflow:hidden;border-radius:8px}
+.coverage-progress i{display:block;height:100%;background:var(--good);border-radius:inherit}
+.coverage-stage{padding:10px 8px 8px;text-align:center;border-radius:12px;background:radial-gradient(ellipse at 50% 35%,#272A31,var(--sunk) 76%)}
+.coverage-stage p{margin-top:6px}
+.coverage-home .muscle-figure{max-height:210px}
+.coverage-home .muscle-figure text{fill:white}
 .coverage-home .muscle-region:active path{stroke:var(--ink)}
-.coverage-home .muscle-maps+p{text-align:center}
-.coverage-home .btn{min-height:48px}
+.coverage-breakdown{border-top:1px solid var(--rule-soft)}
+.coverage-breakdown summary{min-height:44px;display:flex;justify-content:space-between;align-items:center;gap:10px;list-style:none;font-size:.9rem;font-weight:600;cursor:pointer}
+.coverage-breakdown summary::-webkit-details-marker{display:none}
+.coverage-breakdown summary::after{content:"";flex:none;width:7px;height:7px;border:solid var(--ink-2);border-width:0 1.5px 1.5px 0;rotate:45deg;margin-inline-end:4px}
+.coverage-breakdown[open] summary::after{rotate:225deg}
+.coverage-breakdown > p{margin-bottom:8px}
 .coverage-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px}
 .coverage-row{display:grid;grid-template-columns:1fr auto;gap:7px 4px;align-items:end;min-height:48px;padding:6px 0;border:0;background:transparent;text-align:start;color:var(--ink);font-size:.875rem;line-height:1.25;cursor:pointer}
 .coverage-row span{overflow-wrap:anywhere}
@@ -48,3 +68,6 @@
 .coverage-log{list-style:none;padding:0;margin:0 0 12px}
 .coverage-log .main{display:grid;gap:4px}
 .coverage-log p{margin:0}
+.muscle-coverage .coverage-grid{column-gap:12px}
+.muscle-coverage .coverage-row[aria-pressed="true"]{background:var(--surface-2);border-top-color:var(--ink)}
+.coverage-current{grid-column:1/-1;color:var(--ink-2);font-size:.75rem}
