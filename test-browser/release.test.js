@@ -5,7 +5,9 @@ import app from '../dist/server/index.js';
 import {createMemoryBucket} from '../scripts/memory-bucket.mjs';
 
 const require = createRequire(import.meta.url);
-const {chromium} = require(process.env.PLAYWRIGHT_MODULE_PATH || 'playwright');
+const playwright = require(process.env.PLAYWRIGHT_MODULE_PATH || 'playwright');
+const browserName = process.env.PLAYWRIGHT_BROWSER || 'chromium';
+assert.ok(['chromium','webkit'].includes(browserName),'Unsupported release-test browser: '+browserName);
 const origin = 'https://training-log.test';
 const user = 'release-test';
 const root = 'data/users/' + user + '/';
@@ -16,20 +18,20 @@ const past = {id:'saved-session',date,status:'done',saveToken:'existing-save',
   exercises:[{ex:'machine_press',sets:[{w:'20',r:'8',done:true}]}]};
 
 async function withApp(savedLanguage, callback) {
-  const browser = await chromium.launch({
-    ...(process.env.CHROMIUM_EXECUTABLE ? {executablePath:process.env.CHROMIUM_EXECUTABLE} : {}),
+  const browser = await playwright[browserName].launch({
+    ...(browserName === 'chromium' && process.env.CHROMIUM_EXECUTABLE ? {executablePath:process.env.CHROMIUM_EXECUTABLE} : {}),
   });
   try {
     const bucket = createMemoryBucket();
     await bucket.put(root+'profile',JSON.stringify(profile));
     await bucket.put(root+'log/sessions/'+past.id,JSON.stringify(past));
-    const context = await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+    const context = await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,timezoneId:'UTC'});
     if (savedLanguage) await context.addInitScript(lang=>{
       if (!localStorage.getItem('training.ui.language')) localStorage.setItem('training.ui.language',lang);
     },savedLanguage);
     await context.route('**/*',async route=>{
       const incoming=route.request();
-      if (!incoming.url().startsWith(origin+'/')) return route.abort();
+      if (!incoming.url().startsWith(origin+'/')) return route.fulfill({status:204});
       const headers={...incoming.headers(),'oai-authenticated-user-id':user};
       const response=await app.fetch(new Request(incoming.url(),{method:incoming.method(),headers,
         ...(incoming.postDataBuffer() ? {body:incoming.postDataBuffer()} : {})}),{BUCKET:bucket});
@@ -40,7 +42,7 @@ async function withApp(savedLanguage, callback) {
     page.setDefaultTimeout(8000);
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
-    page.on('console',message=>{if(message.type()==='error' && !message.text().includes('net::ERR_FAILED')) errors.push(message.text());});
+    page.on('console',message=>{if(message.type()==='error' && message.location().url.startsWith(origin)) errors.push(message.text());});
     const ready=async()=>{
       await page.locator('#main .today-page').waitFor();
       await page.locator('#main [data-act="adaptiveOpen"]').waitFor();
@@ -57,7 +59,7 @@ async function withApp(savedLanguage, callback) {
 
 for (const initial of ['en','hy']) {
   test('built worker: returning user can navigate, switch language, reload and start a workout ('+initial+')', {timeout:60000}, async()=>{
-    await withApp(initial,async({page,ready,errors})=>{
+    await withApp(initial,async({page,ready,bucket,errors})=>{
       const assertLanguage=async lang=>{
         assert.equal(await page.locator('html').getAttribute('lang'),lang);
         assert.equal(await page.title(),lang==='en'?'Training Log':'Մարզման օրագիր');
@@ -68,6 +70,10 @@ for (const initial of ['en','hy']) {
         await page.locator('.tab[data-tab="'+tab+'"]').click();
         await page.locator('.tab[data-tab="'+tab+'"][aria-current="page"]').waitFor();
         await page.locator('#main [data-k^="view-'+tab+'/"]').waitFor();
+        if(tab==='workout'){
+          await page.locator('#main [data-act="pane"][data-pane="history"]').click();
+          await page.locator('#main [data-act="openSession"][data-id="'+past.id+'"]').waitFor();
+        }
         if(tab==='program'){
           await page.locator('#main [data-act="pane"][data-pane="library"]').click();
           await page.locator('#libraryResults [data-act="exerciseHistory"]').first().waitFor();
@@ -98,6 +104,28 @@ for (const initial of ['en','hy']) {
       await card.locator('input[data-f="r"]').first().fill('8');
       await card.locator('[data-act="setDone"]').first().click();
       await card.locator('[data-act="setDone"][aria-pressed="true"]').first().waitFor();
+      await page.reload();
+      await page.locator('#main .excard [data-act="setDone"][aria-pressed="true"]').first().waitFor();
+      await page.locator('#main [data-act="finish"]').first().click();
+      await page.locator('#sheetIn [data-act="finishOk"]').click();
+      // Assert the finished workout reached the actual Worker storage, not merely the UI.
+      let completed;
+      const deadline = Date.now()+10000;
+      while (!completed && Date.now()<deadline) {
+        const result=await bucket.list({prefix:root+'log/sessions/'});
+        for (const object of result.objects) {
+          if (object.key.endsWith('/'+past.id)) continue;
+          const record=await (await bucket.get(object.key)).json();
+          if (record.status==='done') completed=record;
+        }
+        if (!completed) await new Promise(resolve=>setTimeout(resolve,100));
+      }
+      assert.ok(completed,'Completed workout was not persisted');
+      assert.ok(completed.exercises.some(e=>e.sets.some(s=>s.done && Number(s.w)===5 && Number(s.r)===8)));
+      await page.reload();
+      await page.locator('#main [data-act="pane"][data-pane="history"]').click();
+      await page.locator('#main [data-act="openSession"][data-id="'+completed.id+'"]').waitFor();
+      await page.locator('#main [data-act="openSession"][data-id="'+past.id+'"]').waitFor();
       assert.deepEqual(errors,[]);
     });
   });
