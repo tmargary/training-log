@@ -1,0 +1,52 @@
+name: Native iOS
+on:
+  push:
+    paths: ['ios/**', '.github/workflows/ios-native.yml', 'src/client/exercises.json', 'locale.en.json']
+  pull_request:
+    paths: ['ios/**', '.github/workflows/ios-native.yml', 'src/client/exercises.json', 'locale.en.json']
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate canonical catalog
+        run: |
+          python3 ios/generate_catalog.py
+          git diff --exit-code -- ios/App/Resources/ExerciseCatalog.json
+      - name: Test platform-independent training core
+        run: swift test --package-path ios/TrainingCore
+      - name: Generate native Xcode project
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          cd ios
+          xcodegen generate
+      - name: Select installed iPhone simulator
+        run: |
+          xcodebuild -version
+          python3 - <<'PY'
+          import json, os, subprocess
+          runtimes = json.loads(subprocess.check_output(["xcrun","simctl","list","devices","available","--json"]))["devices"]
+          phones = [(runtime, d) for runtime, devices in runtimes.items()
+                    if ".iOS-" in runtime and int(runtime.split(".iOS-")[1].split("-")[0]) >= 26
+                    for d in devices if d["name"].startswith("iPhone") and d["isAvailable"]]
+          if not phones:
+              raise SystemExit("No available iPhone simulator running iOS 26+")
+          phones.sort(key=lambda item: (tuple(map(int, item[0].split(".iOS-")[1].split("-"))), item[1]["name"]), reverse=True)
+          device = phones[0][1]
+          print(device["name"], device["udid"])
+          with open(os.environ["GITHUB_ENV"], "a") as f:
+              f.write("DESTINATION=id=" + device["udid"] + "\n")
+          PY
+      - name: Build and run native UI tests
+        run: |
+          xcodebuild test -project ios/TrainingLog.xcodeproj -scheme TrainingLog \
+            -destination "$DESTINATION" CODE_SIGNING_ALLOWED=NO \
+            -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/TrainingLogTests.xcresult"
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-ios-test-results
+          path: ${{ runner.temp }}/TrainingLogTests.xcresult
+          if-no-files-found: ignore

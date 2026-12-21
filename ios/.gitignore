@@ -1,0 +1,5 @@
+TrainingLog.xcodeproj/
+TrainingCore/.build/
+TrainingCore/.swiftpm/
+DerivedData/
+*.xcresult

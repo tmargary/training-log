@@ -1,0 +1,590 @@
+[
+  {
+    "id": "ab_crunch_machine",
+    "en": "Ab Crunch Machine",
+    "hy": "Մարմնի ծալում որովայնի մեքենայով",
+    "unit": "reps"
+  },
+  {
+    "id": "back_ext",
+    "en": "45° Back Extension",
+    "hy": "Մեջքի ուղղում 45° նստարանին",
+    "unit": "reps"
+  },
+  {
+    "id": "barbell_shrug",
+    "en": "Barbell Shrug",
+    "hy": "Ուսերի բարձրացում ձողով",
+    "unit": "reps"
+  },
+  {
+    "id": "bench",
+    "en": "Barbell Bench Press",
+    "hy": "Ձողով մամլում պառկած",
+    "unit": "reps"
+  },
+  {
+    "id": "bent_barbell_row",
+    "en": "Barbell Bent-Over Row",
+    "hy": "Կռացած դիրքով ձողով թիավարում",
+    "unit": "reps"
+  },
+  {
+    "id": "bss",
+    "en": "Bulgarian Split Squat",
+    "hy": "Բուլղարական նստվածք",
+    "unit": "side"
+  },
+  {
+    "id": "bulgarian_hack_squat",
+    "en": "Bulgarian Hack Squat",
+    "hy": "Բուլղարական կքանիստ հաք մեքենայով",
+    "unit": "side"
+  },
+  {
+    "id": "bw_calf",
+    "en": "Supported Calf Raise",
+    "hy": "Սրունքների բարձրացում հենարանով",
+    "unit": "reps"
+  },
+  {
+    "id": "cable_crunch",
+    "en": "Kneeling Cable Crunch",
+    "hy": "Մարմնի ծալում բլոկով՝ ծնկած",
+    "unit": "reps"
+  },
+  {
+    "id": "cable_curl",
+    "en": "Standing Cable Curl",
+    "hy": "Կանգնած՝ բիցեպսի ծալում բլոկով",
+    "unit": "reps"
+  },
+  {
+    "id": "cable_fly",
+    "en": "Cable Fly",
+    "hy": "Ձեռքերի մոտեցում կրոսովերում",
+    "unit": "reps"
+  },
+  {
+    "id": "cable_kickback",
+    "en": "Cable Glute Kickback",
+    "hy": "Ոտքի հետ մղում բլոկով",
+    "unit": "side"
+  },
+  {
+    "id": "calf",
+    "en": "Standing Calf Raise",
+    "hy": "Կանգնած՝ թաթերի վրա բարձրացում",
+    "unit": "reps"
+  },
+  {
+    "id": "captain",
+    "en": "Captain's Chair Knee Raise",
+    "hy": "Ծնկների բարձրացում հենակների վրա",
+    "unit": "reps"
+  },
+  {
+    "id": "carry",
+    "en": "Suitcase Carry",
+    "hy": "Մեկ ձեռքով ծանրության տեղափոխում",
+    "unit": "m"
+  },
+  {
+    "id": "chair_squat",
+    "en": "Chair Sit-to-Stand",
+    "hy": "Վեր կենալ աթոռից",
+    "unit": "reps"
+  },
+  {
+    "id": "chin_up",
+    "en": "Chin-Up",
+    "hy": "Ձգում պտտաձողի վրա՝ ափերը դեպի քեզ",
+    "unit": "reps"
+  },
+  {
+    "id": "conv_dl",
+    "en": "Conventional Deadlift",
+    "hy": "Դասական մեռյալ քաշ",
+    "unit": "reps"
+  },
+  {
+    "id": "cs_row",
+    "en": "Chest-Supported Row",
+    "hy": "Կրծքով հենված թիավարում",
+    "unit": "reps"
+  },
+  {
+    "id": "db_curl",
+    "en": "Dumbbell Curl",
+    "hy": "Բիցեպսի ծալում հանտելներով",
+    "unit": "reps"
+  },
+  {
+    "id": "db_floor_press",
+    "en": "Dumbbell Floor Press",
+    "hy": "Հանտելներով հրում՝ հատակին պառկած",
+    "unit": "reps"
+  },
+  {
+    "id": "db_lat_raise",
+    "en": "Dumbbell Lateral Raise",
+    "hy": "Կողային բարձրացում հանտելներով",
+    "unit": "reps"
+  },
+  {
+    "id": "db_oh_ext",
+    "en": "Overhead Dumbbell Triceps Extension",
+    "hy": "Գլխավերևից հանտելով ուղղում",
+    "unit": "reps"
+  },
+  {
+    "id": "db_ohp",
+    "en": "Seated Dumbbell Shoulder Press",
+    "hy": "Նստած՝ հանտելներով մամլում վերև",
+    "unit": "reps"
+  },
+  {
+    "id": "db_pullover",
+    "en": "Dumbbell Pullover",
+    "hy": "Պուլովեր հանտելով",
+    "unit": "reps"
+  },
+  {
+    "id": "db_rdl",
+    "en": "Dumbbell Romanian Deadlift",
+    "hy": "Ռումինական մեռյալ քաշ հանտելներով",
+    "unit": "reps"
+  },
+  {
+    "id": "db_reverse_curl",
+    "en": "Dumbbell Reverse Curl",
+    "hy": "Հանտելներով ծալում՝ վերևից բռնած",
+    "unit": "reps"
+  },
+  {
+    "id": "db_shrug",
+    "en": "Dumbbell Shrug",
+    "hy": "Ուսերի բարձրացում հանտելներով",
+    "unit": "reps"
+  },
+  {
+    "id": "db_wrist_curl",
+    "en": "Dumbbell Wrist Curl",
+    "hy": "Դաստակների ծալում հանտելներով",
+    "unit": "reps"
+  },
+  {
+    "id": "dead_bug",
+    "en": "Dead Bug",
+    "hy": "«Մեռած բզեզ»",
+    "unit": "side"
+  },
+  {
+    "id": "decline_bench",
+    "en": "Decline Barbell Bench Press",
+    "hy": "Գլխով ցած նստարանին ձողով մամլում",
+    "unit": "reps"
+  },
+  {
+    "id": "dip",
+    "en": "Parallel Bar Dip",
+    "hy": "Իջեցում և հրում զուգափայտերի վրա",
+    "unit": "reps"
+  },
+  {
+    "id": "ez_curl",
+    "en": "EZ-Bar Biceps Curl",
+    "hy": "Բիցեպսի ծալում EZ ձողով",
+    "unit": "reps"
+  },
+  {
+    "id": "ez_skullcrusher",
+    "en": "EZ-Bar Lying Triceps Extension",
+    "hy": "Պառկած՝ տրիցեպսի ուղղում EZ ձողով",
+    "unit": "reps"
+  },
+  {
+    "id": "face_pull",
+    "en": "Face Pull",
+    "hy": "Ձգում դեպի դեմք",
+    "unit": "reps"
+  },
+  {
+    "id": "farmer",
+    "en": "Farmer's Carry",
+    "hy": "Երկու ձեռքով տեղափոխում",
+    "unit": "m"
+  },
+  {
+    "id": "flat_db",
+    "en": "Flat Dumbbell Press",
+    "hy": "Հորիզոնական նստարանին հանտելներով մամլում",
+    "unit": "reps"
+  },
+  {
+    "id": "glute_bridge",
+    "en": "Glute Bridge",
+    "hy": "Կոնքի բարձրացում պառկած",
+    "unit": "reps"
+  },
+  {
+    "id": "goblet",
+    "en": "Goblet Squat",
+    "hy": "Հանտելով նստվածք կրծքի մոտ",
+    "unit": "reps"
+  },
+  {
+    "id": "hack_squat",
+    "en": "Hack Squat (machine)",
+    "hy": "Հակ-նստվածք մեքենայում",
+    "unit": "reps"
+  },
+  {
+    "id": "hammer_curl",
+    "en": "Dumbbell Hammer Curl",
+    "hy": "Չեզոք բռնումով բիցեպսի ծալում հանտելներով",
+    "unit": "reps"
+  },
+  {
+    "id": "heel_dig_bridge",
+    "en": "Heel-Dig Bridge",
+    "hy": "Կոնքի բարձրացում՝ կրունկների հենումով",
+    "unit": "reps"
+  },
+  {
+    "id": "hip_abduction",
+    "en": "Seated Hip Abduction",
+    "hy": "Ազդրերի զատում նստած",
+    "unit": "reps"
+  },
+  {
+    "id": "hip_adduction",
+    "en": "Seated Hip Adduction",
+    "hy": "Ազդրերի մոտեցում նստած",
+    "unit": "reps"
+  },
+  {
+    "id": "hip_thrust",
+    "en": "Barbell Hip Thrust",
+    "hy": "Կոնքի բարձրացում ձողով",
+    "unit": "reps"
+  },
+  {
+    "id": "hip_thrust_machine",
+    "en": "Hip Thrust Machine",
+    "hy": "Կոնքի բարձրացում մեքենայով",
+    "unit": "reps"
+  },
+  {
+    "id": "hollow_hold",
+    "en": "Hollow Body Hold",
+    "hy": "Որովայնի ստատիկ պահում մեջքի վրա",
+    "unit": "s"
+  },
+  {
+    "id": "hyper_bw",
+    "en": "Bird Dog",
+    "hy": "«Թռչուն-շուն»",
+    "unit": "side"
+  },
+  {
+    "id": "incline_barbell",
+    "en": "Incline Barbell Bench Press",
+    "hy": "Թեք նստարանին ձողով մամլում",
+    "unit": "reps"
+  },
+  {
+    "id": "incline_db",
+    "en": "Incline Dumbbell Press",
+    "hy": "Թեք նստարանին հանտելներով մամլում",
+    "unit": "reps"
+  },
+  {
+    "id": "incline_db_curl",
+    "en": "Incline Dumbbell Curl",
+    "hy": "Թեք նստարանին բիցեպսի ծալում հանտելներով",
+    "unit": "reps"
+  },
+  {
+    "id": "incline_db_fly",
+    "en": "Incline Dumbbell Fly",
+    "hy": "Թեք նստարանին ձեռքերի մոտեցում հանտելներով",
+    "unit": "reps"
+  },
+  {
+    "id": "incline_machine",
+    "en": "Plate-Loaded Incline Bench Press",
+    "hy": "Թեք մամլում սկավառակներով մեքենայով",
+    "unit": "reps"
+  },
+  {
+    "id": "kettlebell_swing",
+    "en": "Kettlebell Swing",
+    "hy": "Գիրայի ճոճում",
+    "unit": "reps"
+  },
+  {
+    "id": "knee_raise",
+    "en": "Hanging Knee Raise",
+    "hy": "Կախված՝ ծնկների բարձրացում",
+    "unit": "reps"
+  },
+  {
+    "id": "lat_pd",
+    "en": "Wide-Grip Lat Pulldown",
+    "hy": "Վերին բլոկի ձգում լայն բռնվածքով",
+    "unit": "reps"
+  },
+  {
+    "id": "lat_raise",
+    "en": "Cable Lateral Raise",
+    "hy": "Կողային բարձրացում բլոկով",
+    "unit": "reps"
+  },
+  {
+    "id": "lateral_raise_machine",
+    "en": "Lateral Raise Machine",
+    "hy": "Ձեռքերի կողային բարձրացում մեքենայով",
+    "unit": "reps"
+  },
+  {
+    "id": "leg_curl",
+    "en": "Seated Leg Curl",
+    "hy": "Ոտքերի ծալում նստած",
+    "unit": "reps"
+  },
+  {
+    "id": "leg_extension",
+    "en": "Leg Extension (Machine)",
+    "hy": "Ոտքերի ուղղում մեքենայով",
+    "unit": "reps"
+  },
+  {
+    "id": "leg_press",
+    "en": "Leg Press",
+    "hy": "Ոտքերով մամլում",
+    "unit": "reps"
+  },
+  {
+    "id": "lp_calf",
+    "en": "Calf Press on Leg Press",
+    "hy": "Թաթերով մամլում մեքենայում",
+    "unit": "reps"
+  },
+  {
+    "id": "lunge",
+    "en": "Walking Lunge",
+    "hy": "Քայլող թրիչք",
+    "unit": "side"
+  },
+  {
+    "id": "lying_curl",
+    "en": "Lying Leg Curl",
+    "hy": "Ոտքերի ծալում պառկած",
+    "unit": "reps"
+  },
+  {
+    "id": "machine_ohp",
+    "en": "Machine Shoulder Press",
+    "hy": "Ուսերի մամլում մեքենայում",
+    "unit": "reps"
+  },
+  {
+    "id": "machine_press",
+    "en": "Machine Chest Press",
+    "hy": "Կրծքի մամլում մեքենայում",
+    "unit": "reps"
+  },
+  {
+    "id": "machine_row",
+    "en": "Machine Row",
+    "hy": "Թիավարում մեքենայում",
+    "unit": "reps"
+  },
+  {
+    "id": "machine_shrug",
+    "en": "Plate-Loaded Machine Shrug",
+    "hy": "Ուսերի բարձրացում սկավառակներով բեռնվող մարզասարքով",
+    "unit": "reps"
+  },
+  {
+    "id": "neutral_pd",
+    "en": "Close Neutral-Grip Pulldown",
+    "hy": "Վերին բլոկ՝ նեղ զուգահեռ բռնվածք",
+    "unit": "reps"
+  },
+  {
+    "id": "oh_ext",
+    "en": "Overhead Cable Triceps Extension",
+    "hy": "Ձեռքերի ուղղում գլխավերևից բլոկով",
+    "unit": "reps"
+  },
+  {
+    "id": "pallof",
+    "en": "Pallof Press (cable)",
+    "hy": "Պալոֆի մամլում բլոկով",
+    "unit": "side"
+  },
+  {
+    "id": "pec_deck",
+    "en": "Pec Deck",
+    "hy": "«Թիթեռ» մեքենա",
+    "unit": "reps"
+  },
+  {
+    "id": "pendulum_squat",
+    "en": "Pendulum Squat",
+    "hy": "Ճոճանակային նստվածք մեքենայով",
+    "unit": "reps"
+  },
+  {
+    "id": "plank",
+    "en": "Plank",
+    "hy": "Պլանկ",
+    "unit": "s"
+  },
+  {
+    "id": "plate_tbar",
+    "en": "Chest-Supported T-Bar Row",
+    "hy": "Կրծքի հենակով T-աձողի թիավարում",
+    "unit": "reps"
+  },
+  {
+    "id": "preacher_curl",
+    "en": "Preacher Curl (Machine)",
+    "hy": "Բիցեպսի ծալում Սքոթի մեքենայով",
+    "unit": "reps"
+  },
+  {
+    "id": "prone_back_extension",
+    "en": "Prone Floor Back Extension",
+    "hy": "Մեջքի ուղղում՝ հատակին պառկած",
+    "unit": "reps"
+  },
+  {
+    "id": "prone_w",
+    "en": "Prone W Raise",
+    "hy": "Ձեռքերի բարձրացում փորի վրա",
+    "unit": "reps"
+  },
+  {
+    "id": "pull_up",
+    "en": "Pull-Up",
+    "hy": "Ձգում պտտաձողի վրա",
+    "unit": "reps"
+  },
+  {
+    "id": "push_up",
+    "en": "Push-Up",
+    "hy": "Հրում հատակից",
+    "unit": "reps"
+  },
+  {
+    "id": "pushdown",
+    "en": "Triceps Pushdown",
+    "hy": "Ձեռքերի ուղղում բլոկով",
+    "unit": "reps"
+  },
+  {
+    "id": "rdl",
+    "en": "Romanian Deadlift",
+    "hy": "Ռումինական մեռյալ քաշ",
+    "unit": "reps"
+  },
+  {
+    "id": "rev_pec",
+    "en": "Reverse Pec Deck",
+    "hy": "Հակադարձ «թիթեռ»",
+    "unit": "reps"
+  },
+  {
+    "id": "reverse_lunge",
+    "en": "Reverse Lunge",
+    "hy": "Հետ թրիչք",
+    "unit": "side"
+  },
+  {
+    "id": "sa_row",
+    "en": "Single-Arm Dumbbell Row",
+    "hy": "Մեկ ձեռքով հանտելի թիավարում",
+    "unit": "side"
+  },
+  {
+    "id": "seated_calf",
+    "en": "Seated Calf Raise",
+    "hy": "Նստած՝ թաթերի վրա բարձրացում",
+    "unit": "reps"
+  },
+  {
+    "id": "seated_row",
+    "en": "Seated Cable Row",
+    "hy": "Նստած՝ հորիզոնական բլոկի ձգում",
+    "unit": "reps"
+  },
+  {
+    "id": "side_lying_adduction",
+    "en": "Side-Lying Hip Adduction",
+    "hy": "Ազդրի մոտեցում՝ կողքի պառկած",
+    "unit": "side"
+  },
+  {
+    "id": "side_plank",
+    "en": "Side Plank",
+    "hy": "Կողային պլանկ",
+    "unit": "s"
+  },
+  {
+    "id": "single_arm_pushdown",
+    "en": "Single-Arm Triceps Pushdown",
+    "hy": "Եռագլխի պարզում մեկ ձեռքով բլոկի վրա",
+    "unit": "side"
+  },
+  {
+    "id": "single_leg_press",
+    "en": "Single-Leg Press",
+    "hy": "Մեկ ոտքով մամլում մեքենայով",
+    "unit": "side"
+  },
+  {
+    "id": "smith_flat",
+    "en": "Smith Machine Flat Bench Press",
+    "hy": "Հորիզոնական մամլում Սմիթի մեքենայով",
+    "unit": "reps"
+  },
+  {
+    "id": "smith_incline",
+    "en": "Smith Machine Incline Bench Press",
+    "hy": "Թեք մամլում Սմիթի մեքենայով",
+    "unit": "reps"
+  },
+  {
+    "id": "smith_squat",
+    "en": "Smith Machine Squat",
+    "hy": "Նստվածք Սմիթի մեքենայով",
+    "unit": "reps"
+  },
+  {
+    "id": "squat",
+    "en": "Back Squat",
+    "hy": "Ձողով նստվածք",
+    "unit": "reps"
+  },
+  {
+    "id": "straight_arm_pd",
+    "en": "Straight-Arm Cable Pulldown",
+    "hy": "Բլոկի ձգում ուղիղ ձեռքերով",
+    "unit": "reps"
+  },
+  {
+    "id": "trap_dl",
+    "en": "Trap-Bar Deadlift",
+    "hy": "Մեռյալ քաշ վեցանկյուն ձողով",
+    "unit": "reps"
+  },
+  {
+    "id": "wall_push",
+    "en": "Wall Push-Up",
+    "hy": "Հրում պատից",
+    "unit": "reps"
+  }
+]

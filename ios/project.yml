@@ -1,0 +1,48 @@
+name: TrainingLog
+options:
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+packages:
+  TrainingCore:
+    path: TrainingCore
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    DEVELOPMENT_LANGUAGE: en
+targets:
+  TrainingLog:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+    dependencies:
+      - package: TrainingCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.tigran.traininglog.dev
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Training Log
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        TARGETED_DEVICE_FAMILY: "1"
+        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "0.1"
+  TrainingLogUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [AppUITests]
+    dependencies:
+      - target: TrainingLog
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.tigran.traininglog.dev.uitests
+schemes:
+  TrainingLog:
+    build:
+      targets:
+        TrainingLog: all
+        TrainingLogUITests: [test]
+    test:
+      targets:
+        - TrainingLogUITests

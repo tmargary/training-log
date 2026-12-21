@@ -1,0 +1,174 @@
+import Foundation
+
+public enum TrainingLanguage: String, Codable, CaseIterable, Sendable {
+    case en, hy
+
+    public func text(_ english: String, _ armenian: String) -> String {
+        self == .hy ? armenian : english
+    }
+}
+
+public enum ExerciseUnit: String, Codable, Sendable {
+    case reps, side, s, m
+
+    public var needsWeight: Bool { self != .s }
+    public var wholeNumber: Bool { self != .m }
+
+    public func label(_ language: TrainingLanguage) -> String {
+        switch self {
+        case .reps: language.text("Reps", "Կրկնություններ")
+        case .side: language.text("Reps per side", "Կրկնություններ յուրաքանչյուր կողմի համար")
+        case .s: language.text("Seconds", "Վայրկյան")
+        case .m: language.text("Meters", "Մետր")
+        }
+    }
+}
+
+public struct ExerciseDefinition: Codable, Hashable, Identifiable, Sendable {
+    public let id: String
+    public let en: String
+    public let hy: String
+    public let unit: ExerciseUnit
+
+    public init(id: String, en: String, hy: String, unit: ExerciseUnit) {
+        self.id = id
+        self.en = en
+        self.hy = hy
+        self.unit = unit
+    }
+
+    public func name(_ language: TrainingLanguage) -> String { language.text(en, hy) }
+    public func matches(_ query: String) -> Bool {
+        let fields = (id + " " + en + " " + hy).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+        return query.split(whereSeparator: \.isWhitespace).allSatisfy {
+            fields.contains($0.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current))
+        }
+    }
+}
+
+public enum WorkoutError: Error, LocalizedError, Equatable {
+    case finished, missingExercise, missingSet, invalidWeight, invalidAmount, invalidRIR, emptyWorkout, activeWorkoutExists, duplicateRecord
+
+    public var errorDescription: String? {
+        switch self {
+        case .finished: "This workout is already finished."
+        case .missingExercise: "The exercise is no longer in this workout."
+        case .missingSet: "The set is no longer in this workout."
+        case .invalidWeight: "Enter a nonnegative weight in kilograms (0 for bodyweight)."
+        case .invalidAmount: "Enter a valid positive amount for the exercise."
+        case .invalidRIR: "Reps in reserve must be between 0 and 4."
+        case .emptyWorkout: "Log at least one set before finishing."
+        case .activeWorkoutExists: "Finish or resume the existing workout first."
+        case .duplicateRecord: "The stored workout conflicts with an existing record."
+        }
+    }
+}
+
+public struct WorkoutSet: Codable, Equatable, Identifiable, Sendable {
+    public let id: UUID
+    public private(set) var weightKg: Double?
+    public private(set) var amount: Double?
+    public private(set) var rir: Int?
+    public private(set) var loggedAt: Date?
+
+    public init(id: UUID = UUID()) { self.id = id }
+    public var isLogged: Bool { loggedAt != nil }
+
+    mutating func log(weightKg: Double?, amount: Double, rir: Int?, unit: ExerciseUnit, at: Date) throws {
+        if unit.needsWeight {
+            guard let weightKg, weightKg.isFinite, weightKg >= 0, weightKg <= 10_000 else {
+                throw WorkoutError.invalidWeight
+            }
+        }
+        guard amount.isFinite, amount > 0, amount <= 86_400,
+              !unit.wholeNumber || amount.rounded() == amount else { throw WorkoutError.invalidAmount }
+        if let rir, !(0...4).contains(rir) { throw WorkoutError.invalidRIR }
+        self.weightKg = unit.needsWeight ? weightKg : nil
+        self.amount = amount
+        self.rir = rir
+        self.loggedAt = at
+    }
+}
+
+public struct WorkoutExercise: Codable, Equatable, Identifiable, Sendable {
+    public let id: UUID
+    public let definition: ExerciseDefinition
+    public fileprivate(set) var sets: [WorkoutSet]
+
+    public init(id: UUID = UUID(), definition: ExerciseDefinition) {
+        self.id = id
+        self.definition = definition
+        self.sets = [WorkoutSet()]
+    }
+}
+
+public struct WorkoutSession: Codable, Equatable, Identifiable, Sendable {
+    public enum Status: String, Codable, Sendable { case active, completed }
+    public let id: UUID
+    public let startedAt: Date
+    public private(set) var finishedAt: Date?
+    public private(set) var updatedAt: Date
+    public private(set) var exercises: [WorkoutExercise]
+    public private(set) var revision: Int
+
+    public init(id: UUID = UUID(), startedAt: Date = Date()) {
+        self.id = id
+        self.startedAt = startedAt
+        updatedAt = startedAt
+        revision = 0
+        exercises = []
+    }
+
+    public var status: Status { finishedAt == nil ? .active : .completed }
+    public var loggedSets: Int { exercises.reduce(0) { $0 + $1.sets.filter(\.isLogged).count } }
+    public var totalSets: Int { exercises.reduce(0) { $0 + $1.sets.count } }
+
+    private mutating func change(at: Date) {
+        revision += 1
+        updatedAt = max(updatedAt, at)
+    }
+
+    public mutating func addExercise(_ definition: ExerciseDefinition, at: Date = Date()) throws {
+        guard status == .active else { throw WorkoutError.finished }
+        exercises.append(WorkoutExercise(definition: definition))
+        change(at: at)
+    }
+
+    public mutating func addSet(to exerciseID: UUID, at: Date = Date()) throws {
+        guard status == .active else { throw WorkoutError.finished }
+        guard let index = exercises.firstIndex(where: { $0.id == exerciseID }) else { throw WorkoutError.missingExercise }
+        exercises[index].sets.append(WorkoutSet())
+        change(at: at)
+    }
+
+    public mutating func logSet(exerciseID: UUID, setID: UUID, weightKg: Double?, amount: Double, rir: Int?, at: Date = Date()) throws {
+        guard status == .active else { throw WorkoutError.finished }
+        guard let index = exercises.firstIndex(where: { $0.id == exerciseID }) else { throw WorkoutError.missingExercise }
+        guard let setIndex = exercises[index].sets.firstIndex(where: { $0.id == setID }) else { throw WorkoutError.missingSet }
+        let unit = exercises[index].definition.unit
+        try exercises[index].sets[setIndex].log(weightKg: weightKg, amount: amount, rir: rir, unit: unit, at: at)
+        change(at: at)
+    }
+
+    public mutating func finish(at: Date = Date()) throws {
+        guard status == .active else { throw WorkoutError.finished }
+        guard loggedSets > 0 else { throw WorkoutError.emptyWorkout }
+        finishedAt = max(startedAt, at)
+        change(at: at)
+    }
+}
+
+public struct WorkoutSummary: Equatable, Sendable {
+    public let completed: Int
+    public let loggedSets: Int
+
+    public init(sessions: [WorkoutSession], now: Date = Date()) {
+        let cutoff = now.addingTimeInterval(-7 * 24 * 60 * 60)
+        let recent = sessions.filter { session in
+            guard let end = session.finishedAt else { return false }
+            return end >= cutoff && end <= now
+        }
+        completed = recent.count
+        loggedSets = recent.reduce(0) { $0 + $1.loggedSets }
+    }
+}
