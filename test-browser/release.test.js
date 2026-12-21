@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
 import test from 'node:test';
 import app from '../dist/server/index.js';
 import {createMemoryBucket} from '../scripts/memory-bucket.mjs';
@@ -8,7 +10,6 @@ const require = createRequire(import.meta.url);
 const playwright = require(process.env.PLAYWRIGHT_MODULE_PATH || 'playwright');
 const browserName = process.env.PLAYWRIGHT_BROWSER || 'chromium';
 assert.ok(['chromium','webkit'].includes(browserName),'Unsupported release-test browser: '+browserName);
-const origin = 'https://training-log.test';
 const user = 'release-test';
 const root = 'data/users/' + user + '/';
 const date = new Date().toISOString().slice(0,10);
@@ -21,26 +22,39 @@ async function withApp(savedLanguage, callback) {
   const browser = await playwright[browserName].launch({
     ...(browserName === 'chromium' && process.env.CHROMIUM_EXECUTABLE ? {executablePath:process.env.CHROMIUM_EXECUTABLE} : {}),
   });
+  const bucket = createMemoryBucket();
+  const errors=[];
+  const server=createServer(async(incoming,outgoing)=>{
+    try {
+      const chunks=[];
+      for await(const chunk of incoming) chunks.push(chunk);
+      const method=incoming.method;
+      const response=await app.fetch(new Request('http://localhost'+incoming.url,{
+        method,headers:{...incoming.headers,'oai-authenticated-user-id':user},
+        ...(['GET','HEAD'].includes(method)?{}:{body:Buffer.concat(chunks)}),
+      }),{BUCKET:bucket});
+      outgoing.writeHead(response.status,Object.fromEntries(response.headers));
+      outgoing.end(Buffer.from(await response.arrayBuffer()));
+    } catch(error) {
+      errors.push(String(error));
+      outgoing.writeHead(500);
+      outgoing.end('Test worker error');
+    }
+  });
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  const origin='http://127.0.0.1:'+server.address().port;
   try {
-    const bucket = createMemoryBucket();
     await bucket.put(root+'profile',JSON.stringify(profile));
     await bucket.put(root+'log/sessions/'+past.id,JSON.stringify(past));
     const context = await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,timezoneId:'UTC'});
     if (savedLanguage) await context.addInitScript(lang=>{
       if (!localStorage.getItem('training.ui.language')) localStorage.setItem('training.ui.language',lang);
     },savedLanguage);
-    await context.route('**/*',async route=>{
-      const incoming=route.request();
-      if (!incoming.url().startsWith(origin+'/')) return route.fulfill({status:204});
-      const headers={...incoming.headers(),'oai-authenticated-user-id':user};
-      const response=await app.fetch(new Request(incoming.url(),{method:incoming.method(),headers,
-        ...(incoming.postDataBuffer() ? {body:incoming.postDataBuffer()} : {})}),{BUCKET:bucket});
-      await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),
-        body:Buffer.from(await response.arrayBuffer())});
-    });
+    await context.route('**/*',route=>route.request().url().startsWith(origin+'/')
+      ? route.continue() : route.fulfill({status:204}));
     const page=await context.newPage();
     page.setDefaultTimeout(8000);
-    const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',message=>{if(message.type()==='error' && message.location().url.startsWith(origin)) errors.push(message.text());});
     const ready=async()=>{
@@ -54,7 +68,7 @@ async function withApp(savedLanguage, callback) {
     await callback({page,ready,bucket,errors});
     assert.deepEqual(errors,[]);
     assert.deepEqual(await (await bucket.get(root+'log/sessions/'+past.id)).json(),past);
-  } finally { await browser.close(); }
+  } finally { await browser.close(); await new Promise(resolve=>server.close(resolve)); }
 }
 
 for (const initial of ['en','hy']) {
@@ -79,6 +93,9 @@ for (const initial of ['en','hy']) {
           await page.locator('#libraryResults [data-act="exerciseHistory"]').first().waitFor();
           await page.locator('#librarySearch').fill('machine press');
           await page.locator('#libraryResults [data-act="exerciseHistory"]').first().waitFor();
+          // The mobile app intentionally hides navigation while a text field is focused.
+          await page.locator('#main h2').first().click();
+          await page.locator('.tab[data-tab="today"]').waitFor();
         }
         assert.equal(await page.locator('#main .crash').count(),0,errors.join('\n'));
         assert.deepEqual(errors,[]);
