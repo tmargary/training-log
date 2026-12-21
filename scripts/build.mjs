@@ -48,10 +48,12 @@ for (const [index, [marker, path]] of markers.entries()) {
 }
 // Bundle matching dictionaries and runtime with the HTML, avoiding mixed deploy revisions.
 // Keep the locale endpoint self-contained for clients with a previously loaded HTML shell.
-const localeScript = '(() => {\nconst SHELL_MESSAGES = ' + scriptJson(shellMessages) + ';\n'
-  + 'const ENGLISH = ' + scriptJson(english) + ';\n'
+// These three dictionaries are also consumed by classic exercise and planning scripts.
+// Keep their shared lexical bindings available, including when legacy HTML loads /locale.js.
+const localeScript = 'const ENGLISH = ' + scriptJson(english) + ';\n'
   + 'const EXERCISE_NAMES = ' + scriptJson(exerciseNames) + ';\n'
   + 'const UI_MESSAGES = ' + scriptJson(messages) + ';\n'
+  + '(() => {\nconst SHELL_MESSAGES = ' + scriptJson(shellMessages) + ';\n'
   + language + '\n' + locale + '\n})();';
 if (localeScript.toLowerCase().includes('</script')) throw new Error('Unsafe inline locale runtime');
 html = html.replace('<!-- locale-runtime -->', () => '<script id="locale-runtime">\n' + localeScript + '</script>');

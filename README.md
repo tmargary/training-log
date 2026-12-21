@@ -46,6 +46,12 @@ npm run build
 
 Language preference is managed by `src/client/language.js`; `shell.js` renders the startup labels, and `locale.js` handles dictionary messages and legacy DOM translations. The build embeds the locale with the HTML to avoid mismatched versions; the compatibility endpoint also initializes the language controller for older pages. `npm test` rebuilds the worker before running regression tests.
 
+## Release verification
+
+Run `npm install` and `npx playwright install chromium` on a development machine, then run `npm run test:release` before publication. It runs the unit/integration tests against a newly built Worker and the mobile-sized Chromium smoke tests in both languages. The smoke tests intercept requests and run the actual Worker using a fresh in-memory storage bucket, so testing never modifies production workouts. They cover returning-user startup, all five tabs, exercise library, language switching, reload, and starting/logging a workout. An unavailable browser is a failed release check, not a passing test.
+
+The standard test suite also executes the assembled locale, training domain and exercise catalogue scripts together without injecting application dictionaries.
+
 Exercise cards use illustrations from [RepDB](https://repdb.co/). The full RepDB catalog is searchable by name or equipment in Add Exercise and the exercise library. New illustrations load on demand from the pinned release in [media sources](exercise-media-sources.json).
 
 To refresh the in-app catalog, download the matching RepDB `exercises.json`, run `python scripts/import-repdb.py /path/to/exercises.json`, and run `npm run build`. Keep the existing ID mappings when updating the pinned release.

@@ -3,7 +3,12 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "dev": "node scripts/dev.mjs",
-    "test": "node --test",
-    "pretest": "npm run build"
+    "test": "node --test test/*.test.js",
+    "pretest": "npm run build",
+    "test:browser": "node --test test-browser/*.test.js",
+    "test:release": "npm test && npm run test:browser"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
   }
 }

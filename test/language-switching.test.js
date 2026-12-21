@@ -178,3 +178,35 @@ test('settings action updates the selected radio-style button and retains focus'
   action({dataset:{language:'invalid'}});
   assert.equal(calls.length,count);
 });
+
+// Run the actual scripts emitted by the Worker in the same VM realm, without
+// injecting dictionary globals. Per-script syntax checks cannot detect broken
+// dependencies between classic scripts.
+test('built app locale exposes the real exercise and planner dependencies in both loading modes',()=>{
+  const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(([,source])=>source);
+  const byContent = marker => {
+    const script=scripts.find(source=>source.includes(marker));
+    assert.ok(script,'Missing production script: '+marker);
+    return script;
+  };
+  for (const old of [false,true]) {
+    const f=fixture({old});
+    const {context,document}=f;
+    document.addEventListener=()=>{};
+    context.$=()=>({addEventListener(){}});
+    context.S={exercises:{}};
+    vm.runInContext(byContent('const EX = '),context);
+    vm.runInContext(byContent('const VER ='),context);
+    // Load the complete deployed exercise library, not a stub.
+    vm.runInContext(byContent('const EXERCISE_CATALOGUE ='),context);
+    const names = vm.runInContext('({en:EXERCISE_NAMES.machine_press.en,hy:EXERCISE_NAMES.machine_press.hy,language:UI_MESSAGES["settings.language"].en})',context);
+    assert.equal(names.en,'Machine Chest Press');
+    assert.equal(names.language,'Language');
+    assert.ok(names.hy);
+    f.locale.setLanguage('en');
+    assert.equal(vm.runInContext('exerciseDetailName("machine_press")',context),names.en);
+    f.locale.setLanguage('hy');
+    assert.equal(vm.runInContext('exerciseDetailName("machine_press")',context),names.hy);
+    assert.equal(vm.runInContext('exerciseVisualId("Machine Chest Press")',context),'machine_press');
+  }
+});
