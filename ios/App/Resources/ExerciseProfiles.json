@@ -1,0 +1,2532 @@
+{
+  "plank": {
+    "roles": {
+      "core": 1
+    },
+    "pattern": "trunk",
+    "area": "core",
+    "demand": 1,
+    "bodyweight": true,
+    "dumbbell": false,
+    "increment": 0,
+    "noEstimate": true,
+    "frames": [
+      "repdb-240f8021-plank-0.webp"
+    ],
+    "range": [
+      30,
+      45
+    ],
+    "formHy": "Նախաբազուկները դիր հատակին՝ արմունկներն ուսերի տակ։ Գլուխը, կոնքն ու ոտքերը պահիր մեկ գծի վրա և շարունակիր շնչել։",
+    "formEn": "Place your forearms under your shoulders. Keep your head, hips, and legs in one line and breathe normally.",
+    "mistakesHy": "Կոնքը կախելը կամ չափից բարձրացնելը, շունչը պահելը։",
+    "mistakesEn": "Letting your hips sag or rise too high, or holding your breath.",
+    "video": ""
+  },
+  "side_plank": {
+    "roles": {
+      "core": 1
+    },
+    "pattern": "trunk",
+    "area": "core",
+    "demand": 1,
+    "bodyweight": true,
+    "dumbbell": false,
+    "increment": 0,
+    "noEstimate": true,
+    "frames": [
+      "repdb-240f8021-side_plank-0.webp"
+    ],
+    "range": [
+      20,
+      40
+    ],
+    "formHy": "Կողքով հենվիր նախաբազկին՝ արմունկն ուսի տակ։ Բարձրացրու կոնքը, պահիր իրանը ուղիղ և կրկնիր մյուս կողմով։",
+    "formEn": "Lie on your side with your elbow under your shoulder. Lift your hips, keep your torso straight, and repeat on the other side.",
+    "mistakesHy": "Կոնքը հատակին մոտ թողնելը, կուրծքը ներքև պտտելը, ուսը դեպի ականջը բարձրացնելը։",
+    "mistakesEn": "Letting your hips sag, rotating your chest toward the floor, or shrugging toward your ear.",
+    "video": ""
+  },
+  "squat": {
+    "roles": {
+      "adductors": 0.5,
+      "quads": 1,
+      "glutes": 1
+    },
+    "pattern": "knee",
+    "area": "lower",
+    "demand": 3,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-squat-0.webp",
+      "repdb-240f8021-squat-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Ձողը դիր մեջքի վերին մասում և ոտքերն ամուր դիր հատակին։ Նստիր կոնքով ու ծնկներով, ապա կանգնիր՝ ամբողջ թաթով հրելով հատակը։",
+    "formEn": "Set the bar on your upper back and plant your feet. Bend your hips and knees, then stand by driving through your whole foot.",
+    "mistakesHy": "Կրունկները բարձրացնելը, ծնկները դեպի ներս թողնելը, վերահսկելի խորությունից ներքև իջնելը։",
+    "mistakesEn": "Lifting your heels, letting your knees cave in, or going deeper than you can control.",
+    "video": ""
+  },
+  "rdl": {
+    "roles": {
+      "forearms": 0.5,
+      "hamstrings": 1,
+      "glutes": 1
+    },
+    "pattern": "hinge",
+    "area": "lower",
+    "demand": 3,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-rdl-0.webp",
+      "repdb-240f8021-rdl-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Կանգնիր՝ ձողը ազդրերի մոտ, ծնկները թեթև ծալած։ Կոնքը տար հետ՝ ձողը պահելով ոտքերին մոտ։ Վերադարձիր կանգնած դիրքի, երբ ազդրերի հետևում ձգում զգաս։",
+    "formEn": "Start with the bar near your thighs and your knees slightly bent. Push your hips back with the bar close to your legs. Return to standing after feeling a hamstring stretch.",
+    "mistakesHy": "Շարժումը նստվածքի վերածելը, ձողը մարմնից հեռացնելը, մեջքը կլորացնելը։",
+    "mistakesEn": "Turning the hinge into a squat, letting the bar drift away, or rounding your back.",
+    "video": ""
+  },
+  "leg_press": {
+    "roles": {
+      "quads": 1,
+      "glutes": 1
+    },
+    "pattern": "knee",
+    "area": "lower",
+    "demand": 2,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-leg_press-0.webp",
+      "repdb-240f8021-leg_press-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Ամբողջ թաթերով հենվիր հարթակին։ Իջեցրու այնքան, որ կոնքը մնա նստատեղին։ Հրիր հարթակը՝ ծնկները պահելով թաթերի ուղղությամբ։",
+    "formEn": "Plant your whole feet on the platform. Lower only as far as you can keep your hips against the seat. Press and track your knees in the direction of your toes.",
+    "mistakesHy": "Գոտկատեղը հենակից պոկելը, ծնկները ներս թողնելը կամ ավարտին կտրուկ ուղղելը։",
+    "mistakesEn": "Lifting your lower back off the pad, letting your knees cave, or snapping them straight.",
+    "video": ""
+  },
+  "leg_curl": {
+    "roles": {
+      "hamstrings": 1
+    },
+    "pattern": "hamstrings",
+    "area": "lower",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-leg_curl-0.webp",
+      "repdb-240f8021-leg_curl-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Ծունկը հավասարեցրու մեքենայի առանցքին, գլանը դիր կոճից վեր, ամրացրու ազդրերը։ Կրունկները տար նստատեղի տակ և դանդաղ վերադարձրու։",
+    "formEn": "Align your knees with the machine pivot and place the roller above your ankles. Secure your thighs. Curl your heels under the seat and return slowly.",
+    "mistakesHy": "Մեքենայի առանցքը սխալ կարգավորելը, կոնքը բարձրացնելը, գլանը բաց թողնելը։",
+    "mistakesEn": "Misaligning the pivot, lifting your hips, or letting the roller snap back.",
+    "video": ""
+  },
+  "calf": {
+    "roles": {
+      "calves": 1
+    },
+    "pattern": "calves",
+    "area": "lower",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-calf-0.webp",
+      "repdb-240f8021-calf-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Հենվիր թաթերի առջևի մասով։ Ծնկների դիրքը պահիր կայուն, բարձրացրու կրունկները և վերահսկված իջեցրու։",
+    "formEn": "Support yourself on the balls of your feet. Keep your knees still, raise your heels, and lower under control.",
+    "mistakesHy": "Ցատկերով բարձրանալը, ծնկներով շարժվելը, կոճերը կողք թեքելը։",
+    "mistakesEn": "Bouncing, bending and straightening the knees, or rolling the ankles sideways.",
+    "video": ""
+  },
+  "pallof": {
+    "roles": {
+      "core": 1
+    },
+    "pattern": "trunk",
+    "area": "core",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-pallof-0.webp",
+      "repdb-240f8021-pallof-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Կանգնիր բլոկին կողքով և բռնակը պահիր կրծքի մոտ։ Հրիր ուղիղ առաջ՝ թույլ չտալով, որ բլոկը պտտի իրանդ։ Վերադարձրու կրծքին։",
+    "formEn": "Stand sideways to the cable stack with the handle at your chest. Press straight forward without letting the cable turn your torso. Return to your chest.",
+    "mistakesHy": "Մարմինը դեպի բլոկ պտտելը, կողք թեքվելը, չափից ծանր բեռ ընտրելը։",
+    "mistakesEn": "Rotating toward the cable, leaning sideways, or choosing a load you cannot control.",
+    "video": ""
+  },
+  "carry": {
+    "roles": {
+      "forearms": 1,
+      "core": 1
+    },
+    "pattern": "carry",
+    "area": "core",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": true,
+    "increment": 2,
+    "noEstimate": true,
+    "frames": [
+      "repdb-240f8021-carry-0.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Մեկ ձեռքով բռնիր ծանրությունը և քայլիր հանգիստ, կարճ քայլերով։ Ուսերն ու կոնքը պահիր նույն մակարդակին։ Կրկնիր մյուս կողմով։",
+    "formEn": "Hold the weight in one hand and walk with short, steady steps. Keep your shoulders and hips level. Repeat on the other side.",
+    "mistakesHy": "Դեպի ծանրությունը կամ հակառակ կողմը թեքվելը, ուսը բարձրացնելը, ծանրությունը ճոճելը։",
+    "mistakesEn": "Leaning toward or away from the weight, shrugging, or swinging it.",
+    "video": ""
+  },
+  "incline_db": {
+    "roles": {
+      "triceps": 0.5,
+      "shoulders": 0.5,
+      "chest": 1
+    },
+    "pattern": "push",
+    "area": "upper",
+    "demand": 2,
+    "bodyweight": false,
+    "dumbbell": true,
+    "increment": 2,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-incline_db-0.webp",
+      "repdb-240f8021-incline_db-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Թեք նստարանին ոտքերդ հենիր հատակին։ Հանտելներն իջեցրու կրծքի վերին մասի երկու կողմում, հետո հրիր վեր՝ դաստակները պահելով արմունկների վերևում։",
+    "formEn": "Plant your feet and lie on an incline bench. Lower the dumbbells to either side of the upper chest, then press with your wrists above your elbows.",
+    "mistakesHy": "Նստարանը չափից ուղղաձիգ դնելը, արմունկները լայն բացելը, չափից խոր իջնելը։",
+    "mistakesEn": "Setting the bench too upright, flaring your elbows, or going deeper than you can control.",
+    "video": ""
+  },
+  "cs_row": {
+    "roles": {
+      "biceps": 0.5,
+      "forearms": 0.5,
+      "upperBack": 1,
+      "lats": 1
+    },
+    "pattern": "row",
+    "area": "upper",
+    "demand": 2,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-cs_row-0.webp",
+      "repdb-240f8021-cs_row-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Կուրծքը հենիր թեք նստարանին։ Արմունկները տար հետ, ապա ձեռքերը վերահսկված բաց թող ներքև։",
+    "formEn": "Support your chest on the incline bench. Drive your elbows back, then lower your arms under control.",
+    "mistakesHy": "Կուրծքը նստարանից բարձրացնելը, ուսերը դեպի ականջները քաշելը, թափով ձգելը։",
+    "mistakesEn": "Lifting your chest off the bench, shrugging, or jerking the weights.",
+    "video": ""
+  },
+  "db_ohp": {
+    "roles": {
+      "triceps": 0.5,
+      "shoulders": 1
+    },
+    "pattern": "press",
+    "area": "upper",
+    "demand": 2,
+    "bodyweight": false,
+    "dumbbell": true,
+    "increment": 2,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-db_ohp-0.webp",
+      "repdb-240f8021-db_ohp-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Նստիր՝ ոտքերդ հատակին։ Հանտելները պահիր ուսերի կողքին, մամլիր վեր և դանդաղ վերադարձիր նույն կետին։",
+    "formEn": "Sit with your feet planted. Start with the dumbbells beside your shoulders, press overhead, and lower slowly to the same position.",
+    "mistakesHy": "Գոտկատեղը չափազանց կորացնելը, դաստակները հետ ծալելը, անկառավարելի իջեցնելը։",
+    "mistakesEn": "Overarching the lower back, bending your wrists back, or dropping the weights.",
+    "video": ""
+  },
+  "lat_pd": {
+    "roles": {
+      "biceps": 0.5,
+      "forearms": 0.5,
+      "lats": 1
+    },
+    "pattern": "pull",
+    "area": "upper",
+    "demand": 2,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-lat_pd-0.webp",
+      "repdb-240f8021-lat_pd-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Ազդրերը ամրացրու հենակով։ Ձողը բռնիր ուսերից փոքր-ինչ լայն և քաշիր դեպի կրծքի վերին մասը՝ արմունկներն իջեցնելով։",
+    "formEn": "Secure your thighs under the pad. Grip the bar slightly wider than your shoulders and drive your elbows down to pull it toward your upper chest.",
+    "mistakesHy": "Ձողը գլխի հետև տանելը, ծայրահեղ լայն բռնումը, մարմնով հետ ճոճվելը։",
+    "mistakesEn": "Pulling behind the neck, gripping excessively wide, or swinging backward.",
+    "video": ""
+  },
+  "lat_raise": {
+    "roles": {
+      "shoulders": 1
+    },
+    "pattern": "shoulders",
+    "area": "upper",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-lat_raise-0.webp",
+      "repdb-240f8021-lat_raise-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Բռնիր ստորին բլոկի բռնակը կողքից։ Թեթև ծալած արմունկով ձեռքը բարձրացրու կողք և փոքր-ինչ առաջ՝ մոտ ուսի բարձրության։",
+    "formEn": "Stand sideways to a low pulley and grip the handle. With your elbow slightly bent, lift your arm outward and a little forward to about shoulder height.",
+    "mistakesHy": "Ուսը դեպի ականջ բարձրացնելը, իրանով թափ տալը, բռնակը արագ բաց թողնելը։",
+    "mistakesEn": "Shrugging toward your ear, swinging your torso, or letting the handle snap back.",
+    "video": ""
+  },
+  "cable_fly": {
+    "roles": {
+      "chest": 1
+    },
+    "pattern": "chest",
+    "area": "upper",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-cable_fly-0.webp",
+      "repdb-240f8021-cable_fly-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Մի ոտքը դիր առաջ և թեթև ծալիր արմունկները։ Ձեռքերը աղեղով մոտեցրու կրծքի դիմաց, ապա բացիր մինչև հարմար ձգում։",
+    "formEn": "Take a staggered stance with soft elbows. Bring your hands together in an arc in front of your chest, then open to a comfortable stretch.",
+    "mistakesHy": "Արմունկի անկյունը անընդհատ փոխելը, մալուխները շատ հետ թողնելը, մարմնով հրելը։",
+    "mistakesEn": "Changing elbow angle, letting the cables pull too far back, or driving with your torso.",
+    "video": ""
+  },
+  "face_pull": {
+    "roles": {
+      "shoulders": 1,
+      "upperBack": 1
+    },
+    "pattern": "shoulders",
+    "area": "upper",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-face_pull-0.webp",
+      "repdb-240f8021-face_pull-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Պարանը դիր մոտ աչքերի բարձրությանը։ Քաշիր դեպի դեմքը, պարանի ծայրերը տար քունքերի երկու կողմ և դանդաղ վերադարձրու։",
+    "formEn": "Set the rope near eye level. Pull toward your face, separate the ends toward your temples, then return slowly.",
+    "mistakesHy": "Իրանով հետ ընկնելը, ուսերը բարձրացնելը, պարանն ուղղակի դեպի կուրծք քաշելը։",
+    "mistakesEn": "Leaning back, shrugging, or pulling straight to the chest.",
+    "video": ""
+  },
+  "single_arm_pushdown": {
+    "roles": {
+      "triceps": 1
+    },
+    "pattern": "triceps",
+    "area": "upper",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-single_arm_pushdown-0.webp",
+      "repdb-240f8021-single_arm_pushdown-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Կանգնիր բարձր ճախարակի դիմաց։ Բազուկդ պահիր կողքիդ և ուղղիր արմունկդ՝ բռնակը ներքև սեղմելով։ Դանդաղ վերադարձիր և կրկնիր մյուս ձեռքով։",
+    "formEn": "Stand facing a high pulley. Keep your upper arm at your side and straighten your elbow to press the handle down. Return slowly and repeat on the other side.",
+    "mistakesHy": "Իրանով ճոճվելը կամ բռնակը բարձրանալիս արմունկն առաջ տանելը։",
+    "mistakesEn": "Swinging your torso or letting your elbow drift forward as the handle rises.",
+    "video": ""
+  },
+  "pushdown": {
+    "roles": {
+      "triceps": 1
+    },
+    "pattern": "triceps",
+    "area": "upper",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-pushdown-0.webp",
+      "repdb-240f8021-pushdown-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Արմունկները պահիր կողքերիդ մոտ։ Ուղղիր նախաբազուկները դեպի ներքև, ապա դանդաղ ծալիր արմունկները։",
+    "formEn": "Keep your elbows near your sides. Extend your forearms down, then bend your elbows slowly.",
+    "mistakesHy": "Իրանով սեղմելը, արմունկներն առաջ ու հետ տանելն ու դաստակները կոտրելը։",
+    "mistakesEn": "Pressing with your torso, moving your elbows back and forth, or bending your wrists.",
+    "video": ""
+  },
+  "trap_dl": {
+    "roles": {
+      "forearms": 0.5,
+      "lowerBack": 1,
+      "quads": 1,
+      "glutes": 1
+    },
+    "pattern": "hinge",
+    "area": "lower",
+    "demand": 3,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-trap_dl-0.webp",
+      "repdb-240f8021-trap_dl-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Կանգնիր շրջանակի մեջտեղում և բռնիր երկու բռնակները։ Ոտքերով հրիր հատակը, ուղղիր կոնքն ու ծնկները և իջեցրու նույն ուղով։",
+    "formEn": "Stand in the center of the trap bar and grip both handles. Drive through the floor, stand tall, and lower along the same path.",
+    "mistakesHy": "Մեկ կողմով շուտ բարձրանալը, մեջքը կլորացնելը, ավարտին հետ թեքվելը։",
+    "mistakesEn": "Lifting one side first, rounding your back, or leaning back at the top.",
+    "video": ""
+  },
+  "flat_db": {
+    "roles": {
+      "triceps": 0.5,
+      "shoulders": 0.5,
+      "chest": 1
+    },
+    "pattern": "push",
+    "area": "upper",
+    "demand": 2,
+    "bodyweight": false,
+    "dumbbell": true,
+    "increment": 2,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-flat_db-0.webp",
+      "repdb-240f8021-flat_db-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Պառկիր հարթ նստարանին, ոտքերը՝ հատակին։ Հանտելներն իջեցրու կրծքի երկու կողմում և սեղմիր վեր՝ դաստակները պահելով արմունկների վերևում։",
+    "formEn": "Lie on a flat bench with your feet planted. Lower the dumbbells on either side of your chest, then press with wrists above elbows.",
+    "mistakesHy": "Արմունկները շատ լայն բացելը, հանտելներն իրար խփելը, կոնքը նստարանից բարձրացնելը։",
+    "mistakesEn": "Flaring your elbows too far, banging the dumbbells together, or lifting your hips off the bench.",
+    "video": ""
+  },
+  "sa_row": {
+    "roles": {
+      "biceps": 0.5,
+      "forearms": 0.5,
+      "upperBack": 1,
+      "lats": 1
+    },
+    "pattern": "row",
+    "area": "upper",
+    "demand": 2,
+    "bodyweight": false,
+    "dumbbell": true,
+    "increment": 2,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-sa_row-0.webp",
+      "repdb-240f8021-sa_row-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Մի ձեռքով հենվիր նստարանին և իրանդ պահիր կայուն։ Հանտելը քաշիր դեպի կոնքը, հետո իջեցրու՝ առանց իրանը պտտելու։",
+    "formEn": "Brace one hand on a bench and keep your torso steady. Row the dumbbell toward your hip and lower without twisting.",
+    "mistakesHy": "Բարձրացնելիս իրանը բացելն ու ուսը վեր քաշելը, հանտելը թափով սկսելն ու գցելը։",
+    "mistakesEn": "Rotating or shrugging as you lift, jerking the dumbbell up, or dropping it.",
+    "video": ""
+  },
+  "lunge": {
+    "roles": {
+      "adductors": 0.5,
+      "quads": 1,
+      "glutes": 1
+    },
+    "pattern": "knee",
+    "area": "lower",
+    "demand": 2,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-lunge-0.webp",
+      "repdb-240f8021-lunge-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Արա վերահսկվող քայլ առաջ և ծալիր երկու ծնկները։ Հրիր հատակը առջևի ոտքով և անցիր հաջորդ քայլին։",
+    "formEn": "Step forward under control and bend both knees. Push through your front foot and continue into the next step.",
+    "mistakesHy": "Ոտքերը մեկ գծի վրա դնելը, առջևի ծնկի ներս ընկնելը, հատակից հետին ոտքով թափ վերցնելը։",
+    "mistakesEn": "Walking on a single line, letting the front knee cave, or springing off the back foot.",
+    "video": ""
+  },
+  "back_ext": {
+    "roles": {
+      "lowerBack": 1
+    },
+    "pattern": "lowerBack",
+    "area": "lower",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-back_ext-0.webp",
+      "repdb-240f8021-back_ext-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Հենակը դիր կոնքածալից ներքև։ Կոնքից ծալվելով իջեցրու իրանը, հետո բարձրացրու մինչև ոտքերի հետ մոտ մեկ գիծ կազմելը։",
+    "formEn": "Set the pad just below your hip crease. Hinge to lower your torso, then rise until it is roughly in line with your legs.",
+    "mistakesHy": "Գոտկատեղը վերևում հետ ծռելը, շարժումը մեջքից սկսելը, թափ օգտագործելը։",
+    "mistakesEn": "Overarching at the top, initiating from the lower back, or swinging.",
+    "video": ""
+  },
+  "ez_curl": {
+    "roles": {
+      "biceps": 1
+    },
+    "pattern": "biceps",
+    "area": "upper",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-ez_curl-0.webp",
+      "repdb-240f8021-ez_curl-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Բռնիր ձողի թեք հատվածները։ Արմունկները պահիր կողքերիդ մոտ, բարձրացրու ձողն ու դանդաղ իջեցրու։",
+    "formEn": "Grip the angled sections of the bar. Keep elbows near your sides, curl the bar, and lower it slowly.",
+    "mistakesHy": "Կոնքով թափ տալը, դաստակները ծալելը, արմունկները զգալիորեն առաջ տանելն ու արագ իջեցնելը։",
+    "mistakesEn": "Swinging from the hips, bending your wrists, pushing your elbows far forward, or lowering quickly.",
+    "video": ""
+  },
+  "knee_raise": {
+    "roles": {
+      "core": 1
+    },
+    "pattern": "trunk",
+    "area": "core",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 0,
+    "noEstimate": true,
+    "frames": [
+      "repdb-240f8021-knee_raise-0.webp",
+      "repdb-240f8021-knee_raise-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Կախվիր ձողից և նախ հանդարտեցրու ճոճումը։ Ծնկները բարձրացրու դեպի իրան՝ կոնքը թեթև ներս ծալելով, հետո դանդաղ իջեցրու։",
+    "formEn": "Hang from the bar and settle any swing. Raise your knees, tuck your pelvis slightly, then lower slowly.",
+    "mistakesHy": "Ոտքերով թափ վերցնելը, գոտկատեղը չափից կորացնելը, իջնելիս շարժումը բաց թողնելը։",
+    "mistakesEn": "Kicking to build momentum, overextending your lower back, or dropping your legs.",
+    "video": ""
+  },
+  "bulgarian_hack_squat": {
+    "roles": {
+      "glutes": 0.5,
+      "quads": 1
+    },
+    "pattern": "knee",
+    "area": "lower",
+    "demand": 3,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "bulgarian-hack-squat-reel.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Օգտագործիր այս դիրքին հարմար հաք մեքենա։ Մեջքդ հենիր բարձիկին, իսկ աշխատող ոտքի ամբողջ թաթը դիր հարթակին։ Դանդաղ իջիր և առջևի ոտքով հրիր հարթակը։ Կրկնությունները գրանցիր յուրաքանչյուր կողմի համար։",
+    "formEn": "Use a hack squat machine suitable for a split stance. Keep your back against the pad and your working foot flat on the platform. Lower under control, then press through the front foot. Log reps per side.",
+    "mistakesHy": "Առջևի կրունկը պահիր հարթակին։ Հետևի ոտքը հեռու պահիր մեքենայի շարժվող մասերից։",
+    "mistakesEn": "Keep the front heel down and the rear leg clear of the moving sled.",
+    "video": "https://www.instagram.com/reel/Dffqg6ZyUoY/"
+  },
+  "hack_squat": {
+    "roles": {
+      "quads": 1,
+      "glutes": 1
+    },
+    "pattern": "knee",
+    "area": "lower",
+    "demand": 3,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-hack_squat-0.webp",
+      "repdb-240f8021-hack_squat-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Մեջքն ու ուսերը հենիր բարձիկներին։ Ամբողջ թաթով հրիր հարթակը և իջեցրու այնքան, որ հենումն ու ծնկների ուղղությունը պահպանվեն։",
+    "formEn": "Keep your back and shoulders against the pads. Drive through the whole foot and lower only as far as you can keep that contact and knee alignment.",
+    "mistakesHy": "Կրունկները պոկելը, ծնկները ներս թողնելը, սահնակը կտրուկ կանգնեցնելը։",
+    "mistakesEn": "Lifting your heels, letting your knees cave, or stopping the sled abruptly.",
+    "video": ""
+  },
+  "goblet": {
+    "roles": {
+      "adductors": 0.5,
+      "quads": 1,
+      "glutes": 1
+    },
+    "pattern": "knee",
+    "area": "lower",
+    "demand": 2,
+    "bodyweight": false,
+    "dumbbell": true,
+    "increment": 2,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-goblet-0.webp",
+      "repdb-240f8021-goblet-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Հանտելը պահիր կրծքի մոտ։ Ծալիր կոնքն ու ծնկները մինչև վերահսկելի խորություն և կանգնիր ամբողջ թաթով հրելով։",
+    "formEn": "Hold a dumbbell close to your chest. Bend your hips and knees to a controlled depth and stand by driving through your whole foot.",
+    "mistakesHy": "Հանտելը մարմնից հեռացնելը, կրունկները բարձրացնելը, ծնկների ներս ընկնելը։",
+    "mistakesEn": "Holding the dumbbell away, lifting your heels, or letting your knees cave.",
+    "video": ""
+  },
+  "bss": {
+    "roles": {
+      "adductors": 0.5,
+      "quads": 1,
+      "glutes": 1
+    },
+    "pattern": "knee",
+    "area": "lower",
+    "demand": 3,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-bss-0.webp",
+      "repdb-240f8021-bss-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Հետևի թաթը դիր կայուն հենակի վրա։ Առջևի ոտքի վրա իջիր ուղիղ ներքև և նույն ոտքով հրիր ու վեր կաց։",
+    "formEn": "Rest the rear foot on a stable support. Lower over your front leg and drive through it to return to standing.",
+    "mistakesHy": "Հետևի ոտքով հրելը, առջևի թաթի կրունկը բարձրացնելը, շատ նեղ դիրք ընդունելը։",
+    "mistakesEn": "Pushing off the back foot, lifting the front heel, or standing on an overly narrow base.",
+    "video": ""
+  },
+  "reverse_lunge": {
+    "roles": {
+      "adductors": 0.5,
+      "quads": 1,
+      "glutes": 1
+    },
+    "pattern": "knee",
+    "area": "lower",
+    "demand": 2,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-reverse_lunge-0.webp",
+      "repdb-240f8021-reverse_lunge-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Քայլ արա հետ։ Ծալիր երկու ծնկներն ու իրանդ պահիր կայուն։ Հիմնականում առջևի ոտքով հրիր և վերադարձիր կանգնած դիրքի։",
+    "formEn": "Step backward. Bend both knees and keep your torso stable. Push mainly through the front foot to stand again.",
+    "mistakesHy": "Ոտքերը խաչելը, առջևի կրունկը բարձրացնելը, հետ գնալիս ընկնելը։",
+    "mistakesEn": "Crossing your feet, lifting the front heel, or dropping backward into the step.",
+    "video": ""
+  },
+  "conv_dl": {
+    "roles": {
+      "forearms": 0.5,
+      "lowerBack": 1,
+      "glutes": 1
+    },
+    "pattern": "hinge",
+    "area": "lower",
+    "demand": 3,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-conv_dl-0.webp",
+      "repdb-240f8021-conv_dl-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Ձողը դիր թաթի միջնամասի վերևում։ Կոնքից ծալվիր, բռնիր ձողը և հրիր հատակը՝ ձողը մոտ պահելով ոտքերին։ Կանգնիր ուղիղ։",
+    "formEn": "Set the bar over your midfoot. Hinge, grip it, and push through the floor while keeping the bar near your legs. Stand tall.",
+    "mistakesHy": "Ձողը մարմնից հեռացնելը, հատակից կտրուկ պոկելը, վերջում մեջքով հետ թեքվելը։",
+    "mistakesEn": "Letting the bar drift, yanking it off the floor, or leaning back at the top.",
+    "video": ""
+  },
+  "db_rdl": {
+    "roles": {
+      "forearms": 0.5,
+      "hamstrings": 1,
+      "glutes": 1
+    },
+    "pattern": "hinge",
+    "area": "lower",
+    "demand": 3,
+    "bodyweight": false,
+    "dumbbell": true,
+    "increment": 2,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-db_rdl-0.webp",
+      "repdb-240f8021-db_rdl-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Հանտելները պահիր ազդրերին մոտ և թեթև ծալիր ծնկները։ Կոնքը տար հետ մինչև ազդրի հետևում ձգում և վերադարձիր կանգնած դիրքի։",
+    "formEn": "Keep the dumbbells close and soften your knees. Push your hips back to a hamstring stretch, then stand tall.",
+    "mistakesHy": "Ծնկները շարունակ ծալելը, հանտելներն առաջ տանելը, մեջքը կլորացնելը։",
+    "mistakesEn": "Continuing to bend your knees, letting the dumbbells drift forward, or rounding your back.",
+    "video": ""
+  },
+  "lying_curl": {
+    "roles": {
+      "hamstrings": 1
+    },
+    "pattern": "hamstrings",
+    "area": "lower",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-lying_curl-0.webp",
+      "repdb-240f8021-lying_curl-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Փորի վրա պառկիր այնպես, որ ծնկները համընկնեն մեքենայի առանցքին։ Կրունկները քաշիր դեպի հետույքը, կոնքը պահիր բարձիկին։",
+    "formEn": "Lie facedown with your knees aligned with the machine pivot. Pull your heels toward your glutes while keeping your hips against the pad.",
+    "mistakesHy": "Կոնքը բարձրացնելը, գոտկատեղը կորացնելը, քաշն արագ գցելը։",
+    "mistakesEn": "Lifting your hips, arching your lower back, or dropping the load.",
+    "video": ""
+  },
+  "seated_calf": {
+    "roles": {
+      "calves": 1
+    },
+    "pattern": "calves",
+    "area": "lower",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-seated_calf-0.webp",
+      "repdb-240f8021-seated_calf-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Թաթերի առջևի մասը դիր հարթակին, բարձիկը՝ ազդրերին։ Շարժիր կրունկները վեր ու վար՝ առանց ծնկներով հրելու։",
+    "formEn": "Place the balls of your feet on the platform and the pad on your thighs. Raise and lower your heels without driving from the knees.",
+    "mistakesHy": "Ներքևում զսպանակվելը, կիսատ շարժումները և կոճերի կողք թեքվելը։",
+    "mistakesEn": "Bouncing at the bottom, using partial reps, or rolling your ankles sideways.",
+    "video": ""
+  },
+  "lp_calf": {
+    "roles": {
+      "calves": 1
+    },
+    "pattern": "calves",
+    "area": "lower",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 5,
+    "noEstimate": false,
+    "frames": [
+      "oei-2786aefa-lp_calf-end.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Օգտագործիր միայն սրունքների աշխատանքի համար հարմար մեքենա։ Թաթերի առջևի մասը վստահ հենիր հարթակին և շարժիր միայն կոճերը։",
+    "formEn": "Use a machine suitable for calf work. Secure the balls of your feet on the platform and move only at the ankles.",
+    "mistakesHy": "Սայթաքուն կամ փոքր հենում, ծնկներից հրելն ու ծայրամասում կրունկները թափով իջեցնելը։",
+    "mistakesEn": "Using a slippery or small contact area, pushing with your knees, or dropping your heels at the bottom.",
+    "video": ""
+  },
+  "dead_bug": {
+    "roles": {
+      "core": 1
+    },
+    "pattern": "trunk",
+    "area": "core",
+    "demand": 1,
+    "bodyweight": true,
+    "dumbbell": false,
+    "increment": 0,
+    "noEstimate": true,
+    "frames": [
+      "repdb-240f8021-dead_bug-0.webp",
+      "repdb-240f8021-dead_bug-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Մեջքի վրա պառկիր, ձեռքերը՝ վեր, ծնկները՝ ծալած։ Դանդաղ հեռացրու հակառակ ձեռքն ու ոտքը։ Վերադարձիր և փոխիր կողմը։",
+    "formEn": "Lie on your back with your arms up and knees bent. Slowly reach the opposite arm and leg away. Return and switch sides.",
+    "mistakesHy": "Գոտկատեղը հատակից բարձրացնելը, չափից երկար պարզվելը, արագ կողմ փոխելը։",
+    "mistakesEn": "Lifting your lower back, reaching farther than you can control, or switching too fast.",
+    "video": ""
+  },
+  "farmer": {
+    "roles": {
+      "forearms": 1
+    },
+    "pattern": "carry",
+    "area": "core",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": true,
+    "increment": 2,
+    "noEstimate": true,
+    "frames": [
+      "repdb-240f8021-farmer-0.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Երկու ձեռքերում պահիր համաչափ ծանրություններ։ Քայլիր ուղիղ ու վերահսկված՝ քաշերը մարմնի կողքերին։",
+    "formEn": "Hold matching loads at your sides. Walk upright at a steady pace.",
+    "mistakesHy": "Ուսերը վեր քաշելը, ծանրությունները ճոճելը, շտապ կամ չափազանց երկար քայլերը։",
+    "mistakesEn": "Shrugging, swinging the weights, or rushing with overly long steps.",
+    "video": ""
+  },
+  "incline_machine": {
+    "roles": {
+      "triceps": 0.5,
+      "shoulders": 0.5,
+      "chest": 1
+    },
+    "pattern": "push",
+    "area": "upper",
+    "demand": 2,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 5,
+    "noEstimate": false,
+    "frames": [
+      "oei-2786aefa-incline_machine-end.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Բռնակները դիր կրծքի վերին մասի բարձրությանը և մեջքը պահիր հենակին։ Հրիր թեք վեր, ապա սահուն վերադարձիր։ Միևնույն սարքի սեթերը համեմատելու համար գրանցիր երկու կողմերի սկավառակների ընդհանուր քաշը։",
+    "formEn": "Line up the handles with your upper chest and keep your back against the pad. Press up and forward, then return slowly. Log the total plate weight across both sides to compare sets on this machine.",
+    "mistakesHy": "Նստատեղի սխալ բարձրությունը, կոնքը բարձրացնելը, բռնակները կտրուկ հետ թողնելը։",
+    "mistakesEn": "Using the wrong seat height, lifting your hips, or letting the handles snap back.",
+    "video": ""
+  },
+  "machine_press": {
+    "roles": {
+      "triceps": 0.5,
+      "shoulders": 0.5,
+      "chest": 1
+    },
+    "pattern": "push",
+    "area": "upper",
+    "demand": 2,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-machine_press-0.webp",
+      "repdb-240f8021-machine_press-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Բռնակները կարգավորիր կրծքի միջնամասի բարձրությանը։ Նստիր մեջքով հենված, հրիր առաջ, հետո դանդաղ վերադարձրու։",
+    "formEn": "Set the handles at mid-chest height. Sit with your back supported, press forward, and return slowly.",
+    "mistakesHy": "Ուսերն առաջ գցելը, արմունկները կտրուկ ուղղելը, բռնակները բաց թողնելը։",
+    "mistakesEn": "Rolling your shoulders forward, snapping your elbows straight, or letting the handles fly back.",
+    "video": ""
+  },
+  "bench": {
+    "roles": {
+      "triceps": 0.5,
+      "shoulders": 0.5,
+      "chest": 1
+    },
+    "pattern": "push",
+    "area": "upper",
+    "demand": 3,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-bench-0.webp",
+      "repdb-240f8021-bench-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Ոտքերը դիր հատակին ու թիակները հենիր նստարանին։ Ձողը վերահսկված իջեցրու կրծքին և մամլիր վեր։ Օգտագործիր անվտանգության հենակներ կամ օգնող մարդ։",
+    "formEn": "Plant your feet and support your shoulder blades on the bench. Lower the bar to your chest under control, then press up. Use safeties or a spotter.",
+    "mistakesHy": "Ձողը կրծքից հետ ցատկեցնելը, դաստակները չափից հետ ծալելը, նստարանից կոնքը պոկելը։",
+    "mistakesEn": "Bouncing the bar off the chest, overextending the wrists, or lifting your hips off the bench.",
+    "video": ""
+  },
+  "seated_row": {
+    "roles": {
+      "biceps": 0.5,
+      "forearms": 0.5,
+      "upperBack": 1,
+      "lats": 1
+    },
+    "pattern": "row",
+    "area": "upper",
+    "demand": 2,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-seated_row-0.webp",
+      "repdb-240f8021-seated_row-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Թաթերը հենիր հարթակին, ծնկները թող թեթև ծալած։ Բռնակը քաշիր դեպի ստորին կողերը՝ արմունկները հետ տանելով, ապա դանդաղ բացիր ձեռքերը։",
+    "formEn": "Brace your feet with soft knees. Pull the handle toward your lower ribs and drive your elbows back, then extend your arms slowly.",
+    "mistakesHy": "Իրանով ճոճվելը, ուսերը վեր քաշելը, մալուխը կտրուկ բաց թողնելը։",
+    "mistakesEn": "Swinging your torso, shrugging, or letting the cable snap back.",
+    "video": ""
+  },
+  "machine_row": {
+    "roles": {
+      "biceps": 0.5,
+      "forearms": 0.5,
+      "upperBack": 1,
+      "lats": 1
+    },
+    "pattern": "row",
+    "area": "upper",
+    "demand": 2,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-machine_row-0.webp",
+      "repdb-240f8021-machine_row-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Կարգավորիր նստատեղը, որ բռնակներին հասնես առանց ուսերը վեր քաշելու։ Քաշիր՝ արմունկները հետ տանելով։ Եթե կա կրծքի հենակ, պահիր շփումը։",
+    "formEn": "Set the seat so you can reach without shrugging. Pull your elbows back. If there is a chest pad, stay in contact with it.",
+    "mistakesHy": "Իրանով թափ տալը, ուսերը բարձրացնելը, ծանրությանը թույլ տալը՝ արագ քեզ առաջ քաշի։",
+    "mistakesEn": "Jerking with your torso, shrugging, or letting the load pull you forward quickly.",
+    "video": ""
+  },
+  "machine_ohp": {
+    "roles": {
+      "triceps": 0.5,
+      "shoulders": 1
+    },
+    "pattern": "press",
+    "area": "upper",
+    "demand": 2,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-machine_ohp-0.webp",
+      "repdb-240f8021-machine_ohp-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Նստատեղը կարգավորիր, որ բռնակները սկսեն ուսերի մոտ։ Մեջքը հենիր, մամլիր վեր և իջեցրու առանց կտրուկ կանգի։",
+    "formEn": "Set the seat so the handles start near shoulder height. Support your back, press overhead, then lower smoothly.",
+    "mistakesHy": "Նստատեղը շատ ցածր դնելը, գոտկատեղը կորացնելը, քաշը արագ իջեցնելը։",
+    "mistakesEn": "Setting the seat too low, arching your lower back, or lowering the load quickly.",
+    "video": ""
+  },
+  "neutral_pd": {
+    "roles": {
+      "biceps": 0.5,
+      "forearms": 0.5,
+      "lats": 1
+    },
+    "pattern": "pull",
+    "area": "upper",
+    "demand": 2,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-neutral_pd-0.webp",
+      "repdb-240f8021-neutral_pd-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Բռնիր զուգահեռ բռնակները, ազդրերը ամրացրու։ Արմունկները տար ներքև՝ բռնակը հասցնելով վերին կրծքին, հետո ձգվիր վեր վերահսկված։",
+    "formEn": "Grip the parallel handles and secure your thighs. Drive your elbows down to bring the handle to your upper chest. Return overhead under control.",
+    "mistakesHy": "Իրանով հետ ճոճվելը, բռնակը որովայնին քաշելը, ձեռքերը վեր բաց թողնելը։",
+    "mistakesEn": "Swinging back, pulling to your stomach, or letting your arms snap overhead.",
+    "video": ""
+  },
+  "db_lat_raise": {
+    "roles": {
+      "shoulders": 1
+    },
+    "pattern": "shoulders",
+    "area": "upper",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": true,
+    "increment": 1,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-db_lat_raise-0.webp",
+      "repdb-240f8021-db_lat_raise-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Հանտելները պահիր կողքերիդ մոտ։ Թեթև ծալած արմունկներով բարձրացրու կողք և փոքր-ինչ առաջ, մինչև մոտ ուսերի բարձրությունը։",
+    "formEn": "Hold the dumbbells at your sides. With your elbows slightly bent, lift outward and a little forward to about shoulder height.",
+    "mistakesHy": "Ծնկներով կամ իրանով թափ տալը, ուսերը դեպի ականջները քաշելը, քաշը գցելը։",
+    "mistakesEn": "Swinging your knees or torso, shrugging toward your ears, or dropping the weights.",
+    "video": ""
+  },
+  "pec_deck": {
+    "roles": {
+      "chest": 1
+    },
+    "pattern": "chest",
+    "area": "upper",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-pec_deck-0.webp",
+      "repdb-240f8021-pec_deck-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Նստատեղը կարգավորիր, որ արմունկներն ու բռնակները հարմար դիրքում լինեն կրծքի մոտ։ Ձեռքերն աղեղով մոտեցրու և դանդաղ բացիր։",
+    "formEn": "Adjust the seat so the handles and elbows feel comfortable near chest level. Bring your arms together in an arc and open slowly.",
+    "mistakesHy": "Ուսերն առաջ գցելը, չափից հետ բացվելը, ծանրության սալերը իրար խփելը։",
+    "mistakesEn": "Rolling your shoulders forward, opening too far, or slamming the weight stack.",
+    "video": ""
+  },
+  "rev_pec": {
+    "roles": {
+      "shoulders": 1,
+      "upperBack": 1
+    },
+    "pattern": "shoulders",
+    "area": "upper",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-rev_pec-0.webp",
+      "repdb-240f8021-rev_pec-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Նստիր դեմքով դեպի հենակը։ Թեթև ծալած արմունկներով ձեռքերը բացիր կողքեր՝ կուրծքը հենակին պահելով։",
+    "formEn": "Sit facing the pad. With soft elbows, open your arms to the sides while keeping your chest supported.",
+    "mistakesHy": "Ուսերը բարձրացնելը, կուրծքը հենակից պոկելը, ձեռքերով շատ հետ գնալը։",
+    "mistakesEn": "Shrugging, lifting your chest away, or pulling your arms too far back.",
+    "video": ""
+  },
+  "oh_ext": {
+    "roles": {
+      "triceps": 1
+    },
+    "pattern": "triceps",
+    "area": "upper",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-oh_ext-0.webp",
+      "repdb-240f8021-oh_ext-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Կանգնիր մեջքով դեպի բլոկը՝ պարանը գլխի հետևում։ Իրանդ կայուն պահելով ուղղիր արմունկները առաջ ու վեր, ապա դանդաղ ծալիր։",
+    "formEn": "Face away from the cable with the rope behind your head. Keep your torso steady, extend your elbows forward and up, then bend them slowly.",
+    "mistakesHy": "Գոտկատեղը կորացնելը, արմունկները շատ լայն բացելը, ամբողջ ձեռքով ճոճվելը։",
+    "mistakesEn": "Arching your lower back, flaring your elbows, or swinging your whole arms.",
+    "video": ""
+  },
+  "db_oh_ext": {
+    "roles": {
+      "triceps": 1
+    },
+    "pattern": "triceps",
+    "area": "upper",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": true,
+    "increment": 2,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-db_oh_ext-0.webp",
+      "repdb-240f8021-db_oh_ext-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Հանտելը երկու ձեռքով պահիր գլխավերևում։ Ծալիր արմունկները՝ իջեցնելով հանտելը գլխի հետև, ապա ուղղիր՝ բազուկները կայուն պահելով։",
+    "formEn": "Hold one dumbbell overhead with both hands. Bend your elbows to lower the weight behind your head, then extend while keeping your upper arms steady.",
+    "mistakesHy": "Արմունկները շատ բացելը, գոտկատեղը կորացնելը, հանտելն ավելի խոր իջեցնելը, քան կարող ես վերահսկել։",
+    "mistakesEn": "Flaring your elbows, arching your lower back, or lowering deeper than you can control.",
+    "video": ""
+  },
+  "db_curl": {
+    "roles": {
+      "biceps": 1
+    },
+    "pattern": "biceps",
+    "area": "upper",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": true,
+    "increment": 2,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-db_curl-0.webp",
+      "repdb-240f8021-db_curl-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Հանտելները պահիր կողքերիդ մոտ։ Ծալիր արմունկները՝ դաստակները կայուն պահելով, հետո վերահսկված իջեցրու։",
+    "formEn": "Hold the dumbbells at your sides. Curl with steady wrists, then lower under control.",
+    "mistakesHy": "Կոնքով թափ տալը, դաստակները ծալելը, իջնելու հատվածը շտապելը։",
+    "mistakesEn": "Swinging from the hips, bending the wrists, or rushing the lowering.",
+    "video": ""
+  },
+  "captain": {
+    "roles": {
+      "core": 1
+    },
+    "pattern": "trunk",
+    "area": "core",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 0,
+    "noEstimate": true,
+    "frames": [
+      "repdb-240f8021-captain-0.webp",
+      "repdb-240f8021-captain-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Նախաբազուկները հենիր բարձիկներին ու մեջքը պահիր հենակին։ Ծնկները բարձրացրու՝ կոնքը փոքր-ինչ ներս ծալելով, ապա դանդաղ իջեցրու։",
+    "formEn": "Rest your forearms on the pads and keep your back supported. Raise your knees, tuck your pelvis slightly, and lower slowly.",
+    "mistakesHy": "Ուսերի մեջ կախվելը, ոտքերը ճոճելը ու գոտկատեղը կորացնելը։",
+    "mistakesEn": "Sinking into your shoulders, swinging your legs, or arching your lower back.",
+    "video": ""
+  },
+  "hyper_bw": {
+    "roles": {
+      "core": 1
+    },
+    "pattern": "trunk",
+    "area": "core",
+    "demand": 1,
+    "bodyweight": true,
+    "dumbbell": false,
+    "increment": 0,
+    "noEstimate": true,
+    "frames": [
+      "repdb-240f8021-hyper_bw-0.webp",
+      "repdb-240f8021-hyper_bw-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Ծնկներն ու ափերը հենիր հատակին։ Պարզիր հակառակ ձեռքն ու ոտքը՝ իրանը կայուն պահելով, հետո փոխիր կողմը։",
+    "formEn": "Start on hands and knees. Extend the opposite arm and leg with your torso steady, then switch sides.",
+    "mistakesHy": "Կոնքը պտտելը, ոտքը չափից բարձր տանելը, գոտկատեղը կորացնելը։",
+    "mistakesEn": "Rotating your hips, raising the leg too high, or arching your lower back.",
+    "video": ""
+  },
+  "wall_push": {
+    "roles": {
+      "triceps": 0.5,
+      "shoulders": 0.5,
+      "chest": 1
+    },
+    "pattern": "push",
+    "area": "upper",
+    "demand": 1,
+    "bodyweight": true,
+    "dumbbell": false,
+    "increment": 0,
+    "noEstimate": true,
+    "frames": [
+      "repdb-240f8021-wall_push-0.webp",
+      "repdb-240f8021-wall_push-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Ափերը դիր պատին՝ մոտ կրծքի բարձրությանը։ Պահիր մարմինը մեկ գծով, մոտեցիր պատին արմունկները ծալելով և հրիր հետ։",
+    "formEn": "Place your hands on the wall at about chest height. Keep your body straight, bend your elbows toward the wall, then press back.",
+    "mistakesHy": "Կոնքն առաջ թողնելը, ուսերը վեր քաշելը, արմունկները ուղիղ կողք բացելը։",
+    "mistakesEn": "Letting your hips lead, shrugging, or flaring your elbows straight out.",
+    "video": ""
+  },
+  "prone_w": {
+    "roles": {
+      "shoulders": 1,
+      "upperBack": 1
+    },
+    "pattern": "row",
+    "area": "upper",
+    "demand": 1,
+    "bodyweight": true,
+    "dumbbell": false,
+    "increment": 0,
+    "noEstimate": true,
+    "frames": [
+      "diagram-prone_w-0.webp",
+      "diagram-prone_w-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Փորի վրա պառկիր և ծալիր արմունկները՝ ձեռքերով W կազմելով։ Թեթև բարձրացրու ձեռքերը և դանդաղ իջեցրու՝ վիզը հանգիստ պահելով։",
+    "formEn": "Lie face down and bend your elbows so your arms form a W. Lift your arms slightly, then lower slowly while keeping your neck relaxed.",
+    "mistakesHy": "Գլուխը կամ գոտկատեղը հետ ծռելը, ուսերը վեր քաշելը, ձեռքերով թափ տալը։",
+    "mistakesEn": "Arching your neck or lower back, shrugging, or swinging your arms.",
+    "video": ""
+  },
+  "chair_squat": {
+    "roles": {
+      "quads": 1,
+      "glutes": 1
+    },
+    "pattern": "knee",
+    "area": "lower",
+    "demand": 1,
+    "bodyweight": true,
+    "dumbbell": false,
+    "increment": 0,
+    "noEstimate": true,
+    "frames": [
+      "diagram-chair_squat-0.webp",
+      "diagram-chair_squat-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Նստիր կայուն աթոռի եզրին, թաթերը՝ հատակին։ Թեթև առաջ թեքվիր ու կանգնիր, հետո դանդաղ նստիր։",
+    "formEn": "Sit at the edge of a stable chair with feet flat. Lean forward slightly to stand, then sit down slowly.",
+    "mistakesHy": "Աթոռին ընկնելը, ծնկները ներս թողնելը, ոտքերը շատ առաջ դնելը։",
+    "mistakesEn": "Dropping into the chair, letting your knees cave, or placing your feet too far forward.",
+    "video": ""
+  },
+  "glute_bridge": {
+    "roles": {
+      "glutes": 1
+    },
+    "pattern": "hinge",
+    "area": "lower",
+    "demand": 1,
+    "bodyweight": true,
+    "dumbbell": false,
+    "increment": 0,
+    "noEstimate": true,
+    "frames": [
+      "repdb-240f8021-glute_bridge-0.webp",
+      "repdb-240f8021-glute_bridge-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Մեջքի վրա պառկիր՝ ծնկները ծալած։ Թաթերով հրիր հատակը և բարձրացրու կոնքը մինչև ազդրերն ու իրանը մոտ մեկ գիծ կազմեն։",
+    "formEn": "Lie on your back with your knees bent. Press through your feet and raise your hips until your thighs and torso are roughly in line.",
+    "mistakesHy": "Գոտկատեղը բարձրագույն կետում ծռելը, ծնկները ներս թողնելը, թաթերը շատ հեռու դնելը։",
+    "mistakesEn": "Arching your lower back at the top, letting your knees cave, or placing your feet too far away.",
+    "video": ""
+  },
+  "bw_calf": {
+    "roles": {
+      "calves": 1
+    },
+    "pattern": "calves",
+    "area": "lower",
+    "demand": 1,
+    "bodyweight": true,
+    "dumbbell": false,
+    "increment": 0,
+    "noEstimate": true,
+    "frames": [
+      "repdb-240f8021-bw_calf-0.webp",
+      "repdb-240f8021-bw_calf-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Թեթև բռնվիր կայուն հենակից։ Բարձրացրու կրունկները՝ մարմնի քաշը պահելով թաթերի վրա, հետո վերահսկված իջեցրու։",
+    "formEn": "Hold a stable support lightly. Raise your heels with your weight over the balls of your feet, then lower under control.",
+    "mistakesHy": "Ձեռքերով քեզ վեր քաշելը, ծնկներով թափ տալը, կոճերը դրսի եզրին գլորելը։",
+    "mistakesEn": "Pulling yourself up with your arms, bouncing from the knees, or rolling onto the outside edges of your feet.",
+    "video": ""
+  },
+  "db_floor_press": {
+    "roles": {
+      "triceps": 0.5,
+      "shoulders": 0.5,
+      "chest": 1
+    },
+    "pattern": "push",
+    "area": "upper",
+    "demand": 2,
+    "bodyweight": false,
+    "dumbbell": true,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-db_floor_press-0.webp",
+      "repdb-240f8021-db_floor_press-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Պառկիր մեջքի վրա՝ ծնկները ծալած։ Հանտելներն իջեցրու մինչև բազուկները թեթև դիպչեն հատակին, ապա հրիր վեր։",
+    "formEn": "Lie on your back with your knees bent. Lower the dumbbells until your upper arms lightly touch the floor, then press up.",
+    "mistakesHy": "Արմունկները հատակին հարվածելը և դաստակները հետ ծալելը։",
+    "mistakesEn": "Banging your elbows against the floor or bending your wrists back.",
+    "video": ""
+  },
+  "db_reverse_curl": {
+    "roles": {
+      "biceps": 0.5,
+      "forearms": 1
+    },
+    "pattern": "forearms",
+    "area": "upper",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": true,
+    "increment": 1,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-db_reverse_curl-0.webp",
+      "repdb-240f8021-db_reverse_curl-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Հանտելները բռնիր ափերը դեպի ներքև։ Արմունկները կողքերիդ մոտ պահելով՝ բարձրացրու և վերահսկված իջեցրու։",
+    "formEn": "Hold the dumbbells with your palms facing down. Keep your elbows at your sides, curl the dumbbells, then lower them under control.",
+    "mistakesHy": "Իրանով թափ տալը և դաստակները ծալելը։",
+    "mistakesEn": "Swinging the torso and bending the wrists.",
+    "video": ""
+  },
+  "machine_shrug": {
+    "roles": {
+      "upperTraps": 1
+    },
+    "pattern": "shrug",
+    "area": "upper",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 5,
+    "noEstimate": true,
+    "frames": [
+      "repdb-240f8021-machine_shrug-0.webp",
+      "repdb-240f8021-machine_shrug-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Կանգնիր ուղիղ և ծանրությունը պահիր պարզած ձեռքերով։ Ուսերը բարձրացրու դեպի ականջները, մի պահ պահիր, ապա սահուն իջեցրու։",
+    "formEn": "Stand tall with the weight hanging from straight arms. Lift your shoulders toward your ears, pause briefly, then lower them under control.",
+    "mistakesHy": "Ուսերը պտտելը, ծանրությունը բարձրացնելու համար արմունկները ծալելը կամ թափով շարժվելը։",
+    "mistakesEn": "Rolling your shoulders, bending your elbows to lift the weight, or bouncing through the reps.",
+    "video": ""
+  },
+  "db_shrug": {
+    "roles": {
+      "upperTraps": 1
+    },
+    "pattern": "shrug",
+    "area": "upper",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": true,
+    "increment": 1,
+    "noEstimate": true,
+    "frames": [
+      "repdb-240f8021-db_shrug-0.webp",
+      "repdb-240f8021-db_shrug-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Կանգնիր ուղիղ և ծանրությունը պահիր պարզած ձեռքերով։ Ուսերը բարձրացրու դեպի ականջները, մի պահ պահիր, ապա սահուն իջեցրու։",
+    "formEn": "Stand tall with the weight hanging from straight arms. Lift your shoulders toward your ears, pause briefly, then lower them under control.",
+    "mistakesHy": "Ուսերը պտտելը, ծանրությունը բարձրացնելու համար արմունկները ծալելը կամ թափով շարժվելը։",
+    "mistakesEn": "Rolling your shoulders, bending your elbows to lift the weight, or bouncing through the reps.",
+    "video": ""
+  },
+  "barbell_shrug": {
+    "roles": {
+      "upperTraps": 1
+    },
+    "pattern": "shrug",
+    "area": "upper",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": true,
+    "frames": [
+      "repdb-240f8021-barbell_shrug-0.webp",
+      "repdb-240f8021-barbell_shrug-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Կանգնիր ուղիղ և ծանրությունը պահիր պարզած ձեռքերով։ Ուսերը բարձրացրու դեպի ականջները, մի պահ պահիր, ապա սահուն իջեցրու։",
+    "formEn": "Stand tall with the weight hanging from straight arms. Lift your shoulders toward your ears, pause briefly, then lower them under control.",
+    "mistakesHy": "Ուսերը պտտելը, ծանրությունը բարձրացնելու համար արմունկները ծալելը կամ թափով շարժվելը։",
+    "mistakesEn": "Rolling your shoulders, bending your elbows to lift the weight, or bouncing through the reps.",
+    "video": ""
+  },
+  "db_wrist_curl": {
+    "roles": {
+      "forearms": 1
+    },
+    "pattern": "forearms",
+    "area": "upper",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": true,
+    "increment": 1,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-db_wrist_curl-0.webp",
+      "repdb-240f8021-db_wrist_curl-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Նախաբազուկները հենիր ազդրերիդ՝ ափերը վեր։ Միայն դաստակներով բարձրացրու և դանդաղ իջեցրու հանտելները։",
+    "formEn": "Rest your forearms on your thighs with your palms up. Move only your wrists to lift and slowly lower the dumbbells.",
+    "mistakesHy": "Նախաբազուկները հենարանից բարձրացնելը և թափով շարժվելը։",
+    "mistakesEn": "Lifting your forearms off the support or using momentum.",
+    "video": ""
+  },
+  "heel_dig_bridge": {
+    "roles": {
+      "glutes": 0.5,
+      "hamstrings": 1
+    },
+    "pattern": "hamstrings",
+    "area": "lower",
+    "demand": 1,
+    "bodyweight": true,
+    "dumbbell": false,
+    "increment": 0,
+    "noEstimate": true,
+    "frames": [
+      "diagram-heel_dig_bridge-0.webp",
+      "diagram-heel_dig_bridge-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Պառկիր մեջքի վրա, կրունկները դիր ծնկներից մի փոքր առաջ։ Սեղմիր կրունկները հատակին և բարձրացրու կոնքը։",
+    "formEn": "Lie on your back with your heels slightly in front of your knees. Press your heels into the floor and lift your hips.",
+    "mistakesHy": "Գոտկատեղը չափից կորացնելը և կրունկները հատակից կտրելը։",
+    "mistakesEn": "Overarching your lower back or lifting your heels off the floor.",
+    "video": ""
+  },
+  "side_lying_adduction": {
+    "roles": {
+      "adductors": 1
+    },
+    "pattern": "adductors",
+    "area": "lower",
+    "demand": 1,
+    "bodyweight": true,
+    "dumbbell": false,
+    "increment": 0,
+    "noEstimate": true,
+    "frames": [
+      "repdb-240f8021-side_lying_adduction-0.webp",
+      "repdb-240f8021-side_lying_adduction-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Պառկիր կողքի վրա, վերևի ոտքը դիր ներքևինի դիմաց։ Ներքևի ուղիղ ոտքը բարձրացրու և դանդաղ իջեցրու։",
+    "formEn": "Lie on your side and place your top foot in front of your bottom leg. Lift your straight bottom leg, then lower it slowly.",
+    "mistakesHy": "Կոնքը հետ շրջելը և ոտքը թափով բարձրացնելը։",
+    "mistakesEn": "Rolling your hips back or swinging your leg up.",
+    "video": ""
+  },
+  "prone_back_extension": {
+    "roles": {
+      "lowerBack": 1
+    },
+    "pattern": "lowerBack",
+    "area": "lower",
+    "demand": 1,
+    "bodyweight": true,
+    "dumbbell": false,
+    "increment": 0,
+    "noEstimate": true,
+    "frames": [
+      "diagram-prone_back_extension-0.webp",
+      "diagram-prone_back_extension-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Պառկիր փորի վրա։ Ոտքերը թող հատակին, հայացքը՝ ներքև։ Կուրծքը մի փոքր բարձրացրու և դանդաղ իջեցրու։",
+    "formEn": "Lie face down with your feet on the floor and look down. Lift your chest slightly, then lower it slowly.",
+    "mistakesHy": "Պարանոցը հետ գցելը և կուրծքը չափազանց բարձր բարձրացնելը։",
+    "mistakesEn": "Tilting your head back or lifting your chest too high.",
+    "video": ""
+  },
+  "incline_barbell": {
+    "roles": {
+      "triceps": 0.5,
+      "shoulders": 0.5,
+      "chest": 1
+    },
+    "pattern": "push",
+    "area": "upper",
+    "demand": 3,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-incline_barbell-0.webp",
+      "repdb-240f8021-incline_barbell-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Հենվիր թեք նստարանին։ Ձողն իջեցրու դեպի կրծքի վերին մասը, ապա վերահսկված հրիր վեր։",
+    "formEn": "Set up on an incline bench. Lower the bar toward the upper chest and press up under control.",
+    "mistakesHy": "Մեջքը չափազանց կորացնելը և ձողը կրծքից հետ ցատկեցնելը։",
+    "mistakesEn": "Excessive arching and bouncing the bar off the chest.",
+    "video": ""
+  },
+  "smith_incline": {
+    "roles": {
+      "triceps": 0.5,
+      "shoulders": 0.5,
+      "chest": 1
+    },
+    "pattern": "push",
+    "area": "upper",
+    "demand": 2,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-smith_incline-0.webp",
+      "repdb-240f8021-smith_incline-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Նստարանը դիր այնպես, որ ձողն իջնի դեպի կրծքի վերին մասը։ Մինչև սեթը կարգավորիր ապահովիչները։",
+    "formEn": "Position the bench so the bar lowers toward the upper chest. Set the safeties before the set.",
+    "mistakesHy": "Նստարանը շատ առաջ կամ հետ դնելը և ապահովիչները չկարգավորելը։",
+    "mistakesEn": "Placing the bench too far forward or back and leaving the safeties unset.",
+    "video": ""
+  },
+  "smith_flat": {
+    "roles": {
+      "triceps": 0.5,
+      "shoulders": 0.5,
+      "chest": 1
+    },
+    "pattern": "push",
+    "area": "upper",
+    "demand": 2,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-smith_flat-0.webp",
+      "repdb-240f8021-smith_flat-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Նստարանը կենտրոնացրու ձողի տակ և կարգավորիր ապահովիչները։ Ձողը վերահսկված իջեցրու դեպի կուրծքը։",
+    "formEn": "Center the bench under the bar and set the safeties. Lower the bar toward the chest under control.",
+    "mistakesHy": "Ձողի հետագծին անհարմար դիրքով հարմարվելը և ձողը կրծքից հետ ցատկեցնելը։",
+    "mistakesEn": "Forcing an awkward setup to match the bar path and bouncing the bar off the chest.",
+    "video": ""
+  },
+  "decline_bench": {
+    "roles": {
+      "triceps": 0.5,
+      "shoulders": 0.5,
+      "chest": 1
+    },
+    "pattern": "push",
+    "area": "upper",
+    "demand": 3,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-decline_bench-0.webp",
+      "repdb-240f8021-decline_bench-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Ոտքերն ամրացրու նստարանի հենակներին։ Ձողը վերահսկված իջեցրու դեպի կրծքի ստորին մասը։",
+    "formEn": "Secure your legs in the bench pads. Lower the bar toward your lower chest under control.",
+    "mistakesHy": "Ոտքերն առանց հենակի թողնելը և ձողն արագ իջեցնելը։",
+    "mistakesEn": "Leaving the legs unsecured and letting the bar drop quickly.",
+    "video": ""
+  },
+  "push_up": {
+    "roles": {
+      "triceps": 0.5,
+      "shoulders": 0.5,
+      "chest": 1
+    },
+    "pattern": "push",
+    "area": "upper",
+    "demand": 1,
+    "bodyweight": true,
+    "dumbbell": false,
+    "increment": 0,
+    "noEstimate": true,
+    "frames": [
+      "repdb-240f8021-push_up-0.webp",
+      "repdb-240f8021-push_up-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Ձեռքերը դիր ուսերից մի փոքր լայն։ Մարմինը պահիր մեկ գծով և կուրծքն իջեցրու ձեռքերի միջև։",
+    "formEn": "Set your hands slightly wider than your shoulders. Keep your body in a line and lower your chest between your hands.",
+    "mistakesHy": "Կոնքը կախելը և արմունկները չափազանց կողք բացելը։",
+    "mistakesEn": "Letting the hips sag and flaring the elbows excessively.",
+    "video": ""
+  },
+  "dip": {
+    "roles": {
+      "shoulders": 0.5,
+      "chest": 1,
+      "triceps": 1
+    },
+    "pattern": "push",
+    "area": "upper",
+    "demand": 2,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 0,
+    "noEstimate": true,
+    "frames": [
+      "repdb-240f8021-dip-0.webp",
+      "repdb-240f8021-dip-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Բռնիր զուգափայտերը, սահուն ծալիր արմունկները և հրիր վեր՝ ուսերը վերահսկելով։",
+    "formEn": "Grip the bars, bend your elbows smoothly, and press back up while keeping your shoulders controlled.",
+    "mistakesHy": "Ուսերը վեր քաշելը և հարմար շարժման սահմանը ուժով անցնելը։",
+    "mistakesEn": "Shrugging and forcing a deeper range than you can control.",
+    "video": ""
+  },
+  "pull_up": {
+    "roles": {
+      "biceps": 0.5,
+      "forearms": 0.5,
+      "lats": 1
+    },
+    "pattern": "pull",
+    "area": "upper",
+    "demand": 3,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 0,
+    "noEstimate": true,
+    "frames": [
+      "repdb-240f8021-pull_up-0.webp",
+      "repdb-240f8021-pull_up-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Բռնիր ձողը ափերով առաջ։ Արմունկները ձգիր ներքև և իջիր վերահսկված։",
+    "formEn": "Use an overhand grip. Draw your elbows down and lower under control.",
+    "mistakesHy": "Ոտքերով թափ վերցնելը և իջնելիս կախ ընկնելը։",
+    "mistakesEn": "Kicking for momentum and dropping into the bottom position.",
+    "video": ""
+  },
+  "chin_up": {
+    "roles": {
+      "biceps": 0.5,
+      "lats": 1
+    },
+    "pattern": "pull",
+    "area": "upper",
+    "demand": 3,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 0,
+    "noEstimate": true,
+    "frames": [
+      "repdb-240f8021-chin_up-0.webp",
+      "repdb-240f8021-chin_up-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Բռնիր ձողը ափերով դեպի քեզ։ Ձգվիր վեր՝ առանց մարմինը ճոճելու, ապա սահուն իջիր։",
+    "formEn": "Grip the bar with palms facing you. Pull up without swinging, then lower smoothly.",
+    "mistakesHy": "Գլուխը առաջ ձգելը և թափով բարձրանալը։",
+    "mistakesEn": "Jutting the head forward and swinging upward.",
+    "video": ""
+  },
+  "db_pullover": {
+    "roles": {
+      "triceps": 0.5,
+      "chest": 1,
+      "lats": 1
+    },
+    "pattern": "",
+    "area": "",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 1,
+    "noEstimate": false,
+    "frames": [
+      "repdb-db_pullover-0.webp",
+      "repdb-db_pullover-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Պառկիր հարթ նստարանին՝ ոտքերդ ամուր հենելով հատակին։ Մեկ հանտել պահիր երկու ձեռքով՝ կրծքիդ վերևում։ Արմունկները թեթև ծալած՝ հանտելը տար գլխիդ հետևը, ապա վերահսկված աղեղով վերադարձրու կրծքիդ վերև։",
+    "formEn": "Lie on a flat bench with your feet planted. Hold one dumbbell in both hands above your chest. Keep a slight bend in your elbows as you lower it behind your head, then bring it back over your chest in a controlled arc.",
+    "mistakesHy": "Կողերդ մի բարձրացրու և պահիր արմունկների անկյունը։ Հանտելն իջեցրու միայն այնքան, որքան ուսերիդ հարմար է։",
+    "mistakesEn": "Keep your ribs down and your elbow angle steady. Lower only as far as your shoulders comfortably allow.",
+    "video": ""
+  },
+  "straight_arm_pd": {
+    "roles": {
+      "lats": 1
+    },
+    "pattern": "lats",
+    "area": "upper",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-straight_arm_pd-0.webp",
+      "repdb-240f8021-straight_arm_pd-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Արմունկները թող թեթև ծալված և գրեթե անշարժ։ Բռնակը աղեղով տար մինչև ազդրերը։",
+    "formEn": "Keep a slight, steady elbow bend and sweep the handle down toward your thighs.",
+    "mistakesHy": "Արմունկների ծալումն ու բացումը և իրանով թափ տալը։",
+    "mistakesEn": "Bending and straightening the elbows or swinging the torso.",
+    "video": ""
+  },
+  "plate_tbar": {
+    "roles": {
+      "biceps": 0.5,
+      "forearms": 0.5,
+      "upperBack": 1,
+      "lats": 1
+    },
+    "pattern": "row",
+    "area": "upper",
+    "demand": 3,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 5,
+    "noEstimate": false,
+    "frames": [
+      "oei-2786aefa-plate_tbar-end.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Կուրծքը պահիր հենակին և բռնակները ձգիր դեպի մարմին։ Քաշը սահուն վերադարձրու։",
+    "formEn": "Keep your chest against the pad and draw the handles toward your body. Return smoothly.",
+    "mistakesHy": "Հենակից կտրվելը և քաշը հետ գցելը։",
+    "mistakesEn": "Lifting off the chest pad and letting the weight drop.",
+    "video": ""
+  },
+  "bent_barbell_row": {
+    "roles": {
+      "biceps": 0.5,
+      "forearms": 0.5,
+      "upperBack": 1,
+      "lats": 1
+    },
+    "pattern": "row",
+    "area": "upper",
+    "demand": 3,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-bent_barbell_row-0.webp",
+      "repdb-240f8021-bent_barbell_row-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Կոնքից թեքվիր առաջ և պահիր իրանի դիրքը։ Ձողը ձգիր դեպի որովայնի վերին մասը։",
+    "formEn": "Hinge at the hips and hold your torso steady. Row the bar toward the upper abdomen.",
+    "mistakesHy": "Իրանով թափ տալը և մեջքի դիրքը ամեն կրկնության ժամանակ փոխելը։",
+    "mistakesEn": "Jerking the torso and changing back position between reps.",
+    "video": ""
+  },
+  "leg_extension": {
+    "roles": {
+      "quads": 1
+    },
+    "pattern": "quads",
+    "area": "lower",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-leg_extension-0.webp",
+      "repdb-240f8021-leg_extension-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Ծնկները համընկեցրու մեքենայի առանցքին և հենակը դիր սրունքների ստորին հատվածում։ Ոտքերը ուղղիր սահուն։",
+    "formEn": "Align your knees with the pivot and set the pad against your lower shins. Extend smoothly.",
+    "mistakesHy": "Կոնքը նստատեղից բարձրացնելը և քաշը կտրուկ իջեցնելը։",
+    "mistakesEn": "Lifting your hips from the seat and dropping the weight.",
+    "video": ""
+  },
+  "single_leg_press": {
+    "roles": {
+      "quads": 1,
+      "glutes": 1
+    },
+    "pattern": "knee",
+    "area": "lower",
+    "demand": 2,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-single_leg_press-0.webp",
+      "repdb-240f8021-single_leg_press-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Ոտքը դիր հարթակին և ծնկի ուղղությունը պահիր թաթի ուղղությամբ։ Կոնքը պահիր հենակին։",
+    "formEn": "Place one foot on the platform and let the knee track in the direction of the toes. Keep the pelvis against the pad.",
+    "mistakesHy": "Կոնքը պտտելը և ծունկը ներս թողնելը։",
+    "mistakesEn": "Twisting the pelvis and letting the knee cave in.",
+    "video": ""
+  },
+  "pendulum_squat": {
+    "roles": {
+      "quads": 1,
+      "glutes": 1
+    },
+    "pattern": "knee",
+    "area": "lower",
+    "demand": 3,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 5,
+    "noEstimate": false,
+    "frames": [
+      "oei-2786aefa-pendulum_squat-end.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Ոտքերը դիր հարթակին և ուսերը հենիր բարձիկներին։ Ծնկները պահիր թաթերի ուղղությամբ։",
+    "formEn": "Plant your feet on the platform and set your shoulders under the pads. Let your knees track with your toes.",
+    "mistakesHy": "Կրունկները բարձրացնելը և շարժման ստորին կետում զսպանակի պես հետ հրելը։",
+    "mistakesEn": "Lifting your heels and bouncing out of the bottom.",
+    "video": ""
+  },
+  "smith_squat": {
+    "roles": {
+      "adductors": 0.5,
+      "quads": 1,
+      "glutes": 1
+    },
+    "pattern": "knee",
+    "area": "lower",
+    "demand": 3,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-smith_squat-0.webp",
+      "repdb-240f8021-smith_squat-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Կարգավորիր ապահովիչները և ընտրիր ոտքերի դիրք, որը թույլ է տալիս ամբողջ թաթով հենվել։",
+    "formEn": "Set the safeties and choose a stance that keeps your whole foot planted.",
+    "mistakesHy": "Ապահովիչները չկարգավորելը և ծնկները ներս թողնելը։",
+    "mistakesEn": "Leaving the safeties unset and collapsing the knees inward.",
+    "video": ""
+  },
+  "hip_thrust": {
+    "roles": {
+      "glutes": 1
+    },
+    "pattern": "hinge",
+    "area": "lower",
+    "demand": 2,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-hip_thrust-0.webp",
+      "repdb-240f8021-hip_thrust-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Թիակների ստորին հատվածը հենիր նստարանին։ Կոնքը բարձրացրու՝ շարժումը կատարելով կոնքազդրային հոդերից։",
+    "formEn": "Rest the lower edge of your shoulder blades on the bench. Drive the movement through your hips.",
+    "mistakesHy": "Վերին կետում գոտկատեղը չափից ավելի կորացնելը և գլխով հետ ընկնելը։",
+    "mistakesEn": "Overarching the lower back at the top and throwing the head backward.",
+    "video": ""
+  },
+  "hip_thrust_machine": {
+    "roles": {
+      "glutes": 1
+    },
+    "pattern": "hinge",
+    "area": "lower",
+    "demand": 2,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-hip_thrust_machine-0.webp",
+      "repdb-240f8021-hip_thrust_machine-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Կարգավորիր կոնքի բարձիկը և ոտքերը հենիր հարթակին։ Կոնքը բարձրացրու ու սահուն իջեցրու։",
+    "formEn": "Adjust the hip pad and plant your feet on the platform. Raise and lower the hips smoothly.",
+    "mistakesHy": "Քաշը գոտկատեղով բարձրացնելը և հարթակից կրունկները կտրելը։",
+    "mistakesEn": "Driving with the lower back and letting the heels lift.",
+    "video": ""
+  },
+  "hip_abduction": {
+    "roles": {
+      "glutes": 1
+    },
+    "pattern": "hips",
+    "area": "lower",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-hip_abduction-0.webp",
+      "repdb-240f8021-hip_abduction-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Թաթերը պահիր հենակներին և ազդրերով բացիր բարձիկները։ Վերադարձիր վերահսկված։",
+    "formEn": "Keep your feet on the rests and move the pads outward with your thighs. Return under control.",
+    "mistakesHy": "Իրանով թափ տալը և քաշը հետ գցելը։",
+    "mistakesEn": "Swinging the torso and letting the weight drop.",
+    "video": ""
+  },
+  "hip_adduction": {
+    "roles": {
+      "adductors": 1
+    },
+    "pattern": "adductors",
+    "area": "lower",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-hip_adduction-0.webp",
+      "repdb-240f8021-hip_adduction-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Բարձիկների սկզբնական դիրքը հարմարեցրու քեզ։ Ազդրերը սահուն մոտեցրու և նույն կերպ բացիր։",
+    "formEn": "Set a comfortable starting width. Bring your thighs together smoothly and return under control.",
+    "mistakesHy": "Չափազանց լայն սկզբնական դիրքը և թափով փակելը։",
+    "mistakesEn": "Starting too wide and snapping the pads shut.",
+    "video": ""
+  },
+  "cable_kickback": {
+    "roles": {
+      "glutes": 1
+    },
+    "pattern": "hips",
+    "area": "lower",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-cable_kickback-0.webp",
+      "repdb-240f8021-cable_kickback-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Կոճի կապը ամրացրու և բռնվիր հենակից։ Ոտքը տար հետ՝ կոնքը ուղիղ պահելով։",
+    "formEn": "Secure an ankle strap and hold a support. Move your leg back while keeping your pelvis square.",
+    "mistakesHy": "Գոտկատեղը չափից կորացնելը և կոնքը կողք պտտելը։",
+    "mistakesEn": "Overarching the lower back and rotating the pelvis.",
+    "video": ""
+  },
+  "cable_crunch": {
+    "roles": {
+      "core": 1
+    },
+    "pattern": "trunk",
+    "area": "core",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-cable_crunch-0.webp",
+      "repdb-240f8021-cable_crunch-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Պարանը պահիր գլխի մոտ և կողերը մոտեցրու կոնքին։ Ձեռքերի դիրքը գրեթե անշարժ պահիր։",
+    "formEn": "Hold the rope near your head and bring your ribs toward your pelvis. Keep your hands nearly still.",
+    "mistakesHy": "Պարանը ձեռքերով ներքև ձգելը և կոնքով հետ նստելը։",
+    "mistakesEn": "Pulling the rope down with your arms and sitting back through the hips.",
+    "video": ""
+  },
+  "ab_crunch_machine": {
+    "roles": {
+      "core": 1
+    },
+    "pattern": "trunk",
+    "area": "core",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-ab_crunch_machine-0.webp",
+      "repdb-240f8021-ab_crunch_machine-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Հարմարեցրու նստատեղը և կողերը մոտեցրու կոնքին։ Վերադարձիր դանդաղ։",
+    "formEn": "Adjust the seat, then bring your ribs toward your pelvis. Return slowly.",
+    "mistakesHy": "Բռնակներից ձեռքերով թափ վերցնելը և քաշը հետ գցելը։",
+    "mistakesEn": "Using the handles for momentum and letting the stack drop.",
+    "video": ""
+  },
+  "hollow_hold": {
+    "roles": {
+      "core": 1
+    },
+    "pattern": "trunk",
+    "area": "core",
+    "demand": 1,
+    "bodyweight": true,
+    "dumbbell": false,
+    "increment": 0,
+    "noEstimate": true,
+    "frames": [
+      "repdb-240f8021-hollow_hold-0.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Գոտկատեղը պահիր հատակին։ Ձեռքերն ու ոտքերը դիր այնպիսի բարձրության վրա, որ կարողանաս պահել դիրքը։",
+    "formEn": "Keep your lower back in contact with the floor. Raise your arms and legs only as far as you can maintain that position.",
+    "mistakesHy": "Գոտկատեղը հատակից կտրելը և շունչը պահելը։",
+    "mistakesEn": "Letting the lower back lift and holding your breath.",
+    "video": ""
+  },
+  "incline_db_curl": {
+    "roles": {
+      "biceps": 1
+    },
+    "pattern": "biceps",
+    "area": "upper",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": true,
+    "increment": 2,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-incline_db_curl-0.webp",
+      "repdb-240f8021-incline_db_curl-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Մեջքը հենիր նստարանին և հանտելները բարձրացրու արմունկները ծալելով։ Բազուկները պահիր գրեթե անշարժ։",
+    "formEn": "Keep your back on the bench and curl by bending your elbows. Keep your upper arms nearly still.",
+    "mistakesHy": "Ուսերը առաջ բերելը և հանտելները թափով բարձրացնելը։",
+    "mistakesEn": "Rolling your shoulders forward and swinging the dumbbells up.",
+    "video": ""
+  },
+  "hammer_curl": {
+    "roles": {
+      "biceps": 1,
+      "forearms": 1
+    },
+    "pattern": "biceps",
+    "area": "upper",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": true,
+    "increment": 2,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-hammer_curl-0.webp",
+      "repdb-240f8021-hammer_curl-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Ափերը պահիր իրար դիմաց։ Ծալիր արմունկները՝ բազուկները մարմնի կողքերին պահելով։",
+    "formEn": "Keep your palms facing each other. Bend your elbows with your upper arms close to your sides.",
+    "mistakesHy": "Իրանով թափ տալը և դաստակները ծալելը։",
+    "mistakesEn": "Swinging the torso and bending the wrists.",
+    "video": ""
+  },
+  "preacher_curl": {
+    "roles": {
+      "biceps": 1
+    },
+    "pattern": "biceps",
+    "area": "upper",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-preacher_curl-0.webp",
+      "repdb-240f8021-preacher_curl-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Բազուկները հենիր բարձիկին։ Բռնակը սահուն բարձրացրու ու իջեցրու՝ արմունկների դիրքը պահելով։",
+    "formEn": "Rest your upper arms on the pad. Curl and lower smoothly without shifting your elbows.",
+    "mistakesHy": "Բազուկները հենակից պոկելը և քաշը կտրուկ իջեցնելը։",
+    "mistakesEn": "Lifting your upper arms off the pad and dropping the load.",
+    "video": ""
+  },
+  "cable_curl": {
+    "roles": {
+      "biceps": 1
+    },
+    "pattern": "biceps",
+    "area": "upper",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-cable_curl-0.webp",
+      "repdb-240f8021-cable_curl-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Բռնակը բարձրացրու արմունկները ծալելով։ Բազուկները պահիր մարմնի կողքերին։",
+    "formEn": "Curl the handle by bending your elbows. Keep your upper arms at your sides.",
+    "mistakesHy": "Իրանով հետ թեքվելը և արմունկներն առաջ բերելը։",
+    "mistakesEn": "Leaning back and letting the elbows drift forward.",
+    "video": ""
+  },
+  "lateral_raise_machine": {
+    "roles": {
+      "shoulders": 1
+    },
+    "pattern": "shoulders",
+    "area": "upper",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-lateral_raise_machine-0.webp",
+      "repdb-240f8021-lateral_raise_machine-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Նստատեղն այնպես կարգավորիր, որ բարձիկները հարմար հենվեն բազուկներին։ Բարձրացրու բազուկները կողք։",
+    "formEn": "Adjust the seat so the pads sit comfortably against your upper arms. Lift your arms out to the sides.",
+    "mistakesHy": "Ուսերը դեպի ականջները քաշելը և քաշը թափով բարձրացնելը։",
+    "mistakesEn": "Shrugging and jerking the weight upward.",
+    "video": ""
+  },
+  "incline_db_fly": {
+    "roles": {
+      "chest": 1
+    },
+    "pattern": "chest",
+    "area": "upper",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": true,
+    "increment": 2,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-incline_db_fly-0.webp",
+      "repdb-240f8021-incline_db_fly-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Արմունկները թեթև ծալած պահիր և հանտելները աղեղով մոտեցրու իրար։",
+    "formEn": "Hold a slight elbow bend and bring the dumbbells together in an arc.",
+    "mistakesHy": "Շարժումը մամլման վերածելը և ձեռքերը չափազանց խորը իջեցնելը։",
+    "mistakesEn": "Turning the movement into a press and lowering farther than you can control.",
+    "video": ""
+  },
+  "ez_skullcrusher": {
+    "roles": {
+      "triceps": 1
+    },
+    "pattern": "triceps",
+    "area": "upper",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-ez_skullcrusher-0.webp",
+      "repdb-240f8021-ez_skullcrusher-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Պառկիր նստարանին։ Բազուկների դիրքը պահելով՝ ծալիր արմունկները և վերահսկված ուղղիր։",
+    "formEn": "Lie on a bench. Keep your upper arms steady as you bend and extend the elbows slowly.",
+    "mistakesHy": "Արմունկները շատ լայն բացելը և ձողը թափով իջեցնելը։",
+    "mistakesEn": "Flaring the elbows excessively and dropping the bar quickly.",
+    "video": ""
+  },
+  "kettlebell_swing": {
+    "roles": {
+      "hamstrings": 1,
+      "glutes": 1
+    },
+    "pattern": "hinge",
+    "area": "lower",
+    "demand": 3,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 4,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-kettlebell_swing-0.webp",
+      "repdb-240f8021-kettlebell_swing-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Կոնքից թեքվիր և գիրան առաջ տար կոնքի արագ ուղղումով։ Ձեռքերը միայն ուղղորդում են գիրան։",
+    "formEn": "Hinge at the hips and drive the kettlebell forward by extending the hips. Let your arms guide the bell.",
+    "mistakesHy": "Շարժումը նստվածքի վերածելը և գիրան ձեռքերով բարձրացնելը։",
+    "mistakesEn": "Turning it into a squat and lifting the kettlebell with the arms.",
+    "video": ""
+  }
+}

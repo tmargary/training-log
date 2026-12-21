@@ -1,0 +1,97 @@
+// Generate native reference data from the same catalog, muscle mappings and media as the web app.
+import fs from 'node:fs';
+import vm from 'node:vm';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = name => fs.readFileSync(path.join(root, name), 'utf8');
+const locale = JSON.parse(read('locale.en.json'));
+const exercises = JSON.parse(read('src/client/exercises.json'));
+const repdb = JSON.parse(read('src/client/repdb-catalog.json'));
+const context = vm.createContext({ALTS:{}, EX:exercises, EXERCISE_NAMES:locale.exerciseNames, REPDB_CATALOG:repdb, REPDB_EXERCISES:repdb.exercises});
+vm.runInContext(`function exerciseNameKey(v) { return String(v ?? '').trim().toLowerCase().replace(/[\\s_()‐‑–—-]+/g,' ').trim(); }
+function repDbExercise(id) { return REPDB_EXERCISES[id]; }`, context);
+const domain = read('src/client/training-domain.js');
+vm.runInContext(domain.slice(domain.indexOf('const ALTS ='),domain.indexOf('// where each exercise')), context);
+const library = read('src/client/exercise-library.js');
+vm.runInContext(library.slice(0, library.indexOf('function exerciseDetailName')), context);
+const muscles = read('src/client/muscle-coverage.js');
+vm.runInContext(muscles.slice(0, muscles.indexOf('function coverageTime')), context);
+vm.runInContext(read('src/client/adaptive-planner.js'), context);
+const profiles = vm.runInContext(`Object.fromEntries(Object.keys(EX).map(id => [id, {
+  roles:muscleRoles(id), pattern:MOVEMENT_BY_ID.get(id)?.pattern ?? '', area:MOVEMENT_BY_ID.get(id)?.area ?? '',
+  demand:ADAPTIVE_HEAVY.has(id) ? 3 : COMPOUND_PATTERNS.has(MOVEMENT_BY_ID.get(id)?.pattern) && !ADAPTIVE_BODYWEIGHT.has(id) ? 2 : 1,
+  bodyweight:ADAPTIVE_BODYWEIGHT.has(id), dumbbell:ADAPTIVE_DUMBBELL.has(id), increment:EX[id].inc ?? 0,
+  noEstimate:!!EX[id].noE1, frames:exerciseFrames(id), guide:EXERCISE_GUIDES[id] ?? {},
+  range:EX[id].range ?? [8,12]
+}]))`, context);
+const media = JSON.parse(read('src/server/guide-media.json'));
+const resourceDir = path.join(root,'ios/App/Resources');
+const mediaDir = path.join(resourceDir,'ExerciseMedia');
+fs.mkdirSync(mediaDir,{recursive:true});
+for (const [id, p] of Object.entries(profiles)) {
+  p.formHy = locale.messages[p.guide.formKey]?.hy ?? p.guide.form ?? '';
+  p.formEn = locale.messages[p.guide.formKey]?.en ?? locale[p.guide.form] ?? '';
+  p.mistakesHy = locale.messages[p.guide.mistakesKey]?.hy ?? p.guide.mistakes ?? '';
+  p.mistakesEn = locale.messages[p.guide.mistakesKey]?.en ?? locale[p.guide.mistakes] ?? '';
+  p.video = p.guide.reel ?? '';
+  delete p.guide;
+  p.frames = p.frames.map(url => {
+    if (!media[url]) return url;
+    const name = path.basename(url);
+    fs.writeFileSync(path.join(mediaDir,name),Buffer.from(media[url],'base64'));
+    return name;
+  });
+}
+fs.writeFileSync(path.join(resourceDir,'ExerciseProfiles.json'),JSON.stringify(profiles,null,2)+'\n');
+fs.copyFileSync(path.join(root,'exercise-media-sources.json'),path.join(resourceDir,'MediaAttribution.json'));
+const aliases = vm.runInContext(`Object.fromEntries([...EXERCISE_CATALOGUE, ...MUSCLE_IMPORT_ALIASES, ...EQUIPMENT_EXERCISE_ALIASES])`,context);
+fs.writeFileSync(path.join(resourceDir,'ExerciseAliases.json'),JSON.stringify(aliases,null,2)+'\n');
+console.log('Generated native profiles, aliases and bundled exercise media for',Object.keys(profiles).length,'exercises.');
+
+// Share calculation code, not HTML or browser storage. The native adapter supplies JSON only.
+const actions = read('src/client/actions.js');
+const adaptiveStart = read('src/client/adaptive-start.js');
+const rules = [
+  `const EX = ${JSON.stringify(exercises)}; const EXERCISE_NAMES = ${JSON.stringify(locale.exerciseNames)}; const REPDB_CATALOG = ${JSON.stringify(repdb)};`,
+  `let S = {}; let nativeNow = 0; function today(){return iso(new Date(nativeNow));} function scheduleRender(){}`,
+  domain.slice(0,domain.indexOf('/*LOGIC-END*/')),
+  library.slice(0,library.indexOf('function exerciseDetailName')),
+  muscles.slice(0,muscles.indexOf('// Both views share')),
+  read('src/client/adaptive-planner.js'),
+  adaptiveStart.slice(0,adaptiveStart.indexOf('function openAdaptiveStart')),
+  actions.slice(actions.indexOf('let personalPlan = null;'),actions.indexOf('function profileGate')),
+  `function nativePlan(inputJSON) {
+    const input = JSON.parse(inputJSON); nativeNow = input.now;
+    const backup = input.backup;
+    S = {settings:{...DEFAULTS,...backup.settings}, sessions:backup.sessions || {}, exercises:backup.exercises || {}};
+    const profile = S.settings.nativeProfile;
+    if (profile) applyProfile({complete:true,answers:profile,updatedAt:new Date(nativeNow).toISOString()});
+    const s = personalPlan ? {...S.settings,startDate:personalPlan.start,grouping:false,decision:null} : S.settings;
+    const c = {s,wk:weekOf(today(),s.startDate),t:today()};
+    const active = Object.values(S.sessions).find(x=>x.status==='active') || null;
+    const coverage = muscleCoverage(S.sessions,active,nativeNow);
+    const recent = recentExerciseHistory(S.sessions,active,nativeNow);
+    const policy = suggestedWorkoutPolicy(coverage.evidence,nativeNow);
+    const catalog = adjustSuggestedCandidates(adaptiveCatalogue(c,coverage,false,S.sessions,policy),policy,nativeNow,recent.ids);
+    const checkIn = input.checkIn;
+    const plan = adaptiveWorkout({coverage,catalog,checkIn,now:nativeNow,priorities:plannerPriorities(),preferGym:Boolean(personalPlan?.gym)});
+    const cur = {id:'native-preview',date:today(),startedAt:nativeNow};
+    const items = plan.items.map(item=>{
+      const rx = rxFor(item.slot,c.wk,s);
+      const history = exerciseWorkoutHistory(item.id,S.sessions,cur,true);
+      const suggestion = suggest(item.id,rx,history,s);
+      return {id:item.id,sets:rx.sets,low:rx.lo,high:rx.hi,rir:rx.rlo,rest:rx.rest,load:suggestion.load,amount:exInfo(item.id).unit==='s' ? suggestedHold(item.id,rx,S.sessions,cur) : suggestion.reps[0],reason:suggestion.kind};
+    });
+    return JSON.stringify({items,minutes:plan.minutes,credits:coverage.credits,gaps:coverage.gaps,unmapped:[...coverage.unmapped],deferred:plan.deferred,unknownEffort:plan.unknownEffort});
+  }`,
+].join('\n');
+const rulesDirectory = path.join(root,'ios/TrainingCore/Sources/TrainingCore/Resources');
+fs.mkdirSync(rulesDirectory,{recursive:true});
+fs.writeFileSync(path.join(rulesDirectory,'TrainingRules.js'),rules);
+const smoke = vm.createContext({});
+vm.runInContext(rules,smoke);
+const smokeInput = JSON.stringify({now:1796126400000,backup:{},checkIn:{minutes:45,energy:'normal',sore:[]}});
+const result = JSON.parse(smoke.nativePlan(smokeInput));
+if (!result.items.length || result.minutes > 45) throw new Error('Native rules smoke test failed');
+console.log('Generated shared training rules; smoke plan:',result.items.length,'exercises.');

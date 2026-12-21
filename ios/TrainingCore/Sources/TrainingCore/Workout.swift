@@ -70,6 +70,7 @@ public struct WorkoutSet: Codable, Equatable, Identifiable, Sendable {
     public private(set) var amount: Double?
     public private(set) var rir: Int?
     public private(set) var loggedAt: Date?
+    public internal(set) var webRecord: JSONValue?
 
     public init(id: UUID = UUID()) { self.id = id }
     public var isLogged: Bool { loggedAt != nil }
@@ -94,6 +95,7 @@ public struct WorkoutExercise: Codable, Equatable, Identifiable, Sendable {
     public let id: UUID
     public let definition: ExerciseDefinition
     public fileprivate(set) var sets: [WorkoutSet]
+    public internal(set) var webRecord: JSONValue?
 
     public init(id: UUID = UUID(), definition: ExerciseDefinition) {
         self.id = id
@@ -110,6 +112,8 @@ public struct WorkoutSession: Codable, Equatable, Identifiable, Sendable {
     public private(set) var updatedAt: Date
     public private(set) var exercises: [WorkoutExercise]
     public private(set) var revision: Int
+    /// Original web record is retained for exact identifiers, timestamps and extension fields.
+    public internal(set) var webRecord: JSONValue?
 
     public init(id: UUID = UUID(), startedAt: Date = Date()) {
         self.id = id
@@ -155,6 +159,54 @@ public struct WorkoutSession: Codable, Equatable, Identifiable, Sendable {
         guard loggedSets > 0 else { throw WorkoutError.emptyWorkout }
         finishedAt = max(startedAt, at)
         change(at: at)
+    }
+
+    public mutating func editSet(exerciseID: UUID, setID: UUID, weightKg: Double?, amount: Double, rir: Int?, at: Date = Date()) throws {
+        guard let e = exercises.firstIndex(where: { $0.id == exerciseID }) else { throw WorkoutError.missingExercise }
+        guard let s = exercises[e].sets.firstIndex(where: { $0.id == setID }) else { throw WorkoutError.missingSet }
+        let loggedAt = exercises[e].sets[s].loggedAt ?? at
+        try exercises[e].sets[s].log(weightKg: weightKg, amount: amount, rir: rir, unit: exercises[e].definition.unit, at: loggedAt)
+        change(at: at)
+    }
+
+    public mutating func removeSet(exerciseID: UUID, setID: UUID, at: Date = Date()) throws {
+        guard let e = exercises.firstIndex(where: { $0.id == exerciseID }) else { throw WorkoutError.missingExercise }
+        guard let s = exercises[e].sets.firstIndex(where: { $0.id == setID }) else { throw WorkoutError.missingSet }
+        guard status == .active || !exercises[e].sets[s].isLogged || loggedSets > 1 else { throw WorkoutError.emptyWorkout }
+        exercises[e].sets.remove(at: s)
+        change(at: at)
+    }
+
+    public mutating func removeExercise(_ id: UUID, at: Date = Date()) throws {
+        guard let e = exercises.firstIndex(where: { $0.id == id }) else { throw WorkoutError.missingExercise }
+        guard status == .active || loggedSets > exercises[e].sets.filter(\.isLogged).count else { throw WorkoutError.emptyWorkout }
+        exercises.remove(at: e)
+        change(at: at)
+    }
+
+    public mutating func moveExercise(_ id: UUID, by offset: Int, at: Date = Date()) throws {
+        guard let old = exercises.firstIndex(where: { $0.id == id }), exercises.indices.contains(old + offset) else { throw WorkoutError.missingExercise }
+        exercises.swapAt(old, old + offset)
+        change(at: at)
+    }
+
+    init(id: UUID = UUID(), startedAt: Date, finishedAt: Date?, updatedAt: Date, exercises: [WorkoutExercise], webRecord: JSONValue) {
+        self.id = id; self.startedAt = startedAt; self.finishedAt = finishedAt
+        self.updatedAt = updatedAt; self.exercises = exercises; self.revision = 0; self.webRecord = webRecord
+    }
+}
+
+extension WorkoutSet {
+    init(weight: Double?, amount: Double?, rir: Int?, loggedAt: Date?, webRecord: JSONValue? = nil) {
+        id = UUID(); weightKg = weight; self.amount = amount; self.rir = rir; self.loggedAt = loggedAt
+        self.webRecord = webRecord
+    }
+}
+
+extension WorkoutExercise {
+    init(definition: ExerciseDefinition, sets: [WorkoutSet], webRecord: JSONValue? = nil) {
+        id = UUID(); self.definition = definition; self.sets = sets
+        self.webRecord = webRecord
     }
 }
 

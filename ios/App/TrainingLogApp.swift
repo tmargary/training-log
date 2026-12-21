@@ -64,7 +64,10 @@ struct RootView: View {
                 NavigationStack { HistoryView(store: store, language: language) }
             }
             Tab(language.text("Exercises", "Վարժություններ"), systemImage: "dumbbell", value: 2) {
-                NavigationStack { CatalogView(catalog: store.catalog, language: language) }
+                NavigationStack { ExerciseLibraryView(store: store, language: language) }
+            }
+            Tab(language.text("Progress", "Առաջընթաց"), systemImage: "chart.xyaxis.line", value: 4) {
+                NavigationStack { ProgressDashboard(store: store, language: language) }
             }
             Tab(language.text("Settings", "Կարգավորումներ"), systemImage: "gearshape", value: 3) {
                 NavigationStack {
@@ -87,9 +90,13 @@ struct RootView: View {
                             }
                         }
                         Section(language.text("Storage", "Պահոց")) {
+                            NavigationLink(language.text("Data & backups", "Տվյալներ և պահուստներ")) { BackupView(store: store, language: language) }
                             Label(language.text("On this iPhone", "Այս iPhone-ում"), systemImage: "iphone")
                             Text(language.text("Cloud sync is not enabled.", "Ամպային համաժամացումը միացված չէ։"))
                                 .font(.footnote).foregroundStyle(.secondary)
+                        }
+                        Section {
+                            NavigationLink(language.text("Nutrition", "Սնունդ")) { NutritionView(store: store, language: language) }
                         }
                     }
                     .navigationTitle(language.text("Settings", "Կարգավորումներ"))
@@ -100,7 +107,7 @@ struct RootView: View {
         .sheet(isPresented: $showWorkout) {
             NavigationStack { ActiveWorkoutView(store: store, language: language) { showWorkout = false } }
         }
-        .alert(language.text("Could not save", "Չհաջողվեց պահպանել"), isPresented: Binding(
+        .alert(language.text("Could not complete", "Չհաջողվեց ավարտել"), isPresented: Binding(
             get: { store.errorMessage != nil && !showWorkout }, set: { if !$0 { store.errorMessage = nil } }
         )) {
             Button("OK", role: .cancel) { store.errorMessage = nil }

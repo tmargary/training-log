@@ -1,0 +1,52 @@
+# Native architecture and parity milestones
+
+## Boundaries
+
+- **Domain:** `TrainingCore` owns workout identity, revision and validation rules. Value types prevent an edited form from mutating stored data before save.
+- **Application services:** `BackupService`, `MetricService`, `NutritionService`, `ExerciseLibraryService` and `WorkoutPlanning` handle separate use cases. They do not depend on SwiftUI or SwiftData.
+- **Persistence:** `TrainingDataRepository` is injected into `WorkoutStore`. `LocalWorkoutRepository` is the only SwiftData adapter. It checks the expected snapshot, commits workouts and supporting collections together, and rolls back the context on failure.
+- **Presentation:** SwiftUI views collect input and display state. The store publishes only after a successful repository operation. Historical exercise definitions remain snapshots when catalog names or units change.
+- **Shared rules:** `SharedWorkoutPlanner` implements `WorkoutPlanning` using JavaScriptCore and a bundled build artifact generated from this repository's web domain rules. There is no WebView, browser storage, network execution, or evaluation of imported code. Each calculation gets a fresh context. A future Swift implementation must pass the same behavioral tests before replacing the adapter.
+
+Prefer composition and protocol boundaries to inheritance. Keep platform objects out of domain models. Do not make one generic repository responsible for external synchronization; a future sync adapter must explicitly reconcile stable IDs and revisions.
+
+## Backup contract
+
+Standard `w26` version 1 backups and `training-log-native` version 1 backups are supported. Recovery exports (`w26-recovery`) are deliberately rejected until their multiple conflicting sources can be reconciled explicitly.
+
+Preview is read-only. Identical records are skipped; conflicting identifiers or settings reject the entire import. Two active workouts are rejected. No import silently replaces existing data. Unknown fields, original IDs, source timestamps and original file bytes are retained. Native exports include all retained source files; web exports preserve unedited records and project explicitly edited fields back onto the original records. Source IDs are not coerced into UUIDs: native UUIDs and web identities remain separate.
+
+Undo restores the last pre-import snapshot only if the current data still matches the committed post-import snapshot. Later workout edits or measurements make undo unavailable, preventing rollback from erasing new work. The checkpoint survives app restarts. File size is limited to 50 MB.
+
+## Milestone 1: data and feature foundations
+
+- Import preview, conflict detection, atomic persistence, rollback and both export formats.
+- Edit logged sets, remove sets/exercises, reorder an active workout, delete completed workouts.
+- Custom exercises, catalog overrides, HTTPS media links, bundled exercise images and exercise history.
+- Weight, circumference and InBody entries with editing/deletion; strength estimates and charts.
+- Nutrition targets, target-change history retention and rounded meal portions.
+- Shared recommendation adapter and resource generation, with native interface integration next.
+
+Validation: 19 native core tests, 95 web tests and an unsigned iPhoneOS build passed locally. Simulator and physical-device UI validation must follow; these checks do not establish full feature parity or verify the user's real backup.
+
+## Design references
+
+Reviewed on 2026-12-22 as inspiration, not copied code:
+
+- [Iron](https://github.com/karimknaebel/Iron): SwiftUI application with a separate WorkoutDataKit module; GPL-3.0.
+- [LiftLog](https://github.com/LiamMorrow/LiftLog): device-local workout logging and portable export; AGPL-3.0.
+- [wger](https://github.com/wger-project/wger): distinct workout, nutrition, measurement and exercise-library features; AGPL-3.0-or-later.
+
+The native images are reused from this repository's existing web media. `MediaAttribution.json` records the pinned RepDB and Open Exercise Illustrations sources and license links. No code or assets were imported from the three reference apps.
+
+## Regeneration and validation
+
+```sh
+python3 ios/generate_catalog.py
+node scripts/build-native-resources.mjs
+swift test --package-path ios/TrainingCore
+npm test
+cd ios && xcodegen generate
+```
+
+In an already sandboxed development environment, SwiftPM may require `--disable-sandbox` to avoid a nested sandbox error. This does not change the outer environment's permissions. Do not persist local signing identities or machine-specific build settings in version control.

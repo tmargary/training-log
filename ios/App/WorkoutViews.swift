@@ -8,6 +8,7 @@ struct ActiveWorkoutView: View {
     let close: () -> Void
     @State private var picking = false
     @State private var confirming = false
+    @State private var editing: SetSelection?
 
     var body: some View {
         List {
@@ -16,7 +17,11 @@ struct ActiveWorkoutView: View {
                     Section {
                         ForEach(Array(exercise.sets.enumerated()), id: \.element.id) { index, set in
                             if set.isLogged {
-                                LoggedSetRow(set: set, unit: exercise.definition.unit, language: language, index: index + 1)
+                                Button {
+                                    editing = SetSelection(workoutID: session.id, exercise: exercise, set: set, index: index + 1)
+                                } label: {
+                                    LoggedSetRow(set: set, unit: exercise.definition.unit, language: language, index: index + 1)
+                                }.buttonStyle(.plain)
                             } else {
                                 SetEditor(language: language, unit: exercise.definition.unit, index: index + 1) { weight, amount, rir in
                                     store.change { try $0.logSet(exerciseID: exercise.id, setID: set.id, weightKg: weight, amount: amount, rir: rir) }
@@ -24,11 +29,28 @@ struct ActiveWorkoutView: View {
                                 .id(set.id)
                             }
                         }
+                        .onDelete { offsets in
+                            for index in offsets {
+                                store.edit(session.id) { try $0.removeSet(exerciseID: exercise.id, setID: exercise.sets[index].id) }
+                            }
+                        }
                         Button {
                             store.change { try $0.addSet(to: exercise.id) }
                         } label: { Label(language.text("Add set", "Ավելացնել մոտեցում"), systemImage: "plus") }
                         .accessibilityIdentifier("add-set")
-                    } header: { Text(exercise.definition.name(language)) }
+                    } header: {
+                        HStack {
+                            Text(exercise.definition.name(language))
+                            Spacer()
+                            Menu {
+                                Button(language.text("Move up", "Տեղափոխել վերև")) { store.edit(session.id) { try $0.moveExercise(exercise.id, by: -1) } }
+                                    .disabled(session.exercises.first?.id == exercise.id)
+                                Button(language.text("Move down", "Տեղափոխել ներքև")) { store.edit(session.id) { try $0.moveExercise(exercise.id, by: 1) } }
+                                    .disabled(session.exercises.last?.id == exercise.id)
+                                Button(language.text("Remove exercise", "Հեռացնել վարժությունը"), role: .destructive) { store.edit(session.id) { try $0.removeExercise(exercise.id) } }
+                            } label: { Image(systemName: "ellipsis.circle") }
+                        }
+                    }
                 }
                 Section {
                     Button { picking = true } label: {
@@ -62,6 +84,7 @@ struct ActiveWorkoutView: View {
                 } }
             }
         }
+        .sheet(item: $editing) { selection in SetEditingView(store: store, selection: selection, language: language) }
         .alert(language.text("Could not save", "Չհաջողվեց պահպանել"), isPresented: Binding(
             get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } }
         )) {
@@ -88,6 +111,13 @@ struct SetEditor: View {
     @State private var rir: Int? = nil
     @FocusState private var focused: Field?
     private enum Field { case weight, amount }
+
+    init(language: TrainingLanguage, unit: ExerciseUnit, index: Int, initial: WorkoutSet? = nil, save: @escaping (Double?, Double, Int?) -> Bool) {
+        self.language = language; self.unit = unit; self.index = index; self.save = save
+        _weight = State(initialValue: initial?.weightKg.map(String.init(describing:)) ?? "")
+        _amount = State(initialValue: initial?.amount.map(String.init(describing:)) ?? "")
+        _rir = State(initialValue: initial?.rir)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -196,15 +226,7 @@ struct HistoryView: View {
     var body: some View {
         List(store.completed) { workout in
             NavigationLink {
-                List {
-                    ForEach(workout.exercises) { exercise in
-                        Section(exercise.definition.name(language)) {
-                            ForEach(Array(exercise.sets.filter(\.isLogged).enumerated()), id: \.element.id) { index, set in
-                                LoggedSetRow(set: set, unit: exercise.definition.unit, language: language, index: index + 1)
-                            }
-                        }
-                    }
-                }.navigationTitle(workout.startedAt.formatted(date: .abbreviated, time: .omitted))
+                WorkoutDetailView(store: store, workoutID: workout.id, language: language)
             } label: {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(workout.startedAt, format: .dateTime.weekday().day().month())
@@ -219,5 +241,70 @@ struct HistoryView: View {
             }
         }
         .navigationTitle(language.text("History", "Պատմություն"))
+    }
+}
+
+struct SetSelection: Identifiable {
+    let id = UUID()
+    let workoutID: UUID
+    let exercise: WorkoutExercise
+    let set: WorkoutSet
+    let index: Int
+}
+
+@MainActor
+struct SetEditingView: View {
+    @ObservedObject var store: WorkoutStore
+    let selection: SetSelection
+    let language: TrainingLanguage
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationStack {
+            Form {
+                SetEditor(language: language, unit: selection.exercise.definition.unit, index: selection.index, initial: selection.set) { weight, amount, rir in
+                    let saved = store.edit(selection.workoutID) {
+                        try $0.editSet(exerciseID: selection.exercise.id, setID: selection.set.id, weightKg: weight, amount: amount, rir: rir)
+                    }
+                    if saved { dismiss() }; return saved
+                }
+                if let error = store.errorMessage { Text(error).foregroundStyle(.red) }
+            }
+            .navigationTitle(language.text("Edit set", "Խմբագրել մոտեցումը"))
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Չեղարկել")) { dismiss() } } }
+        }
+    }
+}
+
+@MainActor
+struct WorkoutDetailView: View {
+    @ObservedObject var store: WorkoutStore
+    let workoutID: UUID
+    let language: TrainingLanguage
+    @State private var editing: SetSelection?
+    @State private var deleting = false
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        List {
+            if let workout = store.workouts.first(where: { $0.id == workoutID }) {
+                Section { Text(workout.startedAt, format: .dateTime.day().month().year().hour().minute()) }
+                ForEach(workout.exercises) { exercise in
+                    Section(exercise.definition.name(language)) {
+                        ForEach(Array(exercise.sets.enumerated()), id: \.element.id) { index, set in
+                            if set.isLogged {
+                                Button { editing = SetSelection(workoutID: workout.id, exercise: exercise, set: set, index: index + 1) } label: {
+                                    LoggedSetRow(set: set, unit: exercise.definition.unit, language: language, index: index + 1)
+                                }.buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+                Button(language.text("Delete workout", "Ջնջել մարզումը"), role: .destructive) { deleting = true }
+            }
+        }
+        .navigationTitle(language.text("Workout details", "Մարզման մանրամասներ"))
+        .sheet(item: $editing) { SetEditingView(store: store, selection: $0, language: language) }
+        .confirmationDialog(language.text("Delete this workout?", "Ջնջե՞լ այս մարզումը"), isPresented: $deleting, titleVisibility: .visible) {
+            Button(language.text("Delete", "Ջնջել"), role: .destructive) { store.delete(workoutID); if store.errorMessage == nil { dismiss() } }
+        }
     }
 }

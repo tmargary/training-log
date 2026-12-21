@@ -1,77 +1,33 @@
 import Foundation
-import SwiftData
 import SwiftUI
 import TrainingCore
-
-@Model
-final class StoredWorkout {
-    @Attribute(.unique) var id: UUID
-    var payload: Data
-
-    init(id: UUID, payload: Data) {
-        self.id = id
-        self.payload = payload
-    }
-}
-
-@MainActor
-final class LocalWorkoutRepository: WorkoutRepository {
-    private let container: ModelContainer
-    private let context: ModelContext
-
-    init() throws {
-        var name = "TrainingLog"
-        #if DEBUG
-        let arguments = ProcessInfo.processInfo.arguments
-        if let index = arguments.firstIndex(of: "-ui-test-store-id"),
-           arguments.indices.contains(index + 1), let id = UUID(uuidString: arguments[index + 1]) {
-            name = "UITest-" + id.uuidString
-        }
-        #endif
-        let schema = Schema([StoredWorkout.self])
-        let configuration = ModelConfiguration(name, schema: schema, cloudKitDatabase: .none)
-        container = try ModelContainer(for: schema, configurations: [configuration])
-        context = ModelContext(container)
-        context.autosaveEnabled = false
-    }
-
-    func load() throws -> [WorkoutSession] {
-        try context.fetch(FetchDescriptor<StoredWorkout>()).map { record in
-            let workout = try JSONDecoder().decode(WorkoutSession.self, from: record.payload)
-            guard workout.id == record.id else { throw WorkoutError.duplicateRecord }
-            return workout
-        }.sorted { $0.startedAt > $1.startedAt }
-    }
-
-    func save(_ session: WorkoutSession) throws {
-        let existing = try load()
-        try WorkoutWritePolicy.validate(session, against: existing)
-        let payload = try JSONEncoder().encode(session)
-        let id = session.id
-        let descriptor = FetchDescriptor<StoredWorkout>(predicate: #Predicate { $0.id == id })
-        if let record = try context.fetch(descriptor).first {
-            record.payload = payload
-        } else {
-            context.insert(StoredWorkout(id: id, payload: payload))
-        }
-        do { try context.save() } catch {
-            context.rollback()
-            throw error
-        }
-    }
-}
 
 @MainActor
 final class WorkoutStore: ObservableObject {
     @Published private(set) var workouts: [WorkoutSession] = []
     @Published var errorMessage: String?
-    private let repository: any WorkoutRepository
-    let catalog: [ExerciseDefinition]
+    @Published private(set) var data: TrainingData
+    private let repository: any TrainingDataRepository
+    private let bundledExercises: [ExerciseDefinition]
+    let profiles: [String: ExerciseProfile]
+    let aliases: [String: String]
+    var catalog: [ExerciseDefinition] {
+        var values = Dictionary(uniqueKeysWithValues: bundledExercises.map { ($0.id, $0) })
+        for (id, record) in data.records("exercises") {
+            guard let name = record["name"].string, !name.isEmpty else { continue }
+            let unit = record["unit"].string.flatMap(ExerciseUnit.init(rawValue:)) ?? values[id]?.unit ?? .reps
+            values[id] = ExerciseDefinition(id: id, en: name, hy: record["hy"].string ?? name, unit: unit)
+        }
+        return values.values.sorted { $0.id < $1.id }
+    }
 
-    init(repository: any WorkoutRepository, catalog: [ExerciseDefinition]) throws {
+    init(repository: any TrainingDataRepository, catalog: [ExerciseDefinition]) throws {
         self.repository = repository
-        self.catalog = catalog
-        workouts = try repository.load()
+        self.bundledExercises = catalog
+        profiles = try Self.resource("ExerciseProfiles", as: [String: ExerciseProfile].self)
+        aliases = try Self.resource("ExerciseAliases", as: [String: String].self)
+        data = try repository.loadData()
+        workouts = data.workouts
         guard workouts.filter({ $0.status == .active }).count <= 1 else {
             throw WorkoutError.activeWorkoutExists
         }
@@ -96,14 +52,44 @@ final class WorkoutStore: ObservableObject {
     private func persist(_ session: WorkoutSession) -> Bool {
         do {
             try repository.save(session)
-            if let index = workouts.firstIndex(where: { $0.id == session.id }) {
-                workouts[index] = session
-            } else { workouts.insert(session, at: 0) }
+            try refresh()
             return true
         } catch {
             errorMessage = error.localizedDescription
             return false
         }
+    }
+
+    private func refresh() throws { data = try repository.loadData(); workouts = data.workouts }
+
+    @discardableResult
+    func updateData(_ mutation: (inout TrainingData) throws -> Void) -> Bool {
+        do {
+            var candidate = data; try mutation(&candidate)
+            try repository.commit(candidate, replacing: data, isImport: false)
+            try refresh(); return true
+        } catch { errorMessage = error.localizedDescription; return false }
+    }
+
+    @discardableResult
+    func edit(_ id: UUID, mutation: (inout WorkoutSession) throws -> Void) -> Bool {
+        updateData { data in
+            guard let index = data.workouts.firstIndex(where: { $0.id == id }) else { throw DataError.changedSincePreview }
+            try mutation(&data.workouts[index])
+        }
+    }
+
+    func delete(_ id: UUID) { _ = updateData { $0.workouts.removeAll { $0.id == id } } }
+    func previewImport(_ bytes: Data) throws -> ImportPlan { try BackupService().preview(bytes, existing: data, catalog: catalog) }
+    func importData(_ plan: ImportPlan) -> Bool {
+        do {
+            try repository.commit(plan.after, replacing: plan.before, isImport: true)
+            try refresh(); return true
+        } catch { errorMessage = error.localizedDescription; return false }
+    }
+    func undoImport() {
+        do { _ = try repository.undoImport(); try refresh() }
+        catch { errorMessage = error.localizedDescription }
     }
 
     static func bundledCatalog() throws -> [ExerciseDefinition] {
@@ -115,5 +101,10 @@ final class WorkoutStore: ObservableObject {
             throw WorkoutError.duplicateRecord
         }
         return entries
+    }
+
+    private static func resource<T: Decodable>(_ name: String, as type: T.Type) throws -> T {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "json") else { throw CocoaError(.fileNoSuchFile) }
+        return try JSONDecoder().decode(type, from: Data(contentsOf: url))
     }
 }
