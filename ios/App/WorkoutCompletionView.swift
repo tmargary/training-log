@@ -61,11 +61,12 @@ struct WorkoutCompletionView: View {
                         document = BackupDocument(bytes: try BackupService().exportWeb(TrainingData(workouts: [workout])))
                         exporting = true
                     } catch { self.error = error.localizedDescription }
-                }
+                }.accessibilityIdentifier("export-workout")
                 if let error { Text(error).font(.caption).foregroundStyle(.secondary) }
             }
         }
         .navigationTitle(language.text("Workout complete", "Մարզումն ավարտված է"))
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button(language.text("Done", "Պատրաստ է"), action: done).accessibilityIdentifier("completion-done") } }
         .task {
             let snapshot = store.data

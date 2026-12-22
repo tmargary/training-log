@@ -53,7 +53,7 @@ struct TodayView: View {
                                 Divider()
                                 metric(summary.loggedSets, language.text("Sets", "Մոտեցումներ"))
                             }
-                            NavigationLink(language.text("Set up training preferences", "Կարգավորել մարզման նախընտրությունները")) { TrainingPreferencesView(store: store, language: language) }
+                            NavigationLink { TrainingPreferencesView(store: store, language: language) } label: { linkLabel(language.text("Set up training preferences", "Կարգավորել մարզման նախընտրությունները")) }
                         }
                     }
                     coverageCard(dashboard)
@@ -90,6 +90,14 @@ struct TodayView: View {
         VStack(alignment: .leading, spacing: 14, content: content)
             .padding(18).frame(maxWidth: .infinity, alignment: .leading)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24))
+    }
+
+    private func linkLabel(_ title: String) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(.secondary).accessibilityHidden(true)
+        }.contentShape(Rectangle())
     }
 
     private func programCard(_ program: TrainingDashboard.Program) -> some View {
@@ -153,7 +161,7 @@ struct TodayView: View {
                     }
                 }
             }
-            NavigationLink(language.text("Weigh-in history", "Կշռումների պատմություն")) { MeasurementsView(store: store, kind: .weights, language: language) }
+            NavigationLink { MeasurementsView(store: store, kind: .weights, language: language) } label: { linkLabel(language.text("Weigh-in history", "Կշռումների պատմություն")) }
         }
     }
 

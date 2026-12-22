@@ -37,10 +37,25 @@ struct StartupView: View {
 
     private func openStore() {
         do {
-            store = try WorkoutStore(repository: LocalWorkoutRepository(), catalog: WorkoutStore.bundledCatalog())
+            let opened = try WorkoutStore(repository: LocalWorkoutRepository(), catalog: WorkoutStore.bundledCatalog())
+            #if DEBUG
+            try seedUITestStore(opened)
+            #endif
+            store = opened
             startupError = nil
         } catch { startupError = error.localizedDescription }
     }
+
+    #if DEBUG
+    /// Loads sample data only into an empty, isolated UI-test store. Never touches the real store.
+    private func seedUITestStore(_ store: WorkoutStore) throws {
+        let process = ProcessInfo.processInfo
+        guard let index = process.arguments.firstIndex(of: "-ui-test-store-id"),
+              process.arguments.indices.contains(index + 1), UUID(uuidString: process.arguments[index + 1]) != nil,
+              let seed = process.environment["UI_TEST_SEED"], store.data == TrainingData() else { return }
+        guard store.importData(try store.previewImport(Data(seed.utf8))) else { throw CocoaError(.coderInvalidValue) }
+    }
+    #endif
 }
 
 @MainActor

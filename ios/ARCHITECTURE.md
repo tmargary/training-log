@@ -69,7 +69,9 @@ Validation: 26 core tests, 100 web regression tests, four repository persistence
 - `MuscleMap.json` is generated from the web muscle artwork as drawing commands and rendered with SwiftUI `Canvas`. The figures are hidden from VoiceOver; the same information is available as text.
 - Finishing a workout shows the summary before returning to the app.
 
-Validation: 32 core tests, 100 web regression tests, four persistence tests and three UI scenarios passed locally, the last two groups on an iPhone 17 simulator (iOS 27.3). Physical-device checks remain outstanding.
+UI tests can start from synthetic history: `UI_TEST_SEED` is honoured only in debug builds, together with an isolated `-ui-test-store-id`, and only when that store is empty.
+
+Validation: 32 core tests, 100 web regression tests, four persistence tests and five UI scenarios (including seeded dashboard and completion walkthroughs in both languages) passed locally, the last two groups on an iPhone 17 simulator (iOS 27.3). Physical-device checks remain outstanding.
 
 ## Design references
 
