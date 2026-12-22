@@ -191,14 +191,14 @@ for (const initial of ['en','hy']) {
       await page.waitForURL('**/#library/routines');
       await page.reload();
       const routine = page.locator('#main .routine-detail').first();
-      await routine.locator('summary').click();
+      await routine.locator(':scope > summary').click();
       await routine.locator('[data-act="startDay"]').click();
       await page.locator('#sheetIn [data-act="startDayOk"]').click();
       await page.locator('#main .excard').first().waitFor();
       const draftId = await page.evaluate(()=>JSON.parse(localStorage.getItem('w26.draft.v1')).id);
       await page.locator('.tab[data-tab="library"]').click();
       await page.locator('#main [data-pane="routines"]').click();
-      await page.locator('#main .routine-detail').last().locator('summary').click();
+      await page.locator('#main .routine-detail').last().locator(':scope > summary').click();
       const resume = page.locator('#main .routine-detail').last().locator('[data-act="startDay"]');
       assert.match(await resume.innerText(),initial==='en'?/Resume current workout/:/Շարունակել ընթացիկ մարզումը/);
       await resume.click();
