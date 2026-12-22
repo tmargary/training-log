@@ -48,7 +48,7 @@ Language preference is managed by `src/client/language.js`; `shell.js` renders t
 
 ## Release verification
 
-Run `npm install` and `npx playwright install chromium` on a development machine, then run `npm run test:release` before publication. It runs the unit/integration tests against a newly built Worker and the mobile-sized browser smoke tests in both languages. The smoke tests run the actual Worker over a loopback-only HTTP server using a fresh in-memory storage bucket, so testing never modifies production workouts. They cover returning-user startup, all five tabs, exercise library, language switching, reload, and starting, logging, reloading and finishing a workout; the test asserts the completed session survives reload and the existing history is unchanged. An unavailable browser is a failed release check, not a passing test.
+Run `npm install` and `npx playwright install chromium` on a development machine, then run `npm run test:release` before publication. It runs the unit/integration tests against a newly built Worker and the mobile-sized browser smoke tests in both languages. The smoke tests run the actual Worker over a loopback-only HTTP server using a fresh in-memory storage bucket, so testing never modifies production workouts. They cover returning-user startup, all four tabs, exercise library, language switching, reload, and starting, logging, reloading and finishing a workout; the test asserts the completed session survives reload and the existing history is unchanged. An unavailable browser is a failed release check, not a passing test.
 
 GitHub Actions runs the release check on every push and pull request in Chromium and WebKit (the browser engine used by iOS Safari). Do not publish normal application changes unless both jobs pass. For local runs, use `PLAYWRIGHT_BROWSER=webkit npm run test:release` after installing WebKit.
 
@@ -81,3 +81,9 @@ screen-by-screen, using the same explicit message API and synthetic-fixture
 release tests, before removing the translator. User-authored content and
 imported custom names must not be rewritten. Do not treat the absence of Armenian
 in a screenshot as proof that every state is localized.
+
+
+The retired Nutrition tab redirects old bookmarks to Progress → Weight. Legacy
+nutrition targets, change history and profile answers are retained in storage and
+backup exports, but no longer have editing controls. Body weight, measurements,
+and strength history continue to be available under Progress.

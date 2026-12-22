@@ -15,6 +15,7 @@ const root = 'data/users/' + user + '/';
 const date = new Date().toISOString().slice(0,10);
 const profile = {version:1,complete:true,step:6,updatedAt:date+'T00:00:00Z',
   answers:{start:date,days:'3',minutes:'60',equipment:'gym',goal:'Muscle mass',weight:'68'}};
+const retiredNutrition = {nutritionTargets:{kcal:2200,proteinG:100},nutritionChanges:[{date,targets:{kcal:2200}}],nutritionDisplay:'grams',events:[{date,type:'travel'}]};
 const past = {id:'saved-session',date,status:'done',saveToken:'existing-save',
   exercises:[{ex:'machine_press',sets:[{w:'20',r:'8',done:true}]}]};
 
@@ -46,6 +47,8 @@ async function withApp(savedLanguage, callback) {
   const origin='http://127.0.0.1:'+server.address().port;
   try {
     await bucket.put(root+'profile',JSON.stringify(profile));
+    await bucket.put(root+'settings',JSON.stringify(retiredNutrition));
+    await bucket.put(root+'log/weights/'+date,JSON.stringify({date,kg:68}));
     await bucket.put(root+'log/sessions/'+past.id,JSON.stringify(past));
     const context = await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,timezoneId:'UTC'});
     if (savedLanguage) await context.addInitScript(lang=>{
@@ -68,6 +71,8 @@ async function withApp(savedLanguage, callback) {
     await callback({page,ready,bucket,errors});
     assert.deepEqual(errors,[]);
     assert.deepEqual(await (await bucket.get(root+'log/sessions/'+past.id)).json(),past);
+    const settings=await (await bucket.get(root+'settings')).json();
+    for (const [key,value] of Object.entries(retiredNutrition)) assert.deepEqual(settings[key],value,'Preserve archived settings: '+key);
   } finally { await browser.close(); await new Promise(resolve=>server.close(resolve)); }
 }
 
@@ -80,7 +85,20 @@ for (const initial of ['en','hy']) {
         assert.equal(await page.locator('.brand .t').innerText(),lang==='en'?'Training Log':'Մարզման օրագիր');
       };
       await assertLanguage(initial);
-      for (const tab of ['workout','progress','food','program','today']) {
+      assert.deepEqual(await page.locator('.tab').evaluateAll(tabs=>tabs.map(tab=>tab.dataset.tab)),['today','workout','progress','program']);
+      assert.equal(await page.locator('#main [data-k="today-nutrition"], [data-tab="food"]').count(),0);
+      await page.locator('#main [data-k="today-weight"]').waitFor();
+      // Old deep links must not open a blank or obsolete page, even on cold reload.
+      await page.evaluate(()=>{location.hash='#food/targets';});
+      await page.waitForURL('**/#progress/weight');
+      await page.reload();
+      await page.locator('#main [data-k="view-progress/weight"]').waitFor();
+      await page.locator('#weigh-in-history-entries').waitFor();
+      for (const pane of ['strength','measurements','weight']) {
+        await page.locator('#main [data-act="pane"][data-pane="'+pane+'"]').click();
+        await page.locator('#main [data-k="view-progress/'+pane+'"]').waitFor();
+      }
+      for (const tab of ['workout','progress','program','today']) {
         await page.locator('.tab[data-tab="'+tab+'"]').click();
         await page.locator('.tab[data-tab="'+tab+'"][aria-current="page"]').waitFor();
         await page.locator('#main [data-k^="view-'+tab+'/"]').waitFor();

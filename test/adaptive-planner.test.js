@@ -345,16 +345,6 @@ test('template technique cards have English setup and cues for every imported en
   }
 });
 
-test('meal splits preserve entered totals for both hand portions and grams',()=>{
-  const source = read('progress-nutrition');
-  const mealSplit = vm.runInNewContext(source.slice(source.indexOf('function mealSplit'),source.indexOf('function foodDetails'))+'\nmealSplit');
-  for (const targets of [{p:110,c:200,f:45},{p:4.5,c:5.5,f:2.25,v:4}]) {
-    const keys = Object.keys(targets);
-    const meals = mealSplit(targets,keys.map(key=>[key]));
-    keys.forEach((key,i)=>assert.equal(meals.reduce((sum,row)=>sum+row[i],0),targets[key]));
-  }
-});
-
 test('exercise picker renders one selected language and searches names in either language',()=>{
   const sheets = read('sheets');
   const fixture = vm.createContext({...context,document:{documentElement:{lang:'en'},body:{nodeType:0}},window:{}});
@@ -496,7 +486,7 @@ test('Progress renders in the selected language before DOM translation',()=>{
   const fixture = vm.createContext({...context,window:{},document:{documentElement:{lang:'en'},body:{nodeType:0}},
     S:{weights:{},body:{},inbody:{},sessions:{}},fv:()=>'',dateField:()=>'<input type="date">',personalPlan:null});
   loadLocale(fixture);
-  const render = vm.runInContext([read('training-domain'),read('progress-nutrition'),read('navigation'),
+  const render = vm.runInContext([read('training-domain'),read('progress'),read('navigation'),
     '(language,date)=>{window.trainingLocale.setLanguage(language);const c={s:{},t:date};' +
     'return [sectionNav("progress"),weightChart(c.s),progressMeasurements(c),progressStrength(c)].join("");}'].join('\n'),fixture);
   const en=render('en',day);
@@ -506,33 +496,36 @@ test('Progress renders in the selected language before DOM translation',()=>{
   assert.doesNotMatch(hy,/Apple Health|Skeletal muscle mass|Save measurement/);
 });
 
-test('Nutrition and Settings render in both languages with stored targets and events',()=>{
+test('Settings remain localized without nutrition forms; legacy settings stay intact',()=>{
   const fixture=vm.createContext({...context,window:{},document:{documentElement:{lang:'en'},body:{nodeType:0}},
     completions:new Map(),fv:()=>'',dateField:()=>'<input type="date">',exerciseMediaCredit:()=>'',VER:'test',
-    S:{weights:{},settings:{nutritionTargets:{kcal:2200,palms:4,cups:5,thumbs:3,fists:4,proteinG:100},
-      nutritionChanges:[{date:day,targets:{kcal:2200}}],events:[{date:day,type:'travel'}]}},
-    personalPlan:{answers:{}},currentPane:()=>fixture.pane});
+    S:{settings:{nutritionTargets:{kcal:2200},nutritionChanges:[{date:day,targets:{kcal:2200}}],events:[{date:day,type:'travel'}]}},
+    personalPlan:{answers:{}}});
   loadLocale(fixture);
-  const actions=read('actions'),sheets=read('sheets');
-  const render=vm.runInContext([read('training-domain'),read('progress-nutrition'),
-    actions.slice(actions.indexOf('const MACRO_FIELDS'),actions.indexOf('function routineProgram')),
-    read('workout-icons'),
+  const sheets=read('sheets');
+  const render=vm.runInContext([read('training-domain'),read('workout-icons'),
     sheets.slice(sheets.indexOf('function languageSettings'),sheets.indexOf('function syncSheet')),
-    '(language,date)=>{window.trainingLocale.setLanguage(language);const pages=[undefined,"program","timer","data","advanced"];return planFood({s:S.settings,t:date,wk:1})+pages.map(settingsSheet).join("");}'].join('\n'),fixture);
-  for (const unit of ['hand','grams']) {
-    fixture.S.settings.nutritionDisplay=unit;
-    for (const pane of ['meals','targets','checkin']) {
-      fixture.pane=pane;
-      const en=render('en',day).replaceAll('Հայերեն','');
-      assert.doesNotMatch(en,/[\u0531-\u0586]|\b(?:nutrition|settings)\.[a-zA-Z]/u);
-      assert.match(en,/Settings/);
-      if (pane==='meals') assert.match(en,unit==='grams'?/Protein, g/:/Palms/);
-      if (pane==='checkin') assert.match(en,/Travel/);
-      const hy=render('hy',day);
-      assert.match(hy,/Կարգավորումներ/);
-      assert.doesNotMatch(hy,/Hand portions|Weekly check-in|Save targets|\b(?:nutrition|settings)\.[a-zA-Z]/);
-    }
+    '(language)=>{window.trainingLocale.setLanguage(language);return [undefined,"program","timer","data","advanced"].map(settingsSheet).join("");}'].join('\n'),fixture);
+  const before=JSON.stringify(fixture.S.settings);
+  const en=render('en').replaceAll('Հայերեն','');
+  assert.doesNotMatch(en,/[\u0531-\u0586]|Save targets|Maintenance estimate|nutrition-\w+/u);
+  assert.match(en,/Settings/);
+  assert.match(render('hy'),/Կարգավորումներ/);
+  assert.equal(JSON.stringify(fixture.S.settings),before);
+});
+
+test('the four-tab navigation redirects old nutrition links to weight progress',()=>{
+  const fixture=vm.createContext({S:{tab:'today'}, location:{hash:'#food/checkin'},
+    window:{history:{replaceState(_state,_title,hash){fixture.location.hash=hash;}}}});
+  const nav=vm.runInContext(read('navigation')+'\n({SECTIONS,readRoute,migrateLegacyRoute})',fixture);
+  assert.deepEqual(Object.keys(nav.SECTIONS),['today','workout','progress','program']);
+  for (const hash of ['#food','#food/meals','#food/targets','#food/checkin']) {
+    assert.deepEqual({...nav.readRoute(hash)},{tab:'progress',pane:'weight'});
+    fixture.location.hash=hash;
+    nav.migrateLegacyRoute();
+    assert.equal(fixture.location.hash,'#progress/weight');
   }
+  assert.equal(nav.readRoute('#food/unknown'),null);
 });
 
 test('save status distinguishes synced, queued, offline and conflicting changes',()=>{

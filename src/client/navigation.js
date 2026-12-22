@@ -2,7 +2,6 @@ const SECTIONS = {
   today: {},
   workout: {train:'nav.train', history:'nav.history'},
   progress: {weight:'nav.weight', strength:'nav.strength', measurements:'nav.measurements'},
-  food: {meals:'nav.meals', targets:'nav.targets', checkin:'nav.checkin'},
   program: {overview:'nav.overview', routines:'nav.routines', review:'nav.review', library:'nav.library'},
 };
 
@@ -15,9 +14,15 @@ function currentPane(tab = S.tab){
 
 function readRoute(hash){
   const [tab, pane, extra] = hash.slice(1).split('/');
+  if (tab === 'food' && extra === undefined && (!pane || ['meals','targets','checkin'].includes(pane))) return {tab:'progress',pane:'weight'};
   if (!Object.hasOwn(SECTIONS, tab) || extra !== undefined) return null;
   if (pane && !Object.hasOwn(SECTIONS[tab], pane)) return null;
   return {tab,pane:pane || Object.keys(SECTIONS[tab])[0] || ''};
+}
+
+function migrateLegacyRoute(){
+  if (!/^#food(?:\/(?:meals|targets|checkin))?$/.test(location.hash)) return;
+  window.history.replaceState(null, '', '#progress/weight');
 }
 
 function routeState(tab, pane){

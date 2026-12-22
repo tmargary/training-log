@@ -1,5 +1,6 @@
 /* ---------- boot ---------- */
 (function boot(){
+  migrateLegacyRoute();
   const route = readRoute(location.hash) || readRoute('#today');
   if (route) routeState(route.tab, route.pane);
   if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
