@@ -117,8 +117,25 @@ for (const initial of ['en','hy']) {
       await page.locator('#sheetIn [data-act="adaptiveBegin"]').click();
       await page.locator('#main .excard').first().waitFor();
       const card=page.locator('#main .excard').filter({has:page.locator('input[data-f="w"]')}).first();
-      await card.locator('input[data-f="w"]').first().fill('5');
-      await card.locator('input[data-f="r"]').first().fill('8');
+      // iOS Safari zooms when focusing a field with a computed font below
+      // 16px. Playwright does not emulate the native keyboard's automatic zoom,
+      // so assert its trigger is absent on the actual rendered controls.
+      const fields=card.locator('.set.with-previous :is(input,select):visible');
+      assert.ok(await fields.count()>=3,'Expected weight, reps and RIR fields');
+      for (const field of await fields.all()) {
+        assert.ok(await field.evaluate(el=>parseFloat(getComputedStyle(el).fontSize))>=16,
+          'Set inputs and selects must remain at least 16px to prevent iOS focus zoom');
+      }
+      const viewport=await page.locator('meta[name="viewport"]').getAttribute('content');
+      assert.doesNotMatch(viewport, /user-scalable\s*=\s*no|maximum-scale\s*=\s*1(?:\.0+)?(?:,|$)/i,
+        'Pinch zoom must remain available for accessibility');
+      for (const [key,value] of [['w','5'],['r','8']]) {
+        const field=card.locator('input[data-f="'+key+'"]').first();
+        await field.click();
+        assert.ok(await field.evaluate(el=>document.activeElement===el && parseFloat(getComputedStyle(el).fontSize)>=16),
+          'Focused numeric field must retain its minimum font size');
+        await field.fill(value);
+      }
       await card.locator('[data-act="setDone"]').first().click();
       await card.locator('[data-act="setDone"][aria-pressed="true"]').first().waitFor();
       await page.reload();

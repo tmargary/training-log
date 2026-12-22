@@ -411,7 +411,9 @@ td.n,th.n{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:
 .exercise-add-set{width:100%;background:transparent;color:var(--ink-2);font-weight:650}
 .exercise-log-tool:hover,.exercise-add-set:hover{background:var(--steel)}
 .workout-page .set.with-previous{grid-template-columns:26px minmax(0,1.1fr) minmax(0,.9fr) minmax(0,.85fr) minmax(41px,.8fr) 44px;gap:4px}
-.workout-page .set.with-previous :is(input,select){min-width:0;padding-inline:3px;font-size:.875rem}
+/* iOS Safari zooms focused form fields below 16 CSS pixels. Keep the
+   compact grid padding, not a smaller font, so the whole set stays visible. */
+.workout-page .set.with-previous :is(input,select){min-width:0;padding-inline:3px;font-size:max(16px,1rem)}
 .workout-page .set.with-previous .set-rir-select{
   position:relative;display:grid;min-width:0;color:var(--ink-2);
 }
