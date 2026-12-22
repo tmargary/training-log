@@ -49,34 +49,3 @@ public struct MetricService: Sendable {
         return f.string(from: date)
     }
 }
-
-public struct NutritionService: Sendable {
-    public static let fields = [MetricField("kcal", "Calories · kcal", "Կալորիաներ · կկալ", maximum: 20000), MetricField("maintenance", "Maintenance · kcal", "Պահպանման կալորիաներ · կկալ", maximum: 20000), MetricField("proteinG", "Protein · g", "Սպիտակուց · գ", maximum: 2000), MetricField("carbsG", "Carbohydrates · g", "Ածխաջրեր · գ", maximum: 2000), MetricField("fatG", "Fat · g", "Ճարպ · գ", maximum: 2000), MetricField("palms", "Protein portions · palms", "Սպիտակուց · ափ"), MetricField("cups", "Carbohydrate portions · cups", "Ածխաջրեր · բուռ"), MetricField("thumbs", "Fat portions · thumbs", "Ճարպ · բութ մատ"), MetricField("fists", "Vegetables · fists", "Բանջարեղեն · բռունցք")]
-    public init() {}
-    public func targets(_ values: [String: String], original: JSONValue) throws -> JSONValue {
-        var target = original.object ?? [:]
-        for field in Self.fields {
-            let raw = values[field.id, default: ""].trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: ".")
-            if raw.isEmpty { target.removeValue(forKey: field.id); continue }
-            guard let n = Double(raw), n.isFinite, n >= 0, n <= field.maximum else { throw DataError.invalid(field.en) }
-            target[field.id] = .numeric(n)
-        }
-        return .object(target)
-    }
-    /// Largest-remainder split keeps the four meals equal to the entered daily total.
-    public func meals(total: Double, column: Int) -> [Double] {
-        guard total.isFinite, total >= 0, total <= 20000 else { return [] }
-        let weights = [[2.0, 2, 1, 2], [2, 2, 2, 2], [1, 2, 1, 2], [1, 2, 0, 2]][min(3, max(0, column))]
-        let factor = (total * 2).rounded() == total * 2 ? 2.0 : 100.0
-        let units = (total * factor).rounded()
-        let exact = weights.map { units * $0 / weights.reduce(0, +) }
-        var split = exact.map { floor($0) }
-        let remainder = Int(units - split.reduce(0, +))
-        let order = (0..<4).sorted { a, b in
-            let left = exact[a] - split[a], right = exact[b] - split[b]
-            return left == right ? a < b : left > right
-        }
-        for i in order.prefix(remainder) { split[i] += 1 }
-        return split.map { $0 / factor }
-    }
-}

@@ -144,7 +144,7 @@ function render(){
       : 'Մեկնարկը՝ ' + dShort(c.s.startDate);
     const key = S.tab + '/' + currentPane() + (S.tab === 'workout' ? (S.draft ? ':d:' + S.draft.id : ':home') : '');
     const view = S.tab === 'progress' ? viewProgress : viewWorkout;
-    const html = S.tab === 'today' ? planToday(c) : S.tab === 'food' ? planFood(c) : S.tab === 'program' ? planProgram(c) : view(c);
+    const html = S.tab === 'today' ? planToday(c) : S.tab === 'library' ? viewLibrary(c) : view(c);
     morph($('main'), (currentPane() ? sectionNav(S.tab) : '') + '<div data-k="view-' + esc(key) + '">' + html + '</div>');
     S.view = key;
   } catch (err) {

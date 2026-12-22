@@ -94,11 +94,11 @@ final class WorkoutStore: ObservableObject {
         catch { errorMessage = error.localizedDescription }
     }
 
-    func start(_ plan: WorkoutPlan) -> Bool {
+    func start(_ plan: WorkoutPlan, routineID: String? = nil) -> Bool {
         updateData { data in
             guard data.workouts.allSatisfy({ $0.status != .active }) else { throw WorkoutError.activeWorkoutExists }
             guard !plan.items.isEmpty else { throw WorkoutError.emptyWorkout }
-            var session = WorkoutSession()
+            var session = WorkoutSession(routineID: routineID)
             for item in plan.items {
                 guard let exercise = catalog.first(where: { $0.id == item.id }), (1...20).contains(item.sets) else { throw WorkoutError.missingExercise }
                 try session.addExercise(exercise, prescription: item)

@@ -111,6 +111,7 @@ public struct WorkoutSession: Codable, Equatable, Identifiable, Sendable {
     public enum Status: String, Codable, Sendable { case active, completed }
     public let id: UUID
     public let startedAt: Date
+    public let routineID: String?
     public private(set) var finishedAt: Date?
     public private(set) var updatedAt: Date
     public private(set) var exercises: [WorkoutExercise]
@@ -119,9 +120,10 @@ public struct WorkoutSession: Codable, Equatable, Identifiable, Sendable {
     /// Original web record is retained for exact identifiers, timestamps and extension fields.
     public internal(set) var webRecord: JSONValue?
 
-    public init(id: UUID = UUID(), startedAt: Date = Date()) {
+    public init(id: UUID = UUID(), startedAt: Date = Date(), routineID: String? = nil) {
         self.id = id
         self.startedAt = startedAt
+        self.routineID = routineID
         updatedAt = startedAt
         revision = 0
         exercises = []
@@ -207,6 +209,7 @@ public struct WorkoutSession: Codable, Equatable, Identifiable, Sendable {
         self.id = id; self.startedAt = startedAt; self.finishedAt = finishedAt
         self.updatedAt = updatedAt; self.exercises = exercises; self.revision = 0; self.webRecord = webRecord
         self.note = webRecord["note"].string
+        self.routineID = webRecord["day"].string
     }
 }
 

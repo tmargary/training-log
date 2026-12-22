@@ -1,7 +1,7 @@
 (() => {
   const preference = window.trainingLanguage;
   const attributes = ['aria-label', 'title', 'alt', 'placeholder'];
-  const ignored = 'script,style,textarea,[translate="no"],option:not([value])';
+  const ignored = 'script,style,textarea,[translate="no"],[data-locale-rendered],option:not([value])';
   const original = new WeakMap();
   const escapePattern = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   // Legacy screens still render Armenian source phrases before language selection.
@@ -72,15 +72,27 @@
   }
 
   function message(key, values = {}) {
-    return UI_MESSAGES[key][preference.current].replace(/\{([a-zA-Z]+)\}/g, (placeholder, name) =>
-      Object.hasOwn(values,name) ? String(values[name]) : placeholder);
+    const entry = UI_MESSAGES[key];
+    if (!entry || !Object.hasOwn(entry,preference.current)) throw new Error('Unknown localization key: ' + key);
+    return entry[preference.current].replace(/\{([a-zA-Z]+)\}/g, (_, name) => {
+      if (!Object.hasOwn(values,name)) throw new Error('Missing localization parameter: ' + key + '.' + name);
+      return String(values[name]);
+    });
+  }
+
+  function number(value, {digits=1,fixed=false,signed=false} = {}) {
+    if (value == null || !Number.isFinite(Number(value))) return '—';
+    return new Intl.NumberFormat(preference.current === 'hy' ? 'hy-AM' : 'en-GB', {
+      useGrouping:false, minimumFractionDigits:fixed ? digits : 0,
+      maximumFractionDigits:digits, signDisplay:signed ? 'exceptZero' : 'auto'
+    }).format(Number(value)).replace('-', '−');
   }
 
   window.trainingLocale = {setLanguage, entries:[...new Map([
     ...Object.entries(ENGLISH),
     ...Object.values(EXERCISE_NAMES).map(({hy,en}) => [hy,en]),
     ...Object.values(UI_MESSAGES).map(({hy,en}) => [hy,en]),
-  ])].sort(([a],[b]) => a.localeCompare(b,'hy')), message, text: value => preference.current === 'en' ? translate(value) : value};
+  ])].sort(([a],[b]) => a.localeCompare(b,'hy')), message, number, text: value => preference.current === 'en' ? translate(value) : value};
   localizeTree(document.body);
   const observer = new MutationObserver(records => {
     if (preference.current !== 'en') return;

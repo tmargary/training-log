@@ -42,7 +42,7 @@ function workoutHistoryTitle(session){
   if (session.day === 'adaptive') return message('history.title.suggested');
   if (Object.hasOwn(UPPER_CALF_ROUTINES,session.day)) return workoutRoutineName(session.day,UPPER_CALF_ROUTINES);
   return Object.hasOwn(HISTORY_TITLES,session.id) ? message(HISTORY_TITLES[session.id])
-    : Object.hasOwn(FOCUS_ROUTINES,session.day) ? FOCUS_ROUTINES[session.day].name : session.day;
+    : Object.hasOwn(FOCUS_ROUTINES,session.day) ? workoutRoutineName(session.day,FOCUS_ROUTINES) : session.day;
 }
 
 function workoutHistoryDate(value){

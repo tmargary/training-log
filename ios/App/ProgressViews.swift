@@ -14,7 +14,6 @@ struct ProgressDashboard: View {
                 ForEach(MetricKind.allCases, id: \.rawValue) { kind in
                     NavigationLink(kind.title(language)) { MeasurementsView(store: store, kind: kind, language: language) }
                 }
-                NavigationLink(language.text("Nutrition", "Սնունդ")) { NutritionView(store: store, language: language) }
             }
             if let insights { InsightCharts(insights: insights, catalog: store.catalog, language: language) }
             if let error { Text(error).foregroundStyle(.secondary) }
@@ -117,69 +116,5 @@ struct NumericFields: View {
                     .keyboardType(.decimalPad).accessibilityLabel(field.label(language))
             }
         }
-    }
-}
-
-@MainActor
-struct NutritionView: View {
-    @ObservedObject var store: WorkoutStore
-    let language: TrainingLanguage
-    @State private var values: [String: String] = [:]
-    @State private var saved = false
-    @State private var displayMode = "hand"
-    var body: some View {
-        Form {
-            Section {
-                NavigationLink(language.text("Target history", "Նպատակների պատմություն")) { NutritionHistoryView(store: store, language: language) }
-                NavigationLink(language.text("Weight events", "Քաշի իրադարձություններ")) { NutritionEventsView(store: store, language: language) }
-            }
-            Section(language.text("Daily targets", "Օրական նպատակներ")) {
-                NumericFields(fields: NutritionService.fields, values: $values, language: language)
-                Button(language.text("Save targets", "Պահպանել նպատակները")) { save() }
-                if saved { Text(language.text("Saved", "Պահպանված է")).foregroundStyle(.green) }
-            }
-            Section(language.text("Example meal split", "Օրինակային բաժանում ըստ սնունդների")) {
-                Picker(language.text("Display", "Ցուցադրում"), selection: $displayMode) {
-                    Text(language.text("Hand portions", "Ձեռքի չափաբաժիններ")).tag("hand")
-                    Text(language.text("Grams", "Գրամներ")).tag("grams")
-                }.pickerStyle(.segmented)
-                let target = store.data.collections["settings"]?["nutritionTargets"] ?? .null
-                ForEach(0..<4, id: \.self) { meal in
-                    VStack(alignment: .leading) {
-                        Text([language.text("Breakfast", "Նախաճաշ"), language.text("Lunch", "Ճաշ"), language.text("Around your workout", "Մարզման շուրջ"), language.text("Dinner", "Ընթրիք")][meal]).font(.headline)
-                        ForEach(Array((displayMode == "hand" ? Array(NutritionService.fields.suffix(4)) : Array(NutritionService.fields[2...4])).enumerated()), id: \.element.id) { column, field in
-                            if let total = target[field.id].number {
-                                let split = NutritionService().meals(total: total, column: column)
-                                if split.count == 4 { LabeledContent(field.label(language), value: split[meal].formatted()) }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        .navigationTitle(language.text("Nutrition", "Սնունդ"))
-        .onAppear {
-            let target = store.data.collections["settings"]?["nutritionTargets"] ?? .null
-            values = Dictionary(uniqueKeysWithValues: NutritionService.fields.map { ($0.id, target[$0.id].number.map { String($0) } ?? "") })
-            displayMode = store.data.collections["settings"]?["nutritionDisplay"].string ?? "hand"
-        }
-        .onChange(of: displayMode) {
-            store.updateData { data in
-                var settings = data.records("settings"); settings["nutritionDisplay"] = .string(displayMode); data.collections["settings"] = .object(settings)
-            }
-        }
-    }
-    private func save() {
-        do {
-            var settings = store.data.records("settings")
-            let target = try NutritionService().targets(values, original: settings["nutritionTargets"] ?? .null)
-            if settings["nutritionTargets"] != target {
-                var changes = settings["nutritionChanges"]?.array ?? []
-                changes.append(.object(["date": .string(MetricService.day(Date())), "targets": target]))
-                settings["nutritionChanges"] = .array(changes)
-                settings["nutritionTargets"] = target
-            }
-            saved = store.updateData { $0.collections["settings"] = .object(settings) }
-        } catch { store.errorMessage = error.localizedDescription }
     }
 }

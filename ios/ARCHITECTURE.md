@@ -43,12 +43,24 @@ Validation: 20 core tests and an unsigned iPhoneOS build passed locally. A UI sc
 ## Milestone 3: analytics and persistence hardening
 
 - Strength series and 14-day weight averages now use the original web calculations through `TrainingAnalyzing`. Weight-trend exclusions share the same event rules.
-- Nutrition supports grams/hand portions, target history and weight events. The full profile form is generated from the web questionnaire with bilingual labels.
+- At this milestone, nutrition supported grams/hand portions, target history and weight events. These screens were subsequently retired in milestone 4. The full profile form is generated from the web questionnaire with bilingual labels.
 - Workout and exercise notes are editable and preserved across exports. Custom distance units and unknown metadata survive edits and round-trips.
 - Explicit persistence tests cover atomic import/undo, rollback on a failed save, stale snapshots, later edits and migration from the original workout-only schema.
 - Deterministic ordering handles workouts with identical start timestamps.
 
 The persistence tests were executed against the same repository source in a temporary macOS SwiftPM harness. They also belong to the iOS test scheme. This verifies the storage adapter, not physical-device UI behavior.
+
+## Milestone 4: align with the simplified site
+
+The web sources are synchronized with `main` at `ad208e2bc9ec3215da1de777793584aaa395fec2`. Git fetch was unavailable in the local network sandbox, so the 21 changed source/test files were read at that pinned revision through GitHub and verified against their Git blob hashes; the server bundle was rebuilt locally. This is a source synchronization commit, not a Git merge.
+
+- Removed native nutrition screens, target editing, meal calculations and the retired questionnaire section. Existing nutrition targets, changes, display preferences, events and program-review data remain opaque stored fields and survive both backup formats.
+- Library contains Exercises and Routines. `WorkoutRoutineProviding` separates shared-rule generation from `RoutineLibraryModel` and the SwiftUI screens.
+- Routine generation reuses profile layouts, exercise substitutions, week progression, deload prescriptions and history-based load suggestions. Native execution explicitly uses straight sets. Superset transitions and drop-set execution remain unfinished.
+- Starting refreshes the routine from current data. An active workout is resumed rather than replaced. Optional routine identity persists in native records and maps to the web `day` field; records from earlier native versions still decode.
+- Regression tests cover archived nutrition round-trips, routine availability, progression/deloads, identity export and backward decoding.
+
+Validation: 26 core tests, 100 web regression tests, four repository persistence tests and an unsigned iPhoneOS build-for-testing. Simulator/device UI execution remains outstanding. The browser suite could not start because Playwright is unavailable locally and was not present in the offline npm cache.
 
 ## Design references
 

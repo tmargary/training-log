@@ -79,23 +79,23 @@ const LAYOUTS = {
 const MAIN_LIFTS = ['squat','trap_dl','rdl','incline_db','flat_db','cs_row','lat_pd','db_ohp','leg_press'];
 const ORDER = ['A','B','C'];
 const FOCUS_ROUTINES = {
-  F1: {name:'Կուրծք · թեք մամլում', slots:[
+  F1: {nameKey:'routine.focusChestIncline', name:'Կուրծք · թեք մամլում', slots:[
     ['incline_machine',3,8,12,120], ['cable_fly',2,12,15,75], ['seated_row',2,8,12,90],
     ['leg_press',2,10,12,120], ['leg_curl',2,10,15,90], ['dead_bug',2,8,12,60]
   ]},
-  F2: {name:'Մեջք', slots:[
+  F2: {nameKey:'routine.focusBack', name:'Մեջք', slots:[
     ['neutral_pd',3,8,12,120], ['machine_row',2,8,12,90], ['machine_press',2,8,12,90],
     ['leg_press',2,10,12,120], ['leg_curl',2,10,15,90], ['face_pull',2,12,15,75]
   ]},
-  F3: {name:'Ստորին մարմին', slots:[
+  F3: {nameKey:'routine.focusLower', name:'Ստորին մարմին', slots:[
     ['hack_squat',3,8,12,150], ['leg_curl',2,10,15,90], ['seated_calf',2,12,15,75],
     ['machine_press',2,8,12,90], ['seated_row',2,8,12,90]
   ]},
-  F4: {name:'Կուրծք · հորիզոնական մամլում', slots:[
+  F4: {nameKey:'routine.focusChestHorizontal', name:'Կուրծք · հորիզոնական մամլում', slots:[
     ['machine_press',3,8,12,120], ['pec_deck',2,12,15,75], ['neutral_pd',2,8,12,90],
     ['leg_press',2,10,12,120], ['leg_curl',2,10,15,90], ['dead_bug',2,8,12,60]
   ]},
-  F5: {name:'Մեջք և սրունքներ', slots:[
+  F5: {nameKey:'routine.focusBackCalves', name:'Մեջք և սրունքներ', slots:[
     ['seated_row',3,8,12,120], ['neutral_pd',2,8,12,90], ['calf',2,12,15,75],
     ['seated_calf',2,12,15,75], ['incline_machine',2,8,12,90], ['leg_press',2,10,12,120]
   ]}
@@ -505,8 +505,8 @@ function parseNum(v){ if (v === null || v === undefined) return NaN; const x = p
 const WD = ['կիրակի','երկուշաբթի','երեքշաբթի','չորեքշաբթի','հինգշաբթի','ուրբաթ','շաբաթ'];
 const WDS = ['Կիր','Երկ','Երք','Չրք','Հնգ','Ուրբ','Շբթ'];
 const MON = ['հունվարի','փետրվարի','մարտի','ապրիլի','մայիսի','հունիսի','հուլիսի','օգոստոսի','սեպտեմբերի','հոկտեմբերի','նոյեմբերի','դեկտեմբերի'];
-function fmt(x, d=1){ if (x == null || !isFinite(x)) return '—'; let v = Number(x).toFixed(d); if (d > 0) v = v.replace(/\.?0+$/, ''); return v.replace('.', ',').replace('-', '−'); }
-function fmtF(x, d=1){ if (x == null || !isFinite(x)) return '—'; return Number(x).toFixed(d).replace('.', ',').replace('-', '−'); }
+function fmt(x, d=1){ if (globalThis.window?.trainingLocale?.number) return window.trainingLocale.number(x,{digits:d}); if (x == null || !isFinite(x)) return '—'; let v = Number(x).toFixed(d); if (d > 0) v = v.replace(/\.?0+$/, ''); return v.replace('.', ',').replace('-', '−'); }
+function fmtF(x, d=1){ if (globalThis.window?.trainingLocale?.number) return window.trainingLocale.number(x,{digits:d,fixed:true}); if (x == null || !isFinite(x)) return '—'; return Number(x).toFixed(d).replace('.', ',').replace('-', '−'); }
 function sgn(x, d=1){ if (x == null || !isFinite(x)) return '—'; return (x > 0 ? '+' : '') + fmtF(x, d); }
 function dShort(s){ const d = pd(s); return String(d.getDate()).padStart(2,'0') + '.' + String(d.getMonth()+1).padStart(2,'0'); }
 function dLong(s){ const d = pd(s); return WD[d.getDay()] + ', ' + d.getDate() + ' ' + MON[d.getMonth()]; }

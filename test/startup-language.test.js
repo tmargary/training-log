@@ -29,7 +29,7 @@ for (const saved of [null, 'en', 'hy', 'invalid', 'blocked']) {
     assert.equal(document.documentElement.lang,hy?'hy':'en');
     assert.equal(document.title,hy?'Մարզման օրագիր':'Training Log');
     assert.deepEqual(nodes.map(node=>node.textContent),hy
-      ? [document.title,'Բեռնվում է…','կապ…','Բեռնվում է…','Այսօր','Մարզում','Առաջընթաց','Սնունդ','Ծրագիր']
-      : [document.title,'Loading…','Connecting…','Loading…','Today','Workout','Progress','Nutrition','Program']);
+      ? [document.title,'Բեռնվում է…','կապ…','Բեռնվում է…','Այսօր','Մարզում','Առաջընթաց','Գրադարան']
+      : [document.title,'Loading…','Connecting…','Loading…','Today','Workout','Progress','Library']);
   });
 }

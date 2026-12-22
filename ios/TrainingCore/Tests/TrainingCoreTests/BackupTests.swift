@@ -115,12 +115,16 @@ final class BackupTests: XCTestCase {
 }
 
 final class ProgressTests: XCTestCase {
-    func testMealRoundingPreservesTotalIncludingZero() {
-        for total in [0.0, 0.5, 1.0, 2.25, 7, 100.25] {
-            for column in 0..<4 {
-                XCTAssertEqual(NutritionService().meals(total: total, column: column).reduce(0, +), total, accuracy: 0.00001)
-            }
-        }
+    func testRetiredNutritionDataSurvivesImportAndBothExportFormats() throws {
+        let source = Data(#"{"app":"w26","version":1,"sessions":{},"settings":{"nutritionTargets":{"kcal":2300,"unknown":"keep"},"nutritionChanges":[{"date":"2026-12-01","targets":{"proteinG":150}}],"nutritionDisplay":"hand","events":[{"type":"sick","date":"2026-12-01"}],"programReview":{"decision":"keep"}}}"#.utf8)
+        let service = BackupService()
+        let imported = try service.preview(source, existing: TrainingData(), catalog: []).after
+        let expected = try JSONDecoder().decode(JSONValue.self, from: source)["settings"]
+        let web = try JSONDecoder().decode(JSONValue.self, from: service.exportWeb(imported))
+        XCTAssertEqual(web["settings"], expected)
+        let native = try service.export(imported)
+        let restored = try service.preview(native, existing: TrainingData(), catalog: []).after
+        XCTAssertEqual(restored.collections["settings"], expected)
     }
     func testMeasurementEditRetainsUnknownFieldsAndRejectsInvalidNumbers() throws {
         let service = MetricService()

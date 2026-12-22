@@ -52,7 +52,7 @@ console.log('Generated native profiles, aliases and bundled exercise media for',
 // Share calculation code, not HTML or browser storage. The native adapter supplies JSON only.
 const actions = read('src/client/actions.js');
 const adaptiveStart = read('src/client/adaptive-start.js');
-const progress = read('src/client/progress-nutrition.js');
+const progress = read('src/client/progress.js');
 const rules = [
   `const EX = ${JSON.stringify(exercises)}; const EXERCISE_NAMES = ${JSON.stringify(locale.exerciseNames)}; const REPDB_CATALOG = ${JSON.stringify(repdb)};`,
   `let S = {}; let nativeNow = 0; function today(){return iso(new Date(nativeNow));} function scheduleRender(){}`,
@@ -86,6 +86,31 @@ const rules = [
       return {id:item.id,sets:rx.sets,low:rx.lo,high:rx.hi,rir:rx.rlo,rest:rx.rest,load:suggestion.load,amount:exInfo(item.id).unit==='s' ? suggestedHold(item.id,rx,S.sessions,cur) : suggestion.reps[0],reason:suggestion.kind};
     });
     return JSON.stringify({items,minutes:plan.minutes,credits:coverage.credits,gaps:coverage.gaps,unmapped:[...coverage.unmapped],deferred:plan.deferred,unknownEffort:plan.unknownEffort});
+  }`,
+  `function nativeRoutines(inputJSON) {
+    const input=JSON.parse(inputJSON); nativeNow=input.now;
+    const backup=input.backup;
+    S={settings:{...DEFAULTS,...backup.settings},sessions:backup.sessions||{},exercises:backup.exercises||{}};
+    if (!S.settings.nativeProfile) return '[]';
+    applyProfile({complete:true,answers:S.settings.nativeProfile,updatedAt:new Date(nativeNow).toISOString()});
+    const s={...S.settings,startDate:personalPlan.start,grouping:false,decision:null};
+    const layout=layoutOf(s), week=Math.max(1,weekOf(today(),s.startDate));
+    const translations=${JSON.stringify(locale)};
+    const cur={id:'native-preview',date:today(),startedAt:nativeNow};
+    return JSON.stringify(workoutRoutineIds(layout).map(id=>{
+      const routine=layout[id], hy=routine.displayName||routine.name||id;
+      const name=translations.messages[routine.nameKey];
+      const parts=hy.split(' · ');
+      const en=translations[hy]||parts.map(part=>translations[part]||part).join(' · ');
+      const items=planBlocks(routine,s).flatMap(block=>block.members.map(slot=>{
+        const ex=effId(slot.id,s), rx=rxFor(holdPrescription(slot,exInfo(ex)),week,s);
+        const suggestion=suggest(ex,rx,exerciseWorkoutHistory(ex,S.sessions,cur,true),s);
+        return {id:ex,sets:rx.sets,low:rx.lo,high:rx.hi,rir:rx.rlo,rest:rx.rest,load:suggestion.load,
+          amount:exInfo(ex).unit==='s'?suggestedHold(ex,rx,S.sessions,cur):suggestion.reps[0],reason:suggestion.kind};
+      }));
+      return {id,en:name?.en||en,hy:name?.hy||hy,plan:{items,minutes:Math.ceil(estMinutes(id,s,week)*1.4),
+        credits:{},gaps:{},unmapped:[],deferred:[],unknownEffort:false}};
+    }));
   }`,
   `function nativeInsights(inputJSON) {
     const input=JSON.parse(inputJSON); nativeNow=input.now;

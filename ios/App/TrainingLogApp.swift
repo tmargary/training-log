@@ -63,8 +63,8 @@ struct RootView: View {
             Tab(language.text("History", "Պատմություն"), systemImage: "calendar", value: 1) {
                 NavigationStack { HistoryView(store: store, language: language) }
             }
-            Tab(language.text("Exercises", "Վարժություններ"), systemImage: "dumbbell", value: 2) {
-                NavigationStack { ExerciseLibraryView(store: store, language: language) }
+            Tab(language.text("Library", "Գրադարան"), systemImage: "dumbbell", value: 2) {
+                NavigationStack { LibraryView(store: store, language: language) { showWorkout = true } }
             }
             Tab(language.text("Progress", "Առաջընթաց"), systemImage: "chart.xyaxis.line", value: 4) {
                 NavigationStack { ProgressDashboard(store: store, language: language) }
@@ -97,7 +97,6 @@ struct RootView: View {
                         }
                         Section {
                             NavigationLink(language.text("Training preferences", "Մարզման նախընտրություններ")) { TrainingPreferencesView(store: store, language: language) }
-                            NavigationLink(language.text("Nutrition", "Սնունդ")) { NutritionView(store: store, language: language) }
                         }
                     }
                     .navigationTitle(language.text("Settings", "Կարգավորումներ"))

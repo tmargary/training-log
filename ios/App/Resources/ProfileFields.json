@@ -355,51 +355,9 @@
   },
   {
     "id": "5",
-    "hy": "Սնունդ և չափումներ",
-    "en": "Nutrition and measurements",
+    "hy": "Չափումներ",
+    "en": "Չափումներ",
     "fields": [
-      {
-        "id": "tracking",
-        "hy": "Սննդին հետևելու եղանակ",
-        "en": "How to track nutrition",
-        "kind": "choice",
-        "options": [
-          {
-            "id": "Ձեռքի չափաբաժիններ",
-            "hy": "Ձեռքի չափաբաժիններ",
-            "en": "Hand portions"
-          },
-          {
-            "id": "Գրամներ և կալորիաներ",
-            "hy": "Գրամներ և կալորիաներ",
-            "en": "Grams and calories"
-          },
-          {
-            "id": "Միայն քաշի միտում",
-            "hy": "Միայն քաշի միտում",
-            "en": "Weight trend only"
-          },
-          {
-            "id": "Առանց թվային թիրախների",
-            "hy": "Առանց թվային թիրախների",
-            "en": "No numerical targets"
-          }
-        ]
-      },
-      {
-        "id": "diet",
-        "hy": "Սննդային սահմանափակումներ, ալերգիաներ, չսիրած մթերքներ",
-        "en": "Dietary restrictions, allergies, and foods you dislike",
-        "kind": "textarea",
-        "options": []
-      },
-      {
-        "id": "cooking",
-        "hy": "Ո՞վ է պատրաստում սնունդը",
-        "en": "Who prepares your meals?",
-        "kind": "text",
-        "options": []
-      },
       {
         "id": "weighing",
         "hy": "Որտե՞ղ, երբ և շաբաթը քանի՞ անգամ կարող ես կշռվել",
@@ -411,13 +369,6 @@
         "id": "measures",
         "hy": "Ունե՞ս չափերիզ, InBody կամ DEXA-ի հասանելիություն",
         "en": "Do you have a tape measure or access to InBody or DEXA?",
-        "kind": "text",
-        "options": []
-      },
-      {
-        "id": "supplements",
-        "hy": "Հիմա ընդունվող հավելումները",
-        "en": "Current supplements",
         "kind": "text",
         "options": []
       }

@@ -71,12 +71,12 @@ const ACT = {
   },
   pane(b){ showRoute(S.tab, b.dataset.pane); },
   startDay(b){
-    if (S.draft) { showRoute('workout', 'train'); return; }
+    if (S.draft || (S.remoteDraft && S.sessions[S.remoteDraft])) { showRoute('workout', 'train'); return; }
     const dIn = $('startDate'), dv = b.dataset.date || dIn?.value || fv('startDate', today()) || today(), date = /^\d{4}-\d{2}-\d{2}$/.test(dv) ? dv : today();
     if(layoutOf(ctx().s)[b.dataset.day])openSheet(startSheet(b.dataset.day, date));
   },
   startDayOk(b){
-    if (S.draft) { showRoute('workout', 'train'); return; }
+    if (S.draft || (S.remoteDraft && S.sessions[S.remoteDraft])) { showRoute('workout', 'train'); return; }
     const date = b.dataset.date || today();
     if(!layoutOf(ctx().s)[b.dataset.day]){closeSheet();return;}
     activateWorkout(newDraft(b.dataset.day,date));
@@ -377,44 +377,6 @@ const ACT = {
     openSheet(confirmSheet(window.trainingLocale.message('progress.deleteWeight'), workoutHistoryDate(date), 'delWeightOk', window.trainingLocale.message('workout.delete'), ' data-id="' + esc(date) + '"'));
   },
   delWeightOk(b){ Store.del('weights', b.dataset.id); closeSheet(); render(); },
-  nutritionDisplay(button){
-    const {unit} = button.dataset;
-    if (unit !== 'hand' && unit !== 'grams') return;
-    Store.put('settings',null,{nutritionDisplay:unit});
-    render();
-  },
-  saveNutritionTargets(){
-    const values = NUTRITION_FIELDS.map(([key]) => {
-      const input = $('nutrition-' + key).value.trim();
-      return [key, input === '' ? null : Number(input.replace(',', '.'))];
-    });
-    if (values.some(([key, value]) => value !== null && (!Number.isFinite(value)
-        || (['kcal','maintenance'].includes(key) ? value <= 0 || !Number.isInteger(value) : value < 0)))) {
-      toast(window.trainingLocale.message('nutrition.checkThePortionsEnterCaloriesAs'));
-      return;
-    }
-    const targets = Object.fromEntries(values.map(([key,value]) =>
-      [key, value === null ? null : Math.round(value * 100) / 100]));
-    const previous = S.settings.nutritionTargets || {};
-    if (NUTRITION_FIELDS.some(([key]) => (previous[key] ?? null) !== targets[key])) {
-      const changes = S.settings.nutritionChanges || [];
-      Store.put('settings', null, {nutritionTargets:targets,
-        nutritionChanges:[...changes, {date:today(), targets}].slice(-40)});
-    }
-    fclear(...NUTRITION_FIELDS.map(([key]) => 'nutrition-' + key));
-    toast(window.trainingLocale.message('nutrition.nutritionTargetsSaved'));
-    render();
-  },
-  saveProgramReview(){
-    const choice = $('reviewChoice').value;
-    if (!Object.hasOwn(REVIEW_CHOICES, choice)) return;
-    Store.put('settings', null, {programReview:{
-      start:ctx().s.startDate, date:today(), choice, note:$('reviewNote').value.trim(),
-    }});
-    fclear('reviewChoice','reviewNote');
-    toast(window.trainingLocale.message('progress.decisionSaved'));
-    render();
-  },
   saveInbodyDate(){
     Store.put('settings', null, {nextInbodyDate:$('nextInbodyDate').value || null});
     fclear('nextInbodyDate');
@@ -466,18 +428,6 @@ const ACT = {
       ' data-id="' + esc(date) + '"'));
   },
   delInbodyOk(b){ Store.del('inbody', b.dataset.id); closeSheet(); render(); },
-  addEvent(){ const tEl = $('evType'), dEl = $('evDate'), type = (tEl && tEl.value) || 'creatine_stop', date = (dEl && dEl.value) || today();
-    if (!EVT[type] || !/^\d{4}-\d{2}-\d{2}$/.test(date)) { toast(window.trainingLocale.message('nutrition.chooseATypeAndDate')); return; }
-    const evs = (S.settings.events || []).slice(); if (evs.some(e => e.type === type && e.date === date)) { toast(window.trainingLocale.message('nutrition.alreadyLogged')); return; }
-    evs.push({ type, date, at: Date.now() }); Store.put('settings', null, { events: evs }); fclear('evType', 'evDate'); toast(window.trainingLocale.message('nutrition.loggedIncludedInTrendAnalysis')); render(); },
-  delEvent(b){ const list = eventsOf(S.settings), e = list[+b.dataset.i]; if (!e) return; const evs = (S.settings.events || []).filter(x => !(x.type === e.type && x.date === e.date)); Store.put('settings', null, { events: evs }); render(); },
-  applyRec(){
-    const ev = evaluate(S.settings, S.weights, today()), r = ev.rec; if (!r) return; const adj = (S.settings.adjustments||[]).slice();
-    if (r.kind === 'calibrate') { adj.push({ week:3, kind:'calibrate', delta:r.delta, newM:r.newM, date:today() }); Store.put('settings', null, { M:r.newM, Wref:r.Wref, calibrated:true, adjustments:adj }); toast('Պահպանման բազան՝ ' + r.newM + ' կկալ'); }
-    else if (r.kind === 'adjust') { adj.push({ week:r.week, kind:'adjust', delta:r.delta, date:today() }); Store.put('settings', null, { adjustments:adj }); toast('Ուղղումը կիրառված է՝ ' + sgn(r.delta,0) + ' կկալ'); }
-    render();
-  },
-  skipRec(b){ const w = +b.dataset.week, adj = (S.settings.adjustments||[]).slice(); adj.push({ week:w, kind:'skip', delta:0, date:today() }); const patch = { adjustments:adj }; if (w === 3) patch.calibrated = true; Store.put('settings', null, patch); render(); },
   undoAdj(b){
     const w = +b.dataset.week, adj = (S.settings.adjustments||[]).slice(), i = adj.map(a => a.week).lastIndexOf(w); if (i < 0) return; const a = adj.splice(i, 1)[0], patch = { adjustments:adj };
     if (a.kind === 'calibrate') { patch.M = a.newM - a.delta; patch.calibrated = false; } if (a.kind === 'skip' && w === 3) patch.calibrated = false;
@@ -522,10 +472,10 @@ const ACT = {
   setLayout(b){ Store.put('settings', null, { layout: b.dataset.v }); openSheet(settingsSheet()); render(); toast(b.dataset.v === 'pdf' ? window.trainingLocale.message('settings.pdfRoutineLayoutSelected') : window.trainingLocale.message('settings.fullBodyLayoutEnabled')); },
   setGrouping(b){ Store.put('settings', null, { grouping: b.dataset.v === '1' }); openSheet(settingsSheet('program')); render(); toast(b.dataset.v === '1' ? window.trainingLocale.message('settings.newWorkoutsUseSupersetsAndDrop') : window.trainingLocale.message('settings.newWorkoutsUseStraightSets')); },
   saveSettings(){
-    const st = $('sStart').value, bed = $('sBed').value, H = parseNum($('sH').value), M = parseNum($('sM').value), Wr = parseNum($('sW').value);
+    const st = $('sStart').value, bed = $('sBed').value, H = parseNum($('sH').value), Wr = parseNum($('sW').value);
     const patch = {};
     if (/^\d{4}-\d{2}-\d{2}$/.test(st)) patch.startDate = st; if (/^\d{2}:\d{2}$/.test(bed)) patch.bedtime = bed;
-    if (H > 120 && H < 230) patch.heightCm = H; if (M > 1200 && M < 5000) patch.M = Math.round(M); if (Wr > 30 && Wr < 250) patch.Wref = Math.round(Wr*10)/10;
+    if (H > 120 && H < 230) patch.heightCm = H; if (Wr > 30 && Wr < 250) patch.Wref = Math.round(Wr*10)/10;
     Store.put('settings', null, patch); closeSheet(); toast(window.trainingLocale.message('settings.settingsSaved')); render();
   },
   workoutBackups(){ openSheet(workoutBackupsSheet()); },
@@ -663,7 +613,7 @@ function closeSheet(){
   document.querySelector('.app-shell').inert = false;
   if (sheetOpener?.isConnected) sheetOpener.focus({preventScroll:true});
   sheetOpener = null;
-  fclear('sStart','sBed','sH','sM','sW');
+  fclear('sStart','sBed','sH','sW');
 }
 $('sheet').addEventListener('keydown',event => {
   if (event.defaultPrevented || $('exerciseGuide').open || $('intake').open) return;
@@ -869,6 +819,7 @@ $('importFile').addEventListener('change', async e => {
   }
 });
 window.addEventListener('hashchange', () => {
+  migrateLegacyRoute();
   const route = readRoute(location.hash);
   if (route && (route.tab !== S.tab || route.pane !== currentPane())) {
     showRoute(route.tab, route.pane, {write:false});
@@ -876,7 +827,6 @@ window.addEventListener('hashchange', () => {
 });
 
 let personalPlan = null;
-const planMuscles = { push:'Կուրծք', row:'Մեջք', pull:'Մեջք', knee:'Քառագլուխ', hinge:'Ազդրի հետև', calf:'Սրունք', shoulder:'Ուսեր', core:'Կորիզ' };
 
 function makePlan(answers, date){
   const read = key => typeof answers[key] === 'string' ? answers[key].trim() : '';
@@ -1026,8 +976,6 @@ function todayMilestones(c){
     if (isDeload(w, s)) add(w === wk ? t : weekStart(w, s.startDate), 'Թեթևացում · շաբաթ ' + w);
   }
   if (s.nextInbodyDate) add(s.nextInbodyDate, 'InBody');
-  const reviewDate = programReviewDate(c);
-  if (reviewDate && s.programReview?.start !== s.startDate) add(reviewDate, 'Ծրագրի վերանայում');
   if (total) add(weekStart(total + 1, s.startDate), 'Ծրագրի ավարտ');
   events.sort((a,b) => a.days - b.days);
   const [first, ...later] = events.slice(0, 3);
@@ -1086,70 +1034,6 @@ function planToday(c){
     + '<div class="stat"><span class="k">Նախորդ շաբաթվա համեմատ</span><span class="v">' + sgn(change,1)
     + ' <small>կգ</small></span>' + (change === null ? '<span class="d">Պետք է կշռում երկու շաբաթում</span>' : '')
     + '</div></div></section>'
-    + '<section class="card today-nutrition" data-k="today-nutrition"><h2>Այսօրվա սնունդը</h2>'
-    + nutritionSummary(s.nutritionTargets,s.nutritionDisplay) + '<button class="btn ghost block" data-act="tab" data-tab="food" data-pane="meals">Օրվա սննդի բաշխումը</button></section>' + (personalPlan ? todayTimeline(c) + todayMilestones(c) : '') + '</div>';
+    + (personalPlan ? todayTimeline(c) + todayMilestones(c) : '') + '</div>';
 }
-
-const MACRO_FIELDS = [['proteinG','nutrition.proteinG'],['carbsG','nutrition.carbsG'],['fatG','nutrition.fatG']];
-const NUTRITION_FIELDS = [
-  ['kcal','nutrition.calorieTargetKcal'], ['palms','nutrition.proteinFoodsPalms'],
-  ['cups','nutrition.carbFoodsCuppedHands'], ['thumbs','nutrition.fatFoodsThumbs'], ['fists','nutrition.vegetablesFists'],
-  ['maintenance','nutrition.maintenanceEstimateKcal'], ...MACRO_FIELDS,
-];
-
-function nutritionSummary(targets,unit){
-  const {message} = window.trainingLocale;
-  const t = targets || {};
-  if (!NUTRITION_FIELDS.some(([key]) => key !== 'maintenance' && t[key] != null)) return '<p class="muted">' + message('nutrition.noNutritionTargetsSet') + '</p>';
-  const grams = unit === 'grams';
-  const portions = (grams ? MACRO_FIELDS : PORTION_GUIDE.map(([key,,label]) => [key,label])).filter(([key]) => t[key] != null);
-  return (t.kcal != null ? '<p class="nutrition-kcal"><b>' + fmt(t.kcal,0) + '</b> <span>' + message('nutrition.kcalTarget') + '</span></p>' : '')
-    + (portions.length ? '<div class="por">' + portions.map(([key,label]) => '<div><b>' + fmt(t[key],2)
-      + '</b><span>' + esc(message(label)) + '</span></div>').join('') + '</div>' : '');
-}
-
-function planFood(c){
-  const {message} = window.trainingLocale;
-  if(!personalPlan)return profileGate();
-  const a=personalPlan.answers;
-  const targets = S.settings.nutritionTargets || {};
-  const pane = currentPane();
-  const targetForm = '<section class="card today-nutrition"><h2>' + message('nutrition.dailyNutritionTargets') + '</h2>'
-    + '<p class="muted">' + message('nutrition.targetFormHelp') + '</p>'
-    + '<div class="fields">' + NUTRITION_FIELDS.map(([key,label]) => '<label class="f">' + esc(message(label))
-      + '<input id="nutrition-' + key + '" inputmode="decimal" value="' + esc(fv('nutrition-' + key, targets[key])) + '"></label>').join('')
-    + '</div><button class="btn block" data-act="saveNutritionTargets">' + message('nutrition.saveTargets') + '</button></section>';
-  const guide = '<section class="card prose"><h2>' + message('nutrition.nutritionGuide') + '</h2><p>' + message('nutrition.targetGuidance') + '</p><p>' + message('nutrition.mealPatternGuidance') + '</p><dl><dt>' + message('nutrition.trackingMethod') + '</dt><dd>'+esc(a.tracking ? window.trainingLocale.text(a.tracking) : message('nutrition.notSpecified'))+'</dd><dt>' + message('nutrition.restrictions') + '</dt><dd>'+(a.diet ? '<span translate="no">'+esc(a.diet)+'</span>' : message('nutrition.notSpecified'))+'</dd><dt>' + message('nutrition.mealPreparation') + '</dt><dd>'+(a.cooking ? '<span translate="no">'+esc(a.cooking)+'</span>' : message('nutrition.notSpecified'))+'</dd><dt>' + message('nutrition.supplements') + '</dt><dd>'+(a.supplements ? '<span translate="no">'+esc(a.supplements)+'</span>' : message('nutrition.notSpecified'))+'</dd></dl></section>';
-  return '<div class="page">' + (pane === 'targets' ? targetForm : '') + foodDetails(c, targets, pane)
-    + (pane === 'meals' ? guide : '') + '</div>';
-}
-function routineProgram(settings){
-  const layout = layoutOf(settings);
-  const week = Math.max(1,ctx().wk);
-  return '<section class="routine-program" aria-label="Մարզումների ցանկ">'
-    + workoutRoutineIds(layout).map(day => {
-      const minutes = Math.ceil(estMinutes(day,settings,week) * 1.4);
-      return '<details class="routine-detail" data-k="routine-' + esc(day) + '"><summary>'
-        + '<span>' + esc(workoutRoutineName(day,layout)) + '</span>'
-        + '<small>≈ ' + minutes + ' ր</small></summary>'
-        + routineExercises(layout[day],settings,week) + '</details>';
-    }).join('') + '</section>';
-}
-function planProgram(c){
-  const pane = currentPane();
-  if (pane === 'library') return exerciseLibraryPage();
-  if(!personalPlan)return profileGate();
-  if (pane === 'review') return '<div class="page">' + programReview(c, inBodyEntries(), strengthProgress(c)) + '</div>';
-  const p=personalPlan,a=p.answers,counts={};
-  ORDER.forEach(d=>p.layout[d].slots.forEach(slot=>{const group=planMuscles[slot.muscle]; counts[group]=(counts[group]||0)+slot.sets;}));
-  const dates=p.startKnown?'Մեկնարկը՝ '+p.start+'։':'Մեկնարկի օրը չի նշվել։ Հավելվածն օգտագործում է հարցաշարի վերջին պահպանման օրը։';
-  const time=p.minutes?'Նշված ժամանակը՝ '+p.minutes+' րոպե։':'Մարզման տևողությունը չի նշվել։';
-  const schedule=p.requestedDays===5?'Հինգ օրվա ցանկության դեպքում ծրագիրը սկսում է չորս ուժային օրից։':!p.requestedDays?'Օրերի թիվը չի նշվել, առաջարկվում է երկու օր։':'';
-  const duration=p.weeks?p.weeks+' շաբաթ։':p.duration?'Քո նշած ժամկետը՝ '+'<span translate="no">'+esc(p.duration)+'</span>։':'Ծրագրի ժամկետը չի նշվել։';
-  const overview = '<section class="card prose"><h2>Քո մարզման ծրագիրը</h2><p>'+esc(a.goal||'Նպատակը չի նշվել')+' · '+ORDER.length+' մարզում շաբաթական։ '+duration+'</p><p>'+dates+' '+schedule+' '+time+'</p><p><span>Առաջնահերթություններ՝</span> '+(a.priorities ? '<span translate="no">'+esc(a.priorities)+'</span>' : 'չեն նշվել')+'։ <span>Ընդհատումներ՝</span> '+(a.breaks ? '<span translate="no">'+esc(a.breaks)+'</span>' : 'չեն նշվել')+'։ <span>Ընդհատումից հետո շարունակիր հերթական օրից։</span></p><p>Առաջին երեք շաբաթը՝ տեխնիկա և վերահսկելի աշխատանք։ Հետո ամեն վեցերորդ շաբաթը թեթև է։ Սեթերի և հանգստի թվերը մեկնարկային ընտրություններ են։ Եթե տեխնիկան կայուն է, նախ ավելացրու կրկնությունները, հետո՝ փոքր քայլով քաշը։</p><p>Մարզման սահմանափակումները և ծանրությունների անվտանգ միջակայքը համաձայնեցրու բուժող բժշկի հետ։ Առաջին մարզմանը աշխատանքային կգ ընտրիր թեթև փորձնական սեթերից։</p><button class="btn ghost" data-act="editIntake">Խմբագրել պրոֆիլը</button></section>';
-  const routines = routineProgram(c.s)+'<section class="card"><h2>Սեթերի շաբաթական ծավալ</h2><table><thead><tr><th>Մկանախումբ</th><th>Ուղիղ սեթ</th></tr></thead><tbody>'+Object.entries(counts).map(([group,n])=>'<tr><td>'+group+'</td><td>'+n+'</td></tr>').join('')+'</tbody></table><p>Աղյուսակը սկզբնական մարզումների օրինակելի շաբաթվա համար է։ Իրական ծավալը կախված է ընտրած մարզումներից։</p></section>';
-  const sources = '<section class="card prose"><h2>Աղբյուրներ</h2><p>Ստուգվել են 04.12.2026-ին։</p><ul><li><a href="https://pubmed.ncbi.nlm.nih.gov/19204579/">ACSM</a>՝ ուժային մարզման կառուցվածք և առաջընթաց։</li><li><a href="https://kdigo.org/wp-content/uploads/2025/01/KDIGO-2025-ADPKD-Guideline.pdf">KDIGO 2025, գլուխ 7</a>՝ ակտիվության և սննդի անհատական սահմաններ։</li></ul></section>';
-  return '<div class="page">' + (pane === 'routines' ? routines : overview + sources) + '</div>';
-}
-
 

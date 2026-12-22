@@ -22,7 +22,17 @@ function requireBilingual(entries, key){
 }
 for (const key of Object.keys(messages)) requireBilingual(messages,key);
 for (const id of Object.keys(catalogue)) requireBilingual(exerciseNames,id);
-for (const source of sources) {
+// Every literal message key must exist. Fully migrated renderers cannot contain
+// Armenian source phrases or depend on the post-render legacy translator.
+for (const [index, source] of sources.entries()) {
+  const file = markers[index][1];
+  if (['src/client/workout-summary.js','src/client/library.js'].includes(file)) {
+    if (/[\u0531-\u0586]/u.test(source)) {
+      throw new Error('Hardcoded Armenian in localized renderer: ' + file);
+    }
+    for (const [,key] of source.matchAll(/['"]((?:summary|workout|settings|library|nav)\.[a-zA-Z0-9.]+)['"]/g)) requireBilingual(messages,key);
+  }
+  for (const [,key] of source.matchAll(/\bmessage\(\s*['"]([a-zA-Z0-9.]+)['"]/g)) requireBilingual(messages,key);
   for (const [,key] of source.matchAll(/'((?:progress|nav|nutrition|settings|sync)\.[a-zA-Z.]+)'/g)) requireBilingual(messages,key);
   for (const [,key] of source.matchAll(/(?:\bmessage\('|:\s*'(?=(?:history\.title|planner\.defer|muscle)\.))([a-zA-Z.]+)'/g)) requireBilingual(messages,key);
 }
@@ -32,7 +42,7 @@ const catalogueScript = 'const EX = ' + scriptJson(catalogue) + ';\n'
 const shellMessages = {
   title:'Մարզման օրագիր', week:'Ընթացիկ շաբաթը', loading:'Բեռնվում է', connecting:'կապ',
   sync:'Պահպանման կարգավիճակ', sections:'Բաժիններ', today:'Այսօր', workout:'Մարզում',
-  progress:'Առաջընթաց', food:'nutrition.nutrition', program:'settings.program', settings:'settings.settings',
+  progress:'Առաջընթաց', food:'nutrition.nutrition', program:'settings.program', library:'nav.library', settings:'settings.settings',
 };
 for (const [key, source] of Object.entries(shellMessages)) {
   shellMessages[key] = messages[source] ?? {hy:source, en:english[source]};

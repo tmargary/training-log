@@ -210,3 +210,53 @@ test('built app locale exposes the real exercise and planner dependencies in bot
     assert.equal(vm.runInContext('exerciseVisualId("Machine Chest Press")',context),'machine_press');
   }
 });
+
+test('catalog messages reject unknown identifiers and incomplete parameters',()=>{
+  const {locale}=fixture({saved:'en'});
+  assert.throws(()=>locale.message('summary.missing'),/Unknown localization key/);
+  assert.throws(()=>locale.message('summary.duration',{minutes:63}),/Missing localization parameter/);
+});
+
+test('number formatting follows selection immediately, independently of device locale',()=>{
+  const {locale}=fixture({saved:'en'});
+  assert.equal(locale.number(80.67),'80.7');
+  assert.equal(locale.number(12.6,{signed:true}),'+12.6');
+  assert.equal(locale.number(-17,{digits:0,signed:true}),'−17');
+  assert.equal(locale.number(15,{digits:2,fixed:true}),'15.00');
+  assert.equal(locale.number(null),'—');
+  locale.setLanguage('hy');
+  assert.equal(locale.number(80.67),'80,7');
+  assert.equal(locale.number(12.6,{signed:true}),'+12,6');
+  locale.setLanguage('en');
+  assert.equal(locale.number(80.67),'80.7');
+});
+
+for (const lang of ['en','hy']) {
+  test('completion renderer is localized before insertion into the DOM: '+lang,()=>{
+    const f=fixture({saved:lang});
+    const {context,locale}=f;
+    context.esc = value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    context.completionStatus=()=>locale.message('settings.backupConfirmed');
+    context.exerciseIdentity=id=>context.esc(locale.message('history.title.suggested')+' '+id);
+    const render=vm.runInContext(read('workout-summary')+'\nrenderWorkoutSummary',context);
+    const base={id:'test',title:locale.message('history.title.suggested'),date:'22.12',volume:8490,sets:21,minutes:63,estimate:52,week:3,completed:3,target:3,streak:1,volumeChange:-17};
+    const withRecords=render({...base,records:[{ex:'leg_curl',now:80.67,pct:12.6},{ex:'lat_raise',prev:14,now:14.7,pct:4.8}]});
+    assert.match(withRecords,lang==='en'?/21 sets · 63 min/:/21 սեթ · 63 ր/);
+    assert.match(withRecords,lang==='en'?/80\.7/:/80,7/);
+    assert.match(withRecords,lang==='en'?/More records/:/Մնացած ռեկորդները/);
+    assert.match(withRecords,lang==='en'?/−17% vs previous matching workout/:/Նախորդ նույն մարզման համեմատ՝ −17%/);
+    assert.match(withRecords,lang==='en'?/Week complete/:/Շաբաթը փակված է/);
+    const noRecord=render({...base,records:[],sets:1,completed:2,streak:2,volumeChange:null});
+    assert.match(noRecord,lang==='en'?/Workout complete/:/Մարզումն ավարտված է/);
+    assert.match(noRecord,lang==='en'?/1 set · 63 min/:/1 սեթ · 63 ր/);
+    assert.match(noRecord,lang==='en'?/1 workout left/:/Մնացել է 1 մարզում/);
+    assert.match(noRecord,lang==='en'?/First workout of this type/:/Այս տեսակի առաջին մարզումն է/);
+    const missingDuration=render({...base,records:[],minutes:null,estimate:0,completed:1});
+    assert.match(missingDuration,lang==='en'?/2 workouts left/:/Մնացել է 2 մարզում/);
+    assert.doesNotMatch(missingDuration,/63 min|63 ր|undefined|NaN/);
+    for (const html of [withRecords,noRecord,missingDuration]) {
+      assert.doesNotMatch(html,/\{[a-zA-Z]+\}/);
+      if (lang==='en') assert.doesNotMatch(html,/[\u0530-\u058F]/u);
+    }
+  });
+}

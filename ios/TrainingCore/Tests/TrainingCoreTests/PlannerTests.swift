@@ -3,6 +3,37 @@ import XCTest
 
 final class PlannerTests: XCTestCase {
     let now = Date(timeIntervalSince1970: 1796126400)
+    func testRoutineIdentitySurvivesPersistenceAndWebExport() throws {
+        let workout = WorkoutSession(startedAt: now, routineID: "A")
+        let encoded = try JSONEncoder().encode(workout)
+        XCTAssertEqual(try JSONDecoder().decode(WorkoutSession.self, from: encoded).routineID, "A")
+        var legacy = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        legacy.removeValue(forKey: "routineID")
+        XCTAssertNil(try JSONDecoder().decode(WorkoutSession.self, from: JSONSerialization.data(withJSONObject: legacy)).routineID)
+        let web = try BackupService().exportWeb(TrainingData(workouts: [workout]))
+        let exported = try JSONDecoder().decode(JSONValue.self, from: web)
+        XCTAssertEqual(exported["sessions"][workout.id.uuidString]["day"], .string("A"))
+    }
+    func testRoutineLibraryRequiresProfileAndUsesSharedPrescriptions() throws {
+        let provider = SharedWorkoutRoutines()
+        XCTAssertTrue(try provider.routines(data: TrainingData(), now: now).isEmpty)
+        let data = TrainingData(collections: ["settings": .object(["nativeProfile": .object([
+            "equipment": .string("gym"), "days": .string("3"), "start": .string("2026-12-01")
+        ])])])
+        let routines = try provider.routines(data: data, now: now)
+        XCTAssertTrue(Set(["A", "B", "C"]).isSubset(of: Set(routines.map(\.id))))
+        XCTAssertEqual(Set(routines.map(\.id)).count, routines.count)
+        let first = try XCTUnwrap(routines.first { $0.id == "A" })
+        XCTAssertFalse(first.en.isEmpty)
+        XCTAssertNotEqual(first.en, first.hy)
+        XCTAssertGreaterThan(first.plan.minutes, 0)
+        XCTAssertFalse(first.plan.items.isEmpty)
+        XCTAssertTrue(first.plan.items.allSatisfy { $0.sets >= 2 && $0.rest > 0 && $0.low <= $0.high })
+        let deload = try provider.routines(data: data, now: now.addingTimeInterval(35 * 86400))
+        let deloadFirst = try XCTUnwrap(deload.first { $0.id == "A" })
+        XCTAssertLessThan(deloadFirst.plan.items.reduce(0) { $0 + $1.sets }, first.plan.items.reduce(0) { $0 + $1.sets })
+        XCTAssertEqual(try provider.routines(data: data, now: now).map(\.id), routines.map(\.id))
+    }
     func testNativeAdapterRunsBundledRulesAndHonorsTimeLimit() throws {
         let planner = SharedWorkoutPlanner()
         let first = try planner.plan(data: TrainingData(), checkIn: WorkoutCheckIn(minutes: 30), now: now)

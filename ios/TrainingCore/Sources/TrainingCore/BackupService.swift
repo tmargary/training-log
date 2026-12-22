@@ -112,6 +112,7 @@ public struct BackupService: Sendable {
             if workout.revision == 0, let raw = workout.webRecord { records[id] = raw; continue }
             var raw = workout.webRecord?.object ?? [:]
             raw["id"] = .string(id); raw["status"] = .string(workout.status == .active ? "active" : "done")
+            if let day = workout.routineID { raw["day"] = .string(day) }
             raw["date"] = raw["date"] ?? .string(MetricService.day(workout.startedAt))
             raw["startedAt"] = raw["startedAt"] ?? .numeric(workout.startedAt.timeIntervalSince1970 * 1000)
             raw["lastAt"] = .numeric(workout.updatedAt.timeIntervalSince1970 * 1000)

@@ -54,8 +54,8 @@ The native app now includes:
 - Standard web JSON import with preview, duplicate/conflict checks and atomic rollback; native and web-compatible exports.
 - Suggested workouts using the web app's shared rules, check-in, muscle coverage, training preferences and the full profile questionnaire.
 - Saved prescriptions, a persistent rest countdown, haptics and opt-in local rest notifications.
-- Custom exercise definitions, bilingual search, bundled illustrations, technique details and media links.
-- Strength and weight-trend charts, body measurements, InBody entries, nutrition targets, portion/gram meal splits, target history and weight events.
+- Library with searchable exercises and profile-based routine previews, start/resume, saved routine identity, bundled illustrations, technique details and media links.
+- Strength and weight-trend charts, body measurements and InBody entries. Nutrition controls were retired to match the updated site; archived nutrition fields remain intact in imports/exports.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the service/repository boundaries, data contract, research references and verification history.
 
@@ -76,14 +76,15 @@ This survives project regeneration. The default bundle identifier remains unchan
 4. Export a native backup. Import a **copy** of a standard web backup, review the preview and compare the historical values.
 5. Import it again: identical workouts should be skipped. A changed record with the same ID should block the import rather than overwrite it.
 6. Undo immediately after import, then re-import. Add a measurement and verify undo refuses to erase this later change.
-7. Check Progress, Nutrition, both languages and exercise media on the physical iPhone.
+7. Check Progress, both languages and exercise media on the physical iPhone.
+8. Open Library → Routines, set training preferences, expand a routine and start it. Return to Library during the workout and confirm Resume opens the same session.
 
-Native and web data do not sync automatically. Recovery exports (`w26-recovery`) need reconciliation and are not accepted as standard imports. iCloud, cloud account integration and a complete visual/accessibility parity audit remain separate work. Existing web routine/superset navigation has not been reproduced; the native recommendation workflow uses straight sets.
+Native and web data do not sync automatically. Recovery exports (`w26-recovery`) need reconciliation and are not accepted as standard imports. iCloud, cloud account integration and a complete visual/accessibility parity audit remain separate work. Routine previews and execution currently use straight sets; automatic superset transitions and drop-set execution remain separate work.
 
 ## Migration gates
 
 1. Compare a real backup against the imported native records on the physical iPhone. Automated checks use synthetic data only.
-2. Complete any remaining interaction differences, especially routine/superset navigation and accessibility coverage.
+2. Complete any remaining interaction differences, especially superset execution and accessibility coverage.
 3. Run the full simulator UI suite and the device acceptance checklist after updates.
 4. After Apple Developer enrollment, design CloudKit private database synchronization
    as a repository adapter. Use stable identifiers, explicit conflict resolution,
