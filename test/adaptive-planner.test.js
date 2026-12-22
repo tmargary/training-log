@@ -514,18 +514,49 @@ test('Settings remain localized without nutrition forms; legacy settings stay in
   assert.equal(JSON.stringify(fixture.S.settings),before);
 });
 
-test('the four-tab navigation redirects old nutrition links to weight progress',()=>{
+test('the four-tab navigation migrates retired nutrition and program links',()=>{
   const fixture=vm.createContext({S:{tab:'today'}, location:{hash:'#food/checkin'},
     window:{history:{replaceState(_state,_title,hash){fixture.location.hash=hash;}}}});
   const nav=vm.runInContext(read('navigation')+'\n({SECTIONS,readRoute,migrateLegacyRoute})',fixture);
-  assert.deepEqual(Object.keys(nav.SECTIONS),['today','workout','progress','program']);
+  assert.deepEqual(Object.keys(nav.SECTIONS),['today','workout','progress','library']);
   for (const hash of ['#food','#food/meals','#food/targets','#food/checkin']) {
     assert.deepEqual({...nav.readRoute(hash)},{tab:'progress',pane:'weight'});
     fixture.location.hash=hash;
     nav.migrateLegacyRoute();
     assert.equal(fixture.location.hash,'#progress/weight');
   }
+  for (const [hash,pane] of [['#program','exercises'],['#program/overview','exercises'],['#program/review','exercises'],['#program/library','exercises'],['#program/routines','routines']]) {
+    assert.deepEqual({...nav.readRoute(hash)},{tab:'library',pane});
+    fixture.location.hash=hash;
+    nav.migrateLegacyRoute();
+    assert.equal(fixture.location.hash,'#library/'+pane);
+  }
+  assert.deepEqual({...nav.readRoute('#library')},{tab:'library',pane:'exercises'});
   assert.equal(nav.readRoute('#food/unknown'),null);
+  assert.equal(nav.readRoute('#program/unknown'),null);
+  assert.equal(nav.readRoute('#library/review'),null);
+});
+
+test('routine start and confirmation both protect local and remote unfinished workouts',()=>{
+  const routes=[], previews=[], started=[];
+  const fixture=vm.createContext({S:{sessions:{}},showRoute:(...args)=>routes.push(args),
+    $:()=>({value:'2026-12-01'}),fv:()=>'',today:()=>day,ctx:()=>({s:{}}),
+    layoutOf:()=>({A:{}}),openSheet:value=>previews.push(value),
+    startSheet:(routine,date)=>({routine,date}),newDraft:(routine,date)=>({routine,date}),
+    activateWorkout:draft=>started.push(draft),closeSheet:()=>{}});
+  const start=vm.runInContext('({' + actionsSource.slice(actionsSource.indexOf('  startDay(b){'),actionsSource.indexOf('  adaptiveOpen(button)')) + '})',fixture);
+  const button={dataset:{day:'A',date:day}};
+  for(const state of [{draft:{id:'local'},sessions:{}},{remoteDraft:'remote',sessions:{remote:{id:'remote'}}}]){
+    fixture.S=state;
+    start.startDay(button); start.startDayOk(button);
+  }
+  assert.deepEqual(routes,[['workout','train'],['workout','train'],['workout','train'],['workout','train']]);
+  assert.equal(previews.length,0);
+  assert.equal(started.length,0);
+  fixture.S={sessions:{}};
+  start.startDay(button); start.startDayOk(button);
+  assert.deepEqual(plain(previews),[{routine:'A',date:day}]);
+  assert.deepEqual(plain(started),[{routine:'A',date:day}]);
 });
 
 test('save status distinguishes synced, queued, offline and conflicting changes',()=>{
@@ -703,7 +734,7 @@ test('saved free-text equipment reaches the preview and the actual week-two draf
   const run = vm.runInContext([
     read('training-domain'), library.slice(0,library.indexOf('function recordedExerciseGroups')),
     read('muscle-coverage'),read('adaptive-planner'),read('adaptive-start'),
-    actions.slice(actions.indexOf('const planMuscles'),actions.indexOf('function applyProfile')),
+    actions.slice(actions.indexOf('function makePlan'),actions.indexOf('function applyProfile')),
     read('workout').split('function hhmm')[0],
     `(equipment,disliked='',sore=[],confirmed=false)=>{
       personalPlan = makePlan({equipment,disliked,start,days:'3',duration:'13'},start);

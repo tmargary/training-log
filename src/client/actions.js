@@ -71,12 +71,12 @@ const ACT = {
   },
   pane(b){ showRoute(S.tab, b.dataset.pane); },
   startDay(b){
-    if (S.draft) { showRoute('workout', 'train'); return; }
+    if (S.draft || (S.remoteDraft && S.sessions[S.remoteDraft])) { showRoute('workout', 'train'); return; }
     const dIn = $('startDate'), dv = b.dataset.date || dIn?.value || fv('startDate', today()) || today(), date = /^\d{4}-\d{2}-\d{2}$/.test(dv) ? dv : today();
     if(layoutOf(ctx().s)[b.dataset.day])openSheet(startSheet(b.dataset.day, date));
   },
   startDayOk(b){
-    if (S.draft) { showRoute('workout', 'train'); return; }
+    if (S.draft || (S.remoteDraft && S.sessions[S.remoteDraft])) { showRoute('workout', 'train'); return; }
     const date = b.dataset.date || today();
     if(!layoutOf(ctx().s)[b.dataset.day]){closeSheet();return;}
     activateWorkout(newDraft(b.dataset.day,date));
@@ -377,16 +377,6 @@ const ACT = {
     openSheet(confirmSheet(window.trainingLocale.message('progress.deleteWeight'), workoutHistoryDate(date), 'delWeightOk', window.trainingLocale.message('workout.delete'), ' data-id="' + esc(date) + '"'));
   },
   delWeightOk(b){ Store.del('weights', b.dataset.id); closeSheet(); render(); },
-  saveProgramReview(){
-    const choice = $('reviewChoice').value;
-    if (!Object.hasOwn(REVIEW_CHOICES, choice)) return;
-    Store.put('settings', null, {programReview:{
-      start:ctx().s.startDate, date:today(), choice, note:$('reviewNote').value.trim(),
-    }});
-    fclear('reviewChoice','reviewNote');
-    toast(window.trainingLocale.message('progress.decisionSaved'));
-    render();
-  },
   saveInbodyDate(){
     Store.put('settings', null, {nextInbodyDate:$('nextInbodyDate').value || null});
     fclear('nextInbodyDate');
@@ -837,7 +827,6 @@ window.addEventListener('hashchange', () => {
 });
 
 let personalPlan = null;
-const planMuscles = { push:'Կուրծք', row:'Մեջք', pull:'Մեջք', knee:'Քառագլուխ', hinge:'Ազդրի հետև', calf:'Սրունք', shoulder:'Ուսեր', core:'Կորիզ' };
 
 function makePlan(answers, date){
   const read = key => typeof answers[key] === 'string' ? answers[key].trim() : '';
@@ -987,8 +976,6 @@ function todayMilestones(c){
     if (isDeload(w, s)) add(w === wk ? t : weekStart(w, s.startDate), 'Թեթևացում · շաբաթ ' + w);
   }
   if (s.nextInbodyDate) add(s.nextInbodyDate, 'InBody');
-  const reviewDate = programReviewDate(c);
-  if (reviewDate && s.programReview?.start !== s.startDate) add(reviewDate, 'Ծրագրի վերանայում');
   if (total) add(weekStart(total + 1, s.startDate), 'Ծրագրի ավարտ');
   events.sort((a,b) => a.days - b.days);
   const [first, ...later] = events.slice(0, 3);
@@ -1049,34 +1036,4 @@ function planToday(c){
     + '</div></div></section>'
     + (personalPlan ? todayTimeline(c) + todayMilestones(c) : '') + '</div>';
 }
-
-function routineProgram(settings){
-  const layout = layoutOf(settings);
-  const week = Math.max(1,ctx().wk);
-  return '<section class="routine-program" aria-label="Մարզումների ցանկ">'
-    + workoutRoutineIds(layout).map(day => {
-      const minutes = Math.ceil(estMinutes(day,settings,week) * 1.4);
-      return '<details class="routine-detail" data-k="routine-' + esc(day) + '"><summary>'
-        + '<span>' + esc(workoutRoutineName(day,layout)) + '</span>'
-        + '<small>≈ ' + minutes + ' ր</small></summary>'
-        + routineExercises(layout[day],settings,week) + '</details>';
-    }).join('') + '</section>';
-}
-function planProgram(c){
-  const pane = currentPane();
-  if (pane === 'library') return exerciseLibraryPage();
-  if(!personalPlan)return profileGate();
-  if (pane === 'review') return '<div class="page">' + programReview(c, inBodyEntries(), strengthProgress(c)) + '</div>';
-  const p=personalPlan,a=p.answers,counts={};
-  ORDER.forEach(d=>p.layout[d].slots.forEach(slot=>{const group=planMuscles[slot.muscle]; counts[group]=(counts[group]||0)+slot.sets;}));
-  const dates=p.startKnown?'Մեկնարկը՝ '+p.start+'։':'Մեկնարկի օրը չի նշվել։ Հավելվածն օգտագործում է հարցաշարի վերջին պահպանման օրը։';
-  const time=p.minutes?'Նշված ժամանակը՝ '+p.minutes+' րոպե։':'Մարզման տևողությունը չի նշվել։';
-  const schedule=p.requestedDays===5?'Հինգ օրվա ցանկության դեպքում ծրագիրը սկսում է չորս ուժային օրից։':!p.requestedDays?'Օրերի թիվը չի նշվել, առաջարկվում է երկու օր։':'';
-  const duration=p.weeks?p.weeks+' շաբաթ։':p.duration?'Քո նշած ժամկետը՝ '+'<span translate="no">'+esc(p.duration)+'</span>։':'Ծրագրի ժամկետը չի նշվել։';
-  const overview = '<section class="card prose"><h2>Քո մարզման ծրագիրը</h2><p>'+esc(a.goal||'Նպատակը չի նշվել')+' · '+ORDER.length+' մարզում շաբաթական։ '+duration+'</p><p>'+dates+' '+schedule+' '+time+'</p><p><span>Առաջնահերթություններ՝</span> '+(a.priorities ? '<span translate="no">'+esc(a.priorities)+'</span>' : 'չեն նշվել')+'։ <span>Ընդհատումներ՝</span> '+(a.breaks ? '<span translate="no">'+esc(a.breaks)+'</span>' : 'չեն նշվել')+'։ <span>Ընդհատումից հետո շարունակիր հերթական օրից։</span></p><p>Առաջին երեք շաբաթը՝ տեխնիկա և վերահսկելի աշխատանք։ Հետո ամեն վեցերորդ շաբաթը թեթև է։ Սեթերի և հանգստի թվերը մեկնարկային ընտրություններ են։ Եթե տեխնիկան կայուն է, նախ ավելացրու կրկնությունները, հետո՝ փոքր քայլով քաշը։</p><p>Մարզման սահմանափակումները և ծանրությունների անվտանգ միջակայքը համաձայնեցրու բուժող բժշկի հետ։ Առաջին մարզմանը աշխատանքային կգ ընտրիր թեթև փորձնական սեթերից։</p><button class="btn ghost" data-act="editIntake">Խմբագրել պրոֆիլը</button></section>';
-  const routines = routineProgram(c.s)+'<section class="card"><h2>Սեթերի շաբաթական ծավալ</h2><table><thead><tr><th>Մկանախումբ</th><th>Ուղիղ սեթ</th></tr></thead><tbody>'+Object.entries(counts).map(([group,n])=>'<tr><td>'+group+'</td><td>'+n+'</td></tr>').join('')+'</tbody></table><p>Աղյուսակը սկզբնական մարզումների օրինակելի շաբաթվա համար է։ Իրական ծավալը կախված է ընտրած մարզումներից։</p></section>';
-  const sources = '<section class="card prose"><h2>Աղբյուրներ</h2><p>Ստուգվել են 04.12.2026-ին։</p><ul><li><a href="https://pubmed.ncbi.nlm.nih.gov/19204579/">ACSM</a>՝ ուժային մարզման կառուցվածք և առաջընթաց։</li><li><a href="https://kdigo.org/wp-content/uploads/2025/01/KDIGO-2025-ADPKD-Guideline.pdf">KDIGO 2025, գլուխ 7</a>՝ ակտիվության և սննդի անհատական սահմաններ։</li></ul></section>';
-  return '<div class="page">' + (pane === 'routines' ? routines : overview + sources) + '</div>';
-}
-
 

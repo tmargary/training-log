@@ -87,3 +87,9 @@ The retired Nutrition tab redirects old bookmarks to Progress → Weight. Legacy
 nutrition targets, change history and profile answers are retained in storage and
 backup exports, but no longer have editing controls. Body weight, measurements,
 and strength history continue to be available under Progress.
+
+### Training plan references
+
+The initial workout planning references were checked on 2026-12-04:
+- [ACSM position stand on resistance training progression](https://pubmed.ncbi.nlm.nih.gov/19204579/)
+- [KDIGO 2025 ADPKD guideline, chapter 7](https://kdigo.org/wp-content/uploads/2025/01/KDIGO-2025-ADPKD-Guideline.pdf)

@@ -15,7 +15,7 @@ const root = 'data/users/' + user + '/';
 const date = new Date().toISOString().slice(0,10);
 const profile = {version:1,complete:true,step:6,updatedAt:date+'T00:00:00Z',
   answers:{start:date,days:'3',minutes:'60',equipment:'gym',goal:'Muscle mass',weight:'68'}};
-const retiredNutrition = {nutritionTargets:{kcal:2200,proteinG:100},nutritionChanges:[{date,targets:{kcal:2200}}],nutritionDisplay:'grams',events:[{date,type:'travel'}]};
+const archivedSettings = {nutritionTargets:{kcal:2200,proteinG:100},nutritionChanges:[{date,targets:{kcal:2200}}],nutritionDisplay:'grams',events:[{date,type:'travel'}],programReview:{start:date,date,choice:'continue',note:'preserve archived review'}};
 const past = {id:'saved-session',date,status:'done',saveToken:'existing-save',
   exercises:[{ex:'machine_press',sets:[{w:'20',r:'8',done:true}]}]};
 
@@ -47,7 +47,7 @@ async function withApp(savedLanguage, callback) {
   const origin='http://127.0.0.1:'+server.address().port;
   try {
     await bucket.put(root+'profile',JSON.stringify(profile));
-    await bucket.put(root+'settings',JSON.stringify(retiredNutrition));
+    await bucket.put(root+'settings',JSON.stringify(archivedSettings));
     await bucket.put(root+'log/weights/'+date,JSON.stringify({date,kg:68}));
     await bucket.put(root+'log/sessions/'+past.id,JSON.stringify(past));
     const context = await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,timezoneId:'UTC'});
@@ -72,12 +72,12 @@ async function withApp(savedLanguage, callback) {
     assert.deepEqual(errors,[]);
     assert.deepEqual(await (await bucket.get(root+'log/sessions/'+past.id)).json(),past);
     const settings=await (await bucket.get(root+'settings')).json();
-    for (const [key,value] of Object.entries(retiredNutrition)) assert.deepEqual(settings[key],value,'Preserve archived settings: '+key);
+    for (const [key,value] of Object.entries(archivedSettings)) assert.deepEqual(settings[key],value,'Preserve archived settings: '+key);
   } finally { await browser.close(); await new Promise(resolve=>server.close(resolve)); }
 }
 
 for (const initial of ['en','hy']) {
-  test('built worker: returning user can navigate, switch language, reload and start a workout ('+initial+')', {timeout:60000}, async()=>{
+  test('built worker: returning user can navigate, switch language, reload and start a workout ('+initial+')', {timeout:90000}, async()=>{
     await withApp(initial,async({page,ready,bucket,errors})=>{
       const assertLanguage=async lang=>{
         assert.equal(await page.locator('html').getAttribute('lang'),lang);
@@ -85,7 +85,7 @@ for (const initial of ['en','hy']) {
         assert.equal(await page.locator('.brand .t').innerText(),lang==='en'?'Training Log':'Մարզման օրագիր');
       };
       await assertLanguage(initial);
-      assert.deepEqual(await page.locator('.tab').evaluateAll(tabs=>tabs.map(tab=>tab.dataset.tab)),['today','workout','progress','program']);
+      assert.deepEqual(await page.locator('.tab').evaluateAll(tabs=>tabs.map(tab=>tab.dataset.tab)),['today','workout','progress','library']);
       assert.equal(await page.locator('#main [data-k="today-nutrition"], [data-tab="food"]').count(),0);
       await page.locator('#main [data-k="today-weight"]').waitFor();
       // Old deep links must not open a blank or obsolete page, even on cold reload.
@@ -98,7 +98,7 @@ for (const initial of ['en','hy']) {
         await page.locator('#main [data-act="pane"][data-pane="'+pane+'"]').click();
         await page.locator('#main [data-k="view-progress/'+pane+'"]').waitFor();
       }
-      for (const tab of ['workout','progress','program','today']) {
+      for (const tab of ['workout','progress','library','today']) {
         await page.locator('.tab[data-tab="'+tab+'"]').click();
         await page.locator('.tab[data-tab="'+tab+'"][aria-current="page"]').waitFor();
         await page.locator('#main [data-k^="view-'+tab+'/"]').waitFor();
@@ -106,8 +106,8 @@ for (const initial of ['en','hy']) {
           await page.locator('#main [data-act="pane"][data-pane="history"]').click();
           await page.locator('#main [data-act="openSession"][data-id="'+past.id+'"]').waitFor();
         }
-        if(tab==='program'){
-          await page.locator('#main [data-act="pane"][data-pane="library"]').click();
+        if(tab==='library'){
+          assert.deepEqual(await page.locator('#main .section-nav button').evaluateAll(items=>items.map(item=>item.dataset.pane)),['exercises','routines']);
           await page.locator('#libraryResults [data-act="exerciseHistory"]').first().waitFor();
           await page.locator('#librarySearch').fill('machine press');
           await page.locator('#libraryResults [data-act="exerciseHistory"]').first().waitFor();
@@ -187,6 +187,26 @@ for (const initial of ['en','hy']) {
       await page.locator('#main [data-act="pane"][data-pane="history"]').click();
       await page.locator('#main [data-act="openSession"][data-id="'+completed.id+'"]').waitFor();
       await page.locator('#main [data-act="openSession"][data-id="'+past.id+'"]').waitFor();
+      await page.evaluate(()=>{location.hash='#program/routines';});
+      await page.waitForURL('**/#library/routines');
+      await page.reload();
+      const routine = page.locator('#main .routine-detail').first();
+      await routine.locator('summary').click();
+      await routine.locator('[data-act="startDay"]').click();
+      await page.locator('#sheetIn [data-act="startDayOk"]').click();
+      await page.locator('#main .excard').first().waitFor();
+      const draftId = await page.evaluate(()=>JSON.parse(localStorage.getItem('w26.draft.v1')).id);
+      await page.locator('.tab[data-tab="library"]').click();
+      await page.locator('#main [data-pane="routines"]').click();
+      await page.locator('#main .routine-detail').last().locator('summary').click();
+      const resume = page.locator('#main .routine-detail').last().locator('[data-act="startDay"]');
+      assert.match(await resume.innerText(),initial==='en'?/Resume current workout/:/Շարունակել ընթացիկ մարզումը/);
+      await resume.click();
+      await page.locator('#main .excard').first().waitFor();
+      assert.equal(await page.locator('#sheetIn [data-act="startDayOk"]').count(),0);
+      assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('w26.draft.v1')).id),draftId);
+      assert.ok(await bucket.get(root+'log/sessions/'+completed.id));
+      assert.ok(await bucket.get(root+'log/sessions/'+past.id));
       assert.deepEqual(errors,[]);
     });
   });

@@ -6,47 +6,6 @@ const INBODY_FIELDS = [
   ['iW','weight','progress.weightKg'], ['iPbf','pbf','progress.fatPercent'],
   ['iSmm','smm','progress.muscleKg'], ['iFfm','ffm','progress.leanKg'],
 ];
-const REVIEW_CHOICES = {
-  undecided:'progress.undecided', continue:'progress.continue', maintain:'progress.maintain',
-  gain:'progress.gain', cut:'progress.cut',
-};
-
-function programReviewDate(c){
-  return personalPlan?.weeks ? weekStart(Math.max(1, Math.ceil(personalPlan.weeks / 2)), c.s.startDate) : null;
-}
-
-function progressStat(label, value, detail = ''){
-  return '<div class="stat"><span class="k">' + label + '</span><span class="v">' + value
-    + '</span>' + (detail ? '<span class="d">' + detail + '</span>' : '') + '</div>';
-}
-
-function programReview(c, scans, lifts){
-  const {message} = window.trainingLocale;
-  if (!personalPlan) return '';
-  const reviewDate = programReviewDate(c);
-  const saved = c.s.programReview?.start === c.s.startDate ? c.s.programReview : null;
-  const last = scans.find(scan => scan.date >= c.s.startDate && scan.date <= c.t && scan.pbf != null);
-  const drops = lifts.filter(lift => MAIN_LIFTS.includes(lift.id)).map(lift => {
-    const series = lift.ser.filter(point => point.date >= c.s.startDate && point.date <= c.t && !point.deload);
-    if (series.length < 3) return null;
-    const peak = Math.max(...series.map(point => point.v));
-    return 100 * (peak - series.at(-1).v) / peak;
-  }).filter(value => value !== null);
-  const choice = fv('reviewChoice',saved?.choice || 'undecided');
-  return '<section class="sec" data-k="program-review"><header><h2>' + message('progress.reviewTitle') + '</h2><p class="lede">'
-    + (reviewDate ? message('progress.midpoint') + ' ' + dShort(reviewDate) : message('progress.reviewIntro'))
-    + '</p></header><div class="card"><div class="stats">'
-    + progressStat(message('progress.latestFat'), last ? fmt(last.pbf,1) + ' %' : '—', last ? dShort(last.date) : message('progress.noEntry'))
-    + progressStat(message('progress.strengthDrop'), drops.length ? fmtF(median(drops),1) + ' %' : '—',
-      drops.length ? message('progress.medianLift') : message('progress.needThree'))
-    + '</div><label class="f">' + message('progress.nextStep') + '<select id="reviewChoice">' + Object.entries(REVIEW_CHOICES).map(([key,label]) =>
-      '<option value="' + key + '"' + (key === choice ? ' selected' : '') + '>' + esc(message(label)) + '</option>').join('')
-    + '</select></label><label class="f">' + message('progress.decisionNote') + '<textarea id="reviewNote" rows="2">'
-    + esc(fv('reviewNote',saved?.note)) + '</textarea></label><button class="btn" data-act="saveProgramReview">' + message('progress.saveDecision') + '</button>'
-    + (saved ? '<p class="small muted">' + message('progress.lastDecision') + ' ' + esc(dShort(saved.date)) + '</p>' : '')
-    + '</div></section>';
-}
-
 function strengthProgress(c){
   const series = new Map();
   for (const session of doneSessions(S.sessions)) {
@@ -200,37 +159,4 @@ function progressStrength(c){
     h += '</section>';
   }
   return h;
-}
-/* ---------- PROGRAM ---------- */
-function routineExercises(day, settings, week){
-  const rows = [], notes = [];
-  for (const block of planBlocks(day, settings)) {
-    const grouped = block.members.length > 1;
-    block.members.forEach((slot, index) => {
-      const id = effId(slot.id, settings), info = exInfo(id);
-      const rx = rxFor(holdPrescription(slot,info),week,settings);
-      const label = block.letter + (grouped ? index + 1 : '');
-      const range = rx.lo === rx.hi ? rx.lo : rx.lo + '–' + rx.hi;
-      const unit = info.unit === 's' ? (info.ps ? ' վրկ/կողմ' : ' վրկ') : info.unit === 'm' ? ' մ' : info.unit === 'side' ? '/կողմ' : '';
-      const effort = rx.rlo == null ? '' : ' · RIR ' + (rx.rlo === rx.rhi ? rx.rlo : rx.rlo + '–' + rx.rhi);
-      const transition = grouped && index < block.members.length - 1;
-      const rest = transition ? 'Անցում ' + restTxt(block.meta.go) : 'Հանգիստ ' + restTxt(grouped ? block.meta.rest : rx.rest);
-      const method = [
-        grouped && index === 0 ? GT[block.meta.t] : '',
-        rx.drop ? 'Drop set' : '',
-        grouped && slot.ser ? 'սուպերսերիա' : '',
-      ].filter(Boolean);
-      rows.push(exercisePreviewRow(id,label,rx.sets + ' × ' + range + unit + effort + ' · ' + rest,method));
-      const alternatives = (ALTS[slot.id] || []).filter(alternative => alternative !== id);
-      if (slot.why || id !== slot.id || alternatives.length) {
-        notes.push('<li><b translate="no">' + esc(exerciseDetailName(id)) + '</b>'
-          + (id !== slot.id ? '<p>Փոխարինում է ' + exerciseIdentity(slot.id) + '</p>' : '')
-          + (slot.why ? '<p>' + esc(slot.why) + '</p>' : '')
-          + (alternatives.length ? '<p>Փոխարինողներ՝</p><div class="routine-alternatives">'
-            + alternatives.map(alternative => exerciseNameButton(alternative)).join('') + '</div>' : '') + '</li>');
-      }
-    });
-  }
-  return '<ol class="exercise-preview-list">' + rows.join('') + '</ol>'
-    + (notes.length ? '<details class="routine-notes"><summary>Նշումներ և փոխարինողներ</summary><ul>' + notes.join('') + '</ul></details>' : '');
 }
