@@ -1,0 +1,213 @@
+import SwiftUI
+import TrainingCore
+
+@MainActor
+struct ActiveWorkoutView: View {
+    @ObservedObject var store: WorkoutStore
+    let language: TrainingLanguage
+    let close: () -> Void
+    @State private var picking = false
+    @State private var replacing: UUID?
+    @State private var confirming = false
+    @State private var editing: SetSelection?
+    @State private var discarding = false
+    @State private var removing: UUID?
+    @StateObject private var timer = RestTimerController()
+    private let logging = WorkoutLogging()
+
+    var body: some View {
+        ScrollViewReader { scroll in
+            List {
+                if let session = store.active {
+                    let next = logging.next(in: session)
+                    Section { WorkoutMetricsHeader(session: session, language: language) }
+                    if let next, let exercise = session.exercises.first(where: { $0.id == next.exerciseID }) {
+                        Button {
+                            withAnimation { scroll.scrollTo(next.setID, anchor: .center) }
+                        } label: {
+                            Label(language.text("Next: ", "Հաջորդը՝ ") + exercise.definition.name(language), systemImage: "arrow.down.circle.fill")
+                        }.tint(.mint)
+                    }
+                    ForEach(session.exercises) { exercise in
+                        exerciseSection(exercise, session: session, next: next)
+                    }
+                    Section {
+                        Button { replacing = nil; picking = true } label: {
+                            Label(language.text("Add exercise", "Ավելացնել վարժություն"), systemImage: "plus.circle")
+                        }.accessibilityIdentifier("add-exercise")
+                        NavigationLink(language.text("Workout notes", "Մարզման նշումներ")) {
+                            WorkoutNoteEditor(store: store, workoutID: session.id, language: language)
+                        }
+                        Button { confirming = true } label: {
+                            Text(language.text("Finish workout", "Ավարտել մարզումը")).fontWeight(.semibold)
+                        }.disabled(session.loggedSets == 0).accessibilityIdentifier("finish-workout")
+                        Button(language.text("Discard workout", "Չեղարկել մարզումը"), role: .destructive) { discarding = true }
+                    }
+                }
+            }
+            .onChange(of: store.active?.loggedSets) { old, new in
+                if let old, let new, new > old, let session = store.active, let next = logging.next(in: session) {
+                    withAnimation { scroll.scrollTo(next.setID, anchor: .center) }
+                }
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            RestTimerView(timer: timer, language: language)
+                .padding(12).frame(maxWidth: .infinity).glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24))
+                .padding(.horizontal).padding(.bottom, 4)
+        }
+        .navigationTitle(language.text("Workout", "Մարզում"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button(language.text("Close", "Փակել"), systemImage: "xmark", action: close).labelStyle(.iconOnly)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(language.text("Finish", "Ավարտել")) { confirming = true }
+                    .disabled((store.active?.loggedSets ?? 0) == 0)
+            }
+        }
+        .sheet(isPresented: $picking) {
+            NavigationStack {
+                CatalogView(catalog: store.catalog, language: language) { exercise in
+                    let saved = store.change { session in
+                        if let replacing { try session.replaceExercise(replacing, with: exercise) }
+                        else { try session.addExercise(exercise) }
+                    }
+                    if saved { picking = false; replacing = nil }
+                }
+                .toolbar { ToolbarItem(placement: .cancellationAction) {
+                    Button(language.text("Cancel", "Չեղարկել")) { picking = false }
+                } }
+            }
+        }
+        .sheet(item: $editing) { selection in SetEditingView(store: store, selection: selection, language: language) }
+        .sensoryFeedback(.success, trigger: store.active?.loggedSets ?? 0) { old, new in new > old }
+        .onAppear { timer.attach(to: store.active) }
+        .onChange(of: store.active) { _, session in timer.attach(to: session) }
+        .confirmationDialog(language.text("Remove this exercise and its sets?", "Հեռացնե՞լ վարժությունն ու մոտեցումները"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
+            Button(language.text("Remove exercise", "Հեռացնել վարժությունը"), role: .destructive) {
+                if let removing { store.change { try $0.removeExercise(removing) }; self.removing = nil }
+            }
+        }
+        .confirmationDialog(language.text("Discard this workout and its sets?", "Չեղարկե՞լ այս մարզումն ու մոտեցումները"), isPresented: $discarding, titleVisibility: .visible) {
+            Button(language.text("Discard workout", "Չեղարկել մարզումը"), role: .destructive) {
+                if let id = store.active?.id { store.delete(id); if store.active == nil { timer.cancel(); close() } }
+            }
+        }
+        .alert(language.text("Could not save", "Չհաջողվեց պահպանել"), isPresented: Binding(
+            get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) { store.errorMessage = nil }
+        } message: { Text(store.errorMessage ?? "") }
+        .confirmationDialog(language.text("Finish this workout?", "Ավարտե՞լ մարզումը"), isPresented: $confirming, titleVisibility: .visible) {
+            Button(language.text("Finish", "Ավարտել")) {
+                if store.change({ try $0.finish() }) { timer.cancel(); close() }
+            }.accessibilityIdentifier("finish-confirm")
+            Button(language.text("Cancel", "Չեղարկել"), role: .cancel) {}
+        } message: {
+            Text(language.text("Logged sets will be saved in history.", "Գրանցված մոտեցումները կպահպանվեն պատմության մեջ։"))
+        }
+    }
+
+    private func exerciseSection(_ exercise: WorkoutExercise, session: WorkoutSession, next: WorkoutLogging.Position?) -> some View {
+        let previous = logging.previousSets(for: exercise, in: session, history: store.completed, aliases: store.aliases)
+        let profile = store.profiles[exercise.definition.id]
+        let complete = exercise.sets.allSatisfy(\.isLogged) && !exercise.sets.isEmpty
+        return Section {
+            if let prescription = exercise.prescription {
+                Text("\(prescription.sets) × \(prescription.low.formatted())–\(prescription.high.formatted())" + (prescription.load.map { " · \($0.formatted()) kg" } ?? "") + (prescription.rir.map { " · RIR \($0)" } ?? ""))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            ForEach(Array(exercise.sets.enumerated()), id: \.element.id) { index, set in
+                if set.isLogged {
+                    Button { editing = SetSelection(workoutID: session.id, exercise: exercise, set: set, index: index + 1) } label: {
+                        LoggedSetRow(set: set, unit: exercise.definition.unit, language: language, index: index + 1)
+                    }.buttonStyle(.plain)
+                } else {
+                    let entry = logging.entry(for: exercise, index: index, previous: previous, bodyweight: profile?.bodyweight ?? false, increment: profile?.increment ?? 2.5)
+                    SetEditor(language: language, unit: exercise.definition.unit, index: index + 1, initial: set, suggestion: entry,
+                              previous: previous.indices.contains(index) && !set.isDrop ? previous[index] : nil,
+                              isNext: next?.setID == set.id, hold: exercise.definition.unit == .s ? { seconds in
+                        timer.start(seconds: seconds, title: language.text("Hold finished", "Պահումն ավարտված է"), holdSetID: set.id)
+                    } : nil) { weight, amount, rir in
+                        let saved = store.change { try $0.logSet(exerciseID: exercise.id, setID: set.id, weightKg: weight, amount: amount, rir: rir) }
+                        if saved, let current = store.active {
+                            if let seconds = logging.rest(after: set.id, in: current) {
+                                timer.start(seconds: seconds, title: language.text("Rest finished", "Հանգիստն ավարտված է"))
+                            } else { timer.cancel() }
+                        }
+                        return saved
+                    }
+                }
+            }
+            .onDelete { offsets in
+                store.change { current in
+                    for index in offsets { try current.removeSet(exerciseID: exercise.id, setID: exercise.sets[index].id) }
+                }
+            }
+            Button { store.change { try $0.addSet(to: exercise.id) } } label: {
+                Label(language.text("Add set", "Ավելացնել մոտեցում"), systemImage: "plus")
+            }.accessibilityIdentifier("add-set")
+            NavigationLink(language.text("Exercise notes", "Վարժության նշումներ")) {
+                WorkoutNoteEditor(store: store, workoutID: session.id, exerciseID: exercise.id, language: language)
+            }
+        } header: {
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    NavigationLink { ExerciseDetailView(store: store, exercise: exercise.definition, language: language) } label: {
+                        Text(exercise.definition.name(language)).font(.headline)
+                    }.buttonStyle(.plain)
+                    if exercise.groupID != nil { Text(language.text("Superset", "Սուպերսեթ")).font(.caption).foregroundStyle(.mint) }
+                }
+                Spacer()
+                if complete { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
+                Menu {
+                    Button(language.text("Replace exercise", "Փոխարինել վարժությունը")) { replacing = exercise.id; picking = true }
+                        .disabled(exercise.sets.contains(where: \.isLogged))
+                    if [.reps, .side].contains(exercise.definition.unit) {
+                        Button(language.text("Add drop set", "Ավելացնել drop-սեթ")) { store.change { try $0.addDropSet(to: exercise.id) } }
+                    }
+                    if exercise.groupID != nil {
+                        Button(language.text("Ungroup superset", "Բաժանել սուպերսեթը")) { store.change { try $0.ungroup(exercise.id) } }
+                    } else if let index = session.exercises.firstIndex(where: { $0.id == exercise.id }), session.exercises.indices.contains(index + 1), session.exercises[index + 1].groupID == nil {
+                        Button(language.text("Superset with next", "Սուպերսեթ հաջորդի հետ")) { store.change { try $0.groupWithNext(exercise.id) } }
+                    }
+                    Button(language.text("Move up", "Տեղափոխել վերև")) { store.change { try $0.moveExercise(exercise.id, by: -1) } }.disabled(session.exercises.first?.id == exercise.id)
+                    Button(language.text("Move down", "Տեղափոխել ներքև")) { store.change { try $0.moveExercise(exercise.id, by: 1) } }.disabled(session.exercises.last?.id == exercise.id)
+                    Button(language.text("Remove exercise", "Հեռացնել վարժությունը"), role: .destructive) { removing = exercise.id }
+                } label: { Image(systemName: "ellipsis.circle").font(.title3) }
+            }
+        }
+    }
+}
+
+struct WorkoutMetricsHeader: View {
+    let session: WorkoutSession
+    let language: TrainingLanguage
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading) {
+                    Text(language.text("Duration", "Տևողություն")).font(.caption).foregroundStyle(.secondary)
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        let seconds = max(0, Int(context.date.timeIntervalSince(session.startedAt)))
+                        Text(String(format: "%d:%02d", seconds / 60, seconds % 60)).font(.title2.bold()).monospacedDigit()
+                    }
+                }
+                Spacer()
+                VStack(alignment: .leading) {
+                    Text(language.text("Volume · kg", "Ծավալ · կգ")).font(.caption).foregroundStyle(.secondary)
+                    Text(WorkoutLogging().volume(session), format: .number.precision(.fractionLength(0))).font(.title2.bold()).monospacedDigit()
+                }
+                Spacer()
+                VStack(alignment: .leading) {
+                    Text(language.text("Sets", "Մոտեցումներ")).font(.caption).foregroundStyle(.secondary)
+                    Text("\(session.loggedSets)/\(session.totalSets)").font(.title2.bold()).monospacedDigit()
+                }
+            }
+            ProgressView(value: Double(session.loggedSets), total: Double(max(1, session.totalSets))).tint(.mint)
+                .accessibilityLabel(language.text("Workout progress", "Մարզման առաջընթաց"))
+        }.padding(.vertical, 8)
+    }
+}

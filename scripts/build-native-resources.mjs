@@ -83,7 +83,7 @@ const rules = [
       const rx = rxFor(item.slot,c.wk,s);
       const history = exerciseWorkoutHistory(item.id,S.sessions,cur,true);
       const suggestion = suggest(item.id,rx,history,s);
-      return {id:item.id,sets:rx.sets,low:rx.lo,high:rx.hi,rir:rx.rlo,rest:rx.rest,load:suggestion.load,amount:exInfo(item.id).unit==='s' ? suggestedHold(item.id,rx,S.sessions,cur) : suggestion.reps[0],reason:suggestion.kind};
+      return {id:item.id,sets:rx.sets,low:rx.lo,high:rx.hi,rir:rx.rlo,rest:rx.rest,load:suggestion.load,amount:exInfo(item.id).unit==='s' ? suggestedHold(item.id,rx,S.sessions,cur) : suggestion.reps[0],amounts:exInfo(item.id).unit==='s' ? Array(rx.sets).fill(suggestedHold(item.id,rx,S.sessions,cur)) : suggestion.reps,reason:suggestion.kind};
     });
     return JSON.stringify({items,minutes:plan.minutes,credits:coverage.credits,gaps:coverage.gaps,unmapped:[...coverage.unmapped],deferred:plan.deferred,unknownEffort:plan.unknownEffort});
   }`,
@@ -106,7 +106,7 @@ const rules = [
         const ex=effId(slot.id,s), rx=rxFor(holdPrescription(slot,exInfo(ex)),week,s);
         const suggestion=suggest(ex,rx,exerciseWorkoutHistory(ex,S.sessions,cur,true),s);
         return {id:ex,sets:rx.sets,low:rx.lo,high:rx.hi,rir:rx.rlo,rest:rx.rest,load:suggestion.load,
-          amount:exInfo(ex).unit==='s'?suggestedHold(ex,rx,S.sessions,cur):suggestion.reps[0],reason:suggestion.kind};
+          amount:exInfo(ex).unit==='s'?suggestedHold(ex,rx,S.sessions,cur):suggestion.reps[0],amounts:exInfo(ex).unit==='s'?Array(rx.sets).fill(suggestedHold(ex,rx,S.sessions,cur)):suggestion.reps,reason:suggestion.kind};
       }));
       return {id,en:name?.en||en,hy:name?.hy||hy,plan:{items,minutes:Math.ceil(estMinutes(id,s,week)*1.4),
         credits:{},gaps:{},unmapped:[],deferred:[],unknownEffort:false}};

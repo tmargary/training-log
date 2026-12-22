@@ -18,6 +18,7 @@ public struct PlannedExercise: Codable, Identifiable, Equatable, Sendable {
     public let rest: Int
     public let load: Double?
     public let amount: Double
+    public let amounts: [Double]?
     public let reason: String
 }
 public struct WorkoutPlan: Codable, Sendable {

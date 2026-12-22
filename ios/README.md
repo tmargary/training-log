@@ -53,7 +53,7 @@ The native app now includes:
 - Starting/resuming workouts, logged-set editing, reordering/removal, notes, history and deletion.
 - Standard web JSON import with preview, duplicate/conflict checks and atomic rollback; native and web-compatible exports.
 - Suggested workouts using the web app's shared rules, check-in, muscle coverage, training preferences and the full profile questionnaire.
-- Saved prescriptions, a persistent rest countdown, haptics and opt-in local rest notifications.
+- Compact set logging with previous values, per-set suggestions, workout progress, exercise replacement, manually created supersets and drop sets, persistent rest/hold countdowns, haptics and opt-in notifications.
 - Library with searchable exercises and profile-based routine previews, start/resume, saved routine identity, bundled illustrations, technique details and media links.
 - Strength and weight-trend charts, body measurements and InBody entries. Nutrition controls were retired to match the updated site; archived nutrition fields remain intact in imports/exports.
 
@@ -79,12 +79,12 @@ This survives project regeneration. The default bundle identifier remains unchan
 7. Check Progress, both languages and exercise media on the physical iPhone.
 8. Open Library → Routines, set training preferences, expand a routine and start it. Return to Library during the workout and confirm Resume opens the same session.
 
-Native and web data do not sync automatically. Recovery exports (`w26-recovery`) need reconciliation and are not accepted as standard imports. iCloud, cloud account integration and a complete visual/accessibility parity audit remain separate work. Routine previews and execution currently use straight sets; automatic superset transitions and drop-set execution remain separate work.
+Native and web data do not sync automatically. Recovery exports (`w26-recovery`) need reconciliation and are not accepted as standard imports. iCloud, cloud account integration and a complete visual/accessibility parity audit remain separate work. Generated personal routines use straight sets. The logger supports manually grouping adjacent exercises, drop sets, round ordering and default transition/rest durations.
 
 ## Migration gates
 
 1. Compare a real backup against the imported native records on the physical iPhone. Automated checks use synthetic data only.
-2. Complete any remaining interaction differences, especially superset execution and accessibility coverage.
+2. Complete any remaining interaction differences, including full workout history editing and accessibility coverage.
 3. Run the full simulator UI suite and the device acceptance checklist after updates.
 4. After Apple Developer enrollment, design CloudKit private database synchronization
    as a repository adapter. Use stable identifiers, explicit conflict resolution,

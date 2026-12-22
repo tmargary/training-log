@@ -47,7 +47,7 @@ public struct ExerciseDefinition: Codable, Hashable, Identifiable, Sendable {
 }
 
 public enum WorkoutError: Error, LocalizedError, Equatable {
-    case finished, missingExercise, missingSet, invalidWeight, invalidAmount, invalidRIR, emptyWorkout, activeWorkoutExists, duplicateRecord
+    case finished, missingExercise, missingSet, invalidWeight, invalidAmount, invalidRIR, emptyWorkout, activeWorkoutExists, duplicateRecord, loggedExercise, invalidGrouping, invalidDrop
 
     public var errorDescription: String? {
         switch self {
@@ -60,6 +60,9 @@ public enum WorkoutError: Error, LocalizedError, Equatable {
         case .emptyWorkout: "Log at least one set before finishing."
         case .activeWorkoutExists: "Finish or resume the existing workout first."
         case .duplicateRecord: "The stored workout conflicts with an existing record."
+        case .loggedExercise: "An exercise with logged sets cannot be replaced."
+        case .invalidGrouping: "Ungroup these exercises before creating another superset."
+        case .invalidDrop: "A drop set requires a repetition-based set."
         }
     }
 }
@@ -74,6 +77,15 @@ public struct WorkoutSet: Codable, Equatable, Identifiable, Sendable {
 
     public init(id: UUID = UUID()) { self.id = id }
     public var isLogged: Bool { loggedAt != nil }
+    public var isDrop: Bool { webRecord?["drop"].bool == true }
+    public var isWarmup: Bool {
+        guard let record = webRecord else { return false }
+        if ["warmup", "warmUp", "isWarmup"].contains(where: { record[$0].bool == true }) { return true }
+        return [record["type"], record["kind"], record["setType"], record["source"]["Set Type"], record["source"]["Set type"]].contains {
+            guard let type = $0.string?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() else { return false }
+            return ["warmup", "warm-up", "warm up"].contains(type)
+        }
+    }
 
     mutating func log(weightKg: Double?, amount: Double, rir: Int?, unit: ExerciseUnit, at: Date) throws {
         if unit.needsWeight {
@@ -98,6 +110,14 @@ public struct WorkoutExercise: Codable, Equatable, Identifiable, Sendable {
     public internal(set) var webRecord: JSONValue?
     public let prescription: PlannedExercise?
     public fileprivate(set) var note: String?
+    public fileprivate(set) var groupID: String? {
+        get { webRecord?["g"].string }
+        set {
+            var record = webRecord?.object ?? [:]
+            record["g"] = newValue.map(JSONValue.string)
+            webRecord = record.isEmpty ? nil : .object(record)
+        }
+    }
 
     public init(id: UUID = UUID(), definition: ExerciseDefinition, prescription: PlannedExercise? = nil) {
         self.id = id
@@ -147,7 +167,49 @@ public struct WorkoutSession: Codable, Equatable, Identifiable, Sendable {
     public mutating func addSet(to exerciseID: UUID, at: Date = Date()) throws {
         guard status == .active else { throw WorkoutError.finished }
         guard let index = exercises.firstIndex(where: { $0.id == exerciseID }) else { throw WorkoutError.missingExercise }
-        exercises[index].sets.append(WorkoutSet())
+        let position = exercises[index].sets.firstIndex(where: \.isDrop) ?? exercises[index].sets.count
+        exercises[index].sets.insert(WorkoutSet(), at: position)
+        change(at: at)
+    }
+
+    public mutating func addDropSet(to exerciseID: UUID, at: Date = Date()) throws {
+        guard status == .active else { throw WorkoutError.finished }
+        guard let index = exercises.firstIndex(where: { $0.id == exerciseID }) else { throw WorkoutError.missingExercise }
+        guard [.reps, .side].contains(exercises[index].definition.unit), exercises[index].sets.contains(where: { !$0.isDrop }) else {
+            throw WorkoutError.invalidDrop
+        }
+        var set = WorkoutSet()
+        set.webRecord = .object(["drop": .bool(true)])
+        exercises[index].sets.append(set)
+        change(at: at)
+    }
+
+    public mutating func replaceExercise(_ id: UUID, with definition: ExerciseDefinition, at: Date = Date()) throws {
+        guard status == .active else { throw WorkoutError.finished }
+        guard let index = exercises.firstIndex(where: { $0.id == id }) else { throw WorkoutError.missingExercise }
+        let old = exercises[index]
+        guard !old.sets.contains(where: \.isLogged) else { throw WorkoutError.loggedExercise }
+        var replacement = WorkoutExercise(definition: definition)
+        replacement.groupID = old.groupID
+        replacement.sets = (0..<max(1, old.sets.filter { !$0.isDrop }.count)).map { _ in WorkoutSet() }
+        exercises[index] = replacement
+        change(at: at)
+    }
+
+    public mutating func groupWithNext(_ id: UUID, at: Date = Date()) throws {
+        guard status == .active else { throw WorkoutError.finished }
+        guard let index = exercises.firstIndex(where: { $0.id == id }), exercises.indices.contains(index + 1) else { throw WorkoutError.missingExercise }
+        guard exercises[index].groupID == nil, exercises[index + 1].groupID == nil else { throw WorkoutError.invalidGrouping }
+        let group = UUID().uuidString
+        exercises[index].groupID = group
+        exercises[index + 1].groupID = group
+        change(at: at)
+    }
+
+    public mutating func ungroup(_ id: UUID, at: Date = Date()) throws {
+        guard status == .active else { throw WorkoutError.finished }
+        guard let exercise = exercises.first(where: { $0.id == id }), let group = exercise.groupID else { throw WorkoutError.missingExercise }
+        for index in exercises.indices where exercises[index].groupID == group { exercises[index].groupID = nil }
         change(at: at)
     }
 
@@ -187,13 +249,25 @@ public struct WorkoutSession: Codable, Equatable, Identifiable, Sendable {
         guard let e = exercises.firstIndex(where: { $0.id == id }) else { throw WorkoutError.missingExercise }
         guard status == .active || loggedSets > exercises[e].sets.filter(\.isLogged).count else { throw WorkoutError.emptyWorkout }
         exercises.remove(at: e)
+        clearSplitGroups()
         change(at: at)
     }
 
     public mutating func moveExercise(_ id: UUID, by offset: Int, at: Date = Date()) throws {
         guard let old = exercises.firstIndex(where: { $0.id == id }), exercises.indices.contains(old + offset) else { throw WorkoutError.missingExercise }
         exercises.swapAt(old, old + offset)
+        clearSplitGroups()
         change(at: at)
+    }
+
+    private mutating func clearSplitGroups() {
+        for index in exercises.indices {
+            guard let group = exercises[index].groupID else { continue }
+            let members = exercises.indices.filter { exercises[$0].groupID == group }
+            if members.count < 2 || members.last! - members.first! + 1 != members.count {
+                for member in members { exercises[member].groupID = nil }
+            }
+        }
     }
 
     public mutating func updateNote(_ value: String, exerciseID: UUID? = nil, at: Date = Date()) throws {

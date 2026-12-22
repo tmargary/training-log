@@ -1,189 +1,102 @@
 import SwiftUI
 import TrainingCore
 
-@MainActor
-struct ActiveWorkoutView: View {
-    @ObservedObject var store: WorkoutStore
-    let language: TrainingLanguage
-    let close: () -> Void
-    @State private var picking = false
-    @State private var confirming = false
-    @State private var editing: SetSelection?
-    @State private var discarding = false
-    @StateObject private var timer = RestTimerController()
-
-    var body: some View {
-        List {
-            if let session = store.active {
-                Section { RestTimerView(timer: timer, language: language) }
-                ForEach(session.exercises) { exercise in
-                    Section {
-                        if let prescription = exercise.prescription {
-                            Text("\(prescription.sets) × \(prescription.low.formatted())–\(prescription.high.formatted())" + (prescription.load.map { " · \($0.formatted()) kg" } ?? "") + (prescription.rir.map { " · RIR \($0)" } ?? ""))
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                        ForEach(Array(exercise.sets.enumerated()), id: \.element.id) { index, set in
-                            if set.isLogged {
-                                Button {
-                                    editing = SetSelection(workoutID: session.id, exercise: exercise, set: set, index: index + 1)
-                                } label: {
-                                    LoggedSetRow(set: set, unit: exercise.definition.unit, language: language, index: index + 1)
-                                }.buttonStyle(.plain)
-                            } else {
-                                SetEditor(language: language, unit: exercise.definition.unit, index: index + 1) { weight, amount, rir in
-                                    let saved = store.change { try $0.logSet(exerciseID: exercise.id, setID: set.id, weightKg: weight, amount: amount, rir: rir) }
-                                    if saved { timer.start(seconds: exercise.prescription?.rest ?? 90, title: language.text("Rest finished", "Հանգիստն ավարտված է")) }
-                                    return saved
-                                }
-                                .id(set.id)
-                            }
-                        }
-                        .onDelete { offsets in
-                            for index in offsets {
-                                store.edit(session.id) { try $0.removeSet(exerciseID: exercise.id, setID: exercise.sets[index].id) }
-                            }
-                        }
-                        Button {
-                            store.change { try $0.addSet(to: exercise.id) }
-                        } label: { Label(language.text("Add set", "Ավելացնել մոտեցում"), systemImage: "plus") }
-                        .accessibilityIdentifier("add-set")
-                        NavigationLink(language.text("Exercise notes", "Վարժության նշումներ")) {
-                            WorkoutNoteEditor(store: store, workoutID: session.id, exerciseID: exercise.id, language: language)
-                        }
-                    } header: {
-                        HStack {
-                            Text(exercise.definition.name(language))
-                            Spacer()
-                            Menu {
-                                Button(language.text("Move up", "Տեղափոխել վերև")) { store.edit(session.id) { try $0.moveExercise(exercise.id, by: -1) } }
-                                    .disabled(session.exercises.first?.id == exercise.id)
-                                Button(language.text("Move down", "Տեղափոխել ներքև")) { store.edit(session.id) { try $0.moveExercise(exercise.id, by: 1) } }
-                                    .disabled(session.exercises.last?.id == exercise.id)
-                                Button(language.text("Remove exercise", "Հեռացնել վարժությունը"), role: .destructive) { store.edit(session.id) { try $0.removeExercise(exercise.id) } }
-                            } label: { Image(systemName: "ellipsis.circle") }
-                        }
-                    }
-                }
-                Section {
-                    Button { picking = true } label: {
-                        Label(language.text("Add exercise", "Ավելացնել վարժություն"), systemImage: "plus.circle")
-                    }.accessibilityIdentifier("add-exercise")
-                }
-                Section {
-                    NavigationLink(language.text("Workout notes", "Մարզման նշումներ")) {
-                        WorkoutNoteEditor(store: store, workoutID: session.id, language: language)
-                    }
-                    Button { confirming = true } label: {
-                        Text(language.text("Finish workout", "Ավարտել մարզումը")).fontWeight(.semibold)
-                    }
-                    .disabled(session.loggedSets == 0)
-                    .accessibilityIdentifier("finish-workout")
-                    Button(language.text("Discard workout", "Չեղարկել մարզումը"), role: .destructive) { discarding = true }
-                }
-            }
-        }
-        .navigationTitle(language.text("Workout", "Մարզում"))
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button(language.text("Close", "Փակել"), systemImage: "xmark", action: close)
-                    .labelStyle(.iconOnly)
-            }
-        }
-        .sheet(isPresented: $picking) {
-            NavigationStack {
-                CatalogView(catalog: store.catalog, language: language) { exercise in
-                    if store.change({ try $0.addExercise(exercise) }) { picking = false }
-                }
-                .toolbar { ToolbarItem(placement: .cancellationAction) {
-                    Button(language.text("Cancel", "Չեղարկել")) { picking = false }
-                } }
-            }
-        }
-        .sheet(item: $editing) { selection in SetEditingView(store: store, selection: selection, language: language) }
-        .sensoryFeedback(.success, trigger: store.active?.loggedSets ?? 0) { old, new in new > old }
-        .confirmationDialog(language.text("Discard this workout and its sets?", "Չեղարկե՞լ այս մարզումն ու մոտեցումները"), isPresented: $discarding, titleVisibility: .visible) {
-            Button(language.text("Discard workout", "Չեղարկել մարզումը"), role: .destructive) {
-                if let id = store.active?.id { store.delete(id); if store.active == nil { timer.cancel(); close() } }
-            }
-        }
-        .alert(language.text("Could not save", "Չհաջողվեց պահպանել"), isPresented: Binding(
-            get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } }
-        )) {
-            Button("OK", role: .cancel) { store.errorMessage = nil }
-        } message: { Text(store.errorMessage ?? "") }
-        .confirmationDialog(language.text("Finish this workout?", "Ավարտե՞լ մարզումը"), isPresented: $confirming, titleVisibility: .visible) {
-            Button(language.text("Finish", "Ավարտել")) {
-                if store.change({ try $0.finish() }) { timer.cancel(); close() }
-            }.accessibilityIdentifier("finish-confirm")
-            Button(language.text("Cancel", "Չեղարկել"), role: .cancel) {}
-        } message: {
-            Text(language.text("Logged sets will be saved in history.", "Գրանցված մոտեցումները կպահպանվեն պատմության մեջ։"))
-        }
-    }
-}
-
 struct SetEditor: View {
     let language: TrainingLanguage
     let unit: ExerciseUnit
     let index: Int
+    let initial: WorkoutSet?
+    let suggestion: WorkoutLogging.Entry?
+    let previous: WorkoutSet?
+    let isNext: Bool
+    let hold: ((Int) -> Void)?
     let save: (Double?, Double, Int?) -> Bool
-    @State private var weight = ""
-    @State private var amount = ""
-    @State private var rir: Int? = nil
+    @State private var editedWeight: String?
+    @State private var editedAmount: String?
+    @State private var rir: Int?
     @FocusState private var focused: Field?
     private enum Field { case weight, amount }
 
-    init(language: TrainingLanguage, unit: ExerciseUnit, index: Int, initial: WorkoutSet? = nil, save: @escaping (Double?, Double, Int?) -> Bool) {
-        self.language = language; self.unit = unit; self.index = index; self.save = save
-        _weight = State(initialValue: initial?.weightKg.map(String.init(describing:)) ?? "")
-        _amount = State(initialValue: initial?.amount.map(String.init(describing:)) ?? "")
+    init(language: TrainingLanguage, unit: ExerciseUnit, index: Int, initial: WorkoutSet? = nil,
+         suggestion: WorkoutLogging.Entry? = nil, previous: WorkoutSet? = nil, isNext: Bool = false,
+         hold: ((Int) -> Void)? = nil, save: @escaping (Double?, Double, Int?) -> Bool) {
+        self.language = language; self.unit = unit; self.index = index; self.initial = initial
+        self.suggestion = suggestion; self.previous = previous; self.isNext = isNext; self.hold = hold; self.save = save
         _rir = State(initialValue: initial?.rir)
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(language.text("Set", "Մոտեցում") + " \(index)").font(.caption).foregroundStyle(.secondary)
-            HStack(alignment: .top, spacing: 12) {
-                if unit.needsWeight {
-                    VStack(alignment: .leading) {
-                        Text(language.text("Weight · kg", "Քաշ · կգ")).font(.caption)
-                        TextField("0", text: $weight)
-                            .keyboardType(.decimalPad).textFieldStyle(.roundedBorder)
-                            .focused($focused, equals: .weight)
-                            .accessibilityIdentifier("set-weight")
-                    }
-                }
-                VStack(alignment: .leading) {
-                    Text(unit.label(language)).font(.caption)
-                    TextField("0", text: $amount)
-                        .keyboardType(unit.wholeNumber ? .numberPad : .decimalPad)
-                        .textFieldStyle(.roundedBorder)
-                        .focused($focused, equals: .amount)
-                        .accessibilityIdentifier("set-amount")
-                }
-            }
-            Picker(language.text("Reps in reserve", "Պահուստային կրկնություններ"), selection: $rir) {
-                Text("—").tag(Int?.none)
-                ForEach(0...4, id: \.self) { Text(String($0)).tag(Optional($0)) }
-            }
-            .pickerStyle(.menu)
-            Button {
-                if save(unit.needsWeight ? number(weight) : nil, number(amount) ?? 0, rir) { focused = nil }
-            } label: {
-                Label(language.text("Log set", "Գրանցել մոտեցումը"), systemImage: "checkmark")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(.mint)
-            .accessibilityIdentifier("log-set")
-            .disabled(number(amount) == nil || (unit.needsWeight && number(weight) == nil))
-        }
-        .padding(.vertical, 8)
+    private var weight: Binding<String> {
+        Binding(get: { editedWeight ?? text(initial?.weightKg ?? suggestion?.weight) }, set: { editedWeight = $0 })
+    }
+    private var amount: Binding<String> {
+        Binding(get: { editedAmount ?? text(initial?.amount ?? suggestion?.amount) }, set: { editedAmount = $0 })
     }
 
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(initial?.isDrop == true ? language.text("Drop set", "Drop-սեթ") : language.text("Set", "Մոտեցում") + " \(index)").font(.caption.bold())
+                    .foregroundStyle(isNext ? Color.mint : .secondary)
+                Spacer()
+                if let previous, let value = previous.amount {
+                    Text(language.text("Previous", "Նախորդը") + ": " + (previous.weightKg.map { $0.formatted() + " × " } ?? "") + value.formatted())
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            HStack(alignment: .bottom, spacing: 8) {
+                if unit.needsWeight {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(language.text("kg", "կգ")).font(.caption)
+                        TextField("—", text: weight).keyboardType(.decimalPad).textFieldStyle(.roundedBorder)
+                            .focused($focused, equals: .weight).accessibilityIdentifier("set-weight")
+                            .accessibilityLabel(language.text("Weight in kilograms", "Քաշը կիլոգրամներով"))
+                    }
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(unit.label(language)).font(.caption).lineLimit(1)
+                    TextField("—", text: amount).keyboardType(unit.wholeNumber ? .numberPad : .decimalPad).textFieldStyle(.roundedBorder)
+                        .focused($focused, equals: .amount).accessibilityIdentifier("set-amount")
+                        .accessibilityLabel(unit.label(language))
+                }
+                if unit != .s || initial?.rir != nil {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("RIR").font(.caption)
+                        Picker("RIR", selection: $rir) {
+                            Text("—").tag(Int?.none)
+                            ForEach(0...4, id: \.self) { Text($0 == 4 ? "4+" : String($0)).tag(Optional($0)) }
+                            if let rir, rir > 4 { Text(String(rir)).tag(Optional(rir)) }
+                        }.pickerStyle(.menu).labelsHidden().fixedSize()
+                    }
+                }
+                Button {
+                    if save(unit.needsWeight ? number(weight.wrappedValue) : nil, number(amount.wrappedValue) ?? 0, rir) { focused = nil }
+                } label: {
+                    Image(systemName: "checkmark").font(.headline).frame(minWidth: 32, minHeight: 30)
+                }.buttonStyle(.glassProminent).tint(.mint)
+                    .accessibilityLabel(language.text("Log set", "Գրանցել մոտեցումը")).accessibilityIdentifier("log-set")
+                    .disabled(!validEntry)
+            }
+            if let hold {
+                Button {
+                    if let seconds = number(amount.wrappedValue), seconds >= 1, seconds <= 86400 { focused = nil; hold(Int(seconds)) }
+                } label: { Label(language.text("Start hold timer", "Սկսել պահման ժամանակաչափը"), systemImage: "timer") }
+                    .buttonStyle(.borderless).disabled(!validEntry)
+            }
+        }.padding(.vertical, 6)
+    }
+
+    private var validEntry: Bool {
+        guard let secondsOrReps = number(amount.wrappedValue), secondsOrReps > 0, secondsOrReps <= 86400,
+              !unit.wholeNumber || secondsOrReps.rounded() == secondsOrReps else { return false }
+        if unit.needsWeight { guard let kg = number(weight.wrappedValue), kg >= 0, kg <= 10000 else { return false } }
+        return true
+    }
+    private func text(_ value: Double?) -> String {
+        value.map { $0.formatted(.number.grouping(.never).precision(.fractionLength(0...6)).locale(Locale(identifier: "en_US_POSIX"))) } ?? ""
+    }
     private func number(_ text: String) -> Double? {
-        Double(text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: "."))
+        guard let value = Double(text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: ".")), value.isFinite else { return nil }
+        return value
     }
 }
 
@@ -196,7 +109,7 @@ struct LoggedSetRow: View {
     var body: some View {
         HStack {
             Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-            Text("\(index)").foregroundStyle(.secondary)
+            Text(set.isDrop ? "↓" : "\(index)").foregroundStyle(.secondary)
             Spacer()
             if let weight = set.weightKg {
                 Text(weight, format: .number) + Text(" " + language.text("kg", "կգ") + " · ")

@@ -123,6 +123,7 @@ public struct BackupService: Sendable {
                 row["ex"] = .string(exercise.definition.id)
                 row["displayName"] = .string(exercise.definition.en)
                 row["unit"] = .string(exercise.definition.unit.rawValue)
+                row["g"] = exercise.groupID.map(JSONValue.string)
                 if let note = exercise.note { row["sessionNote"] = .string(note) }
                 row["sets"] = .array(exercise.sets.map { set in
                     var record = set.webRecord?.object ?? [:]
