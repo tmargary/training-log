@@ -97,6 +97,7 @@ public struct WorkoutExercise: Codable, Equatable, Identifiable, Sendable {
     public fileprivate(set) var sets: [WorkoutSet]
     public internal(set) var webRecord: JSONValue?
     public let prescription: PlannedExercise?
+    public fileprivate(set) var note: String?
 
     public init(id: UUID = UUID(), definition: ExerciseDefinition, prescription: PlannedExercise? = nil) {
         self.id = id
@@ -114,6 +115,7 @@ public struct WorkoutSession: Codable, Equatable, Identifiable, Sendable {
     public private(set) var updatedAt: Date
     public private(set) var exercises: [WorkoutExercise]
     public private(set) var revision: Int
+    public private(set) var note: String?
     /// Original web record is retained for exact identifiers, timestamps and extension fields.
     public internal(set) var webRecord: JSONValue?
 
@@ -192,9 +194,19 @@ public struct WorkoutSession: Codable, Equatable, Identifiable, Sendable {
         change(at: at)
     }
 
+    public mutating func updateNote(_ value: String, exerciseID: UUID? = nil, at: Date = Date()) throws {
+        guard value.count <= 4000 else { throw DataError.invalid("notes (maximum 4000 characters)") }
+        if let exerciseID {
+            guard let index = exercises.firstIndex(where: { $0.id == exerciseID }) else { throw WorkoutError.missingExercise }
+            exercises[index].note = value
+        } else { note = value }
+        change(at: at)
+    }
+
     init(id: UUID = UUID(), startedAt: Date, finishedAt: Date?, updatedAt: Date, exercises: [WorkoutExercise], webRecord: JSONValue) {
         self.id = id; self.startedAt = startedAt; self.finishedAt = finishedAt
         self.updatedAt = updatedAt; self.exercises = exercises; self.revision = 0; self.webRecord = webRecord
+        self.note = webRecord["note"].string
     }
 }
 
@@ -210,6 +222,7 @@ extension WorkoutExercise {
         id = UUID(); self.definition = definition; self.sets = sets
         self.webRecord = webRecord
         self.prescription = nil
+        self.note = webRecord?["sessionNote"].string
     }
 }
 

@@ -1648,6 +1648,28 @@ function applyProfile(profile){
 }
 
 
+function strengthProgress(c){
+  const series = new Map();
+  for (const session of doneSessions(S.sessions)) {
+    if (session.date > c.t) continue;
+    const best = new Map();
+    for (const exercise of session.exercises || []) {
+      const id = EXERCISE_CATALOGUE.get(exerciseNameKey(exercise.ex)) || exercise.ex;
+      if (!id || exInfo(id).noE1) continue;
+      const value = bestE1(setsOf(exercise));
+      if (value > (best.get(id) || 0)) best.set(id,value);
+    }
+    for (const [id,value] of best) {
+      if (!series.has(id)) series.set(id,[]);
+      series.get(id).push({date:session.date,v:value,deload:session.deload});
+    }
+  }
+  return [...series].map(([id,ser]) => ({
+    id, ser, best:ser.reduce((a,b) => a.v >= b.v ? a : b),
+  }));
+}
+
+
 function nativePlan(inputJSON) {
     const input = JSON.parse(inputJSON); nativeNow = input.now;
     const backup = input.backup;
@@ -1671,4 +1693,14 @@ function nativePlan(inputJSON) {
       return {id:item.id,sets:rx.sets,low:rx.lo,high:rx.hi,rir:rx.rlo,rest:rx.rest,load:suggestion.load,amount:exInfo(item.id).unit==='s' ? suggestedHold(item.id,rx,S.sessions,cur) : suggestion.reps[0],reason:suggestion.kind};
     });
     return JSON.stringify({items,minutes:plan.minutes,credits:coverage.credits,gaps:coverage.gaps,unmapped:[...coverage.unmapped],deferred:plan.deferred,unknownEffort:plan.unknownEffort});
+  }
+function nativeInsights(inputJSON) {
+    const input=JSON.parse(inputJSON); nativeNow=input.now;
+    const backup=input.backup;
+    const s={...DEFAULTS,...backup.settings};
+    if(s.nativeProfile?.start) s.startDate=s.nativeProfile.start;
+    S={settings:s,sessions:backup.sessions||{},exercises:backup.exercises||{}};
+    const t=today(), weights=backup.weights||{};
+    return JSON.stringify({weights:rollingSeries(weights).filter(point=>point.date<=t),
+      trend:trendWindow(weights,s,t,s.startDate), strength:strengthProgress({s,t})});
   }

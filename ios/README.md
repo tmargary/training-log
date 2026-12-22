@@ -48,20 +48,43 @@ persistent SwiftData stores. Real training records are never used in tests.
 - **Catalog:** 98 exercises generated from the web app's stable exercise IDs.
   Regenerate with `python3 ios/generate_catalog.py` from repository root.
 
-The first development slice supports starting/resuming a workout, adding exercises,
-logging weight/quantity/optional RIR, completing workouts, viewing history, seven-day
-summary, bilingual search and language preferences. It does not yet implement all web
-features or import existing web data. Completed records are protected from accidental
-replacement; intentional edits and deletion will need explicit domain operations.
+The native app now includes:
+
+- Starting/resuming workouts, logged-set editing, reordering/removal, notes, history and deletion.
+- Standard web JSON import with preview, duplicate/conflict checks and atomic rollback; native and web-compatible exports.
+- Suggested workouts using the web app's shared rules, check-in, muscle coverage, training preferences and the full profile questionnaire.
+- Saved prescriptions, a persistent rest countdown, haptics and opt-in local rest notifications.
+- Custom exercise definitions, bilingual search, bundled illustrations, technique details and media links.
+- Strength and weight-trend charts, body measurements, InBody entries, nutrition targets, portion/gram meal splits, target history and weight events.
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the service/repository boundaries, data contract, research references and verification history.
+
+Your signing team can be stored in a local, Git-ignored `Signing.local.xcconfig`:
+
+```xcconfig
+DEVELOPMENT_TEAM = YOUR_TEAM_ID
+CODE_SIGN_STYLE = Automatic
+```
+
+This survives project regeneration. The default bundle identifier remains unchanged so installing an update can retain the existing app's local data.
+
+## Device acceptance checks
+
+1. Build and run with ⌘R. Confirm the workout saved with the earlier version is still present.
+2. Set training preferences, preview a suggested workout, log a set, edit it and test the rest timer.
+3. Relaunch and finish the workout; review its values and notes in History.
+4. Export a native backup. Import a **copy** of a standard web backup, review the preview and compare the historical values.
+5. Import it again: identical workouts should be skipped. A changed record with the same ID should block the import rather than overwrite it.
+6. Undo immediately after import, then re-import. Add a measurement and verify undo refuses to erase this later change.
+7. Check Progress, Nutrition, both languages and exercise media on the physical iPhone.
+
+Native and web data do not sync automatically. Recovery exports (`w26-recovery`) need reconciliation and are not accepted as standard imports. iCloud, cloud account integration and a complete visual/accessibility parity audit remain separate work. Existing web routine/superset navigation has not been reproduced; the native recommendation workflow uses straight sets.
 
 ## Migration gates
 
-1. Create fixtures from the web storage schema (synthetic only); implement versioned
-   import/export with dry-run report, duplicate detection and rollback tests. Preserve
-   stable exercise identifiers, workout identity, timestamps, kg, RIR and history.
-2. Port the existing planner and muscle coverage rules using shared golden fixtures
-   from the web version; add measurements and remaining settings and compare results.
-3. Implement native editing, deletion, recovery and accessibility coverage.
+1. Compare a real backup against the imported native records on the physical iPhone. Automated checks use synthetic data only.
+2. Complete any remaining interaction differences, especially routine/superset navigation and accessibility coverage.
+3. Run the full simulator UI suite and the device acceptance checklist after updates.
 4. After Apple Developer enrollment, design CloudKit private database synchronization
    as a repository adapter. Use stable identifiers, explicit conflict resolution,
    offline retry and non-destructive migration tests. Keep portable snapshots so a

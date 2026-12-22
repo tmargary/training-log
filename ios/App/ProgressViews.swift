@@ -6,6 +6,8 @@ import TrainingCore
 struct ProgressDashboard: View {
     @ObservedObject var store: WorkoutStore
     let language: TrainingLanguage
+    @State private var insights: TrainingInsights?
+    @State private var error: String?
     var body: some View {
         List {
             Section {
@@ -14,25 +16,17 @@ struct ProgressDashboard: View {
                 }
                 NavigationLink(language.text("Nutrition", "Սնունդ")) { NutritionView(store: store, language: language) }
             }
-            Section(language.text("Strength progress · estimated 1RM", "Ուժային առաջընթաց · գնահատված 1RM")) {
-                let grouped = Dictionary(grouping: ProgressService().strength(store.completed), by: { $0.exercise.id })
-                if grouped.isEmpty { Text(language.text("Log weighted sets to see strength progress.", "Ուժային առաջընթացը տեսնելու համար գրանցիր քաշով մոտեցումներ։")) }
-                ForEach(grouped.keys.sorted(), id: \.self) { id in
-                    if let points = grouped[id], let latest = points.last {
-                        VStack(alignment: .leading) {
-                            Text(latest.exercise.name(language)).font(.headline)
-                            Text(latest.estimatedMax, format: .number.precision(.fractionLength(1))) + Text(" kg")
-                            if points.count > 1 {
-                                Chart(points) { point in
-                                    LineMark(x: .value("Date", point.date), y: .value("kg", point.estimatedMax))
-                                    PointMark(x: .value("Date", point.date), y: .value("kg", point.estimatedMax))
-                                }.frame(height: 130)
-                            }
-                        }.padding(.vertical, 6)
-                    }
-                }
-            }
+            if let insights { InsightCharts(insights: insights, catalog: store.catalog, language: language) }
+            if let error { Text(error).foregroundStyle(.secondary) }
         }.navigationTitle(language.text("Progress", "Առաջընթաց"))
+        .task(id: store.data) {
+            let data = store.data
+            do {
+                let value = try await Task.detached { try SharedTrainingAnalytics().analyze(data) }.value
+                guard !Task.isCancelled else { return }
+                insights = value; error = nil
+            } catch { self.error = error.localizedDescription }
+        }
     }
 }
 
@@ -132,19 +126,28 @@ struct NutritionView: View {
     let language: TrainingLanguage
     @State private var values: [String: String] = [:]
     @State private var saved = false
+    @State private var displayMode = "hand"
     var body: some View {
         Form {
+            Section {
+                NavigationLink(language.text("Target history", "Նպատակների պատմություն")) { NutritionHistoryView(store: store, language: language) }
+                NavigationLink(language.text("Weight events", "Քաշի իրադարձություններ")) { NutritionEventsView(store: store, language: language) }
+            }
             Section(language.text("Daily targets", "Օրական նպատակներ")) {
                 NumericFields(fields: NutritionService.fields, values: $values, language: language)
                 Button(language.text("Save targets", "Պահպանել նպատակները")) { save() }
                 if saved { Text(language.text("Saved", "Պահպանված է")).foregroundStyle(.green) }
             }
             Section(language.text("Example meal split", "Օրինակային բաժանում ըստ սնունդների")) {
+                Picker(language.text("Display", "Ցուցադրում"), selection: $displayMode) {
+                    Text(language.text("Hand portions", "Ձեռքի չափաբաժիններ")).tag("hand")
+                    Text(language.text("Grams", "Գրամներ")).tag("grams")
+                }.pickerStyle(.segmented)
                 let target = store.data.collections["settings"]?["nutritionTargets"] ?? .null
                 ForEach(0..<4, id: \.self) { meal in
                     VStack(alignment: .leading) {
                         Text([language.text("Breakfast", "Նախաճաշ"), language.text("Lunch", "Ճաշ"), language.text("Around your workout", "Մարզման շուրջ"), language.text("Dinner", "Ընթրիք")][meal]).font(.headline)
-                        ForEach(Array(NutritionService.fields.suffix(4).enumerated()), id: \.element.id) { column, field in
+                        ForEach(Array((displayMode == "hand" ? Array(NutritionService.fields.suffix(4)) : Array(NutritionService.fields[2...4])).enumerated()), id: \.element.id) { column, field in
                             if let total = target[field.id].number {
                                 let split = NutritionService().meals(total: total, column: column)
                                 if split.count == 4 { LabeledContent(field.label(language), value: split[meal].formatted()) }
@@ -158,6 +161,12 @@ struct NutritionView: View {
         .onAppear {
             let target = store.data.collections["settings"]?["nutritionTargets"] ?? .null
             values = Dictionary(uniqueKeysWithValues: NutritionService.fields.map { ($0.id, target[$0.id].number.map { String($0) } ?? "") })
+            displayMode = store.data.collections["settings"]?["nutritionDisplay"].string ?? "hand"
+        }
+        .onChange(of: displayMode) {
+            store.updateData { data in
+                var settings = data.records("settings"); settings["nutritionDisplay"] = .string(displayMode); data.collections["settings"] = .object(settings)
+            }
         }
     }
     private func save() {

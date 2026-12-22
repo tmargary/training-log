@@ -40,6 +40,16 @@ Validation: 19 native core tests, 95 web tests and an unsigned iPhoneOS build pa
 
 Validation: 20 core tests and an unsigned iPhoneOS build passed locally. A UI scenario for starting and resuming a recommendation is included for simulator CI; it has not been executed locally.
 
+## Milestone 3: analytics and persistence hardening
+
+- Strength series and 14-day weight averages now use the original web calculations through `TrainingAnalyzing`. Weight-trend exclusions share the same event rules.
+- Nutrition supports grams/hand portions, target history and weight events. The full profile form is generated from the web questionnaire with bilingual labels.
+- Workout and exercise notes are editable and preserved across exports. Custom distance units and unknown metadata survive edits and round-trips.
+- Explicit persistence tests cover atomic import/undo, rollback on a failed save, stale snapshots, later edits and migration from the original workout-only schema.
+- Deterministic ordering handles workouts with identical start timestamps.
+
+The persistence tests were executed against the same repository source in a temporary macOS SwiftPM harness. They also belong to the iOS test scheme. This verifies the storage adapter, not physical-device UI behavior.
+
 ## Design references
 
 Reviewed on 2026-12-22 as inspiration, not copied code:

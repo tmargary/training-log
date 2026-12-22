@@ -126,6 +126,7 @@ struct TrainingPreferencesView: View {
     @State private var saved = false
     var body: some View {
         Form {
+            Section { NavigationLink(language.text("Full profile", "Ամբողջական պրոֆիլ")) { ProfileQuestionnaireView(store: store, language: language) } }
             Section(language.text("Available equipment", "Հասանելի սարքավորումներ")) {
                 TextField(language.text("e.g. gym, dumbbells only, bodyweight only", "օր․ gym, dumbbells only, bodyweight only"), text: $equipment)
             }

@@ -40,12 +40,25 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: com.tigran.traininglog.dev.uitests
+  TrainingLogTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [AppTests]
+    dependencies:
+      - target: TrainingLog
+      - package: TrainingCore
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.tigran.traininglog.dev.tests
 schemes:
   TrainingLog:
     build:
       targets:
         TrainingLog: all
         TrainingLogUITests: [test]
+        TrainingLogTests: [test]
     test:
       targets:
         - TrainingLogUITests
+        - TrainingLogTests

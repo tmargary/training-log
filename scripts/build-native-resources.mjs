@@ -52,6 +52,7 @@ console.log('Generated native profiles, aliases and bundled exercise media for',
 // Share calculation code, not HTML or browser storage. The native adapter supplies JSON only.
 const actions = read('src/client/actions.js');
 const adaptiveStart = read('src/client/adaptive-start.js');
+const progress = read('src/client/progress-nutrition.js');
 const rules = [
   `const EX = ${JSON.stringify(exercises)}; const EXERCISE_NAMES = ${JSON.stringify(locale.exerciseNames)}; const REPDB_CATALOG = ${JSON.stringify(repdb)};`,
   `let S = {}; let nativeNow = 0; function today(){return iso(new Date(nativeNow));} function scheduleRender(){}`,
@@ -61,6 +62,7 @@ const rules = [
   read('src/client/adaptive-planner.js'),
   adaptiveStart.slice(0,adaptiveStart.indexOf('function openAdaptiveStart')),
   actions.slice(actions.indexOf('let personalPlan = null;'),actions.indexOf('function profileGate')),
+  progress.slice(progress.indexOf('function strengthProgress'),progress.indexOf('function weightChart')),
   `function nativePlan(inputJSON) {
     const input = JSON.parse(inputJSON); nativeNow = input.now;
     const backup = input.backup;
@@ -85,6 +87,16 @@ const rules = [
     });
     return JSON.stringify({items,minutes:plan.minutes,credits:coverage.credits,gaps:coverage.gaps,unmapped:[...coverage.unmapped],deferred:plan.deferred,unknownEffort:plan.unknownEffort});
   }`,
+  `function nativeInsights(inputJSON) {
+    const input=JSON.parse(inputJSON); nativeNow=input.now;
+    const backup=input.backup;
+    const s={...DEFAULTS,...backup.settings};
+    if(s.nativeProfile?.start) s.startDate=s.nativeProfile.start;
+    S={settings:s,sessions:backup.sessions||{},exercises:backup.exercises||{}};
+    const t=today(), weights=backup.weights||{};
+    return JSON.stringify({weights:rollingSeries(weights).filter(point=>point.date<=t),
+      trend:trendWindow(weights,s,t,s.startDate), strength:strengthProgress({s,t})});
+  }`,
 ].join('\n');
 const rulesDirectory = path.join(root,'ios/TrainingCore/Sources/TrainingCore/Resources');
 fs.mkdirSync(rulesDirectory,{recursive:true});
@@ -95,3 +107,12 @@ const smokeInput = JSON.stringify({now:1796126400000,backup:{},checkIn:{minutes:
 const result = JSON.parse(smoke.nativePlan(smokeInput));
 if (!result.items.length || result.minutes > 45) throw new Error('Native rules smoke test failed');
 console.log('Generated shared training rules; smoke plan:',result.items.length,'exercises.');
+
+const intake = read('src/client/intake.js');
+const groupLine = intake.split('\n').find(line=>line.startsWith('const groups='));
+if (!groupLine) throw new Error('Intake schema not found');
+const groups = vm.runInNewContext(groupLine + '\ngroups');
+const nativeTranslations = {'Ուժ':'Strength', 'Դասական սեթեր':'Straight sets', 'Սուպերսեթներ և drop-սեթեր':'Supersets and drop sets', 'Ձեռքի չափաբաժիններ':'Hand portions'};
+const text = hy => ({hy, en:locale[hy] || nativeTranslations[hy] || hy});
+const profile = groups.map(([title,fields],index)=>({id:String(index),...text(title),fields:fields.map(([id,label,type])=>({id,...text(label),kind:Array.isArray(type)?'choice':type,options:Array.isArray(type)?type.map(value=>({id:value,...text(value)})):[]}))}));
+fs.writeFileSync(path.join(resourceDir,'ProfileFields.json'),JSON.stringify(profile,null,2)+'\n');

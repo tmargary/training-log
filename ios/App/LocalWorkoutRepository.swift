@@ -17,8 +17,10 @@ final class StoredWorkout {
 final class LocalWorkoutRepository: TrainingDataRepository {
     private let container: ModelContainer
     private let context: ModelContext
+    private let saveContext: (ModelContext) throws -> Void
 
-    init() throws {
+    init(inMemory: Bool = false, storageURL: URL? = nil, saveContext: @escaping (ModelContext) throws -> Void = { try $0.save() }) throws {
+        self.saveContext = saveContext
         var name = "TrainingLog"
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
@@ -28,7 +30,12 @@ final class LocalWorkoutRepository: TrainingDataRepository {
         }
         #endif
         let schema = Schema([StoredWorkout.self, StoredLibrary.self])
-        let configuration = ModelConfiguration(name, schema: schema, cloudKitDatabase: .none)
+        let configuration: ModelConfiguration
+        if let storageURL {
+            configuration = ModelConfiguration(name, schema: schema, url: storageURL, cloudKitDatabase: .none)
+        } else {
+            configuration = ModelConfiguration(name, schema: schema, isStoredInMemoryOnly: inMemory, cloudKitDatabase: .none)
+        }
         container = try ModelContainer(for: schema, configurations: [configuration])
         context = ModelContext(container)
         context.autosaveEnabled = false
@@ -39,7 +46,7 @@ final class LocalWorkoutRepository: TrainingDataRepository {
             let workout = try JSONDecoder().decode(WorkoutSession.self, from: record.payload)
             guard workout.id == record.id else { throw WorkoutError.duplicateRecord }
             return workout
-        }.sorted { $0.startedAt > $1.startedAt }
+        }.sorted(by: Self.order)
     }
 
     func save(_ session: WorkoutSession) throws {
@@ -53,7 +60,7 @@ final class LocalWorkoutRepository: TrainingDataRepository {
         } else {
             context.insert(StoredWorkout(id: id, payload: payload))
         }
-        do { try context.save() } catch {
+        do { try saveContext(context) } catch {
             context.rollback()
             throw error
         }
@@ -70,7 +77,7 @@ final class LocalWorkoutRepository: TrainingDataRepository {
         guard try loadData() == expected else { throw DataError.changedSincePreview }
         try data.validate()
         var ordered = data
-        ordered.workouts.sort { $0.startedAt > $1.startedAt }
+        ordered.workouts.sort(by: Self.order)
         let encoded = try JSONEncoder().encode(ordered)
         let before = try JSONEncoder().encode(expected)
         let payloads = try ordered.workouts.map { ($0.id, try JSONEncoder().encode($0)) }
@@ -87,7 +94,7 @@ final class LocalWorkoutRepository: TrainingDataRepository {
             else { metadata = StoredLibrary(payload: encoded); context.insert(metadata) }
             metadata.payload = encoded
             if isImport { metadata.beforeImport = before; metadata.afterImport = encoded }
-            try context.save()
+            try saveContext(context)
         } catch { context.rollback(); throw error }
     }
 
@@ -99,6 +106,10 @@ final class LocalWorkoutRepository: TrainingDataRepository {
         let restored = try checkpoint.restored(replacing: current)
         try commit(restored, replacing: current)
         return restored
+    }
+
+    private static func order(_ a: WorkoutSession, _ b: WorkoutSession) -> Bool {
+        a.startedAt == b.startedAt ? a.id.uuidString < b.id.uuidString : a.startedAt > b.startedAt
     }
 }
 

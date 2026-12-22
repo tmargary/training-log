@@ -29,6 +29,8 @@ struct ExerciseDetailView: View {
     let exercise: ExerciseDefinition
     let language: TrainingLanguage
     @State private var editing = false
+    @State private var deleting = false
+    @Environment(\.dismiss) private var dismiss
     var body: some View {
         let current = store.catalog.first { $0.id == exercise.id } ?? exercise
         let custom = store.data.records("exercises")[exercise.id] ?? .null
@@ -57,10 +59,18 @@ struct ExerciseDetailView: View {
                     NavigationLink { WorkoutDetailView(store: store, workoutID: workout.id, language: language) } label: { Text(workout.startedAt, format: .dateTime.day().month().year()) }
                 }
             }
+            if store.data.records("exercises")[exercise.id] != nil {
+                Button(language.text("Remove custom definition", "Հեռացնել անհատական սահմանումը"), role: .destructive) { deleting = true }
+            }
         }
         .navigationTitle(current.name(language))
         .toolbar { Button(language.text("Edit", "Խմբագրել")) { editing = true } }
         .sheet(isPresented: $editing) { ExerciseEditor(store: store, exercise: current, language: language) }
+        .confirmationDialog(language.text("Remove this definition? Workout history will be kept.", "Հեռացնե՞լ սահմանումը։ Մարզումների պատմությունը կպահպանվի։"), isPresented: $deleting, titleVisibility: .visible) {
+            Button(language.text("Remove", "Հեռացնել"), role: .destructive) {
+                if store.updateData({ $0.setRecord(nil, id: exercise.id, collection: "exercises") }) { dismiss() }
+            }
+        }
     }
     private func bundledImage(_ name: String) -> UIImage? {
         let path = name as NSString

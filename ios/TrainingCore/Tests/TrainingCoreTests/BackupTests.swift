@@ -86,6 +86,32 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(set?["done"], .bool(false))
         XCTAssertEqual(set?["source"], .null)
     }
+
+    func testCustomDistanceUnitsSurviveWebImportAndNativeEdits() throws {
+        let bytes = Data(#"{"app":"w26","version":1,"exercises":{"custom-carry":{"name":"My carry","unit":"m"}},"sessions":{"a":{"id":"a","status":"done","date":"2026-12-01","exercises":[{"ex":"custom-carry","sets":[{"done":true,"w":20,"r":30.5}]}]}}}"#.utf8)
+        let service = BackupService()
+        var data = try service.preview(bytes, existing: TrainingData(), catalog: []).after
+        let exercise = data.workouts[0].exercises[0]
+        XCTAssertEqual(exercise.definition.unit, .m)
+        try data.workouts[0].editSet(exerciseID: exercise.id, setID: exercise.sets[0].id, weightKg: 20, amount: 35.5, rir: nil)
+        let roundTrip = try service.preview(service.exportWeb(data), existing: TrainingData(), catalog: []).after
+        XCTAssertEqual(roundTrip.workouts[0].exercises[0].definition.unit, .m)
+        XCTAssertEqual(roundTrip.workouts[0].exercises[0].sets[0].amount, 35.5)
+    }
+
+    func testNotesCanBeEditedAndClearedWithoutLosingSourceMetadata() throws {
+        let service = BackupService()
+        var data = try service.preview(source, existing: TrainingData(), catalog: catalog).after
+        XCTAssertEqual(data.workouts[0].note, "Keep this note")
+        XCTAssertEqual(data.workouts[0].exercises[0].note, "Keep exercise notes")
+        try data.workouts[0].updateNote("")
+        try data.workouts[0].updateNote("New note", exerciseID: data.workouts[0].exercises[0].id)
+        let web = try JSONDecoder().decode(JSONValue.self, from: service.exportWeb(data))
+        let workout = web["sessions"]["csv-original-id"]
+        XCTAssertEqual(workout["note"], .string(""))
+        XCTAssertEqual(workout["exercises"].array?.first?["sessionNote"], .string("New note"))
+        XCTAssertEqual(data.sourceFiles, [source])
+    }
 }
 
 final class ProgressTests: XCTestCase {

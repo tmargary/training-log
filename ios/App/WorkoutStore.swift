@@ -27,6 +27,7 @@ final class WorkoutStore: ObservableObject {
         profiles = try Self.resource("ExerciseProfiles", as: [String: ExerciseProfile].self)
         aliases = try Self.resource("ExerciseAliases", as: [String: String].self)
         data = try repository.loadData()
+        try data.validate()
         workouts = data.workouts
         guard workouts.filter({ $0.status == .active }).count <= 1 else {
             throw WorkoutError.activeWorkoutExists
@@ -53,6 +54,7 @@ final class WorkoutStore: ObservableObject {
         do {
             try repository.save(session)
             try refresh()
+            errorMessage = nil
             return true
         } catch {
             errorMessage = error.localizedDescription
@@ -67,7 +69,7 @@ final class WorkoutStore: ObservableObject {
         do {
             var candidate = data; try mutation(&candidate)
             try repository.commit(candidate, replacing: data, isImport: false)
-            try refresh(); return true
+            try refresh(); errorMessage = nil; return true
         } catch { errorMessage = error.localizedDescription; return false }
     }
 
@@ -84,11 +86,11 @@ final class WorkoutStore: ObservableObject {
     func importData(_ plan: ImportPlan) -> Bool {
         do {
             try repository.commit(plan.after, replacing: plan.before, isImport: true)
-            try refresh(); return true
+            try refresh(); errorMessage = nil; return true
         } catch { errorMessage = error.localizedDescription; return false }
     }
     func undoImport() {
-        do { _ = try repository.undoImport(); try refresh() }
+        do { _ = try repository.undoImport(); try refresh(); errorMessage = nil }
         catch { errorMessage = error.localizedDescription }
     }
 

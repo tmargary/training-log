@@ -50,32 +50,6 @@ public struct MetricService: Sendable {
     }
 }
 
-public struct StrengthPoint: Identifiable, Sendable {
-    public let id: UUID
-    public let date: Date
-    public let exercise: ExerciseDefinition
-    public let estimatedMax: Double
-}
-
-public struct ProgressService: Sendable {
-    public init() {}
-    /// Same RIR-adjusted Epley rule as the web app: unknown RIR = 2; cap at 15 effective reps.
-    public func strength(_ workouts: [WorkoutSession]) -> [StrengthPoint] {
-        workouts.filter { $0.status == .completed }.flatMap { workout in
-            workout.exercises.compactMap { exercise in
-                guard exercise.definition.unit == .reps || exercise.definition.unit == .side else { return nil }
-                let best = exercise.sets.filter(\.isLogged).compactMap { set -> Double? in
-                    guard let weight = set.weightKg, weight > 0, let amount = set.amount, amount > 0 else { return nil }
-                    let effective = amount + Double(set.rir ?? 2)
-                    guard effective <= 15 else { return nil }
-                    return weight * (1 + effective / 30)
-                }.max()
-                return best.map { StrengthPoint(id: exercise.id, date: workout.startedAt, exercise: exercise.definition, estimatedMax: $0) }
-            }
-        }.sorted { $0.date < $1.date }
-    }
-}
-
 public struct NutritionService: Sendable {
     public static let fields = [MetricField("kcal", "Calories · kcal", "Կալորիաներ · կկալ", maximum: 20000), MetricField("maintenance", "Maintenance · kcal", "Պահպանման կալորիաներ · կկալ", maximum: 20000), MetricField("proteinG", "Protein · g", "Սպիտակուց · գ", maximum: 2000), MetricField("carbsG", "Carbohydrates · g", "Ածխաջրեր · գ", maximum: 2000), MetricField("fatG", "Fat · g", "Ճարպ · գ", maximum: 2000), MetricField("palms", "Protein portions · palms", "Սպիտակուց · ափ"), MetricField("cups", "Carbohydrate portions · cups", "Ածխաջրեր · բուռ"), MetricField("thumbs", "Fat portions · thumbs", "Ճարպ · բութ մատ"), MetricField("fists", "Vegetables · fists", "Բանջարեղեն · բռունցք")]
     public init() {}

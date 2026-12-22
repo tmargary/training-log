@@ -57,6 +57,9 @@ public struct BackupService: Sendable {
 
     private func decodeWeb(_ root: JSONValue, bytes: Data, catalog: [ExerciseDefinition]) throws -> TrainingData {
         guard let fields = root.object else { throw DataError.invalid("root") }
+        for name in ["settings", "weights", "body", "inbody", "exercises"] {
+            if let value = fields[name], value.object == nil { throw DataError.invalid(name) }
+        }
         var collections = fields
         for key in ["app", "version", "exportedAt", "sessions"] { collections.removeValue(forKey: key) }
         if let sessions = fields["sessions"], sessions.object == nil { throw DataError.invalid("sessions") }
@@ -73,7 +76,12 @@ public struct BackupService: Sendable {
                 let customName = root["exercises"][exerciseID]["name"].string
                 let name = row["displayName"].string ?? customName ?? exerciseID
                 let inferred: ExerciseUnit = sets.contains(where: { $0["seconds"].number != nil || $0["source"]["Duration sec"].number != nil }) ? .s : .reps
-                let definition = definitions[exerciseID] ?? ExerciseDefinition(id: exerciseID, en: name, hy: name, unit: inferred)
+                let explicitUnit = row["unit"].string ?? root["exercises"][exerciseID]["unit"].string
+                if let explicitUnit, ExerciseUnit(rawValue: explicitUnit) == nil { throw DataError.invalid(exerciseID + "/unit") }
+                let unit = explicitUnit.flatMap(ExerciseUnit.init(rawValue:)) ?? definitions[exerciseID]?.unit ?? inferred
+                let definition = ExerciseDefinition(id: exerciseID,
+                    en: row["displayName"].string ?? customName ?? definitions[exerciseID]?.en ?? name,
+                    hy: root["exercises"][exerciseID]["hy"].string ?? definitions[exerciseID]?.hy ?? name, unit: unit)
                 return WorkoutExercise(definition: definition, sets: try sets.map { set in
                     guard set.object != nil else { throw DataError.invalid(id + "/set") }
                     let done = set["done"].bool ?? false
@@ -107,10 +115,14 @@ public struct BackupService: Sendable {
             raw["date"] = raw["date"] ?? .string(MetricService.day(workout.startedAt))
             raw["startedAt"] = raw["startedAt"] ?? .numeric(workout.startedAt.timeIntervalSince1970 * 1000)
             raw["lastAt"] = .numeric(workout.updatedAt.timeIntervalSince1970 * 1000)
+            if let note = workout.note { raw["note"] = .string(note) }
             if let end = workout.finishedAt { raw["finishedAt"] = raw["finishedAt"] ?? .numeric(end.timeIntervalSince1970 * 1000) }
             raw["exercises"] = .array(workout.exercises.map { exercise in
                 var row = exercise.webRecord?.object ?? [:]
                 row["ex"] = .string(exercise.definition.id)
+                row["displayName"] = .string(exercise.definition.en)
+                row["unit"] = .string(exercise.definition.unit.rawValue)
+                if let note = exercise.note { row["sessionNote"] = .string(note) }
                 row["sets"] = .array(exercise.sets.map { set in
                     var record = set.webRecord?.object ?? [:]
                     record["done"] = .bool(set.isLogged)

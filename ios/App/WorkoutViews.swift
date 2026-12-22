@@ -47,6 +47,9 @@ struct ActiveWorkoutView: View {
                             store.change { try $0.addSet(to: exercise.id) }
                         } label: { Label(language.text("Add set", "Ավելացնել մոտեցում"), systemImage: "plus") }
                         .accessibilityIdentifier("add-set")
+                        NavigationLink(language.text("Exercise notes", "Վարժության նշումներ")) {
+                            WorkoutNoteEditor(store: store, workoutID: session.id, exerciseID: exercise.id, language: language)
+                        }
                     } header: {
                         HStack {
                             Text(exercise.definition.name(language))
@@ -67,6 +70,9 @@ struct ActiveWorkoutView: View {
                     }.accessibilityIdentifier("add-exercise")
                 }
                 Section {
+                    NavigationLink(language.text("Workout notes", "Մարզման նշումներ")) {
+                        WorkoutNoteEditor(store: store, workoutID: session.id, language: language)
+                    }
                     Button { confirming = true } label: {
                         Text(language.text("Finish workout", "Ավարտել մարզումը")).fontWeight(.semibold)
                     }
@@ -95,7 +101,7 @@ struct ActiveWorkoutView: View {
             }
         }
         .sheet(item: $editing) { selection in SetEditingView(store: store, selection: selection, language: language) }
-        .sensoryFeedback(.success, trigger: store.active?.loggedSets ?? 0)
+        .sensoryFeedback(.success, trigger: store.active?.loggedSets ?? 0) { old, new in new > old }
         .confirmationDialog(language.text("Discard this workout and its sets?", "Չեղարկե՞լ այս մարզումն ու մոտեցումները"), isPresented: $discarding, titleVisibility: .visible) {
             Button(language.text("Discard workout", "Չեղարկել մարզումը"), role: .destructive) {
                 if let id = store.active?.id { store.delete(id); if store.active == nil { timer.cancel(); close() } }
@@ -303,8 +309,14 @@ struct WorkoutDetailView: View {
         List {
             if let workout = store.workouts.first(where: { $0.id == workoutID }) {
                 Section { Text(workout.startedAt, format: .dateTime.day().month().year().hour().minute()) }
+                Section {
+                    if let note = workout.note, !note.isEmpty { Text(note) }
+                    NavigationLink(language.text("Workout notes", "Մարզման նշումներ")) { WorkoutNoteEditor(store: store, workoutID: workout.id, language: language) }
+                }
                 ForEach(workout.exercises) { exercise in
                     Section(exercise.definition.name(language)) {
+                        if let note = exercise.note, !note.isEmpty { Text(note).font(.callout).foregroundStyle(.secondary) }
+                        NavigationLink(language.text("Exercise notes", "Վարժության նշումներ")) { WorkoutNoteEditor(store: store, workoutID: workout.id, exerciseID: exercise.id, language: language) }
                         ForEach(Array(exercise.sets.enumerated()), id: \.element.id) { index, set in
                             if set.isLogged {
                                 Button { editing = SetSelection(workoutID: workout.id, exercise: exercise, set: set, index: index + 1) } label: {
@@ -321,6 +333,30 @@ struct WorkoutDetailView: View {
         .sheet(item: $editing) { SetEditingView(store: store, selection: $0, language: language) }
         .confirmationDialog(language.text("Delete this workout?", "Ջնջե՞լ այս մարզումը"), isPresented: $deleting, titleVisibility: .visible) {
             Button(language.text("Delete", "Ջնջել"), role: .destructive) { store.delete(workoutID); if store.errorMessage == nil { dismiss() } }
+        }
+    }
+}
+
+@MainActor
+struct WorkoutNoteEditor: View {
+    @ObservedObject var store: WorkoutStore
+    let workoutID: UUID
+    var exerciseID: UUID? = nil
+    let language: TrainingLanguage
+    @State private var note = ""
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        Form {
+            TextField(language.text("Notes", "Նշումներ"), text: $note, axis: .vertical).lineLimit(5...15)
+            Text("\(note.count) / 4000").font(.caption).foregroundStyle(.secondary)
+        }
+        .navigationTitle(language.text("Notes", "Նշումներ"))
+        .toolbar { Button(language.text("Save", "Պահպանել")) {
+            if store.edit(workoutID, mutation: { try $0.updateNote(note, exerciseID: exerciseID) }) { dismiss() }
+        }.disabled(note.count > 4000) }
+        .onAppear {
+            guard let workout = store.workouts.first(where: { $0.id == workoutID }) else { return }
+            note = exerciseID.flatMap { id in workout.exercises.first { $0.id == id }?.note } ?? (exerciseID == nil ? workout.note : nil) ?? ""
         }
     }
 }
