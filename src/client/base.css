@@ -825,3 +825,6 @@ body.has-dock .tab{gap:1px}
 body.has-dock .tab svg{width:19px;height:19px}
 
 .translation-table{overflow-x:auto}.translation-table table{width:100%;text-align:start}.translation-table :is(th,td){text-align:start;overflow-wrap:anywhere}
+
+/* The localized summary is a semantic rendering boundary, not a new layout. */
+.workout-summary{display:contents}

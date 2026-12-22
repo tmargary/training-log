@@ -142,6 +142,15 @@ for (const initial of ['en','hy']) {
       await page.locator('#main .excard [data-act="setDone"][aria-pressed="true"]').first().waitFor();
       await page.locator('#main [data-act="finish"]').first().click();
       await page.locator('#sheetIn [data-act="finishOk"]').click();
+      const summary=page.locator('#sheetIn .workout-summary');
+      await summary.locator('.poster').waitFor();
+      const bar=await summary.locator('.bar').innerText();
+      assert.match(bar,initial==='en'?/1 set(?: · \d+ min)?/:/1 սեթ/);
+      const summaryText=await page.locator('#sheetIn').innerText();
+      assert.doesNotMatch(summaryText,/\{[a-zA-Z]+\}/);
+      if(initial==='en') assert.doesNotMatch(summaryText,/[\u0530-\u058F]/u,
+        'English completion sheet must contain no Armenian UI text');
+      else assert.match(summaryText,/Մարզումն ավարտված է|Նոր ռեկորդ/);
       // Assert the finished workout reached the actual Worker storage, not merely the UI.
       let completed;
       const deadline = Date.now()+10000;

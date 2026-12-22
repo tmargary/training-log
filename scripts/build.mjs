@@ -22,7 +22,17 @@ function requireBilingual(entries, key){
 }
 for (const key of Object.keys(messages)) requireBilingual(messages,key);
 for (const id of Object.keys(catalogue)) requireBilingual(exerciseNames,id);
-for (const source of sources) {
+// Every literal message key must exist. Fully migrated renderers cannot contain
+// Armenian source phrases or depend on the post-render legacy translator.
+for (const [index, source] of sources.entries()) {
+  const file = markers[index][1];
+  if (file === 'src/client/workout-summary.js') {
+    if (/[\u0531-\u0586]/u.test(source)) {
+      throw new Error('Hardcoded Armenian in localized renderer: ' + file);
+    }
+    for (const [,key] of source.matchAll(/['"]((?:summary|workout|settings)\.[a-zA-Z0-9.]+)['"]/g)) requireBilingual(messages,key);
+  }
+  for (const [,key] of source.matchAll(/\bmessage\(\s*['"]([a-zA-Z0-9.]+)['"]/g)) requireBilingual(messages,key);
   for (const [,key] of source.matchAll(/'((?:progress|nav|nutrition|settings|sync)\.[a-zA-Z.]+)'/g)) requireBilingual(messages,key);
   for (const [,key] of source.matchAll(/(?:\bmessage\('|:\s*'(?=(?:history\.title|planner\.defer|muscle)\.))([a-zA-Z.]+)'/g)) requireBilingual(messages,key);
 }

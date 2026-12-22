@@ -399,24 +399,5 @@ function applyExerciseChoice(id){
   closeSheet();
   render();
 }
-function summarySheet(d){
-  const s = d.day === 'adaptive' ? ctx().s : S.settings, prs = sessionPRs(d, S.sessions), ton = tonnage(d), nSets = (d.exercises||[]).reduce((t,e) => t + (e.sets||[]).filter(z => z.done).length, 0);
-  const prevSame = doneSessions(S.sessions).filter(x => x.id !== d.id && x.day === d.day && sessKey(x) < sessKey(d)).pop();
-  const tonPrev = prevSame ? tonnage(prevSame) : null, mins = sessMinutes(d), em = d.estimatedMinutes || estMinutes(d.day, s, Math.max(1, d.week || 1));
-  const wk = weekOf(d.date, s.startDate), wc = weekCount(S.sessions, s.startDate, wk), need = weekNeed(Math.max(1,wk), s), stk = streak(S.sessions, s, today());
-  const top = prs[0];
-  let h = '<p class="small" role="status" data-completion-status="' + esc(d.id) + '">' + esc(completionStatus(d.id)) + '</p>'
-    + '<div class="poster"><span class="tag">' + esc(d.day === 'adaptive' ? workoutHistoryTitle(d) : d.day) + ' · շաբաթ ' + (wk||'—') + ' · ' + dShort(d.date) + '</span>';
-  if (top) h += '<div class="pz">Նոր ռեկորդ</div><div class="giant">' + fmt(top.now,1) + '<small> կգ</small></div><div class="sub">' + exerciseIdentity(top.ex) + ' · e1RM ' + sgn(top.pct,1) + '%</div>';
-  else h += '<div class="pz">Մարզումն ավարտված է</div><div class="giant">' + ton + '<small> կգ</small></div><div class="sub">ընդհանուր տոննաժ</div>';
-  h += '<div class="bar"><span>' + nSets + ' սեթ' + (mins ? ' · ' + mins + ' րոպե' : '') + '</span><span>' + wc + '/' + need + ' այս շաբաթ</span></div></div>';
-  if (mins && em) h += '<p class="small muted">Առաջին ✓-ից վերջինը՝ ' + mins + ' րոպե (գնահատականը՝ ≈ ' + Math.max(1, em - 8) + ' առանց տաքացման)։' + (mins > em + 5 ? ' Տարբերությունը սովորաբար երկար հանգիստն է. ժամաչափը հուշում է ճիշտ պահը։' : '') + '</p>';
-  h += '<div class="stats"><div class="stat"><span class="k">Տոննաժ</span><span class="v">' + ton + ' <small>կգ</small></span><span class="d">' + (tonPrev ? 'նախորդ ' + esc(d.day) + '-ի համեմատ ' + sgn((ton/tonPrev - 1)*100, 0) + '%' : 'առաջին ' + esc(d.day) + ' օրը') + '</span></div><div class="stat"><span class="k">Շարք</span><span class="v">' + stk + ' <small>շաբ.</small></span><span class="d">' + (wc >= need ? 'շաբաթը փակված է' : 'մնաց ' + (need - wc) + ' մարզում') + '</span></div></div>';
-  if (prs.length > 1) h += '<div class="card flat"><h3>Մնացած ռեկորդները</h3><div class="list">' + prs.slice(1).map(p => '<div class="li"><div class="main"><div class="t">' + exerciseIdentity(p.ex) + '</div><div class="s">e1RM ' + fmt(p.prev,1) + ' → ' + fmt(p.now,1) + ' կգ</div></div><span class="prchip">' + sgn(p.pct,1) + '%</span></div>').join('') + '</div></div>';
-  h += workoutMuscleMap([d]) + '<div class="import-history">' + completedSessionDetails(d) + '</div>';
-  if (!top && !prs.length) h += '<p class="small muted">Ռեկորդ չկա, և դա նորմալ է։ Դեֆիցիտում նպատակը ուժը պահելն է, ոչ ամեն անգամ աճը։</p>';
-  return h + '<button class="btn ghost block" data-act="exportWorkout" data-id="' + esc(d.id) + '">Արտահանել այս մարզումը</button>'
-    + '<button class="btn block" data-act="closeSheet">Լավ</button>';
-}
 function confirmSheet(title, text, act, label, extra){ return '<h2>' + title + '</h2><p>' + text + '</p><div class="row"><button class="btn ghost" data-act="closeSheet">Ոչ</button><button class="btn ' + (/wipe|del|discard/.test(act) ? 'danger' : 'brass') + '" data-act="' + act + '"' + (extra||'') + '>' + label + '</button></div>'; }
 
