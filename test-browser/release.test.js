@@ -150,7 +150,7 @@ for (const initial of ['en','hy']) {
       assert.doesNotMatch(summaryText,/\{[a-zA-Z]+\}/);
       if(initial==='en') assert.doesNotMatch(summaryText,/[\u0530-\u058F]/u,
         'English completion sheet must contain no Armenian UI text');
-      else assert.match(summaryText,/Մարզումն ավարտված է|Նոր ռեկորդ/);
+      else assert.match(await summary.locator('.pz').textContent(),/^(Մարզումն ավարտված է|Նոր ռեկորդ)$/);
       // Assert the finished workout reached the actual Worker storage, not merely the UI.
       let completed;
       const deadline = Date.now()+10000;
