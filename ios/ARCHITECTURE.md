@@ -73,6 +73,12 @@ UI tests can start from synthetic history: `UI_TEST_SEED` is honoured only in de
 
 Validation: 32 core tests, 100 web regression tests, four persistence tests and five UI scenarios (including seeded dashboard and completion walkthroughs in both languages) passed locally, the last two groups on an iPhone 17 simulator (iOS 27.3). Physical-device checks remain outstanding.
 
+## Milestone 6: editing finished workouts
+
+- `WorkoutAmendment` holds the original workout and an editable draft: start time, exercises and their order, sets, drop sets and removal. Cancelling never touches storage, and `WorkoutStore.apply` rejects the edit if the stored record has changed since it was opened.
+- Rescheduling moves every timestamp by the same amount and drops the superseded source timestamps, so web exports carry the new date while unknown fields are kept.
+- The live workout and the history editor share the set form, exercise picker, reorder menu and error alert in `SharedComponents.swift`.
+
 ## Design references
 
 Reviewed on 2026-12-22 as inspiration, not copied code:

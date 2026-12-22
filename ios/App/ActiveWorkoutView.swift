@@ -77,17 +77,12 @@ struct ActiveWorkoutView: View {
             }
         }
         .sheet(isPresented: $picking) {
-            NavigationStack {
-                CatalogView(catalog: store.catalog, language: language) { exercise in
-                    let saved = store.change { session in
-                        if let replacing { try session.replaceExercise(replacing, with: exercise) }
-                        else { try session.addExercise(exercise) }
-                    }
-                    if saved { picking = false; replacing = nil }
+            ExercisePickerSheet(catalog: store.catalog, language: language) { exercise in
+                let saved = store.change { session in
+                    if let replacing { try session.replaceExercise(replacing, with: exercise) }
+                    else { try session.addExercise(exercise) }
                 }
-                .toolbar { ToolbarItem(placement: .cancellationAction) {
-                    Button(language.text("Cancel", "Չեղարկել")) { picking = false }
-                } }
+                if saved { picking = false; replacing = nil }
             }
         }
         .sheet(item: $editing) { selection in SetEditingView(store: store, selection: selection, language: language) }
@@ -104,11 +99,7 @@ struct ActiveWorkoutView: View {
                 if let id = store.active?.id { store.delete(id); if store.active == nil { timer.cancel(); close() } }
             }
         }
-        .alert(language.text("Could not save", "Չհաջողվեց պահպանել"), isPresented: Binding(
-            get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } }
-        )) {
-            Button("OK", role: .cancel) { store.errorMessage = nil }
-        } message: { Text(store.errorMessage ?? "") }
+        .errorAlert(language.text("Could not save", "Չհաջողվեց պահպանել"), message: $store.errorMessage)
         .confirmationDialog(language.text("Finish this workout?", "Ավարտե՞լ մարզումը"), isPresented: $confirming, titleVisibility: .visible) {
             Button(language.text("Finish", "Ավարտել")) {
                 let id = store.active?.id
@@ -175,7 +166,7 @@ struct ActiveWorkoutView: View {
                 Menu {
                     Button(language.text("Replace exercise", "Փոխարինել վարժությունը")) { replacing = exercise.id; picking = true }
                         .disabled(exercise.sets.contains(where: \.isLogged))
-                    if [.reps, .side].contains(exercise.definition.unit) {
+                    if exercise.supportsDropSets {
                         Button(language.text("Add drop set", "Ավելացնել drop-սեթ")) { store.change { try $0.addDropSet(to: exercise.id) } }
                     }
                     if exercise.groupID != nil {
@@ -183,9 +174,9 @@ struct ActiveWorkoutView: View {
                     } else if let index = session.exercises.firstIndex(where: { $0.id == exercise.id }), session.exercises.indices.contains(index + 1), session.exercises[index + 1].groupID == nil {
                         Button(language.text("Superset with next", "Սուպերսեթ հաջորդի հետ")) { store.change { try $0.groupWithNext(exercise.id) } }
                     }
-                    Button(language.text("Move up", "Տեղափոխել վերև")) { store.change { try $0.moveExercise(exercise.id, by: -1) } }.disabled(session.exercises.first?.id == exercise.id)
-                    Button(language.text("Move down", "Տեղափոխել ներքև")) { store.change { try $0.moveExercise(exercise.id, by: 1) } }.disabled(session.exercises.last?.id == exercise.id)
-                    Button(language.text("Remove exercise", "Հեռացնել վարժությունը"), role: .destructive) { removing = exercise.id }
+                    ExerciseOrderMenuItems(exerciseID: exercise.id, exercises: session.exercises, language: language) { offset in
+                        store.change { try $0.moveExercise(exercise.id, by: offset) }
+                    } remove: { removing = exercise.id }
                 } label: { Image(systemName: "ellipsis.circle").font(.title3) }
             }
         }

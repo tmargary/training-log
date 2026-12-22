@@ -56,6 +56,7 @@ The native app now includes:
 - Compact set logging with previous values, per-set suggestions, workout progress, exercise replacement, manually created supersets and drop sets, persistent rest/hold countdowns, haptics and opt-in notifications.
 - Today dashboard with the weekly workout goal, streak, front/back muscle coverage map, 14-day average weight and program timeline.
 - Workout completion summary with personal records, volume change against the previous session of the same routine, muscles trained and single-workout export.
+- History editing with save or cancel as a whole: start time, sets, drop sets, and adding, removing and reordering exercises.
 - Library with searchable exercises and profile-based routine previews, start/resume, saved routine identity, bundled illustrations, technique details and media links.
 - Strength and weight-trend charts, body measurements and InBody entries. Nutrition controls were retired to match the updated site; archived nutrition fields remain intact in imports/exports.
 
@@ -86,7 +87,7 @@ Native and web data do not sync automatically. Recovery exports (`w26-recovery`)
 ## Migration gates
 
 1. Compare a real backup against the imported native records on the physical iPhone. Automated checks use synthetic data only.
-2. Complete any remaining interaction differences, including full workout history editing and accessibility coverage.
+2. Complete any remaining interaction differences, including body weight and sleep fields on workouts and accessibility coverage.
 3. Run the full simulator UI suite and the device acceptance checklist after updates.
 4. After Apple Developer enrollment, design CloudKit private database synchronization
    as a repository adapter. Use stable identifiers, explicit conflict resolution,

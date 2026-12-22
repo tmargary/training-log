@@ -81,6 +81,15 @@ final class WorkoutStore: ObservableObject {
         }
     }
 
+    /// Stores an edited finished workout, unless the record changed after editing began.
+    @discardableResult
+    func apply(_ amendment: WorkoutAmendment) -> Bool {
+        updateData { data in
+            guard let index = data.workouts.firstIndex(of: amendment.original) else { throw WorkoutError.duplicateRecord }
+            data.workouts[index] = try amendment.result()
+        }
+    }
+
     func delete(_ id: UUID) { _ = updateData { $0.workouts.removeAll { $0.id == id } } }
     func previewImport(_ bytes: Data) throws -> ImportPlan { try BackupService().preview(bytes, existing: data, catalog: catalog) }
     func importData(_ plan: ImportPlan) -> Bool {

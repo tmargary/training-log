@@ -113,6 +113,51 @@ final class TrainingLogUITests: XCTestCase {
     func testDashboardAndCompletionWithHistoryInEnglish() throws { try walkSeededScreens(language: "en") }
     func testDashboardAndCompletionWithHistoryInArmenian() throws { try walkSeededScreens(language: "hy") }
 
+    func testEditingHistoryIsDiscardedOrSavedAsAWhole() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try sampleBackup()
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.tabBars.buttons["History"].tap()
+        let row = app.descendants(matching: .any)["history-session"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+
+        addSetToFirstExercise(amount: "11")
+        capture("en-amend")
+        app.buttons["amend-cancel"].tap()
+        let discard = app.buttons["Discard changes"].firstMatch
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        discard.tap()
+        XCTAssertTrue(app.buttons["edit-workout"].waitForExistence(timeout: 5))
+        XCTAssertFalse(loggedSet(containing: "11").exists, "Discarded edits must not reach history")
+
+        addSetToFirstExercise(amount: "12")
+        app.buttons["amend-save"].tap()
+        XCTAssertTrue(app.buttons["amend-save"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(loggedSet(containing: "12").waitForExistence(timeout: 5))
+    }
+
+    private func addSetToFirstExercise(amount: String) {
+        app.buttons["edit-workout"].tap()
+        let add = app.buttons["amend-add-set"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["amend-save"].isEnabled)
+        add.tap()
+        let weight = app.textFields["set-weight"]
+        XCTAssertTrue(weight.waitForExistence(timeout: 5))
+        weight.tap()
+        weight.typeText("33")
+        app.textFields["set-amount"].tap()
+        app.textFields["set-amount"].typeText(amount)
+        app.buttons["log-set"].tap()
+        XCTAssertTrue(weight.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["amend-save"].isEnabled)
+    }
+
+    private func loggedSet(containing amount: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'logged-set' AND label CONTAINS '33' AND label CONTAINS %@", amount)).firstMatch
+    }
+
     private func walkSeededScreens(language: String) throws {
         app.launchArguments = ["-ui-test-store-id", storeID, "-training.language", language]
         app.launchEnvironment["UI_TEST_SEED"] = try sampleBackup()

@@ -192,20 +192,14 @@ struct SetEditingView: View {
     @ObservedObject var store: WorkoutStore
     let selection: SetSelection
     let language: TrainingLanguage
-    @Environment(\.dismiss) private var dismiss
     var body: some View {
-        NavigationStack {
-            Form {
-                SetEditor(language: language, unit: selection.exercise.definition.unit, index: selection.index, initial: selection.set) { weight, amount, rir in
-                    let saved = store.edit(selection.workoutID) {
-                        try $0.editSet(exerciseID: selection.exercise.id, setID: selection.set.id, weightKg: weight, amount: amount, rir: rir)
-                    }
-                    if saved { dismiss() }; return saved
-                }
-                if let error = store.errorMessage { Text(error).foregroundStyle(.red) }
+        SetFormSheet(title: language.text("Edit set", "Խմբագրել մոտեցումը"), unit: selection.exercise.definition.unit,
+                     index: selection.index, initial: selection.set, language: language) { weight, amount, rir in
+            let saved = store.edit(selection.workoutID) {
+                try $0.editSet(exerciseID: selection.exercise.id, setID: selection.set.id, weightKg: weight, amount: amount, rir: rir)
             }
-            .navigationTitle(language.text("Edit set", "Խմբագրել մոտեցումը"))
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Չեղարկել")) { dismiss() } } }
+            defer { store.errorMessage = nil }
+            return saved ? nil : store.errorMessage
         }
     }
 }
@@ -217,6 +211,7 @@ struct WorkoutDetailView: View {
     let language: TrainingLanguage
     @State private var editing: SetSelection?
     @State private var deleting = false
+    @State private var amending = false
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         List {
@@ -243,6 +238,12 @@ struct WorkoutDetailView: View {
             }
         }
         .navigationTitle(language.text("Workout details", "Մարզման մանրամասներ"))
+        .toolbar { Button(language.text("Edit", "Խմբագրել")) { amending = true }.accessibilityIdentifier("edit-workout") }
+        .sheet(isPresented: $amending) {
+            if let workout = store.workouts.first(where: { $0.id == workoutID }), let amendment = try? WorkoutAmendment(workout) {
+                WorkoutAmendmentView(store: store, amendment: amendment, language: language)
+            }
+        }
         .sheet(item: $editing) { SetEditingView(store: store, selection: $0, language: language) }
         .confirmationDialog(language.text("Delete this workout?", "Ջնջե՞լ այս մարզումը"), isPresented: $deleting, titleVisibility: .visible) {
             Button(language.text("Delete", "Ջնջել"), role: .destructive) { store.delete(workoutID); if store.errorMessage == nil { dismiss() } }
