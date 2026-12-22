@@ -49,6 +49,9 @@ final class TrainingLogUITests: XCTestCase {
         let confirmation = app.sheets["Finish this workout?"].buttons.matching(identifier: "finish-confirm").firstMatch
         XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
         confirmation.tap()
+        let summaryDone = app.buttons["completion-done"]
+        XCTAssertTrue(summaryDone.waitForExistence(timeout: 5))
+        summaryDone.tap()
         app.tabBars.buttons["History"].tap()
         let history = app.descendants(matching: .any)["history-session"].firstMatch
         XCTAssertTrue(history.waitForExistence(timeout: 5))
@@ -89,8 +92,10 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(suggest.waitForExistence(timeout: 15))
         suggest.tap()
         let begin = app.buttons["start-suggested-workout"]
-        XCTAssertTrue(begin.waitForExistence(timeout: 10))
-        for _ in 0..<8 where !begin.isHittable { app.swipeUp() }
+        XCTAssertTrue(app.navigationBars["Plan workout"].waitForExistence(timeout: 10))
+        // The form is lazy: the button does not exist until it is scrolled near the screen.
+        for _ in 0..<8 where !(begin.exists && begin.isHittable) { app.swipeUp() }
+        XCTAssertTrue(begin.waitForExistence(timeout: 5))
         XCTAssertTrue(begin.isEnabled)
         begin.tap()
         XCTAssertTrue(app.buttons["add-set"].firstMatch.waitForExistence(timeout: 5))

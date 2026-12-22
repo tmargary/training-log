@@ -112,6 +112,53 @@ const rules = [
         credits:{},gaps:{},unmapped:[],deferred:[],unknownEffort:false}};
     }));
   }`,
+  `function nativeDashboard(inputJSON) {
+    const input=JSON.parse(inputJSON); nativeNow=input.now;
+    const backup=input.backup;
+    S={settings:{...DEFAULTS,...backup.settings},sessions:backup.sessions||{},exercises:backup.exercises||{}};
+    const profile=S.settings.nativeProfile;
+    if(profile) applyProfile({complete:true,answers:profile,updatedAt:new Date(nativeNow).toISOString()});
+    const s=personalPlan?{...S.settings,startDate:personalPlan.start,grouping:false,decision:null}:S.settings;
+    const t=today(), week=weekOf(t,s.startDate);
+    const active=Object.values(S.sessions).find(x=>x.status==='active')||null;
+    const coverage=muscleCoverage(S.sessions,active,nativeNow);
+    const completed=Object.fromEntries(doneSessions(S.sessions).filter(x=>x.date<=t&&x.exercises?.some(e=>e.sets?.some(z=>z.done))).map(x=>[x.id,x]));
+    const weights=weightList(backup.weights||{}).filter(x=>x.date<=t);
+    const recent=weights.filter(x=>daysBetween(x.date,t)<14);
+    let program=null;
+    if(personalPlan){
+      const means=weeklyMeans(Object.fromEntries(weights.map(x=>[x.date,x])),s.startDate);
+      const milestones=[];
+      const add=(date,kind,week=null)=>{if(date>=t)milestones.push({date,kind,week,days:daysBetween(t,date)});};
+      add(s.startDate,'start');
+      for(let w=Math.max(1,week);w<=Math.min(personalPlan.weeks||week+12,Math.max(1,week)+52);w++) if(isDeload(w,s))add(w===week?t:weekStart(w,s.startDate),'deload',w);
+      if(s.nextInbodyDate)add(s.nextInbodyDate,'inbody');
+      if(personalPlan.weeks)add(weekStart(personalPlan.weeks+1,s.startDate),'finish');
+      program={week,completed:week<1?0:weekCount(completed,s.startDate,week),target:weekNeed(Math.max(1,week),s),
+        streak:streak(completed,s,t),totalWeeks:personalPlan.weeks,deload:week>=1&&isDeload(week,s),
+        deloadWeeks:PLAN.deloads,milestones:milestones.sort((a,b)=>a.date.localeCompare(b.date)).slice(0,3),
+        weightChange:means[week]&&means[week-1]?means[week].mean-means[week-1].mean:null};
+    }
+    return JSON.stringify({credits:coverage.credits,daily:coverage.daily,unmapped:[...coverage.unmapped],nextChange:coverage.nextChange,
+      start:coverage.start,end:coverage.end,program,weightAverage:mean(recent.map(x=>x.kg)),lastWorkout:doneSessions(completed).at(-1)?.date||null});
+  }`,
+  `function nativeCompletion(inputJSON) {
+    const input=JSON.parse(inputJSON); nativeNow=input.now;
+    const backup=input.backup;
+    S={settings:{...DEFAULTS,...backup.settings},sessions:backup.sessions||{},exercises:backup.exercises||{}};
+    if(S.settings.nativeProfile)applyProfile({complete:true,answers:S.settings.nativeProfile,updatedAt:new Date(nativeNow).toISOString()});
+    const s=personalPlan?{...S.settings,startDate:personalPlan.start,grouping:false,decision:null}:S.settings;
+    const d=S.sessions[input.id];
+    if(!d||d.status!=='done')throw Error('Missing completed workout');
+    const previous=doneSessions(S.sessions).filter(x=>x.id!==d.id&&x.day===d.day&&sessKey(x)<sessKey(d)).at(-1);
+    const roles={};
+    for(const e of d.exercises||[])if(e.sets?.some(completedWork))for(const [id,role] of Object.entries(muscleRoles(e.ex)))roles[id]=Math.max(roles[id]||0,role);
+    const volume=tonnage(d),prior=previous?tonnage(previous):0,week=weekOf(d.date,s.startDate);
+    const completed=Object.fromEntries(doneSessions(S.sessions).filter(x=>x.date<=d.date).map(x=>[x.id,x]));
+    return JSON.stringify({volume,records:sessionPRs(d,S.sessions),roles,volumeChange:prior>0?(volume/prior-1)*100:null,
+      week:personalPlan?week:null,completed:personalPlan?weekCount(completed,s.startDate,week):null,
+      target:personalPlan?weekNeed(Math.max(1,week),s):null,streak:personalPlan?streak(completed,s,d.date):null});
+  }`,
   `function nativeInsights(inputJSON) {
     const input=JSON.parse(inputJSON); nativeNow=input.now;
     const backup=input.backup;
@@ -141,3 +188,22 @@ const nativeTranslations = {'Ուժ':'Strength', 'Դասական սեթեր':'St
 const text = hy => ({hy, en:locale[hy] || nativeTranslations[hy] || hy});
 const profile = groups.map(([title,fields],index)=>({id:String(index),...text(title),fields:fields.map(([id,label,type])=>({id,...text(label),kind:Array.isArray(type)?'choice':type,options:Array.isArray(type)?type.map(value=>({id:value,...text(value)})):[]}))}));
 fs.writeFileSync(path.join(resourceDir,'ProfileFields.json'),JSON.stringify(profile,null,2)+'\n');
+
+// Convert the existing web muscle artwork into native drawing commands at build time.
+const mapSource = muscles.slice(muscles.indexOf('const MUSCLE_OUTLINE'), muscles.indexOf('function muscleFigure'));
+const map = vm.runInNewContext(mapSource + '\n({outline:MUSCLE_OUTLINE,front:MUSCLE_MAP_FRONT,back:MUSCLE_MAP_BACK})');
+function pathCommands(path) {
+  const tokens = path.match(/[A-Z]|-?\d+(?:\.\d+)?/g) || [];
+  const lengths = {M:2,L:2,Q:4,C:6,Z:0};
+  const commands = [];
+  for(let i=0;i<tokens.length;) {
+    const op=tokens[i++], count=lengths[op];
+    if(count===undefined) throw new Error('Unsupported muscle drawing command '+op);
+    const points=tokens.slice(i,i+count).map(Number); i+=count;
+    if(points.length!==count||points.some(x=>!Number.isFinite(x))) throw new Error('Invalid muscle drawing');
+    commands.push({op,points});
+  }
+  return commands;
+}
+const regions = rows => rows.map(([id,path,x,y,mirror,show])=>({id,commands:pathCommands(path),x,y,mirror,show:show!==false}));
+fs.writeFileSync(path.join(resourceDir,'MuscleMap.json'),JSON.stringify({outline:pathCommands(map.outline),front:regions(map.front),back:regions(map.back)},null,2)+'\n');

@@ -54,6 +54,8 @@ The native app now includes:
 - Standard web JSON import with preview, duplicate/conflict checks and atomic rollback; native and web-compatible exports.
 - Suggested workouts using the web app's shared rules, check-in, muscle coverage, training preferences and the full profile questionnaire.
 - Compact set logging with previous values, per-set suggestions, workout progress, exercise replacement, manually created supersets and drop sets, persistent rest/hold countdowns, haptics and opt-in notifications.
+- Today dashboard with the weekly workout goal, streak, front/back muscle coverage map, 14-day average weight and program timeline.
+- Workout completion summary with personal records, volume change against the previous session of the same routine, muscles trained and single-workout export.
 - Library with searchable exercises and profile-based routine previews, start/resume, saved routine identity, bundled illustrations, technique details and media links.
 - Strength and weight-trend charts, body measurements and InBody entries. Nutrition controls were retired to match the updated site; archived nutrition fields remain intact in imports/exports.
 

@@ -62,6 +62,15 @@ The web sources are synchronized with `main` at `ad208e2bc9ec3215da1de777793584a
 
 Validation: 26 core tests, 100 web regression tests, four repository persistence tests and an unsigned iPhoneOS build-for-testing. Simulator/device UI execution remains outstanding. The browser suite could not start because Playwright is unavailable locally and was not present in the offline npm cache.
 
+## Milestone 5: dashboard and workout completion
+
+- `TrainingDashboardProviding` supplies the Today dashboard and the completion summary from the shared web rules. `TodayView` recalculates when stored data changes, when the app becomes active and when muscle coverage is next due to change.
+- Program progress and the timeline appear only after training preferences are set; otherwise Today shows the seven-day totals.
+- `MuscleMap.json` is generated from the web muscle artwork as drawing commands and rendered with SwiftUI `Canvas`. The figures are hidden from VoiceOver; the same information is available as text.
+- Finishing a workout shows the summary before returning to the app.
+
+Validation: 32 core tests, 100 web regression tests, four persistence tests and three UI scenarios passed locally, the last two groups on an iPhone 17 simulator (iOS 27.3). Physical-device checks remain outstanding.
+
 ## Design references
 
 Reviewed on 2026-12-22 as inspiration, not copied code:

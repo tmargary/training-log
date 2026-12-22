@@ -12,10 +12,19 @@ struct ActiveWorkoutView: View {
     @State private var editing: SetSelection?
     @State private var discarding = false
     @State private var removing: UUID?
+    @State private var completedWorkoutID: UUID?
     @StateObject private var timer = RestTimerController()
     private let logging = WorkoutLogging()
 
     var body: some View {
+        if let completedWorkoutID, let workout = store.completed.first(where: { $0.id == completedWorkoutID }) {
+            WorkoutCompletionView(store: store, workout: workout, language: language, done: close)
+        } else {
+            logger
+        }
+    }
+
+    private var logger: some View {
         ScrollViewReader { scroll in
             List {
                 if let session = store.active {
@@ -102,7 +111,8 @@ struct ActiveWorkoutView: View {
         } message: { Text(store.errorMessage ?? "") }
         .confirmationDialog(language.text("Finish this workout?", "Ավարտե՞լ մարզումը"), isPresented: $confirming, titleVisibility: .visible) {
             Button(language.text("Finish", "Ավարտել")) {
-                if store.change({ try $0.finish() }) { timer.cancel(); close() }
+                let id = store.active?.id
+                if store.change({ try $0.finish() }) { timer.cancel(); completedWorkoutID = id }
             }.accessibilityIdentifier("finish-confirm")
             Button(language.text("Cancel", "Չեղարկել"), role: .cancel) {}
         } message: {
