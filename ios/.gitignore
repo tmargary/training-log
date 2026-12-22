@@ -3,3 +3,4 @@ TrainingCore/.build/
 TrainingCore/.swiftpm/
 DerivedData/
 *.xcresult
+Signing.local.xcconfig

@@ -96,6 +96,7 @@ struct RootView: View {
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
                         Section {
+                            NavigationLink(language.text("Training preferences", "Մարզման նախընտրություններ")) { TrainingPreferencesView(store: store, language: language) }
                             NavigationLink(language.text("Nutrition", "Սնունդ")) { NutritionView(store: store, language: language) }
                         }
                     }
@@ -141,6 +142,14 @@ struct TodayView: View {
                     .buttonStyle(.glassProminent)
                     .tint(.mint)
                     .accessibilityIdentifier("start-workout")
+                    if store.active == nil {
+                        NavigationLink {
+                            PlanningView(store: store, language: language, started: start)
+                        } label: {
+                            Label(language.text("Suggest a workout", "Առաջարկել մարզում"), systemImage: "sparkles")
+                                .frame(maxWidth: .infinity).padding(.vertical, 8)
+                        }.buttonStyle(.glass).accessibilityIdentifier("suggest-workout")
+                    }
                 }
                 .padding(22)
                 .frame(maxWidth: .infinity, alignment: .leading)

@@ -1,0 +1,2 @@
+// Keep local signing settings when regenerating the Xcode project.
+#include? "Signing.local.xcconfig"

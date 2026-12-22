@@ -29,6 +29,17 @@ Undo restores the last pre-import snapshot only if the current data still matche
 
 Validation: 19 native core tests, 95 web tests and an unsigned iPhoneOS build passed locally. Simulator and physical-device UI validation must follow; these checks do not establish full feature parity or verify the user's real backup.
 
+## Milestone 2: recommendations and workout flow
+
+- Native check-in for time, energy and sore muscles; recommendation preview with loads, repetitions, RIR and rest.
+- Training preferences for equipment, program start, schedule, priorities and excluded exercises.
+- Live muscle coverage, reasons for deferred muscle groups and explicit reporting of unmapped exercises.
+- Persisted prescriptions and planned sets; creating a plan never marks a set as logged.
+- Rest countdown survives app restarts, with haptics and opt-in local notifications. Discarding or finishing a workout cancels its rest timer.
+- CI regenerates shared rules and native media and checks for drift. Local signing configuration is excluded from Git.
+
+Validation: 20 core tests and an unsigned iPhoneOS build passed locally. A UI scenario for starting and resuming a recommendation is included for simulator CI; it has not been executed locally.
+
 ## Design references
 
 Reviewed on 2026-12-22 as inspiration, not copied code:

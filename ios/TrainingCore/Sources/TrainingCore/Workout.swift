@@ -96,11 +96,13 @@ public struct WorkoutExercise: Codable, Equatable, Identifiable, Sendable {
     public let definition: ExerciseDefinition
     public fileprivate(set) var sets: [WorkoutSet]
     public internal(set) var webRecord: JSONValue?
+    public let prescription: PlannedExercise?
 
-    public init(id: UUID = UUID(), definition: ExerciseDefinition) {
+    public init(id: UUID = UUID(), definition: ExerciseDefinition, prescription: PlannedExercise? = nil) {
         self.id = id
         self.definition = definition
         self.sets = [WorkoutSet()]
+        self.prescription = prescription
     }
 }
 
@@ -132,9 +134,9 @@ public struct WorkoutSession: Codable, Equatable, Identifiable, Sendable {
         updatedAt = max(updatedAt, at)
     }
 
-    public mutating func addExercise(_ definition: ExerciseDefinition, at: Date = Date()) throws {
+    public mutating func addExercise(_ definition: ExerciseDefinition, prescription: PlannedExercise? = nil, at: Date = Date()) throws {
         guard status == .active else { throw WorkoutError.finished }
-        exercises.append(WorkoutExercise(definition: definition))
+        exercises.append(WorkoutExercise(definition: definition, prescription: prescription))
         change(at: at)
     }
 
@@ -207,6 +209,7 @@ extension WorkoutExercise {
     init(definition: ExerciseDefinition, sets: [WorkoutSet], webRecord: JSONValue? = nil) {
         id = UUID(); self.definition = definition; self.sets = sets
         self.webRecord = webRecord
+        self.prescription = nil
     }
 }
 

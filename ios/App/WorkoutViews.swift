@@ -9,12 +9,19 @@ struct ActiveWorkoutView: View {
     @State private var picking = false
     @State private var confirming = false
     @State private var editing: SetSelection?
+    @State private var discarding = false
+    @StateObject private var timer = RestTimerController()
 
     var body: some View {
         List {
             if let session = store.active {
+                Section { RestTimerView(timer: timer, language: language) }
                 ForEach(session.exercises) { exercise in
                     Section {
+                        if let prescription = exercise.prescription {
+                            Text("\(prescription.sets) × \(prescription.low.formatted())–\(prescription.high.formatted())" + (prescription.load.map { " · \($0.formatted()) kg" } ?? "") + (prescription.rir.map { " · RIR \($0)" } ?? ""))
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
                         ForEach(Array(exercise.sets.enumerated()), id: \.element.id) { index, set in
                             if set.isLogged {
                                 Button {
@@ -24,7 +31,9 @@ struct ActiveWorkoutView: View {
                                 }.buttonStyle(.plain)
                             } else {
                                 SetEditor(language: language, unit: exercise.definition.unit, index: index + 1) { weight, amount, rir in
-                                    store.change { try $0.logSet(exerciseID: exercise.id, setID: set.id, weightKg: weight, amount: amount, rir: rir) }
+                                    let saved = store.change { try $0.logSet(exerciseID: exercise.id, setID: set.id, weightKg: weight, amount: amount, rir: rir) }
+                                    if saved { timer.start(seconds: exercise.prescription?.rest ?? 90, title: language.text("Rest finished", "Հանգիստն ավարտված է")) }
+                                    return saved
                                 }
                                 .id(set.id)
                             }
@@ -63,6 +72,7 @@ struct ActiveWorkoutView: View {
                     }
                     .disabled(session.loggedSets == 0)
                     .accessibilityIdentifier("finish-workout")
+                    Button(language.text("Discard workout", "Չեղարկել մարզումը"), role: .destructive) { discarding = true }
                 }
             }
         }
@@ -85,6 +95,12 @@ struct ActiveWorkoutView: View {
             }
         }
         .sheet(item: $editing) { selection in SetEditingView(store: store, selection: selection, language: language) }
+        .sensoryFeedback(.success, trigger: store.active?.loggedSets ?? 0)
+        .confirmationDialog(language.text("Discard this workout and its sets?", "Չեղարկե՞լ այս մարզումն ու մոտեցումները"), isPresented: $discarding, titleVisibility: .visible) {
+            Button(language.text("Discard workout", "Չեղարկել մարզումը"), role: .destructive) {
+                if let id = store.active?.id { store.delete(id); if store.active == nil { timer.cancel(); close() } }
+            }
+        }
         .alert(language.text("Could not save", "Չհաջողվեց պահպանել"), isPresented: Binding(
             get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } }
         )) {
@@ -92,7 +108,7 @@ struct ActiveWorkoutView: View {
         } message: { Text(store.errorMessage ?? "") }
         .confirmationDialog(language.text("Finish this workout?", "Ավարտե՞լ մարզումը"), isPresented: $confirming, titleVisibility: .visible) {
             Button(language.text("Finish", "Ավարտել")) {
-                if store.change({ try $0.finish() }) { close() }
+                if store.change({ try $0.finish() }) { timer.cancel(); close() }
             }.accessibilityIdentifier("finish-confirm")
             Button(language.text("Cancel", "Չեղարկել"), role: .cancel) {}
         } message: {

@@ -9,7 +9,7 @@ public struct WorkoutCheckIn: Codable, Sendable {
         self.minutes = minutes; self.energy = energy; self.sore = sore
     }
 }
-public struct PlannedExercise: Codable, Identifiable, Sendable {
+public struct PlannedExercise: Codable, Identifiable, Equatable, Sendable {
     public let id: String
     public let sets: Int
     public let low: Double

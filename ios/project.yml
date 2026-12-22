@@ -1,4 +1,7 @@
 name: TrainingLog
+configFiles:
+  Debug: Build.xcconfig
+  Release: Build.xcconfig
 options:
   deploymentTarget:
     iOS: "26.0"

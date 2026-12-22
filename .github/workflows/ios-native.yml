@@ -1,19 +1,23 @@
 name: Native iOS
 on:
   push:
-    paths: ['ios/**', '.github/workflows/ios-native.yml', 'src/client/exercises.json', 'locale.en.json']
+    paths: ['ios/**', '.github/workflows/ios-native.yml', 'src/client/**', 'src/server/guide-media.json', 'scripts/build-native-resources.mjs', 'exercise-media-sources.json', 'locale.en.json']
   pull_request:
-    paths: ['ios/**', '.github/workflows/ios-native.yml', 'src/client/exercises.json', 'locale.en.json']
+    paths: ['ios/**', '.github/workflows/ios-native.yml', 'src/client/**', 'src/server/guide-media.json', 'scripts/build-native-resources.mjs', 'exercise-media-sources.json', 'locale.en.json']
 jobs:
   ios:
     runs-on: macos-26
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
       - name: Validate canonical catalog
         run: |
           python3 ios/generate_catalog.py
-          git diff --exit-code -- ios/App/Resources/ExerciseCatalog.json
+          node scripts/build-native-resources.mjs
+          git diff --exit-code -- ios/App/Resources ios/TrainingCore/Sources/TrainingCore/Resources
       - name: Test platform-independent training core
         run: swift test --package-path ios/TrainingCore
       - name: Generate native Xcode project

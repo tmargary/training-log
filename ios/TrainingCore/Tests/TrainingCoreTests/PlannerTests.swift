@@ -27,4 +27,17 @@ final class PlannerTests: XCTestCase {
         XCTAssertFalse(plan.items.isEmpty)
         XCTAssertTrue(plan.items.allSatisfy { allowed.contains($0.id) })
     }
+
+    func testPrescriptionsSurviveSessionPersistenceWithoutMarkingSetsLogged() throws {
+        let plan = try SharedWorkoutPlanner().plan(data: TrainingData(), checkIn: WorkoutCheckIn(), now: now)
+        let item = try XCTUnwrap(plan.items.first)
+        var workout = WorkoutSession(startedAt: now)
+        let definition = ExerciseDefinition(id: item.id, en: item.id, hy: item.id, unit: .reps)
+        try workout.addExercise(definition, prescription: item)
+        for _ in 1..<item.sets { try workout.addSet(to: workout.exercises[0].id) }
+        let restored = try JSONDecoder().decode(WorkoutSession.self, from: JSONEncoder().encode(workout))
+        XCTAssertEqual(restored.exercises[0].prescription, item)
+        XCTAssertEqual(restored.totalSets, item.sets)
+        XCTAssertEqual(restored.loggedSets, 0)
+    }
 }

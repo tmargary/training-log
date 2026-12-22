@@ -82,4 +82,26 @@ final class TrainingLogUITests: XCTestCase {
         app.tabBars.buttons["Today"].tap()
         XCTAssertTrue(app.navigationBars["Training Log"].waitForExistence(timeout: 5))
     }
+
+    func testSuggestedWorkoutPersistsAndBackupControlsAreAvailable() {
+        app.launch()
+        let suggest = app.buttons["suggest-workout"]
+        XCTAssertTrue(suggest.waitForExistence(timeout: 15))
+        suggest.tap()
+        let begin = app.buttons["start-suggested-workout"]
+        XCTAssertTrue(begin.waitForExistence(timeout: 10))
+        for _ in 0..<8 where !begin.isHittable { app.swipeUp() }
+        XCTAssertTrue(begin.isEnabled)
+        begin.tap()
+        XCTAssertTrue(app.buttons["add-set"].firstMatch.waitForExistence(timeout: 5))
+        app.terminate()
+        app.launch()
+        let resume = app.buttons["start-workout"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 15))
+        XCTAssertTrue(resume.label.contains("Resume"))
+        app.tabBars.buttons["Settings"].tap()
+        app.buttons["Data & backups"].tap()
+        XCTAssertTrue(app.buttons["import-backup"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["export-backup"].exists)
+    }
 }

@@ -92,6 +92,21 @@ final class WorkoutStore: ObservableObject {
         catch { errorMessage = error.localizedDescription }
     }
 
+    func start(_ plan: WorkoutPlan) -> Bool {
+        updateData { data in
+            guard data.workouts.allSatisfy({ $0.status != .active }) else { throw WorkoutError.activeWorkoutExists }
+            guard !plan.items.isEmpty else { throw WorkoutError.emptyWorkout }
+            var session = WorkoutSession()
+            for item in plan.items {
+                guard let exercise = catalog.first(where: { $0.id == item.id }), (1...20).contains(item.sets) else { throw WorkoutError.missingExercise }
+                try session.addExercise(exercise, prescription: item)
+                let id = session.exercises.last!.id
+                for _ in 1..<item.sets { try session.addSet(to: id) }
+            }
+            data.workouts.insert(session, at: 0)
+        }
+    }
+
     static func bundledCatalog() throws -> [ExerciseDefinition] {
         guard let url = Bundle.main.url(forResource: "ExerciseCatalog", withExtension: "json") else {
             throw CocoaError(.fileNoSuchFile)
