@@ -12,14 +12,24 @@ final class RestTimerController {
     private(set) var holdSetID: UUID?
     var notificationError: String?
     private(set) var alertsEnabled = false
+    /// The set an alert announces, and can log from its button.
+    struct NextSetNotice {
+        let id: UUID
+        let text: String
+        let canLog: Bool
+    }
+    @ObservationIgnored var nextSet: (() -> NextSetNotice?)?
+    @ObservationIgnored private var scheduling: Task<Void, Never>?
+    /// Whether the first countdown asks for permission to send alerts.
+    private let asksForAlerts: Bool
     private let defaults: UserDefaults
     private let center: UNUserNotificationCenter
     private let key = "training.rest.deadline"
     private let durationKey = "training.rest.duration"
     private let holdKey = "training.rest.holdSet"
     private let sessionKey = "training.rest.session"
-    init(defaults: UserDefaults = .standard, center: UNUserNotificationCenter = .current()) {
-        self.defaults = defaults; self.center = center
+    init(defaults: UserDefaults = .standard, center: UNUserNotificationCenter = .current(), asksForAlerts: Bool = !UITestSupport.isActive) {
+        self.defaults = defaults; self.center = center; self.asksForAlerts = asksForAlerts
         let stamp = defaults.double(forKey: key)
         deadline = stamp > 0 ? Date(timeIntervalSince1970: stamp) : nil
         duration = defaults.double(forKey: durationKey)
@@ -35,6 +45,9 @@ final class RestTimerController {
         defaults.set(sessionID, forKey: sessionKey)
         if let holdSetID, session?.exercises.flatMap(\.sets).contains(where: { $0.id == holdSetID && !$0.isLogged }) != true { cancel() }
     }
+    func startRest(seconds: Int) {
+        start(seconds: seconds, title: TrainingLanguage.current.text("Rest finished", "Հանգիստն ավարտված է"))
+    }
     func start(seconds: Int, title: String, holdSetID: UUID? = nil) {
         let end = Date().addingTimeInterval(Double(seconds))
         self.holdSetID = holdSetID
@@ -42,21 +55,38 @@ final class RestTimerController {
         duration = Double(seconds); defaults.set(duration, forKey: durationKey)
         deadline = end; defaults.set(end.timeIntervalSince1970, forKey: key)
         center.removePendingNotificationRequests(withIdentifiers: [key])
-        Task {
-            let settings = await center.notificationSettings()
-            guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { return }
-            guard deadline == end else { return }
-            let content = UNMutableNotificationContent(); content.title = title; content.sound = .default
-            let request = UNNotificationRequest(identifier: key, content: content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(1, end.timeIntervalSinceNow), repeats: false))
-            do { try await center.add(request) }
-            catch { notificationError = error.userMessage }
-        }
+        center.removeDeliveredNotifications(withIdentifiers: [key])
+        // During a hold the next set is the one being held, so the alert only names the next set after a rest.
+        let notice = holdSetID == nil ? nextSet?() : nil
+        scheduling = Task { await scheduleAlert(at: end, title: title, notice: notice) }
     }
-    func extend(title: String) {
+    private func scheduleAlert(at end: Date, title: String, notice: NextSetNotice?) async {
+        if asksForAlerts, await center.notificationSettings().authorizationStatus == .notDetermined {
+            _ = try? await center.requestAuthorization(options: [.alert, .sound])
+        }
+        await refreshAlertStatus()
+        guard alertsEnabled, deadline == end, end > .now else { return }
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.sound = .default
+        if holdSetID == nil { content.categoryIdentifier = notice?.canLog == true ? RestNotifications.loggable : RestNotifications.plain }
+        if let notice {
+            content.body = notice.text
+            content.userInfo = [RestNotifications.setKey: notice.id.uuidString]
+        }
+        let request = UNNotificationRequest(identifier: key, content: content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(1, end.timeIntervalSinceNow), repeats: false))
+        do { try await center.add(request) }
+        catch { notificationError = error.userMessage }
+    }
+    /// Waits until the alert is stored, because the system may suspend the app right after a background action.
+    func finishScheduling() async { await scheduling?.value }
+    /// Adds 30 seconds, or starts a 30-second rest when the previous one is over.
+    func extend() {
         guard holdSetID == nil, let deadline else { return }
         let extra = 30
-        let total = duration + Double(extra)
-        start(seconds: max(0, Int(ceil(deadline.timeIntervalSinceNow))) + extra, title: title)
+        let remaining = max(0, Int(ceil(deadline.timeIntervalSinceNow)))
+        let total = remaining > 0 ? duration + Double(extra) : Double(extra)
+        startRest(seconds: remaining + extra)
         // Measure progress against the whole rest, so the ring grows by the added time instead of refilling.
         duration = total; defaults.set(total, forKey: durationKey)
     }
@@ -141,7 +171,7 @@ struct RestTimerView: View {
                         Spacer()
                         Text(String(format: "%d:%02d", seconds / 60, seconds % 60)).font(.title3.bold()).rollingNumber(Double(seconds))
                         if timer.holdSetID == nil {
-                            Button("+" + language.seconds(30)) { timer.extend(title: language.text("Rest finished", "Հանգիստն ավարտված է")) }.buttonStyle(.bordered)
+                            Button("+" + language.seconds(30)) { timer.extend() }.buttonStyle(.bordered)
                         }
                         Button(language.text("Stop", "Կանգնեցնել"), systemImage: "xmark.circle", action: timer.cancel).labelStyle(.iconOnly)
                     }
@@ -150,7 +180,7 @@ struct RestTimerView: View {
             } else {
                 HStack {
                     ForEach([60, 90, 120], id: \.self) { seconds in
-                        Button(language.seconds(seconds)) { timer.start(seconds: seconds, title: language.text("Rest finished", "Հանգիստն ավարտված է")) }.buttonStyle(.bordered)
+                        Button(language.seconds(seconds)) { timer.startRest(seconds: seconds) }.buttonStyle(.bordered)
                     }
                     if !timer.alertsEnabled {
                         Spacer()

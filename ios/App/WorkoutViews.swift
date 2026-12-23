@@ -11,6 +11,7 @@ struct SetEditor: View {
     let isNext: Bool
     let bar: Double?
     let hold: ((Int) -> Void)?
+    let draftChanged: ((SetDraft) -> Void)?
     let save: (Double?, Double, Int?) -> Bool
     @State private var editedWeight: String?
     @State private var editedAmount: String?
@@ -20,10 +21,12 @@ struct SetEditor: View {
 
     init(language: TrainingLanguage, unit: ExerciseUnit, index: Int, initial: WorkoutSet? = nil,
          suggestion: WorkoutLogging.Entry? = nil, previous: WorkoutSet? = nil, isNext: Bool = false, bar: Double? = nil,
-         hold: ((Int) -> Void)? = nil, save: @escaping (Double?, Double, Int?) -> Bool) {
+         hold: ((Int) -> Void)? = nil, draft: SetDraft? = nil, draftChanged: ((SetDraft) -> Void)? = nil, save: @escaping (Double?, Double, Int?) -> Bool) {
         self.language = language; self.unit = unit; self.index = index; self.initial = initial
-        self.suggestion = suggestion; self.previous = previous; self.isNext = isNext; self.bar = bar; self.hold = hold; self.save = save
-        _rir = State(initialValue: initial?.rir)
+        self.suggestion = suggestion; self.previous = previous; self.isNext = isNext; self.bar = bar; self.hold = hold; self.draftChanged = draftChanged; self.save = save
+        _editedWeight = State(initialValue: draft?.weight)
+        _editedAmount = State(initialValue: draft?.amount)
+        _rir = State(initialValue: draft?.rir ?? initial?.rir)
     }
 
     private var weight: Binding<String> {
@@ -87,13 +90,11 @@ struct SetEditor: View {
                     .buttonStyle(.borderless).disabled(!validEntry)
             }
         }.padding(.vertical, 6)
+        .onChange(of: SetDraft(weight: editedWeight, amount: editedAmount, rir: rir)) { _, draft in draftChanged?(draft) }
     }
 
     private var validEntry: Bool {
-        guard let secondsOrReps = Double(userInput: amount.wrappedValue), secondsOrReps > 0, secondsOrReps <= 86400,
-              !unit.wholeNumber || secondsOrReps.rounded() == secondsOrReps else { return false }
-        if unit.needsWeight { guard let kg = Double(userInput: weight.wrappedValue), kg >= 0, kg <= 10000 else { return false } }
-        return true
+        unit.accepts(weight: Double(userInput: weight.wrappedValue), amount: Double(userInput: amount.wrappedValue))
     }
     private func text(_ value: Double?) -> String {
         value.map { $0.formatted(.number.grouping(.never).precision(.fractionLength(0...6)).locale(Locale(identifier: "en_US_POSIX"))) } ?? ""

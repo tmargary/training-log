@@ -18,22 +18,32 @@ public struct BackupService: Sendable {
         let root = try JSONDecoder().decode(JSONValue.self, from: bytes)
         guard root["version"].number == 1 else { throw DataError.invalid("version") }
         let incoming: TrainingData
+        var recovery: RecoveryBundle?
         switch root["app"].string {
         case "training-log-native": incoming = try JSONDecoder().decode(NativeBackup.self, from: bytes).data
         case "w26": incoming = try decodeWeb(root, bytes: bytes, catalog: catalog)
-        default: throw DataError.invalid("app (use a standard web JSON backup or a native backup)")
+        case RecoveryBundle.app:
+            let bundle = try RecoveryBundle(root, canContinueWorkout: existing.workouts.allSatisfy { $0.status != .active })
+            recovery = bundle
+            incoming = try decodeWeb(bundle.backup, bytes: bytes, catalog: catalog)
+        default: throw DataError.invalid("app (use a web app backup, a recovery bundle or a native backup)")
         }
         try incoming.validate()
         var result = existing
-        var added = 0, skipped = 0, records = 0
+        var added = 0, skipped = 0, records = 0, kept = 0
+        /// A standard backup stops at the first difference. Recovery fills gaps, so it keeps this device's version and goes on.
+        func resolve(_ path: String) throws {
+            guard recovery != nil else { throw DataError.conflict(path) }
+            kept += 1
+        }
         for session in incoming.workouts {
             if let old = result.workouts.first(where: {
                 $0.id == session.id || (session.webRecord?["id"].string != nil && $0.webRecord?["id"].string == session.webRecord?["id"].string)
             }) {
                 // A matching web source is a duplicate only while its projection is unchanged.
                 let unchangedWeb = old.revision == 0 && session.revision == 0 && old.webRecord != nil && old.webRecord == session.webRecord
-                guard old == session || unchangedWeb else { throw DataError.conflict("sessions/" + (session.webRecord?["id"].string ?? session.id.uuidString)) }
-                skipped += 1
+                if old == session || unchangedWeb { skipped += 1 }
+                else { try resolve("sessions/" + (session.webRecord?["id"].string ?? session.id.uuidString)) }
             } else { result.workouts.append(session); added += 1 }
         }
         for (name, value) in incoming.collections {
@@ -42,7 +52,7 @@ public struct BackupService: Sendable {
                 if let old = result.collections[name], old.object == nil { throw DataError.conflict(name) }
                 for (id, record) in values {
                     if let old = target[id] {
-                        guard old == record else { throw DataError.conflict(name + "/" + id) }
+                        if old != record { try resolve(name + "/" + id) }
                     } else { target[id] = record; records += 1 }
                 }
                 result.collections[name] = .object(target)
@@ -52,7 +62,8 @@ public struct BackupService: Sendable {
         }
         for source in incoming.sourceFiles where !result.sourceFiles.contains(source) { result.sourceFiles.append(source) }
         try result.validate()
-        return ImportPlan(before: existing, after: result, addedWorkouts: added, skippedWorkouts: skipped, addedRecords: records)
+        return ImportPlan(before: existing, after: result, addedWorkouts: added, skippedWorkouts: skipped, addedRecords: records,
+                          keptRecords: kept, differingWorkouts: recovery?.differingWorkouts ?? 0)
     }
 
     private func decodeWeb(_ root: JSONValue, bytes: Data, catalog: [ExerciseDefinition]) throws -> TrainingData {

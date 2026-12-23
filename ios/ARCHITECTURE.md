@@ -130,6 +130,17 @@ Not ported: the waist-to-height ratio. Cloud synchronization is a separate miles
 - `List` does not report scroll phases, so `collapsesOnScroll` ignores movement for a moment after the app jumps to the next set.
 - The workout title shows elapsed time and sets while the totals card is scrolled away.
 
+## Milestone 13: workouts outside the app, recovery import
+
+- `WorkoutSessionModel.shared` owns the store, the rest timer and unsaved set values for the whole process. The app, the Live Activity, alerts and Siri all log through it, so rules are not repeated.
+- The Live Activity (`Widgets/`, data in `Shared/`) receives finished text and holds no training rules. It is local to the phone and needs no push service. Its Log button carries the set's identifier, so a repeated tap cannot log a second set.
+- `LiveActivitySync` refreshes it when the workout, timer, language or settings change. The rest end is its stale date, which makes the system redraw it when the rest is over.
+- Rest alerts name the next set and can log it or add 30 seconds. `RestNotifications` calls UIKit's completion handler on the main thread; the `async` form of that delegate method crashes.
+- Siri, Shortcuts and the Action button can start or resume a workout, log the next set and start a rest. The screen stays on while a workout is open.
+- `RecoveryBundle` turns the web app's recovery file into a standard backup. Per workout: finished beats unfinished, then more logged sets, then later activity. A workout deleted in the cloud stays deleted unless a copy has later activity. Older unfinished workouts are closed at their last activity.
+- Unlike a standard import, recovery fills gaps: records that differ on this phone are kept and counted in the preview.
+- `WaistToHeight` uses the latest waist measurement and the height in settings.
+
 ## Design references
 
 Reviewed on 2026-12-22 as inspiration, not copied code:

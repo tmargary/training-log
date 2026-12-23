@@ -42,6 +42,7 @@ struct MeasurementsView: View {
             let records = store.data.records(kind.rawValue)
             let keys = records.keys.sorted(by: >)
             if kind == .inbody { NextScanSection(store: store, language: language) }
+            if kind == .body { WaistToHeightSection(store: store, language: language) }
             if kind != .weights { trends }
             if keys.isEmpty { Text(language.text("No entries yet", "Դեռ գրառումներ չկան")) }
             ForEach(keys, id: \.self) { key in
@@ -113,6 +114,44 @@ private struct MeasurementRow: View {
             }
         }
         .foregroundStyle(Color.primary)
+    }
+}
+
+/// Latest waist-to-height ratio, and the height it needs.
+@MainActor
+private struct WaistToHeightSection: View {
+    let store: WorkoutStore
+    let language: TrainingLanguage
+    @State private var editedHeight: String?
+
+    var body: some View {
+        Section {
+            LabeledContent(language.text("Height, cm", "Հասակ, սմ")) {
+                TextField("—", text: Binding(get: { editedHeight ?? store.data.heightCm.map { language.number($0) } ?? "" }, set: save))
+                    .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                    .accessibilityLabel(language.text("Height in centimeters", "Հասակը սանտիմետրերով")).accessibilityIdentifier("height")
+            }
+            if let result = store.data.waistToHeight {
+                LabeledContent {
+                    Text(result.ratio, format: .number.precision(.fractionLength(3)).locale(language.locale)).font(.title3.bold()).monospacedDigit()
+                        .foregroundStyle(Color.primary)
+                } label: {
+                    Text(language.text("Waist / height", "Գոտկատեղ / հասակ"))
+                    Text(language.day(result.day)).font(.caption)
+                }.accessibilityIdentifier("waist-to-height")
+            }
+        } footer: {
+            Text(store.data.waistToHeight == nil
+                 ? language.text("Enter your height and a waist measurement to see their ratio.", "Մուտքագրիր հասակդ և գոտկատեղի չափումը՝ դրանց հարաբերությունը տեսնելու համար։")
+                 : language.text("Threshold: ", "Շեմը՝ ") + WaistToHeight.threshold.formatted(.number.precision(.fractionLength(3)).locale(language.locale)))
+        }
+    }
+
+    /// Keeps what is typed, and stores it once it is a possible height.
+    private func save(_ text: String) {
+        editedHeight = text
+        guard let height = Double(userInput: text), TrainingData.heightRange.contains(height), height != store.data.heightCm else { return }
+        store.updateData { $0.setRecord(.numeric(height), id: "heightCm", collection: "settings") }
     }
 }
 

@@ -79,6 +79,10 @@ public struct ImportPlan: Identifiable, Sendable {
     public let addedWorkouts: Int
     public let skippedWorkouts: Int
     public let addedRecords: Int
+    /// Recovery only: records that differ from this device, where this device's version was kept.
+    public var keptRecords = 0
+    /// Recovery only: workouts with differing copies in the file, where the most complete one was chosen.
+    public var differingWorkouts = 0
 }
 
 public struct ImportCheckpoint: Codable, Sendable {

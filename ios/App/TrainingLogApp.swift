@@ -3,6 +3,12 @@ import TrainingCore
 
 @main
 struct TrainingLogApp: App {
+    init() {
+        // Both must be ready before the system delivers an action to an app it started in the background.
+        WorkoutIntentHandler.current = WorkoutSessionModel.shared
+        RestNotifications.shared.register()
+    }
+
     var body: some Scene {
         WindowGroup { StartupView() }
     }
@@ -10,62 +16,44 @@ struct TrainingLogApp: App {
 
 @MainActor
 struct StartupView: View {
-    @State private var store: WorkoutStore?
-    @State private var startupError: String?
+    private let model = WorkoutSessionModel.shared
     @AppStorage("training.language") private var languageCode = "en"
     private var language: TrainingLanguage { TrainingLanguage(rawValue: languageCode) ?? .en }
 
     var body: some View {
         Group {
-            if let store {
-                RootView(store: store, language: language, languageCode: $languageCode)
-            } else if let startupError {
+            if let store = model.store {
+                RootView(store: store, model: model, language: language, languageCode: $languageCode)
+            } else if let startupError = model.startupError {
                 ContentUnavailableView {
                     Label(language.text("Cannot open training data", "Չհաջողվեց բացել մարզումների տվյալները"), systemImage: "exclamationmark.icloud")
                 } description: {
                     Text(startupError)
                 } actions: {
-                    Button(language.text("Try again", "Կրկին փորձել"), action: openStore)
+                    Button(language.text("Try again", "Կրկին փորձել"), action: model.open)
                 }
             } else {
                 ProgressView(language.text("Loading", "Բեռնվում է"))
             }
         }
-        .task { if store == nil { openStore() } }
+        .task { model.open() }
+        .onOpenURL { if $0 == WorkoutLink.workout { model.request = .show } }
+        .modifier(LiveActivitySync(model: model, language: language))
         .environment(\.locale, language.locale)
         .tint(.brand)
     }
-
-    private func openStore() {
-        do {
-            let opened = try WorkoutStore(repository: LocalWorkoutRepository(), catalog: WorkoutStore.bundledCatalog())
-            #if DEBUG
-            try seedUITestStore(opened)
-            #endif
-            store = opened
-            startupError = nil
-        } catch { startupError = error.userMessage }
-    }
-
-    #if DEBUG
-    /// Loads sample data only into an empty, isolated UI-test store. Never touches the real store.
-    private func seedUITestStore(_ store: WorkoutStore) throws {
-        let process = ProcessInfo.processInfo
-        guard let index = process.arguments.firstIndex(of: "-ui-test-store-id"),
-              process.arguments.indices.contains(index + 1), UUID(uuidString: process.arguments[index + 1]) != nil,
-              let seed = process.environment["UI_TEST_SEED"], store.data == TrainingData() else { return }
-        guard store.importData(try store.previewImport(Data(seed.utf8))) else { throw CocoaError(.coderInvalidValue) }
-    }
-    #endif
 }
 
 @MainActor
 struct RootView: View {
     let store: WorkoutStore
+    let model: WorkoutSessionModel
     let language: TrainingLanguage
     @Binding var languageCode: String
     @State private var tab = 0
     @State private var showWorkout = false
+    @AppStorage(WorkoutPreference.keepsScreenOn) private var keepsScreenOn = true
+    @AppStorage(WorkoutPreference.showsLiveActivity) private var showsLiveActivity = true
     @Namespace private var zoom
     private static let workoutCard = "workout-card"
 
@@ -107,6 +95,15 @@ struct RootView: View {
                                 .accessibilityAddTraits(languageCode == option.rawValue ? .isSelected : [])
                             }
                         }
+                        Section {
+                            Toggle(language.text("Show on Lock Screen", "Ցուցադրել կողպէկրանին"), isOn: $showsLiveActivity)
+                            Toggle(language.text("Keep screen on", "Էկրանը միացված պահել"), isOn: $keepsScreenOn)
+                        } header: {
+                            Text(language.text("During a workout", "Մարզման ընթացքում"))
+                        } footer: {
+                            Text(language.text("The Lock Screen shows the next set and the rest timer, with buttons to log the set or change the rest.",
+                                               "Կողպէկրանին երևում են հաջորդ մոտեցումն ու հանգստի ժամանակաչափը՝ մոտեցումը գրանցելու և հանգիստը փոխելու կոճակներով։"))
+                        }
                         Section(language.text("Storage", "Պահոց")) {
                             NavigationLink(language.text("Data & backups", "Տվյալներ և պահուստներ")) { BackupView(store: store, language: language) }
                             Label(language.text("On this iPhone", "Այս iPhone-ում"), systemImage: "iphone")
@@ -122,8 +119,13 @@ struct RootView: View {
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
+        .onChange(of: model.request, initial: true) { _, request in
+            guard let request else { return }
+            model.request = nil
+            if store.active != nil || (request == .startOrResume && store.start()) { showWorkout = true }
+        }
         .sheet(isPresented: $showWorkout) {
-            NavigationStack { ActiveWorkoutView(store: store, language: language) { showWorkout = false } }
+            NavigationStack { ActiveWorkoutView(store: store, model: model, language: language) { showWorkout = false } }
                 .zoomDestination(Self.workoutCard, in: tab == 0 ? zoom : nil)
         }
         .alert(language.text("Could not complete", "Չհաջողվեց ավարտել"), isPresented: Binding(

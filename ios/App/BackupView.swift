@@ -35,13 +35,21 @@ struct BackupView: View {
                     catch { store.errorMessage = error.userMessage }
                 }
             } footer: {
-                Text(language.text("Import a standard JSON backup from the web app or this app. Review the preview before saving. Existing records are never overwritten.", "Ներմուծիր վեբ կամ այս հավելվածի JSON պահուստը։ Պահպանելուց առաջ ստուգիր նախադիտումը։ Առկա գրառումները չեն վերագրվում։"))
+                Text(language.text("Import a JSON backup or a recovery bundle from the web app, or a backup from this app. Review the preview before saving. Existing records are never overwritten.", "Ներմուծիր վեբ հավելվածի JSON պահուստը կամ վերականգնման ֆայլը, կամ այս հավելվածի պահուստը։ Պահպանելուց առաջ ստուգիր նախադիտումը։ Առկա գրառումները չեն վերագրվում։"))
             }
             if let plan {
                 Section(language.text("Import preview", "Ներմուծման նախադիտում")) {
                     LabeledContent(language.text("New workouts", "Նոր մարզումներ"), value: "\(plan.addedWorkouts)")
                     LabeledContent(language.text("Already imported", "Արդեն ներմուծված"), value: "\(plan.skippedWorkouts)")
                     LabeledContent(language.text("Other new records", "Այլ նոր գրառումներ"), value: "\(plan.addedRecords)")
+                    if plan.keptRecords > 0 {
+                        LabeledContent(language.text("Different here, kept as they are", "Այստեղ տարբերվող, անփոփոխ մնացած"), value: "\(plan.keptRecords)")
+                    }
+                    if plan.differingWorkouts > 0 {
+                        LabeledContent(language.text("Workouts with several versions", "Մի քանի տարբերակով մարզումներ"), value: "\(plan.differingWorkouts)")
+                        Text(language.text("The most complete version of each workout was chosen.", "Յուրաքանչյուր մարզման համար ընտրվել է ամենաամբողջական տարբերակը։"))
+                            .font(.footnote).foregroundStyle(Color.secondaryText)
+                    }
                     Button(language.text("Import", "Ներմուծել")) {
                         if store.importData(plan) {
                             self.plan = nil

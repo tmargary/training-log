@@ -13,14 +13,16 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     DEVELOPMENT_LANGUAGE: en
+    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "0.1"
 targets:
   TrainingLog:
     type: application
     platform: iOS
-    sources:
-      - path: App
+    sources: [App, Shared]
     dependencies:
       - package: TrainingCore
+      - target: TrainingLogWidgets
     settings:
       base:
         SWIFT_VERSION: "6.0"
@@ -28,9 +30,25 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Training Log
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_NSSupportsLiveActivities: YES
         TARGETED_DEVICE_FAMILY: "1"
-        CURRENT_PROJECT_VERSION: "1"
-        MARKETING_VERSION: "0.1"
+  TrainingLogWidgets:
+    type: app-extension
+    platform: iOS
+    sources: [Widgets, Shared]
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Training Log
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        SWIFT_VERSION: "6.0"
+        PRODUCT_BUNDLE_IDENTIFIER: com.tigran.traininglog.dev.widgets
+        TARGETED_DEVICE_FAMILY: "1"
   TrainingLogUITests:
     type: bundle.ui-testing
     platform: iOS

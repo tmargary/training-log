@@ -1,0 +1,182 @@
+import Foundation
+import TrainingCore
+
+/// Values typed for a set that is not logged yet.
+struct SetDraft: Equatable {
+    var weight: String?
+    var amount: String?
+    var rir: Int?
+}
+
+/// The next set to perform, with the values that logging it would store.
+struct NextSet: Equatable {
+    let exercise: WorkoutExercise
+    let set: WorkoutSet
+    let number: Int
+    let weight: Double?
+    let amount: Double?
+    let rir: Int?
+
+    var canLog: Bool { exercise.definition.unit.accepts(weight: weight, amount: amount) }
+
+    func detail(_ language: TrainingLanguage) -> String {
+        let position = language.text("Set \(number) of \(exercise.sets.count)", "Մոտեցում \(number)/\(exercise.sets.count)")
+        let load = exercise.definition.unit.needsWeight ? weight.map { language.kilograms($0) + " × " } ?? "" : ""
+        let target = amount.map { load + language.number($0) + (exercise.isRepetitionBased ? "" : " " + exercise.definition.unit.label(language)) }
+        return [position, target].compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
+/// Settings for the time during a workout.
+enum WorkoutPreference {
+    static let keepsScreenOn = "training.workout.keepsScreenOn"
+    static let showsLiveActivity = "training.workout.liveActivity"
+    static func isOn(_ key: String, in defaults: UserDefaults = .standard) -> Bool { defaults.object(forKey: key) as? Bool ?? true }
+}
+
+/// The current workout for every place that can act on it: the app, the Live Activity, notifications and Siri.
+///
+/// It lives as long as the process because the system can run an action without showing any screen.
+@MainActor
+@Observable
+final class WorkoutSessionModel {
+    static let shared = WorkoutSessionModel()
+
+    enum ActionError: BilingualError {
+        case noWorkout, nothingToLog, needsValues
+        func message(_ language: TrainingLanguage) -> String {
+            switch self {
+            case .noWorkout: language.text("Start a workout first.", "Նախ սկսիր մարզում։")
+            case .nothingToLog: language.text("All sets are already logged.", "Բոլոր մոտեցումներն արդեն գրանցված են։")
+            case .needsValues: language.text("Open the app to enter the weight and reps for this set.", "Բացիր հավելվածը՝ այս մոտեցման քաշն ու կրկնությունները մուտքագրելու համար։")
+            }
+        }
+    }
+
+    private(set) var store: WorkoutStore?
+    private(set) var startupError: String?
+    let timer: RestTimerController
+    /// What something outside the app asked for. The root view shows it and clears it.
+    enum Request { case show, startOrResume }
+    var request: Request?
+    /// Not observed, so typing does not redraw the whole workout.
+    @ObservationIgnored private var drafts: [UUID: SetDraft] = [:]
+    private let logging = WorkoutLogging()
+    private let activity = LiveActivityController()
+
+    init(store: WorkoutStore? = nil, timer: RestTimerController = RestTimerController()) {
+        self.store = store
+        self.timer = timer
+        timer.nextSet = { [weak self] in
+            guard let next = self?.nextSet else { return nil }
+            let language = TrainingLanguage.current
+            return RestTimerController.NextSetNotice(id: next.set.id, text: "\(next.exercise.definition.name(language)) · \(next.detail(language))", canLog: next.canLog)
+        }
+    }
+
+    func open() {
+        guard store == nil else { return }
+        do {
+            let opened = try WorkoutStore(repository: LocalWorkoutRepository(), catalog: WorkoutStore.bundledCatalog())
+            #if DEBUG
+            try UITestSupport.seed(opened)
+            #endif
+            store = opened
+            startupError = nil
+        } catch { startupError = error.userMessage }
+    }
+
+    // MARK: Sets
+
+    var nextSet: NextSet? {
+        guard let store, let session = store.active, let position = logging.next(in: session),
+              let exercise = session.exercises.first(where: { $0.id == position.exerciseID }),
+              let index = exercise.sets.firstIndex(where: { $0.id == position.setID }) else { return nil }
+        let previous = logging.previousSets(for: exercise, in: session, history: store.completed, aliases: store.aliases)
+        let id = exercise.definition.id
+        let entry = logging.entry(for: exercise, index: index, previous: previous, bodyweight: store.profiles[id]?.bodyweight ?? false, increment: store.weightStep(for: id))
+        let draft = drafts[position.setID]
+        return NextSet(exercise: exercise, set: exercise.sets[index], number: index + 1,
+                       weight: draft?.weight.map { Double(userInput: $0) } ?? entry.weight,
+                       amount: draft?.amount.map { Double(userInput: $0) } ?? entry.amount, rir: draft?.rir ?? exercise.sets[index].rir)
+    }
+
+    /// Remembers typed values, so logging from the Lock Screen stores what the app shows.
+    func draft(for setID: UUID) -> SetDraft? { drafts[setID] }
+    func keepDraft(_ draft: SetDraft, for setID: UUID) { drafts[setID] = draft }
+
+    @discardableResult
+    func log(_ setID: UUID, in exerciseID: UUID, weight: Double?, amount: Double, rir: Int?) -> Bool {
+        guard let store, store.change({ try $0.logSet(exerciseID: exerciseID, setID: setID, weightKg: weight, amount: amount, rir: rir) }) else { return false }
+        drafts[setID] = nil
+        startRest(after: setID)
+        return true
+    }
+
+    /// Logs the next set with the shown values. With `expected`, does nothing when that set was already logged.
+    @discardableResult
+    func logNextSet(expected: UUID? = nil) throws -> NextSet? {
+        open()
+        guard let store, store.active != nil else { throw ActionError.noWorkout }
+        guard let next = nextSet else { throw ActionError.nothingToLog }
+        if let expected, expected != next.set.id { return nil }
+        guard next.canLog, let amount = next.amount else { throw ActionError.needsValues }
+        guard log(next.set.id, in: next.exercise.id, weight: next.weight, amount: amount, rir: next.rir) else {
+            defer { store.errorMessage = nil }
+            throw DataError.invalid(store.errorMessage ?? "")
+        }
+        return next
+    }
+
+    func startRest(after setID: UUID) {
+        guard let session = store?.active else { return }
+        timer.attach(to: session)
+        if let seconds = logging.rest(after: setID, in: session) { timer.startRest(seconds: seconds) } else { timer.cancel() }
+    }
+
+    func startRest(seconds: Int) throws {
+        open()
+        guard let session = store?.active else { throw ActionError.noWorkout }
+        timer.attach(to: session)
+        timer.startRest(seconds: seconds)
+    }
+
+    // MARK: Live Activity
+
+    var snapshot: LiveActivityController.Snapshot? {
+        guard let session = store?.active, !session.isStale() else { return nil }
+        let language = TrainingLanguage.current
+        let next = nextSet
+        return LiveActivityController.Snapshot(workoutID: session.id, startedAt: session.startedAt, state: .init(
+            exercise: next?.exercise.definition.name(language), detail: next?.detail(language),
+            setID: next.flatMap { $0.canLog ? $0.set.id.uuidString : nil },
+            loggedSets: session.loggedSets, totalSets: session.totalSets,
+            restStart: timer.deadline?.addingTimeInterval(-timer.duration), restEnd: timer.deadline,
+            isHold: timer.holdSetID != nil, language: language.rawValue))
+    }
+
+    /// Brings the Live Activity and the pending alert up to date.
+    func syncActivity() async {
+        guard store != nil else { return }
+        await timer.finishScheduling()
+        await activity.show(WorkoutPreference.isOn(WorkoutPreference.showsLiveActivity) ? snapshot : nil)
+    }
+}
+
+extension WorkoutSessionModel: WorkoutIntentHandling {
+    func logSet(id: String) async throws {
+        open()
+        try logNextSet(expected: UUID(uuidString: id))
+        await syncActivity()
+    }
+    func extendRest() async { open(); timer.extend(); await syncActivity() }
+    func skipRest() async { open(); timer.cancel(); await syncActivity() }
+}
+
+extension ExerciseUnit {
+    /// Whether these values can be stored for one set.
+    func accepts(weight: Double?, amount: Double?) -> Bool {
+        guard let amount, amount > 0, amount <= 86400, !wholeNumber || amount.rounded() == amount else { return false }
+        return !needsWeight || weight.map { (0...10000).contains($0) } ?? false
+    }
+}

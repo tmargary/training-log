@@ -4,6 +4,7 @@ import TrainingCore
 @MainActor
 struct ActiveWorkoutView: View {
     @Bindable var store: WorkoutStore
+    let model: WorkoutSessionModel
     let language: TrainingLanguage
     let close: () -> Void
     @State private var picking = false
@@ -14,11 +15,12 @@ struct ActiveWorkoutView: View {
     @State private var removing: UUID?
     @State private var completedWorkoutID: UUID?
     @State private var keepsOpen = false
-    @State private var timer = RestTimerController()
+    @AppStorage(WorkoutPreference.keepsScreenOn) private var keepsScreenOn = true
     @State private var isCollapsed = false
     /// True once the totals at the top of the list are out of view.
     @State private var totalsHidden = false
     private let logging = WorkoutLogging()
+    private var timer: RestTimerController { model.timer }
 
     var body: some View {
         if let completedWorkoutID, let workout = store.completed.first(where: { $0.id == completedWorkoutID }) {
@@ -100,6 +102,7 @@ struct ActiveWorkoutView: View {
         }
         .sheet(item: $editing) { selection in SetEditingView(store: store, selection: selection, language: language) }
         .sensoryFeedback(.success, trigger: store.active?.loggedSets ?? 0) { old, new in new > old }
+        .keepsScreenOn(keepsScreenOn)
         .onAppear { timer.attach(to: store.active) }
         .onChange(of: store.active) { _, session in timer.attach(to: session) }
         .confirmationDialog(language.text("Remove this exercise and its sets?", "Հեռացնե՞լ վարժությունն ու մոտեցումները"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
@@ -123,16 +126,9 @@ struct ActiveWorkoutView: View {
 
     private var nextSetID: UUID? { store.active.flatMap { logging.next(in: $0)?.setID } }
 
-    private func startRest(after setID: UUID) {
-        guard let current = store.active else { return }
-        if let seconds = logging.rest(after: setID, in: current) {
-            timer.start(seconds: seconds, title: language.text("Rest finished", "Հանգիստն ավարտված է"))
-        } else { timer.cancel() }
-    }
-
     private func duplicate(_ set: WorkoutSet, in exercise: WorkoutExercise) {
         var copy: UUID?
-        if store.change({ copy = try $0.duplicateSet(exerciseID: exercise.id, setID: set.id) }), let copy { startRest(after: copy) }
+        if store.change({ copy = try $0.duplicateSet(exerciseID: exercise.id, setID: set.id) }), let copy { model.startRest(after: copy) }
     }
 
     private func remove(_ set: WorkoutSet, from exercise: WorkoutExercise) {
@@ -179,10 +175,8 @@ struct ActiveWorkoutView: View {
                               previous: previous.indices.contains(index) && !set.isDrop ? previous[index] : nil,
                               isNext: next?.setID == set.id, bar: store.barWeight(for: exercise.definition.id), hold: exercise.definition.unit == .s ? { seconds in
                         timer.start(seconds: seconds, title: language.text("Hold finished", "Պահումն ավարտված է"), holdSetID: set.id)
-                    } : nil) { weight, amount, rir in
-                        let saved = store.change { try $0.logSet(exerciseID: exercise.id, setID: set.id, weightKg: weight, amount: amount, rir: rir) }
-                        if saved { startRest(after: set.id) }
-                        return saved
+                    } : nil, draft: model.draft(for: set.id), draftChanged: { model.keepDraft($0, for: set.id) }) { weight, amount, rir in
+                        model.log(set.id, in: exercise.id, weight: weight, amount: amount, rir: rir)
                     }
                     .rowActions(language, delete: { remove(set, from: exercise) })
                 }

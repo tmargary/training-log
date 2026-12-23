@@ -240,6 +240,67 @@ final class TrainingLogUITests: XCTestCase {
         capture("en-room-history-pulled")
     }
 
+    /// Uses the real Dynamic Island and rest alert, with the app in the background.
+    func testLoggingFromTheDynamicIslandAndTheRestAlert() throws {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        let start = app.buttons["start-workout"]
+        XCTAssertTrue(start.waitForExistence(timeout: 20))
+        start.tap()
+        let enable = app.buttons["Enable rest alerts"]
+        if enable.waitForExistence(timeout: 5) {
+            enable.tap()
+            let allow = springboard.buttons["Allow"]
+            if allow.waitForExistence(timeout: 5) { allow.tap() }
+        }
+        let addSet = app.buttons["add-set"].firstMatch
+        addSet.tap()
+        addSet.tap()
+        app.buttons["60 s"].tap()
+
+        XCUIDevice.shared.press(.home)
+        sleep(1)
+        capture("en-island-compact")
+
+        func text(_ text: String) -> XCUIElement {
+            springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        }
+        let log = springboard.buttons["Log set"].firstMatch
+        let alert = text("Rest finished")
+        XCTAssertTrue(alert.waitForExistence(timeout: 75), "The rest ends with an alert")
+        alert.press(forDuration: 1.2)
+        XCTAssertTrue(log.waitForExistence(timeout: 5))
+        capture("en-rest-alert-actions")
+        log.tap()
+        sleep(3)
+        capture("en-island-after-alert")
+
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.2)
+        XCTAssertTrue(text("7/8 sets").waitForExistence(timeout: 10), "The alert logged a set and started the next rest")
+        capture("en-island-expanded")
+        log.tap()
+        XCTAssertTrue(text("8/8 sets").waitForExistence(timeout: 10), "The Live Activity logged the last set")
+        capture("en-island-finished")
+        app.activate()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '8/8'")).firstMatch.waitForExistence(timeout: 10))
+        capture("en-island-back-in-app")
+    }
+
+    func testWaistToHeightRatio() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.tabBars.buttons["Progress"].tap()
+        app.buttons["Measurements"].firstMatch.tap()
+        let height = app.textFields["height"]
+        XCTAssertTrue(height.waitForExistence(timeout: 5))
+        height.tap()
+        height.typeText("172")
+        XCTAssertTrue(app.staticTexts["0.500"].waitForExistence(timeout: 5))
+        capture("en-waist-height")
+    }
+
     func testSwipeActionsOnHistoryAndSets() throws {
         app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
         app.launch()
