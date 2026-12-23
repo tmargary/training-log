@@ -127,7 +127,7 @@ private struct WaistToHeightSection: View {
     var body: some View {
         Section {
             LabeledContent(language.text("Height, cm", "Հասակ, սմ")) {
-                TextField("—", text: Binding(get: { editedHeight ?? store.data.heightCm.map { language.number($0) } ?? "" }, set: save))
+                TextField("—", text: Binding(get: { editedHeight ?? store.data.heightCm.map { language.number($0) } ?? "" }, set: { save($0) }))
                     .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
                     .accessibilityLabel(language.text("Height in centimeters", "Հասակը սանտիմետրերով")).accessibilityIdentifier("height")
             }
