@@ -80,6 +80,41 @@ struct SetFormSheet: View {
     }
 }
 
+/// Picture and name above the sets of an exercise.
+struct ExerciseHeader: View {
+    let store: WorkoutStore
+    let exercise: ExerciseDefinition
+    let language: TrainingLanguage
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ExerciseThumbnail(name: store.profile(for: exercise.id)?.frames.first, side: 44)
+            Text(exercise.name(language)).font(.headline).foregroundStyle(Color.primary).multilineTextAlignment(.leading)
+        }.textCase(nil).padding(.bottom, 4)
+    }
+}
+
+/// A small button that shows whether its option is chosen.
+struct ChoiceChip: View {
+    let title: String
+    let isSelected: Bool
+    /// Takes all the width it is offered, for use in a grid.
+    var fills = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                .foregroundStyle(isSelected ? Color.white : .primary)
+                .padding(.horizontal, 14).frame(maxWidth: fills ? .infinity : nil, minHeight: 44)
+                .background(isSelected ? Color.prominentFill : Color.imageBackground, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: isSelected)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
 /// Label of a full-width button. A plain `Label` in a list takes the list's icon colour and column.
 struct WideButtonLabel: View {
     let title: String

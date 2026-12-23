@@ -21,6 +21,9 @@ extension TrainingLanguage {
     func percent(_ value: Double) -> String { number(value, digits: 1, signed: true) + "%" }
     func minutes(_ value: Int) -> String { "\(value) \(text("min", "րոպե"))" }
     func seconds(_ value: Int) -> String { "\(value) \(text("s", "վ"))" }
+    func sets(_ count: Int) -> String { "\(count) \(text(count == 1 ? "set" : "sets", "մոտեցում"))" }
+    func exercises(_ count: Int) -> String { "\(count) \(text(count == 1 ? "exercise" : "exercises", "վարժություն"))" }
+    func workouts(_ count: Int) -> String { "\(count) \(text(count == 1 ? "workout" : "workouts", "մարզում"))" }
     /// Sets and target range, such as `3 × 8–12`.
     func target(sets: Int, low: Double, high: Double) -> String { "\(sets) × \(number(low))–\(number(high))" }
 
@@ -38,6 +41,20 @@ extension ExerciseUnit {
         amount.map { amount in
             (needsWeight ? weight.map { language.kilograms($0) + " × " } ?? "" : "")
                 + language.number(amount) + (self == .reps ? "" : " " + label(language))
+        }
+    }
+
+    /// Sets as short lines. Neighbours with the same weight share one, such as `60 kg × 8, 8, 7`.
+    func lines(_ sets: [WorkoutSet], _ language: TrainingLanguage) -> [String] {
+        var groups: [(weight: Double?, amounts: [Double])] = []
+        for set in sets {
+            guard let amount = set.amount else { continue }
+            if let last = groups.last, last.weight == set.weightKg { groups[groups.count - 1].amounts.append(amount) }
+            else { groups.append((set.weightKg, [amount])) }
+        }
+        return groups.map { group in
+            let amounts = group.amounts.map { language.number($0) }.joined(separator: ", ") + (self == .reps ? "" : " " + label(language))
+            return needsWeight ? group.weight.map { "\(language.kilograms($0)) × \(amounts)" } ?? amounts : amounts
         }
     }
 }

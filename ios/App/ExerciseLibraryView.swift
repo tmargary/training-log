@@ -50,14 +50,16 @@ struct ExerciseDetailView: View {
                                            playLabel: language.text("Play movement", "Ցուցադրել շարժումը"), pauseLabel: language.text("Pause movement", "Դադարեցնել շարժումը"))
                         .listRowInsets(EdgeInsets())
                 }
-                Text(current.unit.label(language))
+                if current.unit != .reps { LabeledContent(language.text("Counted in", "Չափվում է"), value: current.unit.label(language)) }
+                if let profile = store.profile(for: exercise.id) { muscles(TrainingFocus([(profile, 1)]).roles) }
             }
-            ExercisePreferencesSection(store: store, exercise: current, language: language)
+            ExerciseHistorySection(store: store, exercise: current, language: language)
             if let profile = store.profiles[exercise.id] {
                 let form = language.text(profile.formEn, profile.formHy)
                 let mistakes = language.text(profile.mistakesEn, profile.mistakesHy)
                 if !form.isEmpty { Section(language.text("Technique", "Կատարման տեխնիկա")) { Text(form) } }
                 if !mistakes.isEmpty { Section(language.text("Common mistakes", "Տարածված սխալներ")) { Text(mistakes) } }
+                ExercisePreferencesSection(store: store, exercise: current, language: language)
                 if let url = URL(string: profile.video), url.scheme == "https" { Link(language.text("Watch demonstration", "Դիտել կատարումը"), destination: url) }
                 if !profile.frames.isEmpty {
                     Section(language.text("Image credits", "Պատկերների աղբյուրներ")) {
@@ -68,12 +70,13 @@ struct ExerciseDetailView: View {
             }
             if let note = custom["note"].string, !note.isEmpty { Section(language.text("Notes", "Նշումներ")) { Text(note) } }
             if let media = custom["media"].string, let url = URL(string: media), url.scheme == "https" { Link(language.text("Exercise media", "Վարժության մեդիա"), destination: url) }
-            ExerciseHistorySection(store: store, exercise: current, language: language)
+            if store.profiles[exercise.id] == nil { ExercisePreferencesSection(store: store, exercise: current, language: language) }
             if store.data.records("exercises")[exercise.id] != nil {
                 Button(language.text("Remove custom definition", "Հեռացնել անհատական սահմանումը"), role: .destructive) { deleting = true }
             }
         }
         .navigationTitle(current.name(language))
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar { Button(language.text("Edit", "Խմբագրել")) { editing = true } }
         .sheet(isPresented: $editing) { ExerciseEditor(store: store, exercise: current, language: language) }
         .confirmationDialog(language.text("Remove this definition? Workout history will be kept.", "Հեռացնե՞լ սահմանումը։ Մարզումների պատմությունը կպահպանվի։"), isPresented: $deleting, titleVisibility: .visible) {
@@ -81,6 +84,26 @@ struct ExerciseDetailView: View {
                 if store.updateData({ $0.setRecord(nil, id: exercise.id, collection: "exercises") }) { dismiss() }
             }
         }
+    }
+
+    private func muscles(_ roles: [String: Double]) -> some View {
+        AdaptiveRow {
+            MuscleFigures(values: roles, target: 2, language: language, isLabelled: false).frame(width: 130)
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach([true, false], id: \.self) { isPrimary in
+                    let names = MuscleNames.order.filter { roles[$0] == (isPrimary ? 2 : 1) }.map { MuscleNames.name($0, language) }
+                    if !names.isEmpty {
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 6) {
+                                Circle().fill(isPrimary ? Color.mint : .orange).frame(width: 8, height: 8)
+                                Text(MuscleRole.name(isPrimary, language)).font(.caption).foregroundStyle(Color.secondaryText)
+                            }
+                            Text(names.joined(separator: ", ")).font(.subheadline.weight(.semibold))
+                        }.accessibilityElement(children: .combine)
+                    }
+                }
+            }
+        }.padding(.vertical, 6)
     }
 }
 

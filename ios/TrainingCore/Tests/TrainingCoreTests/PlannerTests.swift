@@ -43,6 +43,14 @@ final class PlannerTests: XCTestCase {
         XCTAssertEqual(first.items.map(\.id), repeatPlan.items.map(\.id))
         XCTAssertThrowsError(try planner.plan(data: TrainingData(), checkIn: WorkoutCheckIn(minutes: 0), now: now))
     }
+    func testRemovingExercisesShortensThePlan() throws {
+        let plan = try SharedWorkoutPlanner().plan(data: TrainingData(), checkIn: WorkoutCheckIn(), now: now)
+        let left = plan.removing([try XCTUnwrap(plan.items.first).id])
+        XCTAssertEqual(left.items, Array(plan.items.dropFirst()))
+        XCTAssertLessThan(left.minutes, plan.minutes)
+        XCTAssertEqual(plan.removing(["unknown"]).minutes, plan.minutes)
+        XCTAssertEqual(plan.removing(Set(plan.items.map(\.id))).minutes, 0)
+    }
     func testCoverageUsesPrimaryAndSecondaryCreditAndExcludesWarmup() throws {
         let backup = Data(#"{"app":"w26","version":1,"sessions":{"a":{"id":"a","date":"2026-12-01","status":"done","startedAt":1796126300000,"finishedAt":1796126350000,"exercises":[{"ex":"bench","sets":[{"done":true,"w":30,"r":8,"at":1796126330000,"rir":2},{"done":true,"w":20,"r":8,"at":1796126330000,"warmup":true}]}]}}}"#.utf8)
         let data = try BackupService().preview(backup, existing: TrainingData(), catalog: []).after

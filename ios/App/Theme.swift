@@ -49,3 +49,10 @@ extension View {
             }
     }
 }
+
+/// Tinted background of the main card in a list.
+struct HeroBackground: View {
+    var body: some View {
+        Color.cardSurface.overlay(LinearGradient(colors: [.mint.opacity(0.28), .mint.opacity(0.04)], startPoint: .topLeading, endPoint: .bottomTrailing))
+    }
+}

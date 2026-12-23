@@ -76,6 +76,26 @@ struct WorkoutSessionModelTests {
         #expect(reopened.timer.deadline != nil)
     }
 
+    @Test func `repeating a workout keeps its exercises, set counts and supersets`() throws {
+        let names = store.catalog.filter { $0.unit == .reps }.prefix(3)
+        #expect(store.start())
+        for exercise in names { #expect(store.change { try $0.addExercise(exercise) }) }
+        let first = try #require(store.active?.exercises.first)
+        #expect(store.change { try $0.addSet(to: first.id) })
+        #expect(store.change { try $0.groupWithNext(first.id) })
+        while let next = model.nextSet { #expect(model.log(next.set.id, in: next.exercise.id, weight: 20, amount: 8, rir: nil)) }
+        let id = try #require(store.finishActiveWorkout())
+
+        #expect(store.startRepeating(try #require(store.completed.first { $0.id == id })))
+        let repeated = try #require(store.active)
+        #expect(repeated.exercises.map(\.definition.id) == names.map(\.id))
+        #expect(repeated.exercises.map(\.sets.count) == [2, 1, 1])
+        #expect(repeated.loggedSets == 0)
+        #expect(repeated.exercises[0].groupID != nil && repeated.exercises[0].groupID == repeated.exercises[1].groupID)
+        #expect(repeated.exercises[2].groupID == nil)
+        #expect(model.nextSet?.weight == 20)
+    }
+
     @Test func `reports when everything is logged`() throws {
         try startWorkout(sets: 1)
         let next = try #require(model.nextSet)

@@ -56,6 +56,16 @@ final class WorkoutLoggingTests: XCTestCase {
         XCTAssertEqual(ExerciseHistory().sessions(of: press, in: workouts).count, 1)
     }
 
+    func testCalendarGridStartsOnMondayAndCoversTheMonth() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Yerevan"))
+        let december = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 15)))
+        let grid = WorkoutHistory().grid(of: december, calendar: calendar)
+        XCTAssertEqual(grid.prefix { $0 == nil }.count, 1, "December 2026 begins on a Tuesday")
+        XCTAssertEqual(grid.compactMap(\.self).count, 31)
+        XCTAssertEqual(grid.last??.timeIntervalSince(try XCTUnwrap(grid[1])), 30 * 86_400)
+    }
+
     func testPrefillUsesHistoryAndDropDoesNotCountAsLogged() throws {
         var past = WorkoutSession(startedAt: now.addingTimeInterval(-86400))
         try past.addExercise(press)

@@ -48,7 +48,16 @@ final class AccessibilityAuditTests: XCTestCase {
         try XCTContext.runActivity(named: "Audit \(screen)") { _ in
             try app.performAccessibilityAudit(for: [.sufficientElementDescription, .hitRegion, .elementDetection, .trait]) { issue in
                 // Progress bars are not interactive, so their height is not a touch target.
-                issue.auditType == .hitRegion && issue.element?.elementType == .progressIndicator
+                if issue.auditType == .hitRegion && issue.element?.elementType == .progressIndicator { return true }
+                // The failure message alone does not say where the problem is.
+                let place = issue.element.map { "\($0.elementType.rawValue) '\($0.label)' \($0.frame)" } ?? "no element"
+                XCTContext.runActivity(named: "Issue on \(screen): \(issue.compactDescription) \(issue.detailedDescription) \(place)") {
+                    let picture = XCTAttachment(screenshot: self.app.screenshot())
+                    picture.lifetime = .keepAlways
+                    picture.name = "en-audit-issue"
+                    $0.add(picture)
+                }
+                return false
             }
         }
     }

@@ -96,7 +96,7 @@ struct WorkoutAmendmentView: View {
                 .accessibilityIdentifier("amend-add-set")
         } header: {
             HStack {
-                Text(exercise.definition.name(language)).font(.headline)
+                ExerciseHeader(store: store, exercise: exercise.definition, language: language)
                 Spacer()
                 Menu {
                     if exercise.canAddDropSet {

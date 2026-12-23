@@ -4,6 +4,17 @@ final class TrainingLogUITests: XCTestCase {
     private var app: XCUIApplication!
     private var storeID: String!
 
+    /// The first launch after an installation can miss its launch arguments, so it is spent before the tests.
+    override class func setUp() {
+        super.setUp()
+        MainActor.assumeIsolated {
+            let app = XCUIApplication()
+            app.launchArguments = ["-ui-test-store-id", UUID().uuidString]
+            app.launch()
+            app.terminate()
+        }
+    }
+
     override func setUpWithError() throws {
         continueAfterFailure = false
         storeID = UUID().uuidString
@@ -83,13 +94,18 @@ final class TrainingLogUITests: XCTestCase {
         let suggest = app.buttons["suggest-workout"]
         XCTAssertTrue(suggest.waitForExistence(timeout: 15))
         suggest.tap()
+        XCTAssertTrue(app.navigationBars["Today’s workout"].waitForExistence(timeout: 10))
         let begin = app.buttons["start-suggested-workout"]
-        XCTAssertTrue(app.navigationBars["Plan workout"].waitForExistence(timeout: 10))
-        // The form is lazy: the button does not exist until it is scrolled near the screen.
-        for _ in 0..<8 where !(begin.exists && begin.isHittable) { app.swipeUp() }
-        XCTAssertTrue(begin.waitForExistence(timeout: 5))
-        XCTAssertTrue(begin.isEnabled)
+        XCTAssertTrue(begin.waitForExistence(timeout: 10))
+        XCTAssertTrue(begin.isHittable, "Start is in view without scrolling")
         capture("en-plan")
+        let first = app.buttons["planned-exercise"].firstMatch
+        for _ in 0..<4 where !(first.exists && first.isHittable) { app.swipeUp() }
+        capture("en-plan-exercises")
+        let removed = first.label
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remove '")).firstMatch.tap()
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in first.exists && first.label != removed }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 5), .completed, "A removed exercise leaves the plan")
         begin.tap()
         XCTAssertTrue(app.buttons["add-set"].firstMatch.waitForExistence(timeout: 5))
         app.terminate()
@@ -104,6 +120,26 @@ final class TrainingLogUITests: XCTestCase {
     }
 
     func testDashboardAndCompletionWithHistoryInEnglish() throws { try walkSeededScreens(language: "en") }
+    func testStartAndHistoryInArmenian() throws {
+        app.launchArguments = ["-ui-test-store-id", storeID, "-training.language", "hy"]
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.buttons["start-workout"].tap()
+        finishWorkout()
+        app.buttons["completion-done"].tap()
+        XCTAssertTrue(app.buttons["start-suggested-workout"].waitForExistence(timeout: 10))
+        capture("hy-start-card")
+        app.buttons["suggest-workout"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["sore-muscles"].firstMatch.waitForExistence(timeout: 5))
+        capture("hy-plan")
+        app.tabBars.buttons["Պատմություն"].tap()
+        XCTAssertTrue(app.buttons["history-session"].firstMatch.waitForExistence(timeout: 5))
+        capture("hy-history")
+        app.buttons["history-session"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["edit-workout"].waitForExistence(timeout: 5))
+        capture("hy-history-detail")
+    }
     func testDashboardAndCompletionWithHistoryInArmenian() throws { try walkSeededScreens(language: "hy") }
 
     func testEditingHistoryIsDiscardedOrSavedAsAWhole() throws {
@@ -125,13 +161,21 @@ final class TrainingLogUITests: XCTestCase {
         // The closing sheet still shows the draft, so check history only after it has gone.
         XCTAssertTrue(app.buttons["amend-cancel"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.buttons["edit-workout"].exists)
+        XCTAssertTrue(setTotal(6).exists, "Discarded edits must not reach history")
+        scroll(to: app.descendants(matching: .any).matching(identifier: "logged-set").element(boundBy: 3))
         XCTAssertFalse(loggedSet(containing: "11").exists, "Discarded edits must not reach history")
 
         addSetToFirstExercise(amount: "12")
         app.buttons["amend-save"].tap()
         XCTAssertTrue(app.buttons["amend-save"].waitForNonExistence(timeout: 5))
-        XCTAssertTrue(loggedSet(containing: "12").waitForExistence(timeout: 5))
+        scroll(to: loggedSet(containing: "12"))
+        XCTAssertTrue(loggedSet(containing: "12").exists)
+        for _ in 0..<4 where !setTotal(7).exists { app.swipeDown() }
+        XCTAssertTrue(setTotal(7).exists)
     }
+
+    /// The number of sets at the top of a finished workout.
+    private func setTotal(_ count: Int) -> XCUIElement { app.descendants(matching: .any)["\(count), Sets"].firstMatch }
 
     func testVitalsAreSavedWithTheWorkout() {
         app.launch()
@@ -418,6 +462,20 @@ final class TrainingLogUITests: XCTestCase {
         }
     }
 
+    func testRepeatingTheLastWorkout() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.buttons["start-workout"].tap()
+        finishWorkout()
+        app.buttons["completion-done"].tap()
+        XCTAssertTrue(app.buttons["start-suggested-workout"].waitForExistence(timeout: 10))
+        capture("en-start-card")
+        app.buttons["repeat-workout"].tap()
+        XCTAssertTrue(totals("0/6").waitForExistence(timeout: 5), "The same exercises and set counts are waiting")
+        XCTAssertEqual(app.buttons.matching(identifier: "workout-exercise").count, 2)
+    }
+
     func testMovingBetweenExercisesAndTheirHistory() throws {
         app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
         app.launch()
@@ -457,13 +515,157 @@ final class TrainingLogUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
         app.tabBars.buttons["Progress"].tap()
-        app.buttons["Measurements"].firstMatch.tap()
+        app.buttons["metric-body"].firstMatch.tap()
         let height = app.textFields["height"]
         XCTAssertTrue(height.waitForExistence(timeout: 5))
         height.tap()
         height.typeText("172")
         XCTAssertTrue(app.staticTexts["0.500"].waitForExistence(timeout: 5))
         capture("en-waist-height")
+    }
+
+    func testHistoryCalendarAndWorkoutDetails() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.tabBars.buttons["History"].tap()
+        let days = app.buttons.matching(identifier: "training-day"), card = app.buttons["history-session"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        capture("en-history-calendar")
+        let latest = card.label
+        app.buttons["Previous month"].tap()
+        XCTAssertTrue(days.firstMatch.waitForExistence(timeout: 5))
+        try visibleDay().tap()
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in card.exists && card.label != latest }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed, "Choosing a day shows its workout")
+        card.tap()
+        XCTAssertTrue(app.staticTexts["Muscles trained"].waitForExistence(timeout: 5))
+        capture("en-history-detail")
+        app.swipeUp()
+        capture("en-history-detail-sets")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.swipeUp()
+        capture("en-history-list")
+    }
+
+    func testMusclesAndMonthsRespondToTouch() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        let front = app.descendants(matching: .any)["body-front"].firstMatch, detail = app.staticTexts["muscle-detail"]
+        XCTAssertTrue(front.waitForExistence(timeout: 10))
+        for _ in 0..<4 where front.frame.maxY > app.frame.maxY - 170 { app.swipeUp(velocity: .slow) }
+        tapChest(front)
+        XCTAssertTrue(detail.waitForExistence(timeout: 5))
+        XCTAssertEqual(detail.label, "Chest")
+        capture("en-muscle-today")
+        let all = app.buttons["muscle-exercises"]
+        for _ in 0..<3 where !all.isHittable { app.swipeUp(velocity: .slow) }
+        all.tap()
+        XCTAssertTrue(app.navigationBars["Chest"].waitForExistence(timeout: 5))
+        capture("en-muscle-exercises")
+
+        openTab(1)
+        let summary = app.staticTexts["month-summary"]
+        XCTAssertTrue(summary.waitForExistence(timeout: 5))
+        let month = app.buttons["choose-month"], current = month.label
+        let height = try visibleDay().frame.midY / app.frame.height
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: height))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: height)))
+        XCTAssertTrue(waitUntil { month.label != current }, "Swiping the calendar shows the previous month")
+        capture("en-history-swiped")
+        app.buttons["Next month"].tap()
+        XCTAssertTrue(waitUntil { month.label == current })
+
+        XCTAssertTrue(front.waitForExistence(timeout: 5))
+        capture("en-history-day")
+        for _ in 0..<3 where front.frame.maxY > app.frame.maxY - 170 { app.swipeUp(velocity: .slow) }
+        let muscle = app.buttons["muscle-shoulders"].firstMatch
+        for _ in 0..<3 where !muscle.isHittable { app.swipeUp(velocity: .slow) }
+        muscle.tap()
+        XCTAssertTrue(detail.waitForExistence(timeout: 5))
+        capture("en-muscle-history")
+        app.buttons["muscle-work"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars.buttons["Edit"].waitForExistence(timeout: 5), "The exercise opens from the body map")
+    }
+
+    /// Opens the pages that no other test visits. Pictures are taken in both languages, dark mode and large text.
+    func testEveryOtherPageInEnglish() throws { try visitPages("en") }
+    func testEveryOtherPageInArmenianDarkMode() throws {
+        XCUIDevice.shared.appearance = .dark
+        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = .light }
+        try visitPages("hy")
+    }
+    func testEveryOtherPageWithLargeText() throws { try visitPages("en", prefix: "en-large", extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]) }
+
+    private func visitPages(_ language: String, prefix: String? = nil, extra: [String] = []) throws {
+        let prefix = prefix ?? language, english = language == "en"
+        app.launchArguments = ["-ui-test-store-id", storeID, "-training.language", language] + extra
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.buttons["start-workout"].tap()
+        finishWorkout()
+        app.buttons["completion-done"].tap()
+
+        openTab(3)
+        XCTAssertTrue(app.buttons["metric-weights"].waitForExistence(timeout: 10))
+        capture("\(prefix)-page-progress")
+        scroll(to: app.buttons["strength-exercise"].firstMatch)
+        capture("\(prefix)-page-strength")
+
+        openTab(2)
+        app.segmentedControls.buttons.element(boundBy: 1).tap()
+        XCTAssertTrue(app.buttons["start-routine"].firstMatch.waitForExistence(timeout: 10))
+        capture("\(prefix)-page-routines")
+        app.segmentedControls.buttons.element(boundBy: 0).tap()
+        // The order of the list depends on the language.
+        let exercise = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'exercise-'")).element(boundBy: 2)
+        XCTAssertTrue(exercise.waitForExistence(timeout: 5))
+        exercise.tap()
+        XCTAssertTrue(app.navigationBars.buttons[english ? "Edit" : "Խմբագրել"].waitForExistence(timeout: 5))
+        capture("\(prefix)-page-exercise")
+        app.swipeUp()
+        capture("\(prefix)-page-exercise-2")
+
+        openTab(4)
+        let preferences = app.buttons[english ? "Training preferences" : "Մարզման նախընտրություններ"].firstMatch
+        XCTAssertTrue(preferences.waitForExistence(timeout: 5))
+        capture("\(prefix)-page-settings")
+        preferences.tap()
+        let save = app.buttons["save-preferences"], dumbbells = app.buttons["equipment-dumbbells"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        XCTAssertFalse(save.isEnabled, "Nothing has changed yet")
+        capture("\(prefix)-page-preferences")
+        scroll(to: dumbbells)
+        dumbbells.tap()
+        save.tap()
+        XCTAssertTrue(preferences.waitForExistence(timeout: 5), "Saving returns to Settings")
+        preferences.tap()
+        XCTAssertTrue(dumbbells.waitForExistence(timeout: 5))
+        XCTAssertTrue(dumbbells.isSelected, "The choice was saved")
+    }
+
+    /// Position in the tab bar, which is the same in both languages. The bar shrinks while scrolling and returns with a pull.
+    private func openTab(_ index: Int) {
+        for _ in 0..<4 where !app.tabBars.buttons.element(boundBy: 4).exists { app.swipeDown() }
+        app.tabBars.buttons.element(boundBy: index).tap()
+    }
+
+    private func scroll(to element: XCUIElement) {
+        for _ in 0..<8 where !(element.exists && element.isHittable && element.frame.maxY < app.frame.maxY - 100) { app.swipeUp(velocity: .slow) }
+    }
+
+    /// A training day of the month on screen. Its neighbours are loaded as well.
+    private func visibleDay() throws -> XCUIElement {
+        try XCTUnwrap(app.buttons.matching(identifier: "training-day").allElementsBoundByIndex.first { app.frame.contains($0.frame) })
+    }
+
+    /// Touches the figure itself, not the muscle's name.
+    private func tapChest(_ figure: XCUIElement) { figure.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.24)).tap() }
+
+    private func waitUntil(_ condition: @escaping () -> Bool) -> Bool {
+        XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)], timeout: 5) == .completed
     }
 
     func testSwipeActionsOnHistoryAndSets() throws {
@@ -530,14 +732,14 @@ final class TrainingLogUITests: XCTestCase {
         app.tabBars.buttons["Progress"].tap()
         XCTAssertTrue(app.staticTexts["Weight trend"].waitForExistence(timeout: 10))
         capture("en-progress")
-        app.buttons["Body weight"].tap()
+        app.buttons["metric-weights"].firstMatch.tap()
         let unusual = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Unusual'")).firstMatch
         XCTAssertTrue(app.navigationBars["Body weight"].waitForExistence(timeout: 5))
         app.swipeUp()
         XCTAssertTrue(unusual.waitForExistence(timeout: 10), "A weigh-in far from its neighbours is flagged")
         capture("en-unusual")
         app.navigationBars.buttons.firstMatch.tap()
-        app.buttons["Measurements"].tap()
+        app.buttons["metric-body"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Measurements"].waitForExistence(timeout: 5))
         capture("en-measurements")
     }

@@ -12,10 +12,11 @@ struct ProgressDashboard: View {
         List {
             Section {
                 ForEach(MetricKind.allCases, id: \.rawValue) { kind in
-                    NavigationLink(kind.title(language)) { MeasurementsView(store: store, kind: kind, language: language) }
+                    NavigationLink { MeasurementsView(store: store, kind: kind, language: language) } label: { LatestMeasurement(data: store.data, kind: kind, language: language) }
+                        .accessibilityIdentifier("metric-" + kind.rawValue)
                 }
             }
-            if let insights { InsightCharts(insights: insights, catalog: store.catalog, language: language) }
+            if let insights { InsightCharts(insights: insights, store: store, language: language) }
             if let error { Text(error).foregroundStyle(Color.secondaryText) }
         }.navigationTitle(language.text("Progress", "Առաջընթաց")).compactLargeTitle()
         .task(id: store.data) {
@@ -43,8 +44,8 @@ struct MeasurementsView: View {
             let keys = records.keys.sorted(by: >)
             if kind == .inbody { NextScanSection(store: store, language: language) }
             if kind == .body { WaistToHeightSection(store: store, language: language) }
-            if kind != .weights { trends }
-            if keys.isEmpty { Text(language.text("No entries yet", "Դեռ գրառումներ չկան")) }
+            trends
+            if keys.isEmpty { Text(language.text("No entries yet", "Դեռ գրառումներ չկան")).foregroundStyle(Color.secondaryText) }
             ForEach(keys, id: \.self) { key in
                 Button { editor = MeasurementSelection(id: key, record: records[key] ?? .null) } label: {
                     MeasurementRow(day: key, record: records[key] ?? .null, kind: kind, difference: outliers[key], language: language)
@@ -53,6 +54,7 @@ struct MeasurementsView: View {
             }
         }
         .navigationTitle(kind.title(language))
+        .navigationBarTitleDisplayMode(.inline)
         .task(id: store.data) { await refreshOutliers() }
         .toolbar { Button(language.text("Add", "Ավելացնել"), systemImage: "plus") { editor = MeasurementSelection(id: "", record: .object([:])) } }
         .sheet(item: $editor) { selection in MeasurementEditor(store: store, kind: kind, selection: selection, language: language) }
@@ -83,6 +85,38 @@ private extension MeasurementsView {
     }
 }
 
+/// A kind of measurement with its newest value.
+private struct LatestMeasurement: View {
+    let data: TrainingData
+    let kind: MetricKind
+    let language: TrainingLanguage
+
+    var body: some View {
+        let latest = kind.fields.lazy.compactMap { field in data.series(kind, field: field.id).last.map { (field: field, point: $0) } }.first
+        HStack(spacing: 12) {
+            IconTile(systemImage: symbol)
+            AdaptiveRow {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(kind.title(language))
+                    Text(latest.map { (kind == .weights ? "" : $0.field.label(language) + " · ") + language.day($0.point.day) } ?? language.text("No entries yet", "Դեռ գրառումներ չկան"))
+                        .font(.caption).foregroundStyle(Color.secondaryText)
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                if let latest {
+                    Text(kind == .weights ? language.kilograms(latest.point.value, digits: 1) : language.number(latest.point.value)).font(.title3.bold()).monospacedDigit().lineLimit(1)
+                }
+            }
+        }.accessibilityElement(children: .combine)
+    }
+
+    private var symbol: String {
+        switch kind {
+        case .weights: "scalemass.fill"
+        case .body: "ruler.fill"
+        case .inbody: "figure"
+        }
+    }
+}
+
 /// One entry: its day and value side by side, or the day above several values.
 private struct MeasurementRow: View {
     let day: String
@@ -98,7 +132,7 @@ private struct MeasurementRow: View {
                 AdaptiveRow {
                     Text(language.day(day)).foregroundStyle(Color.secondaryText)
                     Spacer()
-                    Text(record["kg"].number.map { language.kilograms($0) } ?? "—").font(.title3.bold()).monospacedDigit()
+                    Text(record["kg"].number.map { language.kilograms($0, digits: 1) } ?? "—").font(.title3.bold()).monospacedDigit()
                 }
             } else {
                 Text(language.day(day)).font(.headline)

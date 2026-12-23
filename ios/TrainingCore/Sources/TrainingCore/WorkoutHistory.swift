@@ -19,6 +19,19 @@ public struct WorkoutHistory: Sendable {
         return groups.map { Month(id: $0.key, workouts: $0.value.sorted { $0.startedAt > $1.startedAt }) }.sorted { $0.id > $1.id }
     }
 
+    /// Finished workouts by the start of their day, newest first within a day.
+    public func days(_ sessions: [WorkoutSession], calendar: Calendar = .current) -> [Date: [WorkoutSession]] {
+        Dictionary(grouping: sessions.filter { $0.status == .completed }) { calendar.startOfDay(for: $0.startedAt) }
+            .mapValues { $0.sorted { $0.startedAt > $1.startedAt } }
+    }
+
+    /// The days of a month in rows of seven that begin on Monday. Nil fills the places before the first day.
+    public func grid(of month: Date, calendar: Calendar = .current) -> [Date?] {
+        guard let interval = calendar.dateInterval(of: .month, for: month), let count = calendar.range(of: .day, in: .month, for: month)?.count else { return [] }
+        let blanks = (calendar.component(.weekday, from: interval.start) + 5) % 7
+        return Array(repeating: nil, count: blanks) + (0..<count).map { calendar.date(byAdding: .day, value: $0, to: interval.start) }
+    }
+
     private func matches(_ workout: WorkoutSession, query: String) -> Bool {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return true }

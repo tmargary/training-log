@@ -55,8 +55,6 @@ struct RootView: View {
     @State private var showWorkout = false
     /// The workout grows out of the Today card only when it was opened there.
     @State private var opensFromCard = false
-    @AppStorage(WorkoutPreference.keepsScreenOn) private var keepsScreenOn = true
-    @AppStorage(WorkoutPreference.showsLiveActivity) private var showsLiveActivity = true
     @Namespace private var zoom
     private static let workoutCard = "workout-card"
 
@@ -80,44 +78,7 @@ struct RootView: View {
             }
             Tab(language.text("Settings", "Կարգավորումներ"), systemImage: "gearshape", value: 3) {
                 NavigationStack {
-                    Form {
-                        Section(language.text("Language", "Լեզու")) {
-                            ForEach(TrainingLanguage.allCases, id: \.rawValue) { option in
-                                Button {
-                                    languageCode = option.rawValue
-                                } label: {
-                                    HStack {
-                                        Text(option == .en ? "English" : "Հայերեն").foregroundStyle(Color.primary)
-                                        Spacer()
-                                        if languageCode == option.rawValue {
-                                            Image(systemName: "checkmark").foregroundStyle(.green)
-                                        }
-                                    }
-                                }
-                                .accessibilityIdentifier("language-" + option.rawValue)
-                                .accessibilityAddTraits(languageCode == option.rawValue ? .isSelected : [])
-                            }
-                        }
-                        Section {
-                            Toggle(language.text("Show on Lock Screen", "Ցուցադրել կողպէկրանին"), isOn: $showsLiveActivity)
-                            Toggle(language.text("Keep screen on", "Էկրանը միացված պահել"), isOn: $keepsScreenOn)
-                        } header: {
-                            Text(language.text("During a workout", "Մարզման ընթացքում"))
-                        } footer: {
-                            Text(language.text("The Lock Screen shows the next set and the rest timer, with buttons to log the set or change the rest.",
-                                               "Կողպէկրանին երևում են հաջորդ մոտեցումն ու հանգստի ժամանակաչափը՝ մոտեցումը գրանցելու և հանգիստը փոխելու կոճակներով։"))
-                        }
-                        Section(language.text("Storage", "Պահոց")) {
-                            NavigationLink(language.text("Data & backups", "Տվյալներ և պահուստներ")) { BackupView(store: store, language: language) }
-                            Label(language.text("On this iPhone, backed up daily", "Այս iPhone-ում՝ ամենօրյա պահուստով"), systemImage: "iphone")
-                            Text(language.text("Cloud sync is not enabled.", "Ամպային համաժամացումը միացված չէ։"))
-                                .font(.footnote).foregroundStyle(Color.secondaryText)
-                        }
-                        Section {
-                            NavigationLink(language.text("Training preferences", "Մարզման նախընտրություններ")) { TrainingPreferencesView(store: store, language: language) }
-                        }
-                    }
-                    .navigationTitle(language.text("Settings", "Կարգավորումներ")).compactLargeTitle()
+                    SettingsView(store: store, language: language, languageCode: $languageCode)
                 }
             }
         }

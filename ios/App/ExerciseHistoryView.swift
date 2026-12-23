@@ -53,7 +53,7 @@ struct ExerciseHistoryView: View {
     }
 }
 
-/// Date and sets of one session. Equal neighbouring sets are joined, such as `60 kg: 8, 8, 7`.
+/// Date and sets of one session.
 private struct ExerciseSessionRow: View {
     let session: ExerciseHistory.Session
     let unit: ExerciseUnit
@@ -62,23 +62,9 @@ private struct ExerciseSessionRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(language.day(MetricService.day(session.startedAt))).font(.caption).foregroundStyle(Color.secondaryText)
-            ForEach(Array(lines.enumerated()), id: \.offset) { _, line in Text(line).font(.subheadline.weight(.medium)).monospacedDigit() }
+            ForEach(Array(unit.lines(session.sets, language).enumerated()), id: \.offset) { _, line in Text(line).font(.subheadline.weight(.medium)).monospacedDigit() }
         }
         .accessibilityElement(children: .combine)
-    }
-
-    private var lines: [String] {
-        var groups: [(weight: Double?, amounts: [Double])] = []
-        for set in session.sets {
-            guard let amount = set.amount else { continue }
-            if let last = groups.last, last.weight == set.weightKg { groups[groups.count - 1].amounts.append(amount) }
-            else { groups.append((set.weightKg, [amount])) }
-        }
-        return groups.map { group in
-            let amounts = group.amounts.map { language.number($0) }.joined(separator: ", ")
-            guard unit.needsWeight, let weight = group.weight else { return "\(amounts) \(unit.label(language))" }
-            return "\(language.kilograms(weight)) × \(amounts)"
-        }
     }
 }
 

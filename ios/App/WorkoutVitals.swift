@@ -21,8 +21,9 @@ struct WorkoutVitalsRow: View {
 }
 
 extension WorkoutSession {
-    /// Body weight and sleep, with a dash for a missing value.
+    /// Body weight and sleep, with a dash when only one is known.
     func vitalsSummary(_ language: TrainingLanguage) -> String {
+        if bodyWeightKg == nil && sleepHours == nil { return language.text("Add", "Ավելացնել") }
         let weight = bodyWeightKg.map { language.kilograms($0) }
         let sleep = sleepHours.map { "\(language.number($0)) \(language.text("h", "ժ"))" }
         return "\(weight ?? "—") · \(sleep ?? "—")"

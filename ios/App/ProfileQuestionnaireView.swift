@@ -43,6 +43,7 @@ struct ProfileQuestionnaireView: View {
             if saved { Text(language.text("Saved", "Պահպանված է")).foregroundStyle(Color.success) }
         }
         .navigationTitle(language.text("Your profile", "Քո պրոֆիլը"))
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             Button(language.text("Save", "Պահպանել")) {
                 saved = store.updateData { data in

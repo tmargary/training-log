@@ -32,6 +32,7 @@ struct DailyBackupsView: View {
             }
         }
         .navigationTitle(language.text("Daily backups", "Ամենօրյա պահուստներ"))
+        .navigationBarTitleDisplayMode(.inline)
         .task(id: store.data) { await load() }
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder]) { choose($0) }
         .sensoryFeedback(.success, trigger: restored) { _, new in new != nil }

@@ -13,6 +13,7 @@ struct WorkoutCompletionView: View {
     @State private var document: BackupDocument?
     @State private var exporting = false
     @State private var revealed = false
+    @State private var destination: TrainingDestination?
     @ScaledMetric(relativeTo: .largeTitle) private var heroSize = 52.0
 
     var body: some View {
@@ -25,14 +26,14 @@ struct WorkoutCompletionView: View {
                         Text(language.text("New personal record", "Նոր անձնական ռեկորդ")).font(.headline)
                         Text(language.kilograms(revealed ? record.now : record.prev, digits: 1)).font(.system(size: heroSize, weight: .bold, design: .rounded))
                             .rollingNumber(revealed ? record.now : record.prev)
-                        Text("\(name(record.ex)) · e1RM \(language.percent(record.pct))").foregroundStyle(Color.secondaryText)
+                        Text("\(workout.name(of: record.ex, language)) · e1RM \(language.percent(record.pct))").foregroundStyle(Color.secondaryText)
                     } else {
                         Text(language.kilograms(volume, digits: 0))
                             .font(.system(.largeTitle, design: .rounded).bold())
                         Text(language.text("Total volume", "Ընդհանուր ծավալ")).foregroundStyle(Color.secondaryText)
                     }
                     AdaptiveRow {
-                        Label("\(workout.loggedSets) " + language.text("sets", "մոտեցում"), systemImage: "checkmark.circle")
+                        Label(language.sets(workout.loggedSets), systemImage: "checkmark.circle")
                         Spacer()
                         Label(language.minutes(workout.durationMinutes ?? 0), systemImage: "clock")
                     }.font(.subheadline)
@@ -40,7 +41,7 @@ struct WorkoutCompletionView: View {
                 .padding(.vertical, 10)
                 .motion(Motion.enter, value: result == nil)
             }
-            .listRowBackground(heroBackground)
+            .listRowBackground(HeroBackground())
             if let result {
                 Section(language.text("Progress", "Առաջընթաց")) {
                     if let change = result.volumeChange { LabeledContent(language.text("Volume change", "Ծավալի փոփոխություն"), value: language.percent(change)) }
@@ -51,14 +52,17 @@ struct WorkoutCompletionView: View {
                     if result.records.isEmpty { Text(language.text("Workout recorded successfully.", "Մարզումը հաջողությամբ գրանցված է։")).font(.caption).foregroundStyle(Color.secondaryText) }
                     ForEach(Array(result.records.enumerated()), id: \.offset) { _, record in
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(name(record.ex)).font(.headline)
-                            Text(improvement(record))
+                            Text(workout.name(of: record.ex, language)).font(.headline)
+                            Text(record.improvement(language))
                                 .foregroundStyle(Color.brand).font(.subheadline)
                         }
                     }
                 }
                 if !result.roles.isEmpty {
-                    Section(language.text("Muscles trained", "Մարզված մկաններ")) { MuscleMapView(values: result.roles, target: 1, language: language, counts: false) }
+                    Section(language.text("Muscles trained", "Մարզված մկաններ")) { 
+                        // The shared rules count a main muscle as 1 and an assisting one as 0.5.
+                        MuscleExplorer(store: store, values: result.roles.mapValues { $0 * 2 }, workouts: [workout], style: .roles, language: language, destination: $destination).padding(.vertical, 6)
+                    }
                 }
             }
             ForEach(loggedExercises) { exercise in exerciseSection(exercise) }
@@ -74,6 +78,7 @@ struct WorkoutCompletionView: View {
         }
         .overlay { if revealed, result?.records.isEmpty == false { CelebrationBurst() } }
         .sensoryFeedback(.success, trigger: revealed)
+        .opensTraining($destination, store: store, language: language)
         .navigationTitle(language.text("Workout complete", "Մարզումն ավարտված է"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button(language.text("Done", "Պատրաստ է"), action: done).accessibilityIdentifier("completion-done") } }
@@ -87,10 +92,6 @@ struct WorkoutCompletionView: View {
         }
     }
 
-    private var heroBackground: some View {
-        Color.cardSurface.overlay(LinearGradient(colors: [.mint.opacity(0.28), .mint.opacity(0.04)], startPoint: .topLeading, endPoint: .bottomTrailing))
-    }
-
     /// Lets the previous best appear first, so the number visibly climbs to the new record.
     private func reveal() async {
         try? await Task.sleep(for: .milliseconds(250))
@@ -100,22 +101,14 @@ struct WorkoutCompletionView: View {
     private var volume: Double { result?.volume ?? WorkoutLogging().volume(workout) }
 
     private var loggedExercises: [WorkoutExercise] {
-        workout.exercises.filter { $0.sets.contains(where: \.isLogged) }
+        workout.trainedExercises
     }
 
     private func exerciseSection(_ exercise: WorkoutExercise) -> some View {
-        Section(exercise.definition.name(language)) {
+        Section {
             ForEach(Array(exercise.sets.enumerated()), id: \.element.id) { index, set in
                 if set.isLogged { LoggedSetRow(set: set, unit: exercise.definition.unit, language: language, index: index + 1) }
             }
-        }
-    }
-
-    private func name(_ id: String) -> String {
-        workout.exercises.first { $0.definition.id == id }?.definition.name(language) ?? id
-    }
-
-    private func improvement(_ record: WorkoutCompletion.Record) -> String {
-        "\(language.number(record.prev, digits: 1)) → \(language.kilograms(record.now, digits: 1)) · \(language.percent(record.pct))"
+        } header: { ExerciseHeader(store: store, exercise: exercise.definition, language: language) }
     }
 }

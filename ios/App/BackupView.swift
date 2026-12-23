@@ -85,6 +85,7 @@ struct BackupView: View {
         .motion(Motion.enter, value: status)
         .sensoryFeedback(.success, trigger: status) { _, new in new != nil }
         .navigationTitle(language.text("Data & backups", "Տվյալներ և պահուստներ"))
+        .navigationBarTitleDisplayMode(.inline)
         .fileImporter(isPresented: $picking, allowedContentTypes: [.json]) { result in
             do {
                 let url = try result.get()

@@ -26,7 +26,8 @@ public struct ExerciseHistory: Sendable {
         }
     }
 
-    private func canonical(_ id: String) -> String {
+    /// The current identifier of an exercise that older records may name differently.
+    public func canonical(_ id: String) -> String {
         if id.hasPrefix("custom-") { return id }
         let key = id.lowercased().replacingOccurrences(of: "_", with: " ").replacingOccurrences(of: "-", with: " ")
         return aliases[id] ?? aliases[key] ?? id

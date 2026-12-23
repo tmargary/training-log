@@ -15,39 +15,18 @@ struct TodayView: View {
     @State private var celebrations = 0
     @State private var dashboard: TrainingDashboard?
     @State private var error: String?
+    @State private var planning = PlanningViewModel()
     @State private var weightEditor: MeasurementSelection?
+    @State private var destination: TrainingDestination?
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         let summary = WorkoutSummary(sessions: store.workouts)
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                VStack(alignment: .leading, spacing: 12) {
-                    Label(language.text("Your training", "Քո մարզումները"), systemImage: "figure.strengthtraining.traditional")
-                        .font(.headline).foregroundStyle(Color.secondaryText)
-                    Text(store.active == nil ? language.text("Ready to train?", "Պատրա՞ստ ես մարզվել") : language.text("Workout in progress", "Ընթացիկ մարզում"))
-                        .font(.largeTitle.bold())
-                    if let active = store.active {
-                        Text("\(active.loggedSets) " + language.text("sets logged", "գրանցված մոտեցում"))
-                            .foregroundStyle(Color.secondaryText).rollingNumber(Double(active.loggedSets))
-                        ProgressView(value: Double(active.loggedSets), total: Double(max(1, active.totalSets))).tint(.mint)
-                            .accessibilityLabel(language.text("Workout progress", "Մարզման առաջընթաց"))
-                    }
-                    Button(action: start) {
-                        Label(store.active == nil ? language.text("Start workout", "Սկսել մարզումը") : language.text("Resume workout", "Շարունակել մարզումը"), systemImage: "play.fill")
-                            .frame(maxWidth: .infinity).padding(.vertical, 8)
-                    }
-                    .buttonStyle(.glassProminent)
-                    .tint(.prominentFill)
-                    .accessibilityIdentifier("start-workout")
-                    if store.active == nil {
-                        NavigationLink {
-                            PlanningView(store: store, language: language, started: start)
-                        } label: {
-                            Label(language.text("Suggest a workout", "Առաջարկել մարզում"), systemImage: "sparkles")
-                                .frame(maxWidth: .infinity).padding(.vertical, 8)
-                        }.buttonStyle(.glass).accessibilityIdentifier("suggest-workout")
-                    }
+                Group {
+                    if let active = store.active { activeWorkout(active) }
+                    else { StartWorkoutCard(store: store, model: planning, language: language, open: start) }
                 }
                 .card(highlighted: true)
                 .zoomSource(cardID, in: zoom)
@@ -78,7 +57,21 @@ struct TodayView: View {
         .task(id: store.data) { await refreshLoop() }
         .onChange(of: GoalState(week: reachedWeek, isCovered: isCovered), initial: true) { celebrateGoal() }
         .onChange(of: scenePhase) { if scenePhase == .active { Task { await refresh() } } }
+        .opensTraining($destination, store: store, language: language)
         .sheet(item: $weightEditor) { selection in MeasurementEditor(store: store, kind: .weights, selection: selection, language: language) }
+    }
+
+    private func activeWorkout(_ session: WorkoutSession) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(language.text("Workout in progress", "Ընթացիկ մարզում")).font(.largeTitle.bold())
+            Text(language.sets(session.loggedSets) + language.text(" logged", " գրանցված է"))
+                .foregroundStyle(Color.secondaryText).rollingNumber(Double(session.loggedSets))
+            ProgressView(value: Double(session.loggedSets), total: Double(max(1, session.totalSets))).tint(.mint)
+                .accessibilityLabel(language.text("Workout progress", "Մարզման առաջընթաց"))
+            Button(action: start) {
+                WideButtonLabel(title: language.text("Resume workout", "Շարունակել մարզումը"), systemImage: "play.fill")
+            }.buttonStyle(.glassProminent).tint(.prominentFill).accessibilityIdentifier("start-workout")
+        }
     }
 
     private struct GoalState: Equatable { let week: String?; let isCovered: Bool }
@@ -139,7 +132,7 @@ struct TodayView: View {
                 }.frame(width: 78, height: 78).celebratesGoal(trigger: celebrations).accessibilityLabel(language.text("Weekly workouts", "Շաբաթական մարզումներ") + " \(program.completed)/\(program.target)")
                 VStack(alignment: .leading, spacing: 6) {
                     Text(language.text("Workout goal", "Մարզման նպատակ")).font(.headline)
-                    Text(language.text("Streak", "Հաջորդական շաբաթներ") + " · \(program.streak)").foregroundStyle(Color.secondaryText)
+                    Text(language.text("\(program.streak)-week streak", "\(program.streak) շաբաթ անընդմեջ")).foregroundStyle(Color.secondaryText)
                     if program.deload { Label(language.text("Deload week", "Թեթևացման շաբաթ"), systemImage: "leaf.fill").foregroundStyle(Color.caution) }
                 }.font(.subheadline)
             }
@@ -164,14 +157,18 @@ struct TodayView: View {
         card {
             Text(language.text("Muscle coverage", "Մկանների ընդգրկում")).font(.headline)
             Text(language.day(value.start) + " – " + language.day(value.end)).font(.caption).foregroundStyle(Color.secondaryText)
-            MuscleMapView(values: value.credits, target: 2, language: language)
+            MuscleExplorer(store: store, values: value.credits, workouts: store.workouts.filter { (value.start...value.end).contains(MetricService.day($0.startedAt)) },
+                           style: .coverage, language: language, destination: $destination)
             DisclosureGroup(language.text("Training frequency", "Մարզման հաճախականություն")) {
                 ForEach(MuscleNames.entries.sorted { value.credits[$0.0, default: 0] < value.credits[$1.0, default: 0] }, id: \.0) { row in
-                    HStack {
-                        Text(language.text(row.1, row.2)).font(.subheadline)
-                        Spacer()
-                        Text(language.number(value.credits[row.0, default: 0]) + "/2").monospacedDigit().foregroundStyle(value.credits[row.0, default: 0] >= 2 ? Color.brand : .secondaryText)
-                    }.padding(.vertical, 3)
+                    Button { destination = .muscle(row.0) } label: {
+                        HStack {
+                            Text(language.text(row.1, row.2)).foregroundStyle(Color.primary)
+                            Spacer()
+                            Text(language.number(value.credits[row.0, default: 0]) + "/2").monospacedDigit().foregroundStyle(value.credits[row.0, default: 0] >= 2 ? Color.brand : .secondaryText)
+                            Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(Color.secondaryText).accessibilityHidden(true)
+                        }.font(.subheadline).frame(minHeight: 44).contentShape(Rectangle())
+                    }.buttonStyle(.plain)
                 }
             }
             if !value.unmapped.isEmpty { Text(language.text("Unclassified exercises", "Չդասակարգված վարժություններ") + ": \(value.unmapped.count)").font(.caption).foregroundStyle(Color.secondaryText) }
@@ -223,7 +220,7 @@ struct TodayView: View {
                         Text(language.day(milestone.date)).font(.caption).foregroundStyle(Color.secondaryText)
                     }
                     Spacer()
-                    Text(language.text("Days", "Օր") + " · \(milestone.days)").monospacedDigit().foregroundStyle(Color.secondaryText)
+                    Text(milestone.days > 0 ? language.text(milestone.days == 1 ? "in 1 day" : "in \(milestone.days) days", "\(milestone.days) օրից") : language.text("today", "այսօր")).monospacedDigit().foregroundStyle(Color.secondaryText)
                 }.font(.subheadline)
             }
         }

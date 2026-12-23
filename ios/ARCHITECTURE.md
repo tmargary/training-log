@@ -156,6 +156,21 @@ Not ported: the waist-to-height ratio. Cloud synchronization is a separate miles
 - `ExerciseHistory` in the core finds finished sessions of an exercise under its current and older names. Suggestions, the workout screen and the library share it.
 - `CurrentWorkoutBar` sits above the tab bar while a workout runs, so it can be reopened from every tab.
 
+## Milestone 16: starting a workout and history
+
+- `StartWorkoutCard` offers the suggested workout, the last one again or an empty one. It shares `PlanningViewModel` with the plan screen, so changes to time, energy, soreness or exercises show in both.
+- `WorkoutPlan.removing` leaves exercises out and shortens the plan. `WorkoutStore.startRepeating` copies exercises, set counts and supersets of a finished workout; weights come from the usual suggestions.
+- `TrainingFocus` turns the muscle data of a plan or workout into its title and body map. It uses the web app's rule: the strongest role of any exercise with a completed working set.
+- History follows the web app: a Monday-first calendar with a dot per workout and months to swipe through, the chosen day in detail, then all workouts by month. A finished workout shows totals, records at that time, trained muscles and every set.
+
+## Milestone 17: interactive body map and page review
+
+- `MuscleExplorer` is the one interactive body map, used on Today, in History, in a finished workout and after finishing one. `MuscleFigures` finds the touched muscle, or the nearest one because some are narrow. The names below the figure offer the same choices to VoiceOver.
+- `WorkoutStore.work(on:in:)` lists the exercises behind a muscle. Rows of a list cannot present screens, so the map sets a `TrainingDestination` that its screen opens with `opensTraining`.
+- `TrainingPreferences` in `TrainingCore` offers choices but stores the free text the web app reads. Tests run every choice through the shared planner. Words the user typed elsewhere are kept.
+- Progress lists the newest value of each measurement and one row with a sparkline per exercise, instead of a full chart for each.
+- UI tests open every page in English, in Armenian with dark mode, and with large text.
+
 ## Design references
 
 Reviewed on 2026-12-22 as inspiration, not copied code:

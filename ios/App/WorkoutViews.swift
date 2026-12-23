@@ -194,73 +194,6 @@ struct ExerciseRow: View {
     }
 }
 
-@MainActor
-struct HistoryView: View {
-    let store: WorkoutStore
-    let language: TrainingLanguage
-    @State private var query = ""
-
-    var body: some View {
-        let months = WorkoutHistory().months(store.completed, matching: query)
-        List(months) { month in
-            Section {
-                ForEach(month.workouts) { workout in
-                    NavigationLink {
-                        WorkoutDetailView(store: store, workoutID: workout.id, language: language)
-                    } label: {
-                        HistoryRow(workout: workout, language: language)
-                    }.accessibilityIdentifier("history-session")
-                    .workoutRowActions(workout, store: store, language: language)
-                }
-            } header: {
-                Text(month.id, format: .dateTime.month(.wide).year())
-            }
-        }
-        .motion(Motion.enter, value: months)
-        .searchable(text: $query, prompt: language.text("Search exercises and notes", "Որոնել վարժություններ և նշումներ"))
-        .overlay {
-            if !store.completed.isEmpty && months.isEmpty { ContentUnavailableView.search(text: query) }
-            if store.completed.isEmpty {
-                ContentUnavailableView(language.text("No workouts yet", "Դեռ մարզումներ չկան"), systemImage: "calendar", description: Text(language.text("Finished workouts appear here.", "Ավարտված մարզումները կհայտնվեն այստեղ։")))
-            }
-        }
-        .navigationTitle(language.text("History", "Պատմություն")).compactLargeTitle()
-    }
-}
-
-private struct HistoryRow: View {
-    let workout: WorkoutSession
-    let language: TrainingLanguage
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            VStack(spacing: 0) {
-                Text(workout.startedAt, format: .dateTime.weekday(.abbreviated)).font(.caption2)
-                Text(workout.startedAt, format: .dateTime.day()).font(.title3.bold()).monospacedDigit()
-            }
-            .foregroundStyle(Color.brand)
-            .frame(minWidth: 48, minHeight: 48)
-            .background(.mint.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            VStack(alignment: .leading, spacing: 4) {
-                Text(workout.trainedExercises.map { $0.definition.name(language) }.joined(separator: ", "))
-                    .font(.subheadline.weight(.medium)).lineLimit(2)
-                Text(summary).font(.caption).foregroundStyle(Color.secondaryText)
-            }
-        }
-        .padding(.vertical, 2)
-        .accessibilityElement(children: .combine)
-    }
-
-    private var summary: String {
-        let volume = WorkoutLogging().volume(workout)
-        return [
-            "\(workout.loggedSets) \(language.text("sets", "մոտեցում"))",
-            volume > 0 ? language.kilograms(volume, digits: 0) : nil,
-            workout.durationMinutes.flatMap { $0 > 0 ? language.minutes($0) : nil }
-        ].compactMap { $0 }.joined(separator: " · ")
-    }
-}
-
 struct SetSelection: Identifiable {
     let id = UUID()
     let workoutID: UUID
@@ -283,61 +216,6 @@ struct SetEditingView: View {
                 }
             }
         }
-    }
-}
-
-@MainActor
-struct WorkoutDetailView: View {
-    let store: WorkoutStore
-    let workoutID: UUID
-    let language: TrainingLanguage
-    @State private var editing: SetSelection?
-    @State private var deleting = false
-    @State private var amending = false
-    @Environment(\.dismiss) private var dismiss
-    var body: some View {
-        List {
-            if let workout = store.workouts.first(where: { $0.id == workoutID }) {
-                Section { Text(workout.startedAt, format: .dateTime.day().month().year().hour().minute()) }
-                Section {
-                    if let note = workout.note, !note.isEmpty { Text(note) }
-                    NavigationLink(language.text("Workout notes", "Մարզման նշումներ")) { WorkoutNoteEditor(store: store, workoutID: workout.id, language: language) }
-                }
-                ForEach(workout.exercises) { exercise in
-                    Section(exercise.definition.name(language)) {
-                        if let note = exercise.note, !note.isEmpty { Text(note).font(.callout).foregroundStyle(Color.secondaryText) }
-                        NavigationLink(language.text("Exercise notes", "Վարժության նշումներ")) { WorkoutNoteEditor(store: store, workoutID: workout.id, exerciseID: exercise.id, language: language) }
-                        ForEach(Array(exercise.sets.enumerated()), id: \.element.id) { index, set in
-                            if set.isLogged {
-                                Button { editing = SetSelection(workoutID: workout.id, exercise: exercise, set: set, index: index + 1) } label: {
-                                    LoggedSetRow(set: set, unit: exercise.definition.unit, language: language, index: index + 1)
-                                }.buttonStyle(.plain)
-                                .rowActions(language, edit: { editing = SetSelection(workoutID: workout.id, exercise: exercise, set: set, index: index + 1) },
-                                            duplicate: set.needsReview ? nil : { store.edit(workout.id) { _ = try $0.duplicateSet(exerciseID: exercise.id, setID: set.id) } },
-                                            delete: { remove(set, from: exercise, in: workout) })
-                            }
-                        }
-                    }
-                }
-                Button(language.text("Delete workout", "Ջնջել մարզումը"), role: .destructive) { deleting = true }
-            }
-        }
-        .navigationTitle(language.text("Workout details", "Մարզման մանրամասներ"))
-        .toolbar { Button(language.text("Edit", "Խմբագրել")) { amending = true }.accessibilityIdentifier("edit-workout") }
-        .sheet(isPresented: $amending) {
-            if let workout = store.workouts.first(where: { $0.id == workoutID }), let amendment = try? WorkoutAmendment(workout) {
-                WorkoutAmendmentView(store: store, amendment: amendment, language: language)
-            }
-        }
-        .sheet(item: $editing) { SetEditingView(store: store, selection: $0, language: language) }
-        .motion(Motion.enter, value: store.workouts)
-        .confirmsWorkoutDeletion(language, isPresented: $deleting) { store.delete(workoutID); if store.errorMessage == nil { dismiss() } }
-    }
-
-    /// A finished workout needs at least one set, so removing the last one means deleting the workout.
-    private func remove(_ set: WorkoutSet, from exercise: WorkoutExercise, in workout: WorkoutSession) {
-        if workout.loggedSets == 1 { deleting = true }
-        else { store.edit(workout.id) { try $0.removeSet(exerciseID: exercise.id, setID: set.id) } }
     }
 }
 

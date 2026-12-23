@@ -64,44 +64,54 @@ struct RoutineLibraryView<Header: View>: View {
         List {
             header
             Section {
-                NavigationLink(language.text("Training preferences", "Մարզման նախընտրություններ")) {
-                    TrainingPreferencesView(store: store, language: language)
+                NavigationLink { TrainingPreferencesView(store: store, language: language) } label: {
+                    IconLabel(language.text("Training preferences", "Մարզման նախընտրություններ"), systemImage: "slider.horizontal.3")
                 }
-                Text(language.text("Routines use straight sets. Set up your training preferences to personalize them.", "Ծրագրերն օգտագործում են առանձին մոտեցումներ։ Անհատականացնելու համար լրացրու մարզման նախընտրությունները։"))
-                    .font(.caption).foregroundStyle(Color.secondaryText)
-            }
-            ForEach(model.routines) { routine in
-                DisclosureGroup {
-                    ForEach(Array(routine.plan.items.enumerated()), id: \.offset) { _, item in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(store.exercise(item.id)?.name(language) ?? item.id).font(.headline)
-                            Text(language.target(sets: item.sets, low: item.low, high: item.high) + " " + (store.exercise(item.id)?.unit.label(language) ?? ""))
-                            Text(language.text("Rest", "Հանգիստ") + ": " + language.seconds(item.rest) + (item.rir.map { " · RIR \($0)" } ?? ""))
-                                .font(.caption).foregroundStyle(Color.secondaryText)
-                        }
-                    }
-                    Button(store.active == nil ? language.text("Start workout", "Սկսել մարզումը") : language.text("Resume workout", "Շարունակել մարզումը")) {
-                        if store.active != nil { resume(); return }
-                        Task {
-                            starting = true
-                            defer { starting = false }
-                            await model.refresh(store.data)
-                            guard let current = model.routines.first(where: { $0.id == routine.id }) else { return }
-                            if store.start(current.plan, routineID: current.id) { resume() }
-                        }
-                    }.disabled(starting || routine.plan.items.isEmpty)
-                } label: {
-                    VStack(alignment: .leading) {
-                        Text(routine.name(language))
-                        Text("≈ " + language.minutes(routine.plan.minutes)).font(.caption).foregroundStyle(Color.secondaryText)
-                    }
+            } footer: {
+                if !store.data.hasTrainingPreferences {
+                    Text(language.text("Save your training preferences to get routines made for you.", "Պահպանիր մարզման նախընտրություններդ՝ քեզ հարմար ծրագրեր ստանալու համար։"))
                 }
             }
+            ForEach(model.routines) { routine in Section { card(routine) } }
             if let error = model.error { Text(error).foregroundStyle(.red) }
         }
         .navigationTitle(language.text("Routines", "Մարզման ծրագրեր")).compactLargeTitle()
         .task(id: Request(data: store.data, isActive: scenePhase == .active)) {
             if scenePhase == .active { await model.refresh(store.data) }
+        }
+    }
+
+    @ViewBuilder
+    private func card(_ routine: WorkoutRoutine) -> some View {
+        let focus = store.focus(of: routine.plan)
+        AdaptiveRow {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(routine.name(language)).font(.title3.bold())
+                PlanFacts(plan: routine.plan, language: language)
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            if !focus.isEmpty { MuscleFigures(values: focus.roles, target: 2, language: language, isLabelled: false).frame(width: 104) }
+        }.listRowSeparator(.hidden, edges: .bottom)
+        DisclosureGroup(language.text("Exercises", "Վարժություններ")) {
+            ForEach(routine.plan.items) { PlannedExerciseRow(store: store, item: $0, language: language) }
+        }.accessibilityIdentifier("routine-exercises")
+        // A running workout is resumed from the bar below.
+        if store.active == nil {
+            Button { start(routine) } label: {
+                WideButtonLabel(title: language.text("Start workout", "Սկսել մարզումը"), systemImage: "play.fill")
+            }
+            .buttonStyle(.glass).tint(.brand).listRowSeparator(.hidden)
+            .disabled(starting || routine.plan.items.isEmpty).accessibilityIdentifier("start-routine")
+        }
+    }
+
+    /// Calculates the routine again, so its weights match the latest data.
+    private func start(_ routine: WorkoutRoutine) {
+        Task {
+            starting = true
+            defer { starting = false }
+            await model.refresh(store.data)
+            guard let current = model.routines.first(where: { $0.id == routine.id }) else { return }
+            if store.start(current.plan, routineID: current.id) { resume() }
         }
     }
 }

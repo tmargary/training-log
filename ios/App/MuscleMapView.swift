@@ -45,56 +45,82 @@ private struct MuscleShape: Shape {
     }
 }
 
-struct MuscleMapView: View {
+/// What the colours mean on the weekly body map.
+struct CoverageLegend: View {
+    let language: TrainingLanguage
+
+    var body: some View {
+        HStack(spacing: 12) {
+            item(.mint, language.text("Target reached", "Նպատակն իրագործված է"))
+            item(.orange, language.text("Partial", "Մասնակի"))
+            item(.secondary.opacity(0.2), language.text("Untargeted", "Չմարզված"))
+        }.font(.caption2)
+    }
+
+    private func item(_ color: Color, _ title: String) -> some View {
+        HStack(spacing: 4) { Circle().fill(color).frame(width: 8, height: 8); Text(title) }
+    }
+}
+
+/// The front and back of the body with trained muscles coloured. With `select`, muscles react to taps.
+struct MuscleFigures: View {
     let values: [String: Double]
     let target: Double
     let language: TrainingLanguage
-    var counts = true
+    var isLabelled = true
+    var selected: String? = nil
+    var select: ((String) -> Void)? = nil
 
     var body: some View {
-        VStack(spacing: 10) {
-            if let artwork = MuscleArtwork.bundled {
-                HStack(spacing: 16) {
-                    figure(artwork, back: false)
-                    figure(artwork, back: true)
-                }.accessibilityHidden(true)
-            }
-            HStack(spacing: 12) {
-                legend(.mint, counts ? language.text("Target reached", "Նպատակն իրագործված է") : language.text("Primary", "Հիմնական"))
-                legend(.orange, counts ? language.text("Partial", "Մասնակի") : language.text("Assisting", "Օժանդակ"))
-                legend(.secondary.opacity(0.2), language.text("Untargeted", "Չմարզված"))
-            }.font(.caption2)
-            if !counts {
-                ForEach(MuscleNames.entries.filter { (values[$0.0] ?? 0) > 0 }, id: \.0) { row in
-                    HStack {
-                        Text(language.text(row.1, row.2))
-                        Spacer()
-                        Text((values[row.0] ?? 0) >= target ? language.text("Primary", "Հիմնական") : language.text("Assisting", "Օժանդակ"))
-                            .foregroundStyle(.secondary)
-                    }.font(.caption)
-                }
+        if let artwork = MuscleArtwork.bundled {
+            HStack(spacing: isLabelled ? 16 : 6) {
+                figure(artwork, back: false)
+                figure(artwork, back: true)
             }
         }
     }
 
-    private func legend(_ color: Color, _ title: String) -> some View {
-        HStack(spacing: 4) { Circle().fill(color).frame(width: 8, height: 8); Text(title) }
-    }
-
     private func figure(_ artwork: MuscleArtwork, back: Bool) -> some View {
-        VStack(spacing: 4) {
+        let regions = back ? artwork.back : artwork.front
+        let side = back ? language.text("Back", "Հետևից") : language.text("Front", "Առջևից")
+        return VStack(spacing: 4) {
             ZStack {
                 MuscleShape(commands: artwork.outline).fill(.secondary.opacity(0.14))
                 MuscleShape(commands: artwork.outline).stroke(.secondary.opacity(0.4), lineWidth: 0.8)
-                ForEach(Array((back ? artwork.back : artwork.front).enumerated()), id: \.offset) { _, region in
-                    let value = values[region.id, default: 0]
-                    MuscleShape(commands: region.commands, mirrored: region.mirror)
-                        .fill(value >= target ? Color.mint : value > 0 ? .orange : .secondary.opacity(0.22))
+                ForEach(Array(regions.enumerated()), id: \.offset) { _, region in
+                    let value = values[region.id, default: 0], shape = MuscleShape(commands: region.commands, mirrored: region.mirror)
+                    shape.fill(value >= target ? Color.mint : value > 0 ? .orange : .secondary.opacity(0.22))
+                        .opacity(selected == nil || selected == region.id ? 1 : 0.35)
+                    if selected == region.id { shape.stroke(Color.primary, lineWidth: 1.5) }
                 }
             }
             .motion(Motion.reveal, value: values)
             .aspectRatio(140 / 236.0, contentMode: .fit)
-            Text(back ? language.text("Back", "Հետևից") : language.text("Front", "Առջևից")).font(.caption).foregroundStyle(.secondary)
+            .overlay {
+                if let select {
+                    GeometryReader { proxy in
+                        Color.clear.contentShape(Rectangle()).onTapGesture { point in
+                            if let muscle = Self.muscle(at: point, in: proxy.size, regions) { select(muscle) }
+                        }
+                    }
+                }
+            }
+            // The names next to an interactive map offer the same choices to VoiceOver.
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(language.text("Body map", "Մարմնի քարտեզ") + ", " + side)
+            .accessibilityIdentifier(back ? "body-back" : "body-front")
+            .accessibilityHidden(select == nil)
+            if isLabelled { Text(side).font(.caption).foregroundStyle(Color.secondaryText) }
         }
+    }
+
+    /// The muscle under the finger, or the nearest one within a small distance because some are narrow.
+    private static func muscle(at point: CGPoint, in size: CGSize, _ regions: [MuscleArtwork.Region]) -> String? {
+        let paths = regions.map { (id: $0.id, path: MuscleShape(commands: $0.commands, mirrored: $0.mirror).path(in: CGRect(origin: .zero, size: size))) }
+        if let hit = paths.last(where: { $0.path.contains(point) }) { return hit.id }
+        for reach in [6.0, 12, 20] {
+            if let near = paths.last(where: { $0.path.strokedPath(StrokeStyle(lineWidth: reach * 2)).contains(point) }) { return near.id }
+        }
+        return nil
     }
 }

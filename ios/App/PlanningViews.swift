@@ -16,129 +16,191 @@ enum MuscleNames {
     }
 }
 
+/// The suggested workout and what it depends on. The start card and the plan screen share it.
 @MainActor
 @Observable
 final class PlanningViewModel {
-    private(set) var plan: WorkoutPlan?
+    var checkIn = WorkoutCheckIn()
+    /// Exercises the user left out.
+    var removed = Set<String>()
+    private(set) var suggestion: WorkoutPlan?
     private(set) var error: String?
     private(set) var isUpdating = false
     private let planner: any WorkoutPlanning
     init(planner: any WorkoutPlanning = SharedWorkoutPlanner()) { self.planner = planner }
 
+    /// The suggestion without the exercises that were left out.
+    var plan: WorkoutPlan? { suggestion?.removing(removed) }
+
     /// Keeps the previous plan while calculating. A cancelled refresh leaves the state to the one that replaced it.
-    func refresh(data: TrainingData, checkIn: WorkoutCheckIn) async {
+    func refresh(data: TrainingData) async {
         isUpdating = true
         do {
-            // Holding a stepper changes the input many times a second.
-            if plan != nil { try await Task.sleep(for: .milliseconds(150)) }
-            let result = try await calculate(data: data, checkIn: checkIn)
+            // Several choices can change quickly one after another.
+            if suggestion != nil { try await Task.sleep(for: .milliseconds(150)) }
+            let planner = planner, checkIn = checkIn
+            let result = try await inBackground { try planner.plan(data: data, checkIn: checkIn, now: Date()) }
             try Task.checkCancellation()
-            plan = result; error = nil
+            suggestion = result; error = nil
         } catch {
             guard !Task.isCancelled else { return }
-            plan = nil; self.error = error.userMessage
+            suggestion = nil; self.error = error.userMessage
         }
         isUpdating = false
-    }
-
-    /// Recomputes at the point of use: recovery windows may have expired while previewing.
-    func current(data: TrainingData, checkIn: WorkoutCheckIn) async -> WorkoutPlan? {
-        isUpdating = true
-        defer { isUpdating = false }
-        do {
-            let result = try await calculate(data: data, checkIn: checkIn)
-            plan = result; error = nil
-            return result
-        } catch { self.error = error.userMessage; return nil }
-    }
-
-    private func calculate(data: TrainingData, checkIn: WorkoutCheckIn) async throws -> WorkoutPlan {
-        let planner = planner
-        return try await inBackground { try planner.plan(data: data, checkIn: checkIn, now: Date()) }
     }
 }
 
 @MainActor
 struct PlanningView: View {
     let store: WorkoutStore
+    @Bindable var model: PlanningViewModel
     let language: TrainingLanguage
     let started: () -> Void
-    @State private var model = PlanningViewModel()
-    @State private var minutes = 60
-    @State private var energy = "normal"
-    @State private var sore = Set<String>()
-    @Environment(\.scenePhase) private var scenePhase
-
-    private struct Request: Equatable {
-        let data: TrainingData
-        let checkIn: WorkoutCheckIn
-        let isActive: Bool
-    }
-    private var checkIn: WorkoutCheckIn { WorkoutCheckIn(minutes: minutes, energy: energy, sore: sore.sorted()) }
+    @Environment(\.dismiss) private var dismiss
+    private static let times = [20, 30, 45, 60, 75, 90, 120]
 
     var body: some View {
-        Form {
-            Section(language.text("Before you train", "Մարզումից առաջ")) {
-                Stepper(language.text("Available time", "Հասանելի ժամանակ") + ": " + language.minutes(minutes), value: $minutes, in: 10...180, step: 5)
-                Picker(language.text("Energy", "Էներգիա"), selection: $energy) {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                if let plan = model.plan { hero(plan) }
+                checkIn
+                if let plan = model.plan {
+                    exercises(plan).opacity(model.isUpdating ? 0.5 : 1)
+                    explanation(plan)
+                } else if let error = model.error { Text(error).foregroundStyle(.red) }
+                else { ProgressView().frame(maxWidth: .infinity) }
+            }
+            .padding(16)
+            .motion(Motion.enter, value: model.plan?.items.map(\.id))
+            .motion(Motion.enter, value: model.isUpdating)
+        }
+        .background(Color.screen)
+        .safeAreaBar(edge: .bottom) { if let plan = model.plan, !plan.items.isEmpty { startButton(plan) } }
+        .navigationTitle(language.text("Today’s workout", "Այսօրվա մարզումը"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            NavigationLink { TrainingPreferencesView(store: store, language: language) } label: {
+                Label(language.text("Training preferences", "Մարզման նախընտրություններ"), systemImage: "slider.horizontal.3")
+            }
+        }
+        .refreshesPlan(model, store: store)
+    }
+
+    private func startButton(_ plan: WorkoutPlan) -> some View {
+        Button {
+            guard store.start(plan) else { return }
+            // Minimizing the workout later returns to Today instead of the used plan.
+            dismiss()
+            started()
+        } label: {
+            WideButtonLabel(title: language.text("Start · ", "Սկսել · ") + language.minutes(plan.minutes), systemImage: "play.fill")
+        }
+        .buttonStyle(.glassProminent).tint(.prominentFill)
+        .disabled(model.isUpdating || store.active != nil).accessibilityIdentifier("start-suggested-workout")
+        .padding(.horizontal, 16).padding(.bottom, 8)
+    }
+
+    private func hero(_ plan: WorkoutPlan) -> some View {
+        let overview = store.focus(of: plan)
+        return VStack(alignment: .leading, spacing: 12) {
+            AdaptiveRow {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(overview.title(language)).font(.title.bold())
+                    if let focus = overview.focus(language) { Text(focus) }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                MuscleFigures(values: overview.roles, target: 2, language: language, isLabelled: false).frame(width: 150)
+            }
+            PlanFacts(plan: plan, language: language)
+        }.card(highlighted: true)
+    }
+
+    private var checkIn: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(language.text("How much time do you have?", "Որքա՞ն ժամանակ ունես")).font(.headline)
+                ScrollViewReader { scroll in
+                    ScrollView(.horizontal) {
+                        HStack(spacing: 8) {
+                            ForEach(Self.times, id: \.self) { minutes in
+                                ChoiceChip(title: language.minutes(minutes), isSelected: model.checkIn.minutes == minutes) { model.checkIn.minutes = minutes }
+                            }
+                        }
+                    }
+                    .scrollIndicators(.hidden)
+                    .onAppear { scroll.scrollTo(model.checkIn.minutes, anchor: .center) }
+                }
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Text(language.text("How is your energy?", "Ինչպիսի՞ն է էներգիադ")).font(.headline)
+                Picker(language.text("Energy", "Էներգիա"), selection: $model.checkIn.energy) {
                     Text(language.text("Low", "Ցածր")).tag("low")
                     Text(language.text("Normal", "Սովորական")).tag("normal")
                     Text(language.text("High", "Բարձր")).tag("high")
-                }
-                DisclosureGroup(language.text("Sore muscles", "Ցավոտ մկաններ")) {
-                    ForEach(MuscleNames.entries, id: \.0) { row in
-                        Toggle(language.text(row.1, row.2), isOn: Binding(get: { sore.contains(row.0) }, set: { if $0 { sore.insert(row.0) } else { sore.remove(row.0) } }))
-                    }
-                }
-                NavigationLink(language.text("Training preferences", "Մարզման նախընտրություններ")) { TrainingPreferencesView(store: store, language: language) }
+                }.pickerStyle(.segmented)
             }
-            if let plan = model.plan {
-                Group {
-                Section(language.text("Suggested workout", "Առաջարկվող մարզում") + " · " + language.minutes(plan.minutes)) {
-                    if plan.items.isEmpty { Text(language.text("No suitable exercises for this check-in. Adjust the time or your preferences.", "Այս պայմանների համար համապատասխան վարժություններ չկան։ Փոխիր ժամանակը կամ նախընտրությունները։")) }
-                    ForEach(plan.items) { item in
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(store.exercise(item.id)?.name(language) ?? item.id).font(.headline)
-                            Text(language.target(sets: item.sets, low: item.low, high: item.high) + " · " + (store.exercise(item.id)?.unit.label(language) ?? ""))
-                            if let load = item.load { Text(language.text("Suggested weight", "Առաջարկվող քաշ") + ": " + language.kilograms(load)).font(.caption) }
-                            Text(language.text("Rest", "Հանգիստ") + ": " + language.seconds(item.rest) + (item.rir.map { " · RIR \($0)" } ?? "")).font(.caption).foregroundStyle(Color.secondaryText)
-                        }
-                    }
-                    Button(language.text("Start suggested workout", "Սկսել առաջարկվող մարզումը")) {
-                        Task {
-                            if let plan = await model.current(data: store.data, checkIn: checkIn), store.start(plan) { started() }
-                        }
-                    }.disabled(model.isUpdating || plan.items.isEmpty || store.active != nil).accessibilityIdentifier("start-suggested-workout")
-                }
-                Section(language.text("Muscle coverage · past 7 days", "Մկանների ընդգրկում · վերջին 7 օրը")) {
+            DisclosureGroup {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
                     ForEach(MuscleNames.entries, id: \.0) { row in
-                        HStack {
-                            Text(language.text(row.1, row.2))
-                            Spacer()
-                            Text(language.number(plan.credits[row.0] ?? 0) + " / 2")
-                                .foregroundStyle((plan.credits[row.0] ?? 0) >= 2 ? Color.success : .secondaryText)
-                        }
+                        ChoiceChip(title: language.text(row.1, row.2), isSelected: model.checkIn.sore.contains(row.0), fills: true) { toggleSore(row.0) }
                     }
-                    Text(language.text("Primary work earns 1 exposure per workout; assisting work earns 0.5. Warm-ups are excluded.", "Հիմնական աշխատանքը մեկ մարզման համար տալիս է 1 միավոր, օժանդակ աշխատանքը՝ 0.5։ Տաքացման մոտեցումները չեն հաշվվում։")).font(.caption)
+                }.padding(.top, 12)
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(language.text("Anything sore?", "Ցավոտ մկաններ կա՞ն")).font(.headline).foregroundStyle(Color.primary)
+                    if !model.checkIn.sore.isEmpty {
+                        Text(model.checkIn.sore.map { MuscleNames.name($0, language) }.joined(separator: ", ")).font(.subheadline).foregroundStyle(Color.secondaryText)
+                    }
+                }
+            }.accessibilityIdentifier("sore-muscles")
+        }.card()
+    }
+
+    private func toggleSore(_ muscle: String) {
+        var sore = Set(model.checkIn.sore)
+        if sore.remove(muscle) == nil { sore.insert(muscle) }
+        // Body order keeps equal choices equal, so the plan is not calculated again for them.
+        model.checkIn.sore = MuscleNames.order.filter(sore.contains)
+    }
+
+    private func exercises(_ plan: WorkoutPlan) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(language.text("Exercises", "Վարժություններ")).font(.headline)
+            if plan.items.isEmpty {
+                Text(language.text("No suitable exercises for this check-in. Adjust the time or your preferences.", "Այս պայմանների համար համապատասխան վարժություններ չկան։ Փոխիր ժամանակը կամ նախընտրությունները։")).foregroundStyle(Color.secondaryText)
+            }
+            ForEach(plan.items) { item in
+                PlannedExerciseRow(store: store, item: item, language: language) { model.removed.insert(item.id) }
+            }
+            if !model.removed.isEmpty {
+                Button(language.text("Restore removed exercises", "Վերականգնել հեռացվածները"), systemImage: "arrow.uturn.backward") { model.removed = [] }
+                    .font(.subheadline)
+            }
+        }.card()
+    }
+
+    private func explanation(_ plan: WorkoutPlan) -> some View {
+        DisclosureGroup {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(language.text("The plan fills gaps from the past 7 days. Primary work earns 1 exposure per workout; assisting work earns 0.5. The goal is 2.",
+                                   "Պլանը լրացնում է վերջին 7 օրվա բացերը։ Հիմնական աշխատանքը մեկ մարզման համար տալիս է 1 միավոր, օժանդակ աշխատանքը՝ 0.5։ Նպատակը 2-ն է։"))
+                    .foregroundStyle(Color.secondaryText)
+                ForEach(MuscleNames.entries, id: \.0) { row in
+                    let credit = plan.credits[row.0] ?? 0
+                    LabeledContent(language.text(row.1, row.2)) {
+                        Text(language.number(credit) + " / 2").monospacedDigit().foregroundStyle(credit >= 2 ? Color.success : .secondaryText)
+                    }
                 }
                 if !plan.deferred.isEmpty {
-                    Section(language.text("Not covered in this plan", "Այս պլանում չընդգրկված")) {
-                        ForEach(plan.deferred, id: \.id) { item in
-                            LabeledContent(MuscleNames.name(item.id, language), value: reason(item.reason))
-                        }
-                    }
+                    Text(language.text("Not covered in this plan", "Այս պլանում չընդգրկված")).font(.headline).padding(.top, 6)
+                    ForEach(plan.deferred, id: \.id) { LabeledContent(MuscleNames.name($0.id, language), value: reason($0.reason)) }
                 }
-                if !plan.unmapped.isEmpty { Section { Text(language.text("Unclassified exercises", "Չդասակարգված վարժություններ") + ": " + plan.unmapped.joined(separator: ", ")) } }
-                }.opacity(model.isUpdating ? 0.5 : 1)
-            }
-            if let error = model.error { Section { Text(error).foregroundStyle(.red) } }
-        }
-        .navigationTitle(language.text("Plan workout", "Պլանավորել մարզումը"))
-        .motion(Motion.enter, value: model.isUpdating)
-        .task(id: Request(data: store.data, checkIn: checkIn, isActive: scenePhase == .active)) {
-            if scenePhase == .active { await model.refresh(data: store.data, checkIn: checkIn) }
-        }
+                if !plan.unmapped.isEmpty { Text(language.text("Unclassified exercises", "Չդասակարգված վարժություններ") + ": " + plan.unmapped.joined(separator: ", ")) }
+            }.font(.subheadline).padding(.top, 10)
+        } label: {
+            Text(language.text("Why this workout?", "Ինչո՞ւ այս մարզումը")).font(.headline).foregroundStyle(Color.primary)
+        }.card()
     }
+
     private func reason(_ key: String) -> String {
         switch key {
         case "sore": language.text("Soreness", "Ցավոտություն")
@@ -150,43 +212,36 @@ struct PlanningView: View {
     }
 }
 
-@MainActor
-struct TrainingPreferencesView: View {
+/// One planned exercise with its picture. Tapping it shows the technique.
+struct PlannedExerciseRow: View {
     let store: WorkoutStore
+    let item: PlannedExercise
     let language: TrainingLanguage
-    @State private var equipment = "gym"
-    @State private var days = "3"
-    @State private var priorities = ""
-    @State private var excluded = ""
-    @State private var start = Date()
-    @State private var saved = false
+    /// Leaves the exercise out of the plan. Nil where the plan is fixed.
+    var remove: (() -> Void)? = nil
+
     var body: some View {
-        Form {
-            Section { NavigationLink(language.text("Full profile", "Ամբողջական պրոֆիլ")) { ProfileQuestionnaireView(store: store, language: language) } }
-            Section(language.text("Available equipment", "Հասանելի սարքավորումներ")) {
-                TextField(language.text("e.g. gym, dumbbells only, bodyweight only", "օր․ gym, dumbbells only, bodyweight only"), text: $equipment)
+        let exercise = store.exercise(item.id)
+        let name = exercise?.name(language) ?? item.id
+        HStack(spacing: 14) {
+            NavigationLink {
+                if let exercise { ExerciseDetailView(store: store, exercise: exercise, language: language) }
+            } label: {
+                HStack(spacing: 14) {
+                    ExerciseThumbnail(name: store.profiles[item.id]?.frames.first, side: 60)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(name).font(.body.weight(.semibold)).foregroundStyle(Color.primary)
+                        Text(language.target(sets: item.sets, low: item.low, high: item.high) + (item.load.map { " · " + language.kilograms($0) } ?? "")).foregroundStyle(Color.primary)
+                        Text(language.text("Rest", "Հանգիստ") + " " + language.seconds(item.rest) + (item.rir.map { " · RIR \($0)" } ?? "")).foregroundStyle(Color.secondaryText)
+                    }.font(.subheadline).multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                }.contentShape(Rectangle())
+            }.buttonStyle(.plain).disabled(exercise == nil).accessibilityIdentifier("planned-exercise")
+            if let remove {
+                Button(language.text("Remove ", "Հեռացնել՝ ") + name, systemImage: "xmark", action: remove)
+                    .labelStyle(.iconOnly).font(.footnote.bold()).foregroundStyle(Color.secondaryText)
+                    .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()).buttonStyle(.plain)
             }
-            Picker(language.text("Training days per week", "Շաբաթական մարզման օրեր"), selection: $days) { ForEach(2...4, id: \.self) { Text("\($0)").tag(String($0)) } }
-            DatePicker(language.text("Program start", "Ծրագրի սկիզբ"), selection: $start, displayedComponents: .date)
-            TextField(language.text("Priority muscles", "Առաջնահերթ մկաններ"), text: $priorities)
-            TextField(language.text("Exercises to exclude · full names", "Բացառվող վարժություններ · ամբողջական անուններ"), text: $excluded, axis: .vertical)
-            Button(language.text("Save preferences", "Պահպանել նախընտրությունները")) {
-                var settings = store.data.records("settings")
-                var profile = settings["nativeProfile"]?.object ?? [:]
-                profile["equipment"] = .string(equipment); profile["days"] = .string(days)
-                profile["priorities"] = .string(priorities); profile["disliked"] = .string(excluded)
-                profile["start"] = .string(MetricService.day(start))
-                settings["nativeProfile"] = .object(profile)
-                saved = store.updateData { $0.collections["settings"] = .object(settings) }
-            }
-            if saved { Text(language.text("Saved", "Պահպանված է")).foregroundStyle(Color.success) }
-        }
-        .navigationTitle(language.text("Training preferences", "Մարզման նախընտրություններ"))
-        .onAppear {
-            let p = store.data.collections["settings"]?["nativeProfile"] ?? .null
-            equipment = p["equipment"].string ?? "gym"; days = p["days"].string ?? "3"
-            priorities = p["priorities"].string ?? ""; excluded = p["disliked"].string ?? ""
-            start = p["start"].string.flatMap(MetricService.date) ?? Date()
         }
     }
 }

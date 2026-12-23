@@ -139,18 +139,42 @@ final class WorkoutStore {
     }
 
     func start(_ plan: WorkoutPlan, routineID: String? = nil) -> Bool {
-        updateData { data in
-            guard data.workouts.allSatisfy({ $0.status != .active }) else { throw WorkoutError.activeWorkoutExists }
-            guard !plan.items.isEmpty else { throw WorkoutError.emptyWorkout }
-            var session = WorkoutSession(routineID: routineID)
+        begin(routineID: routineID) { session in
             for item in plan.items {
                 guard let definition = exercise(item.id), (1...20).contains(item.sets) else { throw WorkoutError.missingExercise }
-                try session.addExercise(definition, prescription: item)
-                guard let added = session.exercises.last else { throw WorkoutError.missingExercise }
-                for _ in 1..<item.sets { try session.addSet(to: added.id) }
+                try add(definition, sets: item.sets, prescription: item, to: &session)
             }
+        }
+    }
+
+    /// Starts a workout with the exercises, set counts and supersets of a finished one. Weights come from the usual suggestions.
+    func startRepeating(_ workout: WorkoutSession) -> Bool {
+        begin(routineID: workout.routineID) { session in
+            let exercises = workout.trainedExercises
+            for past in exercises {
+                let sets = past.sets.filter { $0.isLogged && !$0.isDrop && !$0.isWarmup }.count
+                try add(exercise(past.definition.id) ?? past.definition, sets: max(1, sets), prescription: nil, to: &session)
+            }
+            for (index, pair) in zip(exercises, exercises.dropFirst()).enumerated() where pair.0.groupID != nil && pair.0.groupID == pair.1.groupID {
+                if session.exercises[index].groupID == nil { try session.groupWithNext(session.exercises[index].id) }
+            }
+        }
+    }
+
+    private func begin(routineID: String?, _ build: (inout WorkoutSession) throws -> Void) -> Bool {
+        updateData { data in
+            guard data.workouts.allSatisfy({ $0.status != .active }) else { throw WorkoutError.activeWorkoutExists }
+            var session = WorkoutSession(routineID: routineID)
+            try build(&session)
+            guard !session.exercises.isEmpty else { throw WorkoutError.emptyWorkout }
             data.workouts.insert(session, at: 0)
         }
+    }
+
+    private func add(_ definition: ExerciseDefinition, sets: Int, prescription: PlannedExercise?, to session: inout WorkoutSession) throws {
+        try session.addExercise(definition, prescription: prescription)
+        guard let added = session.exercises.last else { throw WorkoutError.missingExercise }
+        for _ in 1..<sets { try session.addSet(to: added.id) }
     }
 
     static func bundledCatalog() throws -> [ExerciseDefinition] {

@@ -30,6 +30,18 @@ public struct WorkoutPlan: Codable, Sendable {
     public let unmapped: [String]
     public let deferred: [Deferred]
     public let unknownEffort: Bool
+
+    public var sets: Int { items.map(\.sets).reduce(0, +) }
+
+    /// The plan without some exercises. The time shrinks with the sets and rests that are left out.
+    public func removing(_ ids: Set<String>) -> WorkoutPlan {
+        let kept = items.filter { !ids.contains($0.id) }
+        guard kept.count < items.count else { return self }
+        func work(_ items: [PlannedExercise]) -> Double { items.map { Double($0.sets * ($0.rest + 45)) }.reduce(0, +) }
+        let share = work(kept) / max(1, work(items))
+        return WorkoutPlan(items: kept, minutes: Int((Double(minutes) * share).rounded()), credits: credits, gaps: gaps, unmapped: unmapped,
+                           deferred: deferred, unknownEffort: unknownEffort)
+    }
 }
 
 public protocol WorkoutPlanning: Sendable {

@@ -23,7 +23,7 @@ struct TrendChart: View {
                 .interpolationMethod(.monotone).lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round)).foregroundStyle(.mint)
             PointMark(x: .value("Date", date), y: .value(title, point.value)).symbolSize(24).foregroundStyle(.mint)
         }
-        .chartYScale(domain: floor...max(floor + 1, ceiling))
+        .chartYScale(domain: floor...max(floor + 1, ceiling)).chartXScale(range: .plotDimension(padding: 6))
         .frame(height: 130)
         .chartSummary(title, values: values, language: language)
     }
@@ -36,5 +36,23 @@ extension View {
         return accessibilityElement(children: .ignore)
             .accessibilityLabel(title)
             .accessibilityValue(ends.joined(separator: " → "))
+    }
+}
+
+/// The shape of a trend without axes, for rows. The row itself says the numbers.
+struct Sparkline: View {
+    let values: [Double]
+
+    var body: some View {
+        let low = values.min() ?? 0, high = values.max() ?? 0
+        Chart(Array(values.enumerated()), id: \.offset) { index, value in
+            LineMark(x: .value("", index), y: .value("", value))
+                .interpolationMethod(.monotone).lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)).foregroundStyle(.mint)
+            if index == values.count - 1 { PointMark(x: .value("", index), y: .value("", value)).symbolSize(22).foregroundStyle(Color.brand) }
+        }
+        .chartXAxis(.hidden).chartYAxis(.hidden).chartLegend(.hidden)
+        .chartXScale(range: .plotDimension(padding: 4))
+        .chartYScale(domain: low...max(low + 0.5, high), range: .plotDimension(padding: 4))
+        .accessibilityHidden(true)
     }
 }
