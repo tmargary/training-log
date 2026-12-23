@@ -24,6 +24,23 @@ struct ExerciseHistorySection: View {
     }
 }
 
+/// The best set of every session as a chart. Empty until there are two sessions.
+struct ExerciseTrendSection: View {
+    let store: WorkoutStore
+    let exercise: ExerciseDefinition
+    let language: TrainingLanguage
+
+    var body: some View {
+        let points = store.history(of: exercise).reversed().compactMap { session in
+            session.topSet.flatMap { exercise.unit.needsWeight ? $0.weightKg : $0.amount }.map { MetricPoint(day: MetricService.day(session.startedAt), value: $0) }
+        }
+        if points.count > 1 {
+            let title = exercise.unit.needsWeight ? language.text("Heaviest set · kg", "Ամենածանր մոտեցումը · կգ") : language.text("Best set", "Լավագույն մոտեցումը")
+            Section(title) { TrendChart(title: title, points: points, language: language).padding(.vertical, 8) }
+        }
+    }
+}
+
 /// Every session of one exercise with its trend and best set.
 struct ExerciseHistoryView: View {
     let store: WorkoutStore
@@ -32,14 +49,8 @@ struct ExerciseHistoryView: View {
 
     var body: some View {
         let sessions = store.history(of: exercise)
-        let points = sessions.reversed().compactMap { session in
-            session.topSet.flatMap { exercise.unit.needsWeight ? $0.weightKg : $0.amount }.map { MetricPoint(day: MetricService.day(session.startedAt), value: $0) }
-        }
         List {
-            if points.count > 1 {
-                let title = exercise.unit.needsWeight ? language.text("Heaviest set · kg", "Ամենածանր մոտեցումը · կգ") : language.text("Best set", "Լավագույն մոտեցումը")
-                Section(title) { TrendChart(title: title, points: points, language: language).padding(.vertical, 8) }
-            }
+            ExerciseTrendSection(store: store, exercise: exercise, language: language)
             Section {
                 ForEach(sessions) { session in
                     NavigationLink { WorkoutDetailView(store: store, workoutID: session.id, language: language) } label: {

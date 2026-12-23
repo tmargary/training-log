@@ -51,11 +51,7 @@ struct WorkoutCompletionView: View {
                     if let streak = result.streak { LabeledContent(language.text("Weekly streak", "Հաջորդական շաբաթներ"), value: String(streak)) }
                     if result.records.isEmpty { Text(language.text("Workout recorded successfully.", "Մարզումը հաջողությամբ գրանցված է։")).font(.caption).foregroundStyle(Color.secondaryText) }
                     ForEach(Array(result.records.enumerated()), id: \.offset) { _, record in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(workout.name(of: record.ex, language)).font(.headline)
-                            Text(record.improvement(language))
-                                .foregroundStyle(Color.brand).font(.subheadline)
-                        }
+                        RecordRow(store: store, workout: workout, record: record, language: language, destination: $destination)
                     }
                 }
                 if !result.roles.isEmpty {

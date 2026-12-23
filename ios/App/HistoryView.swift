@@ -89,15 +89,11 @@ private struct WorkoutOverview: View {
     private var exercises: some View {
         VStack(alignment: .leading, spacing: 12) {
             ForEach(workout.trainedExercises) { exercise in
-                HStack(alignment: .top, spacing: 12) {
-                    ExerciseThumbnail(name: store.profile(for: exercise.definition.id)?.frames.first, side: 40)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(exercise.definition.name(language)).font(.subheadline.weight(.semibold))
-                        ForEach(Array(exercise.definition.unit.lines(exercise.sets.filter(\.isLogged), language).enumerated()), id: \.offset) { _, line in
-                            Text(line).font(.subheadline).monospacedDigit().foregroundStyle(Color.secondaryText)
-                        }
+                ExerciseButton(store: store, exercise: exercise.definition, language: language, destination: $destination) {
+                    ForEach(Array(exercise.definition.unit.lines(exercise.sets.filter(\.isLogged), language).enumerated()), id: \.offset) { _, line in
+                        Text(line).font(.subheadline).monospacedDigit().foregroundStyle(Color.secondaryText)
                     }
-                }.accessibilityElement(children: .combine)
+                }
             }
         }
     }

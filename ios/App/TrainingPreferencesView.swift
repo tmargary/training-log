@@ -10,6 +10,7 @@ struct TrainingPreferencesView: View {
     @State private var draft = TrainingPreferences()
     @State private var loaded = false
     @State private var picking = false
+    @State private var destination: TrainingDestination?
     @Environment(\.dismiss) private var dismiss
 
     private var hasChanges: Bool { draft != saved || !store.data.hasTrainingPreferences }
@@ -36,8 +37,9 @@ struct TrainingPreferencesView: View {
             Button(language.text("Save", "Պահպանել")) { if store.updateData({ $0.setTrainingPreferences(draft) }) { dismiss() } }
                 .disabled(!hasChanges).accessibilityIdentifier("save-preferences")
         }
+        .opensTraining($destination, store: store, language: language)
         .sheet(isPresented: $picking) {
-            ExercisePickerSheet(catalog: store.catalog, profiles: store.profiles, language: language) { exercise in
+            ExercisePickerSheet(store: store, language: language) { exercise in
                 draft.exclude(exercise.en)
                 picking = false
             }
@@ -82,9 +84,9 @@ struct TrainingPreferencesView: View {
             ForEach(draft.excluded, id: \.self) { name in
                 let exercise = store.catalog.first { $0.en.caseInsensitiveCompare(name) == .orderedSame || $0.hy.caseInsensitiveCompare(name) == .orderedSame }
                 HStack(spacing: 12) {
-                    ExerciseThumbnail(name: exercise.flatMap { store.profile(for: $0.id)?.frames.first }, side: 40)
-                    Text(exercise?.name(language) ?? name)
-                    Spacer()
+                    if let exercise {
+                        ExerciseButton(store: store, exercise: exercise, language: language, destination: $destination) { EmptyView() }
+                    } else { Text(name); Spacer() }
                     Button(language.text("Remove ", "Հեռացնել՝ ") + (exercise?.name(language) ?? name), systemImage: "xmark") { draft.include(name) }
                         .labelStyle(.iconOnly).font(.footnote.bold()).foregroundStyle(Color.secondaryText)
                         .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()).buttonStyle(.borderless)

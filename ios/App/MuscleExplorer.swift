@@ -22,7 +22,7 @@ extension WorkoutStore {
     }
 }
 
-/// A screen opened from a body map. The screen that shows the map presents it, because rows of a list cannot.
+/// A page opened from inside a list row. The screen that shows the list presents it, because rows cannot.
 enum TrainingDestination: Hashable {
     case exercise(ExerciseDefinition), muscle(String)
 }
@@ -112,7 +112,7 @@ struct MuscleExplorer<Idle: View>: View {
                     HStack {
                         Text(language.text("Exercises for this muscle", "Վարժություններ այս մկանի համար"))
                         Spacer()
-                        Image(systemName: "chevron.right").font(.footnote.bold()).accessibilityHidden(true)
+                        DisclosureChevron()
                     }.font(.subheadline.weight(.semibold)).frame(minHeight: 44).contentShape(Rectangle())
                 }.buttonStyle(.borderless).accessibilityIdentifier("muscle-exercises")
             }
@@ -121,17 +121,9 @@ struct MuscleExplorer<Idle: View>: View {
 
     private func row(_ work: MuscleWork) -> some View {
         let role = MuscleRole.name(work.isPrimary, language) + " · " + language.sets(work.sets)
-        return Button { destination = .exercise(store.exercise(work.exercise.id) ?? work.exercise) } label: {
-            HStack(spacing: 12) {
-                ExerciseThumbnail(name: store.profile(for: work.exercise.id)?.frames.first, side: 44)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(work.exercise.name(language)).font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary)
-                    Text(style == .coverage ? language.day(work.day) + " · " + role : role).font(.caption).foregroundStyle(Color.secondaryText)
-                }.multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(Color.secondaryText).accessibilityHidden(true)
-            }.contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityIdentifier("muscle-work")
+        return ExerciseButton(store: store, exercise: work.exercise, language: language, destination: $destination) {
+            Text(style == .coverage ? language.day(work.day) + " · " + role : role).font(.caption).foregroundStyle(Color.secondaryText)
+        }.accessibilityIdentifier("muscle-work")
     }
 }
 

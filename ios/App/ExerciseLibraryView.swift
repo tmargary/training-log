@@ -53,6 +53,7 @@ struct ExerciseDetailView: View {
                 if current.unit != .reps { LabeledContent(language.text("Counted in", "Չափվում է"), value: current.unit.label(language)) }
                 if let profile = store.profile(for: exercise.id) { muscles(TrainingFocus([(profile, 1)]).roles) }
             }
+            ExerciseTrendSection(store: store, exercise: current, language: language)
             ExerciseHistorySection(store: store, exercise: current, language: language)
             if let profile = store.profiles[exercise.id] {
                 let form = language.text(profile.formEn, profile.formHy)

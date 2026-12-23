@@ -4,12 +4,15 @@ final class TrainingLogUITests: XCTestCase {
     private var app: XCUIApplication!
     private var storeID: String!
 
-    /// The first launch after an installation can miss its launch arguments, so it is spent before the tests.
-    override class func setUp() {
-        super.setUp()
-        MainActor.assumeIsolated {
-            let app = XCUIApplication()
-            app.launchArguments = ["-ui-test-store-id", UUID().uuidString]
+    private static var isWarm = false
+
+    /// The first launch after an installation can fail or miss its launch arguments, so it is spent before the first test.
+    private func warmUp() {
+        guard !Self.isWarm else { return }
+        Self.isWarm = true
+        let options = XCTExpectedFailure.Options()
+        options.isStrict = false
+        XCTExpectFailure("The first launch may fail", options: options) {
             app.launch()
             app.terminate()
         }
@@ -20,6 +23,7 @@ final class TrainingLogUITests: XCTestCase {
         storeID = UUID().uuidString
         app = XCUIApplication()
         app.launchArguments = ["-ui-test-store-id", storeID, "-training.language", "en"]
+        warmUp()
     }
 
     func testWorkoutSurvivesRelaunchAndFinishesIntoHistory() {
@@ -208,7 +212,8 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(weight.waitForNonExistence(timeout: 5))
         options.tap()
         XCTAssertTrue(vitals.waitForExistence(timeout: 5))
-        XCTAssertTrue(vitals.label.contains("81 kg") && vitals.label.contains("7 h"))
+        // The menu fills in the values shortly after it opens.
+        XCTAssertTrue(waitUntil { vitals.label.contains("81 kg") && vitals.label.contains("7 h") })
     }
 
     func testDeloadMuscleFilterAndPlates() throws {
@@ -332,8 +337,8 @@ final class TrainingLogUITests: XCTestCase {
         alert.press(forDuration: 1.2)
         XCTAssertTrue(log.waitForExistence(timeout: 5))
         capture("en-rest-alert-actions")
-        log.tap()
-        sleep(3)
+        // The alert ignores a tap while it is still opening.
+        for _ in 0..<3 where alert.exists { log.tap(); _ = alert.waitForNonExistence(timeout: 4) }
         capture("en-island-after-alert")
 
         springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.2)
@@ -419,9 +424,25 @@ final class TrainingLogUITests: XCTestCase {
         browse.tap()
         let phone = app.cells.matching(NSPredicate(format: "label CONTAINS 'On My iPhone' OR identifier CONTAINS 'On My iPhone'")).firstMatch
         if phone.waitForExistence(timeout: 4) { phone.tap() }
-        let folder = app.cells.matching(NSPredicate(format: "label CONTAINS 'Gym backups' OR identifier CONTAINS 'Gym backups'")).firstMatch
-        if folder.waitForExistence(timeout: 4) { folder.tap() }
-        let open = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"].buttons["Open"].firstMatch
+        let bar = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"]
+        // The picker can start inside the app's own folder, which does not outlive the app.
+        let parent = bar.buttons.matching(NSPredicate(format: "identifier == 'BackButton' AND label == 'On My iPhone'")).firstMatch
+        if parent.waitForExistence(timeout: 2) { parent.tap() }
+        let name = "Gym backups"
+        let folder = app.cells.matching(NSPredicate(format: "label CONTAINS %@ OR identifier CONTAINS %@", name, name)).firstMatch
+        if !folder.waitForExistence(timeout: 4) {
+            bar.buttons["More"].tap()
+            let create = app.buttons["New Folder"].firstMatch
+            XCTAssertTrue(create.waitForExistence(timeout: 5))
+            create.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+            app.typeText(name + "\n")
+        }
+        // A new folder can open by itself.
+        let title = bar.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+        if !title.waitForExistence(timeout: 3) { folder.tap() }
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        let open = bar.buttons["Open"].firstMatch
         XCTAssertTrue(open.waitForExistence(timeout: 5))
         capture("en-folder-picker")
         // The picker ignores a tap while it is still opening the folder.
@@ -555,6 +576,50 @@ final class TrainingLogUITests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
         app.swipeUp()
         capture("en-history-list")
+    }
+
+    func testExercisesOpenWhereverTheyAppear() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.buttons["start-workout"].tap()
+        finishWorkout()
+        XCTAssertTrue(app.buttons["export-workout"].exists || app.buttons["completion-done"].waitForExistence(timeout: 5))
+        opensExercise(app.buttons["exercise-header"].firstMatch, "the workout summary")
+        app.buttons["completion-done"].tap()
+
+        openTab(1)
+        let card = app.buttons["history-session"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        capture("en-open-history")
+        opensExercise(app.buttons["open-exercise"].firstMatch, "the day in History", name: "en-open-exercise")
+        for _ in 0..<3 where !card.isHittable { app.swipeDown() }
+        card.tap()
+        XCTAssertTrue(app.buttons["edit-workout"].waitForExistence(timeout: 5))
+        opensExercise(app.buttons["exercise-header"].firstMatch, "a past workout")
+        capture("en-open-workout")
+
+        app.buttons["edit-workout"].tap()
+        XCTAssertTrue(app.buttons["amend-cancel"].waitForExistence(timeout: 5))
+        opensExercise(app.buttons["exercise-header"].firstMatch, "the edit page")
+        scroll(to: app.buttons["amend-add-exercise"])
+        app.buttons["amend-add-exercise"].tap()
+        XCTAssertTrue(app.buttons["about-exercise"].firstMatch.waitForExistence(timeout: 5))
+        capture("en-open-picker")
+        opensExercise(app.buttons["about-exercise"].firstMatch, "the exercise picker")
+    }
+
+    /// Opens an exercise, checks that its page explains it, and goes back.
+    private func opensExercise(_ element: XCUIElement, _ place: String, name: String? = nil) {
+        scroll(to: element)
+        element.tap()
+        XCTAssertTrue(app.buttons["Pause movement"].firstMatch.waitForExistence(timeout: 5) || app.buttons["Play movement"].firstMatch.exists, "An exercise opens from \(place)")
+        if let name { capture(name) }
+        for _ in 0..<5 where !app.staticTexts["Common mistakes"].exists { app.swipeUp() }
+        XCTAssertTrue(app.staticTexts["Common mistakes"].exists)
+        if let name { capture(name + "-2") }
+        app.navigationBars.buttons["BackButton"].firstMatch.tap()
+        XCTAssertTrue(element.waitForExistence(timeout: 5))
     }
 
     func testMusclesAndMonthsRespondToTouch() throws {

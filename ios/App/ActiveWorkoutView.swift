@@ -57,7 +57,7 @@ struct ActiveWorkoutView: View {
             if let id = store.active?.id { WorkoutNoteEditor(store: store, workoutID: id, language: language) }
         }
         .sheet(item: $picker) { purpose in
-            ExercisePickerSheet(catalog: store.catalog, profiles: store.profiles, language: language) { choose($0, for: purpose) }
+            ExercisePickerSheet(store: store, language: language) { choose($0, for: purpose) }
         }
         .sheet(isPresented: $editingVitals) {
             if let session = store.active {

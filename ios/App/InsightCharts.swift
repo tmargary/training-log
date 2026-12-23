@@ -63,7 +63,7 @@ struct InsightCharts: View {
             if series.isEmpty { Text(language.text("Log weighted sets to see strength progress.", "Ուժային առաջընթացը տեսնելու համար գրանցիր քաշով մոտեցումներ։")).foregroundStyle(Color.secondaryText) }
             ForEach(showsAll ? series : Array(series.prefix(Self.shown))) { item in
                 if let exercise = store.exercise(item.id) {
-                    NavigationLink { ExerciseHistoryView(store: store, exercise: exercise, language: language) } label: { row(item, name: exercise.name(language)) }
+                    NavigationLink { ExerciseDetailView(store: store, exercise: exercise, language: language) } label: { row(item, name: exercise.name(language)) }
                         .accessibilityIdentifier("strength-exercise")
                 } else { row(item, name: item.id) }
             }

@@ -32,15 +32,14 @@ extension View {
 
 /// Searchable exercise list in a sheet with a cancel button.
 struct ExercisePickerSheet: View {
-    let catalog: [ExerciseDefinition]
-    let profiles: [String: ExerciseProfile]
+    let store: WorkoutStore
     let language: TrainingLanguage
     let choose: (ExerciseDefinition) -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            CatalogView(catalog: catalog, profiles: profiles, language: language, choose: choose)
+            CatalogView(store: store, language: language, choose: choose)
                 .toolbar { ToolbarItem(placement: .cancellationAction) {
                     Button(language.text("Cancel", "Չեղարկել")) { dismiss() }
                 } }
@@ -80,17 +79,56 @@ struct SetFormSheet: View {
     }
 }
 
-/// Picture and name above the sets of an exercise.
+/// Picture and name above the sets of an exercise. Tapping it opens the exercise.
 struct ExerciseHeader: View {
     let store: WorkoutStore
     let exercise: ExerciseDefinition
     let language: TrainingLanguage
 
     var body: some View {
-        HStack(spacing: 12) {
-            ExerciseThumbnail(name: store.profile(for: exercise.id)?.frames.first, side: 44)
-            Text(exercise.name(language)).font(.headline).foregroundStyle(Color.primary).multilineTextAlignment(.leading)
-        }.textCase(nil).padding(.bottom, 4)
+        NavigationLink { ExerciseDetailView(store: store, exercise: exercise, language: language) } label: {
+            HStack(spacing: 12) {
+                ExerciseThumbnail(name: store.profile(for: exercise.id)?.frames.first, side: 44)
+                Text(exercise.name(language)).font(.headline).foregroundStyle(Color.primary).multilineTextAlignment(.leading)
+                DisclosureChevron()
+            }.contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).textCase(nil).padding(.bottom, 4)
+        .accessibilityIdentifier("exercise-header")
+    }
+}
+
+/// An exercise with its picture and some details that opens the exercise: technique, common mistakes and history.
+/// It sets a destination instead of linking, because a list row with several tap targets cannot hold links.
+struct ExerciseButton<Detail: View>: View {
+    let store: WorkoutStore
+    let exercise: ExerciseDefinition
+    let language: TrainingLanguage
+    @Binding var destination: TrainingDestination?
+    @ViewBuilder let detail: Detail
+
+    var body: some View {
+        Button { destination = .exercise(exercise) } label: {
+            HStack(spacing: 12) {
+                ExerciseThumbnail(name: store.profile(for: exercise.id)?.frames.first, side: 44)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(exercise.name(language)).font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary)
+                    detail
+                }.multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                DisclosureChevron()
+            }.contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(language.text("Shows technique and history", "Ցուցադրում է տեխնիկան և պատմությունը"))
+        .accessibilityIdentifier("open-exercise")
+    }
+}
+
+/// Marks something that opens another page.
+struct DisclosureChevron: View {
+    var body: some View {
+        Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(Color.secondaryText).accessibilityHidden(true)
     }
 }
 

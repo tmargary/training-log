@@ -147,20 +147,30 @@ struct LoggedSetRow: View {
     }
 }
 
+/// Exercises to choose from. The info button shows an exercise without choosing it.
 struct CatalogView: View {
-    let catalog: [ExerciseDefinition]
-    let profiles: [String: ExerciseProfile]
+    let store: WorkoutStore
     let language: TrainingLanguage
     let choose: (ExerciseDefinition) -> Void
     @State private var filter = ExerciseFilter()
+    @State private var destination: TrainingDestination?
 
     var body: some View {
         List {
-            ForEach(filter.apply(to: catalog, profiles: profiles, language: language)) { exercise in
-                Button { choose(exercise) } label: { ExerciseRow(exercise: exercise, profile: profiles[exercise.id], language: language) }
-                    .accessibilityIdentifier("exercise-" + exercise.id)
+            ForEach(filter.apply(to: store.catalog, profiles: store.profiles, language: language)) { exercise in
+                HStack(spacing: 4) {
+                    Button { choose(exercise) } label: {
+                        ExerciseRow(exercise: exercise, profile: store.profiles[exercise.id], language: language)
+                            .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityIdentifier("exercise-" + exercise.id)
+                    Button(language.text("About ", "Մանրամասն՝ ") + exercise.name(language), systemImage: "info.circle") { destination = .exercise(exercise) }
+                        .labelStyle(.iconOnly).font(.body).foregroundStyle(Color.brand)
+                        .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()).buttonStyle(.borderless)
+                        .accessibilityIdentifier("about-exercise")
+                }
             }
         }
+        .opensTraining($destination, store: store, language: language)
         .toolbar { ToolbarItem(placement: .primaryAction) { MuscleFilterMenu(muscle: $filter.muscle, language: language) } }
         .searchable(text: $filter.query, prompt: language.text("Search exercises", "Որոնել վարժություններ"))
         .navigationTitle(language.text("Exercises", "Վարժություններ"))

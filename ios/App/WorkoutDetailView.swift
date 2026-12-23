@@ -85,13 +85,7 @@ struct WorkoutDetailView: View {
     private func progress(_ completion: WorkoutCompletion, _ workout: WorkoutSession) -> some View {
         Section(language.text("Progress", "Առաջընթաց")) {
             ForEach(Array(completion.records.enumerated()), id: \.offset) { _, record in
-                HStack(spacing: 12) {
-                    Image(systemName: "trophy.fill").foregroundStyle(Color.caution).accessibilityLabel(language.text("Personal record", "Անձնական ռեկորդ"))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(workout.name(of: record.ex, language)).font(.subheadline.weight(.semibold))
-                        Text(record.improvement(language)).font(.subheadline).foregroundStyle(Color.brand)
-                    }
-                }
+                RecordRow(store: store, workout: workout, record: record, language: language, destination: $destination)
             }
             if let change = completion.volumeChange {
                 LabeledContent(language.text("Volume change", "Ծավալի փոփոխություն"), value: language.percent(change))
@@ -114,9 +108,7 @@ struct WorkoutDetailView: View {
             }
             note(exercise.note, title: language.text("Exercise notes", "Վարժության նշումներ"), workout: workout, exerciseID: exercise.id)
         } header: {
-            NavigationLink { ExerciseDetailView(store: store, exercise: exercise.definition, language: language) } label: {
-                ExerciseHeader(store: store, exercise: exercise.definition, language: language)
-            }.buttonStyle(.plain)
+            ExerciseHeader(store: store, exercise: exercise.definition, language: language)
         }
     }
 
@@ -133,6 +125,30 @@ struct WorkoutDetailView: View {
     private func remove(_ set: WorkoutSet, from exercise: WorkoutExercise, in workout: WorkoutSession) {
         if workout.loggedSets == 1 { deleting = true }
         else { store.edit(workout.id) { try $0.removeSet(exerciseID: exercise.id, setID: set.id) } }
+    }
+}
+
+/// A personal record that opens its exercise.
+struct RecordRow: View {
+    let store: WorkoutStore
+    let workout: WorkoutSession
+    let record: WorkoutCompletion.Record
+    let language: TrainingLanguage
+    @Binding var destination: TrainingDestination?
+
+    var body: some View {
+        if let exercise = workout.exercises.first(where: { $0.definition.id == record.ex })?.definition {
+            ExerciseButton(store: store, exercise: exercise, language: language, destination: $destination) { improvement }
+        } else {
+            VStack(alignment: .leading, spacing: 2) { Text(record.ex).font(.subheadline.weight(.semibold)); improvement }
+        }
+    }
+
+    private var improvement: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "trophy.fill").font(.caption).foregroundStyle(Color.caution).accessibilityLabel(language.text("Personal record", "Անձնական ռեկորդ"))
+            Text(record.improvement(language)).font(.subheadline).foregroundStyle(Color.brand)
+        }
     }
 }
 

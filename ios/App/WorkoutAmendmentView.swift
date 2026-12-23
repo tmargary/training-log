@@ -67,7 +67,7 @@ struct WorkoutAmendmentView: View {
             }
         }
         .sheet(isPresented: $picking) {
-            ExercisePickerSheet(catalog: store.catalog, profiles: store.profiles, language: language) { exercise in
+            ExercisePickerSheet(store: store, language: language) { exercise in
                 amendment.addExercise(exercise)
                 picking = false
             }
