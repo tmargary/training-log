@@ -108,7 +108,10 @@ private struct RefreshesPlan: ViewModifier {
 
     func body(content: Content) -> some View {
         let isNeeded = phase == .active && store.active == nil
-        content.task(id: Request(data: store.data, checkIn: model.checkIn, isNeeded: isNeeded)) { if isNeeded { await model.refresh(data: store.data) } }
+        let usualMinutes = store.data.trainingPreferences.minutes
+        content
+            .onChange(of: usualMinutes, initial: true) { model.adoptUsualMinutes(usualMinutes) }
+            .task(id: Request(data: store.data, checkIn: model.checkIn, isNeeded: isNeeded)) { if isNeeded { await model.refresh(data: store.data) } }
     }
 }
 

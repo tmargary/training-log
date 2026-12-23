@@ -62,4 +62,82 @@ struct TrainingPreferencesTests {
         data.setTrainingPreferences(preferences)
         #expect(try !planner.plan(data: data, checkIn: checkIn, now: now).items.contains { $0.id == first.id })
     }
+
+    @Test func favoritesAndExclusionsNeverOverlap() {
+        var preferences = data(["liked": "Back Squat"]).trainingPreferences
+        preferences.exclude("Back Squat")
+        #expect(preferences.favorites.isEmpty)
+        preferences.favor("Back Squat")
+        #expect(preferences.excluded.isEmpty)
+        #expect(preferences.favorites == ["Back Squat"])
+    }
+
+    @Test func typedWorkoutLengthIsRead() {
+        #expect(data(["minutes": "75 րոպե"]).trainingPreferences.minutes == 75)
+        #expect(data(["minutes": "about an hour"]).trainingPreferences.minutes == 60)
+        #expect(data(["minutes": "9999"]).trainingPreferences.minutes == 60)
+    }
+
+    @Test func strengthGoalMeansFewerRepsAndLongerRestOnMainLifts() throws {
+        var data = TrainingData(), preferences = TrainingPreferences(start: now)
+        data.setTrainingPreferences(preferences)
+        let planner = SharedWorkoutPlanner(), checkIn = WorkoutCheckIn(minutes: 60)
+        let muscle = try planner.plan(data: data, checkIn: checkIn, now: now)
+        #expect(muscle.items.allSatisfy { $0.low >= 8 })
+        preferences.goal = .strength
+        data.setTrainingPreferences(preferences)
+        #expect(data.trainingPreferences.goal == .strength)
+        let strength = try planner.plan(data: data, checkIn: checkIn, now: now)
+        let main = strength.items.filter { $0.low == 5 }
+        #expect(!main.isEmpty)
+        #expect(main.allSatisfy { $0.high == 8 && $0.rest >= 180 })
+        #expect(strength.items.contains { $0.low >= 8 })
+        #expect(strength.minutes <= 60)
+        #expect(try SharedWorkoutRoutines().routines(data: data, now: now).contains { $0.plan.items.contains { $0.low == 5 } })
+    }
+
+    @Test func favoriteExercisesAreSuggested() throws {
+        var data = TrainingData()
+        data.setTrainingPreferences(TrainingPreferences(start: now))
+        let planner = SharedWorkoutPlanner(), checkIn = WorkoutCheckIn(minutes: 60)
+        let usual = Set(try planner.plan(data: data, checkIn: checkIn, now: now).items.map(\.id))
+        let favorites = ["bench": "Barbell Bench Press", "lat_pd": "Wide-Grip Lat Pulldown", "seated_row": "Seated Cable Row"].filter { !usual.contains($0.key) }
+        #expect(!favorites.isEmpty)
+        for (id, name) in favorites {
+            var preferences = TrainingPreferences(start: now)
+            preferences.favor(name)
+            data.setTrainingPreferences(preferences)
+            #expect(try planner.plan(data: data, checkIn: checkIn, now: now).items.contains { $0.id == id }, "\(name) is preferred")
+            let sore = try planner.plan(data: data, checkIn: WorkoutCheckIn(minutes: 60, sore: ["chest", "lats", "upperBack"]), now: now)
+            #expect(!sore.items.contains { $0.id == id }, "\(name) waits while its muscles are sore")
+        }
+    }
+
+    @Test func workoutLengthShortensRoutines() throws {
+        func longest(_ minutes: Int) throws -> Int {
+            var data = TrainingData()
+            data.setTrainingPreferences(TrainingPreferences(start: now, minutes: minutes))
+            return try SharedWorkoutRoutines().routines(data: data, now: now).filter { ["A", "B", "C"].contains($0.id) }.map(\.plan.items.count).max() ?? 0
+        }
+        #expect(try longest(30) < longest(120))
+    }
+
+    @Test func programLengthReachesTheDashboard() throws {
+        var data = TrainingData(), preferences = TrainingPreferences(start: now)
+        preferences.duration = "8"
+        data.setTrainingPreferences(preferences)
+        #expect(try SharedTrainingDashboard().dashboard(data: data, now: now).program?.totalWeeks == 8)
+    }
+
+    /// The planner also reads exercise names in these older answers, so they must become visible before the text goes.
+    @Test func deletingOldAnswersKeepsTheirExclusions() {
+        var data = data(["equipment": "gym", "age": "30", "height": "178 սմ", "sex": "", "technique": "Back Squat, balance", "limits": "no single-leg press"])
+        #expect(data.heightCm == 178)
+        #expect(data.unusedAnswers == ["age": "30", "height": "178 սմ", "technique": "Back Squat, balance", "limits": "no single-leg press"])
+        data.deleteUnusedAnswers(exerciseNames: ["Leg Press", "Single-Leg Press", "Back Squat"])
+        #expect(data.unusedAnswers.isEmpty)
+        #expect(Set(data.trainingPreferences.excluded) == ["Back Squat", "Single-Leg Press"])
+        #expect(data.trainingPreferences.equipment == "gym")
+        #expect(data.heightCm == 178)
+    }
 }

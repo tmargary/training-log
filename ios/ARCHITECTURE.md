@@ -168,6 +168,8 @@ Not ported: the waist-to-height ratio. Cloud synchronization is a separate miles
 - `MuscleExplorer` is the one interactive body map, used on Today, in History, in a finished workout and after finishing one. `MuscleFigures` finds the touched muscle, or the nearest one because some are narrow. The names below the figure offer the same choices to VoiceOver.
 - `WorkoutStore.work(on:in:)` lists the exercises behind a muscle. Rows of a list cannot present screens, so the map sets a `TrainingDestination` that its screen opens with `opensTraining`.
 - `TrainingPreferences` in `TrainingCore` offers choices but stores the free text the web app reads. Tests run every choice through the shared planner. Words the user typed elsewhere are kept.
+- The former profile page is gone because most of its answers changed nothing. Goal, workout length, program length and favorite exercises moved to Training preferences, where each has a test that shows its effect on a plan. Unused answers stay in storage and backups until the user deletes them there.
+- `build-native-resources.mjs` adds the strength goal and favorites to the shared rules for the iPhone app only, so the web app is unchanged.
 - Progress lists the newest value of each measurement and one row with a sparkline per exercise, instead of a full chart for each.
 - `workoutBar` is the one bar above the tab bar. It shows the running workout, or the Start button of the plan on screen (`PlanOffer`), and the system moves it beside the tab bar when that shrinks while scrolling.
 - Every exercise shown opens `ExerciseDetailView`. Rows use `ExerciseButton`, headings above sets use `ExerciseHeader`, and the exercise picker has an info button because a tap there chooses the exercise.

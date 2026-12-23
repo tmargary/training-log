@@ -711,13 +711,22 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(save.waitForExistence(timeout: 5))
         XCTAssertFalse(save.isEnabled, "Nothing has changed yet")
         capture("\(prefix)-page-preferences")
+        let strength = app.segmentedControls.buttons[english ? "Strength" : "Ուժ"]
+        strength.tap()
         scroll(to: dumbbells)
         dumbbells.tap()
         save.tap()
         XCTAssertTrue(preferences.waitForExistence(timeout: 5), "Saving returns to Settings")
         preferences.tap()
-        XCTAssertTrue(dumbbells.waitForExistence(timeout: 5))
+        XCTAssertTrue(strength.waitForExistence(timeout: 5))
+        XCTAssertTrue(strength.isSelected, "The goal was saved")
+        scroll(to: dumbbells)
         XCTAssertTrue(dumbbells.isSelected, "The choice was saved")
+        scroll(to: app.buttons["delete-old-answers"])
+        capture("\(prefix)-page-preferences-2")
+        app.buttons["delete-old-answers"].tap()
+        app.buttons[english ? "Delete answers" : "Ջնջել պատասխանները"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["delete-old-answers"].waitForNonExistence(timeout: 5), "Unused answers can be deleted")
     }
 
     /// Position in the tab bar, which is the same in both languages. The bar shrinks while scrolling and returns with a pull.

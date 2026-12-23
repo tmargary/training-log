@@ -15,9 +15,6 @@ struct SettingsView: View {
                 NavigationLink { TrainingPreferencesView(store: store, language: language) } label: {
                     IconLabel(language.text("Training preferences", "Մարզման նախընտրություններ"), systemImage: "slider.horizontal.3")
                 }
-                NavigationLink { ProfileQuestionnaireView(store: store, language: language) } label: {
-                    IconLabel(language.text("Your profile", "Քո պրոֆիլը"), systemImage: "person.fill")
-                }
             }
             Section {
                 Toggle(isOn: $showsLiveActivity) { IconLabel(language.text("Show on Lock Screen", "Ցուցադրել կողպէկրանին"), systemImage: "lock.iphone") }

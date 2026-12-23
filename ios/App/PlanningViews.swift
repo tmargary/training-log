@@ -26,6 +26,7 @@ final class PlanningViewModel {
     private(set) var suggestion: WorkoutPlan?
     private(set) var error: String?
     private(set) var isUpdating = false
+    private var usualMinutes: Int?
     private let planner: any WorkoutPlanning
     init(planner: any WorkoutPlanning = SharedWorkoutPlanner()) { self.planner = planner }
 
@@ -33,6 +34,13 @@ final class PlanningViewModel {
     var plan: WorkoutPlan? { suggestion?.removing(removed) }
     /// The plan when it has something to train.
     var startablePlan: WorkoutPlan? { plan.flatMap { $0.items.isEmpty ? nil : $0 } }
+
+    /// Begins with the usual workout length. A length chosen for today stays until the usual one changes.
+    func adoptUsualMinutes(_ minutes: Int) {
+        guard minutes != usualMinutes else { return }
+        usualMinutes = minutes
+        checkIn.minutes = minutes
+    }
 
     /// Keeps the previous plan while calculating. A cancelled refresh leaves the state to the one that replaced it.
     func refresh(data: TrainingData) async {
@@ -59,7 +67,6 @@ struct PlanningView: View {
     let language: TrainingLanguage
     let started: () -> Void
     @Environment(\.dismiss) private var dismiss
-    private static let times = [20, 30, 45, 60, 75, 90, 120]
 
     var body: some View {
         ScrollView {
@@ -114,7 +121,7 @@ struct PlanningView: View {
                 ScrollViewReader { scroll in
                     ScrollView(.horizontal) {
                         HStack(spacing: 8) {
-                            ForEach(Self.times, id: \.self) { minutes in
+                            ForEach(TrainingPreferences.minuteChoices(including: model.checkIn.minutes), id: \.self) { minutes in
                                 ChoiceChip(title: language.minutes(minutes), isSelected: model.checkIn.minutes == minutes) { model.checkIn.minutes = minutes }
                             }
                         }

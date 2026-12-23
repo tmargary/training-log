@@ -13,7 +13,12 @@ public struct WaistToHeight: Equatable, Sendable {
 extension TrainingData {
     public static let heightRange: ClosedRange<Double> = 121...229
 
-    public var heightCm: Double? { records("settings")["heightCm"]?.number.flatMap { Self.heightRange.contains($0) ? $0 : nil } }
+    /// The height set on the Progress page, otherwise the one from the former profile page.
+    public var heightCm: Double? {
+        let settings = records("settings")
+        let typed = settings["nativeProfile"]?["height"].string.flatMap { Double($0.trimmingCharacters(in: .whitespaces).prefix { $0.isNumber }) }
+        return [settings["heightCm"]?.number, typed].lazy.compactMap { $0 }.first(where: Self.heightRange.contains)
+    }
 
     public var waistToHeight: WaistToHeight? {
         guard let height = heightCm, let latest = latestWaist else { return nil }

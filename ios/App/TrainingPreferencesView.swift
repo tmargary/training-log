@@ -9,14 +9,21 @@ struct TrainingPreferencesView: View {
     @State private var saved = TrainingPreferences()
     @State private var draft = TrainingPreferences()
     @State private var loaded = false
-    @State private var picking = false
+    @State private var picking: ExerciseList?
+    @State private var isDeletingAnswers = false
     @State private var destination: TrainingDestination?
     @Environment(\.dismiss) private var dismiss
+
+    private enum ExerciseList: String, Identifiable {
+        case favorite, excluded
+        var id: Self { self }
+    }
 
     private var hasChanges: Bool { draft != saved || !store.data.hasTrainingPreferences }
 
     var body: some View {
         Form {
+            goal
             Section(language.text("Schedule", "Գրաֆիկ")) {
                 LabeledContent(language.text("Days per week", "Օր՝ շաբաթական")) {
                     Picker(language.text("Days per week", "Օր՝ շաբաթական"), selection: $draft.days) {
@@ -25,11 +32,22 @@ struct TrainingPreferencesView: View {
                         if !(2...4).contains(draft.days) { Text("\(draft.days)").tag(draft.days) }
                     }.pickerStyle(.segmented).fixedSize()
                 }
+                Picker(language.text("Workout length", "Մարզման տևողություն"), selection: $draft.minutes) {
+                    ForEach(TrainingPreferences.minuteChoices(including: draft.minutes), id: \.self) { Text(language.minutes($0)).tag($0) }
+                }.accessibilityIdentifier("workout-length")
+                Picker(language.text("Program length", "Ծրագրի տևողություն"), selection: $draft.duration) {
+                    Text(language.text("No end date", "Առանց ավարտի")).tag("")
+                    ForEach(TrainingPreferences.weekChoices, id: \.self) { Text(language.text("\($0) weeks", "\($0) շաբաթ")).tag(String($0)) }
+                    // A date or other words typed earlier.
+                    if !saved.duration.isEmpty, !TrainingPreferences.weekChoices.map(String.init).contains(saved.duration) { Text(saved.duration).tag(saved.duration) }
+                }
                 DatePicker(language.text("Program start", "Ծրագրի սկիզբ"), selection: $draft.start, displayedComponents: .date)
             }
             equipment
             priorities
+            favorites
             exclusions
+            if !store.data.unusedAnswers.isEmpty { oldAnswers }
         }
         .navigationTitle(language.text("Training preferences", "Նախընտրություններ"))
         .navigationBarTitleDisplayMode(.inline)
@@ -38,17 +56,36 @@ struct TrainingPreferencesView: View {
                 .disabled(!hasChanges).accessibilityIdentifier("save-preferences")
         }
         .opensTraining($destination, store: store, language: language)
-        .sheet(isPresented: $picking) {
+        .sheet(item: $picking) { list in
             ExercisePickerSheet(store: store, language: language) { exercise in
-                draft.exclude(exercise.en)
-                picking = false
+                switch list {
+                case .favorite: draft.favor(exercise.en)
+                case .excluded: draft.exclude(exercise.en)
+                }
+                picking = nil
             }
         }
         .onAppear {
             guard !loaded else { return }
             loaded = true
             saved = store.data.trainingPreferences
+            saved.adoptExclusions(from: exerciseNames)
             draft = saved
+        }
+    }
+
+    private var goal: some View {
+        Section {
+            Picker(language.text("Goal", "Նպատակ"), selection: $draft.goal) {
+                Text(language.text("Muscle", "Մկանային զանգված")).tag(TrainingPreferences.Goal.muscle)
+                Text(language.text("Strength", "Ուժ")).tag(TrainingPreferences.Goal.strength)
+            }.pickerStyle(.segmented)
+        } header: {
+            Text(language.text("Goal", "Նպատակ"))
+        } footer: {
+            Text(draft.goal == .strength
+                 ? language.text("Main lifts use 5–8 reps with 3 minutes of rest.", "Հիմնական վարժությունները՝ 5–8 կրկնություն, 3 րոպե հանգիստ։")
+                 : language.text("Most exercises use 8 or more reps with shorter rest.", "Վարժությունների մեծ մասը՝ 8 և ավելի կրկնություն, ավելի կարճ հանգիստ։"))
         }
     }
 
@@ -79,22 +116,48 @@ struct TrainingPreferencesView: View {
         }
     }
 
+    private var favorites: some View {
+        exercises(.favorite, draft.favorites, title: language.text("Favorite exercises", "Սիրելի վարժություններ"),
+                  footer: language.text("Chosen first when their muscles are rested.", "Ընտրվում են առաջինը, երբ դրանց մկանները հանգստացած են։")) { draft.unfavor($0) }
+    }
+
     private var exclusions: some View {
-        Section(language.text("Never suggest", "Երբեք չառաջարկել")) {
-            ForEach(draft.excluded, id: \.self) { name in
+        exercises(.excluded, draft.excluded, title: language.text("Never suggest", "Երբեք չառաջարկել")) { draft.include($0) }
+    }
+
+    private func exercises(_ list: ExerciseList, _ names: [String], title: String, footer: String? = nil, remove: @escaping (String) -> Void) -> some View {
+        Section {
+            ForEach(names, id: \.self) { name in
                 let exercise = store.catalog.first { $0.en.caseInsensitiveCompare(name) == .orderedSame || $0.hy.caseInsensitiveCompare(name) == .orderedSame }
                 HStack(spacing: 12) {
                     if let exercise {
                         ExerciseButton(store: store, exercise: exercise, language: language, destination: $destination) { EmptyView() }
                     } else { Text(name); Spacer() }
-                    Button(language.text("Remove ", "Հեռացնել՝ ") + (exercise?.name(language) ?? name), systemImage: "xmark") { draft.include(name) }
+                    Button(language.text("Remove ", "Հեռացնել՝ ") + (exercise?.name(language) ?? name), systemImage: "xmark") { remove(name) }
                         .labelStyle(.iconOnly).font(.footnote.bold()).foregroundStyle(Color.secondaryText)
                         .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()).buttonStyle(.borderless)
                 }
             }
-            Button(language.text("Add exercise", "Ավելացնել վարժություն"), systemImage: "plus") { picking = true }.accessibilityIdentifier("exclude-exercise")
+            Button(language.text("Add exercise", "Ավելացնել վարժություն"), systemImage: "plus") { picking = list }.accessibilityIdentifier("add-\(list.rawValue)")
+        } header: { Text(title) } footer: { if let footer { Text(footer) } }
+    }
+
+    /// The former profile page asked for more than the app uses.
+    private var oldAnswers: some View {
+        Section {
+            Button(language.text("Delete old profile answers", "Ջնջել պրոֆիլի հին պատասխանները"), role: .destructive) { isDeletingAnswers = true }
+                .accessibilityIdentifier("delete-old-answers")
+                .confirmationDialog(language.text("Delete old profile answers?", "Ջնջե՞լ պրոֆիլի հին պատասխանները"), isPresented: $isDeletingAnswers, titleVisibility: .visible) {
+                    Button(language.text("Delete answers", "Ջնջել պատասխանները"), role: .destructive) {
+                        store.updateData { $0.deleteUnusedAnswers(exerciseNames: exerciseNames) }
+                    }
+                }
+        } footer: {
+            Text(language.text("Such as age, sleep or health. Nothing in the app uses them.", "Օրինակ՝ տարիքը, քունը կամ առողջությունը։ Հավելվածը դրանք չի օգտագործում։"))
         }
     }
+
+    private var exerciseNames: [String] { store.catalog.flatMap { [$0.en, $0.hy] } }
 
     private func choice(_ title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {

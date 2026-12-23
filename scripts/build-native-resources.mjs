@@ -66,6 +66,18 @@ const rules = [
   adaptiveStart.slice(0,adaptiveStart.indexOf('function openAdaptiveStart')),
   actions.slice(actions.indexOf('let personalPlan = null;'),actions.indexOf('function profileGate')),
   progress.slice(progress.indexOf('function strengthProgress'),progress.indexOf('function weightChart')),
+  // Answers that only the iPhone app acts on. A strength goal trains the main lifts with fewer reps and longer rest.
+  `const webRxFor = rxFor;
+  rxFor = (slot,week,s) => {
+    const rx = webRxFor(slot,week,s);
+    const strength = /^(?:Ուժ|strength)$/i.test(S.settings?.nativeProfile?.goal || '');
+    const main = COMPOUND_PATTERNS.has(MOVEMENT_BY_ID.get(slot.id)?.pattern) && !ADAPTIVE_BODYWEIGHT.has(slot.id) && exInfo(slot.id).unit !== 's';
+    return strength && main ? {...rx,lo:5,hi:8,rest:Math.max(rx.rest,180)} : rx;
+  };
+  function nativeFavorites(){
+    const names = String(S.settings.nativeProfile?.liked || '').toLowerCase().split(/[,;\\n]/).map(name=>name.trim()).filter(Boolean);
+    return id => [EXERCISE_NAMES[id]?.en,EXERCISE_NAMES[id]?.hy].some(name => name && names.includes(name.toLowerCase()));
+  }`,
   `function nativePlan(inputJSON) {
     const input = JSON.parse(inputJSON); nativeNow = input.now;
     const backup = input.backup;
@@ -79,7 +91,12 @@ const rules = [
     const recent = recentExerciseHistory(S.sessions,active,nativeNow);
     const policy = suggestedWorkoutPolicy(coverage.evidence,nativeNow);
     const catalog = adjustSuggestedCandidates(adaptiveCatalogue(c,coverage,false,S.sessions,policy),policy,nativeNow,recent.ids);
+    const favorite = nativeFavorites();
     const checkIn = input.checkIn;
+    // Enough to win its movement pattern. Recovery, time and sore muscles still decide first.
+    const sore = new Set(checkIn.sore);
+    for (const item of catalog)
+      if (favorite(item.id) && !Object.keys(item.roles).some(id => sore.has(id))) item.continuity = (item.continuity || 0) + 6;
     const plan = adaptiveWorkout({coverage,catalog,checkIn,now:nativeNow,priorities:plannerPriorities(),preferGym:Boolean(personalPlan?.gym)});
     const cur = {id:'native-preview',date:today(),startedAt:nativeNow};
     const items = plan.items.map(item=>{
@@ -182,15 +199,6 @@ const smokeInput = JSON.stringify({now:1796126400000,backup:{},checkIn:{minutes:
 const result = JSON.parse(smoke.nativePlan(smokeInput));
 if (!result.items.length || result.minutes > 45) throw new Error('Native rules smoke test failed');
 console.log('Generated shared training rules; smoke plan:',result.items.length,'exercises.');
-
-const intake = read('src/client/intake.js');
-const groupLine = intake.split('\n').find(line=>line.startsWith('const groups='));
-if (!groupLine) throw new Error('Intake schema not found');
-const groups = vm.runInNewContext(groupLine + '\ngroups');
-const nativeTranslations = {'Ուժ':'Strength', 'Դասական սեթեր':'Straight sets', 'Սուպերսեթներ և drop-սեթեր':'Supersets and drop sets', 'Ձեռքի չափաբաժիններ':'Hand portions'};
-const text = hy => ({hy, en:locale[hy] || nativeTranslations[hy] || hy});
-const profile = groups.map(([title,fields],index)=>({id:String(index),...text(title),fields:fields.map(([id,label,type])=>({id,...text(label),kind:Array.isArray(type)?'choice':type,options:Array.isArray(type)?type.map(value=>({id:value,...text(value)})):[]}))}));
-fs.writeFileSync(path.join(resourceDir,'ProfileFields.json'),JSON.stringify(profile,null,2)+'\n');
 
 // Convert the existing web muscle artwork into native drawing commands at build time.
 const mapSource = muscles.slice(muscles.indexOf('const MUSCLE_OUTLINE'), muscles.indexOf('function muscleFigure'));
