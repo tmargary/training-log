@@ -53,6 +53,8 @@ struct RootView: View {
     @Binding var languageCode: String
     @State private var tab = 0
     @State private var showWorkout = false
+    /// The workout grows out of the Today card only when it was opened there.
+    @State private var opensFromCard = false
     @AppStorage(WorkoutPreference.keepsScreenOn) private var keepsScreenOn = true
     @AppStorage(WorkoutPreference.showsLiveActivity) private var showsLiveActivity = true
     @Namespace private var zoom
@@ -63,7 +65,7 @@ struct RootView: View {
             Tab(language.text("Today", "Այսօր"), systemImage: "figure.strengthtraining.traditional", value: 0) {
                 NavigationStack {
                     TodayView(store: store, language: language, isCovered: showWorkout, cardID: Self.workoutCard, zoom: zoom) {
-                        if store.start() { showWorkout = true }
+                        if store.start() { openWorkout(fromCard: true) }
                     }
                 }
             }
@@ -71,7 +73,7 @@ struct RootView: View {
                 NavigationStack { HistoryView(store: store, language: language) }
             }
             Tab(language.text("Library", "Գրադարան"), systemImage: "dumbbell", value: 2) {
-                NavigationStack { LibraryView(store: store, language: language) { showWorkout = true } }
+                NavigationStack { LibraryView(store: store, language: language) { openWorkout() } }
             }
             Tab(language.text("Progress", "Առաջընթաց"), systemImage: "chart.xyaxis.line", value: 4) {
                 NavigationStack { ProgressDashboard(store: store, language: language) }
@@ -120,19 +122,25 @@ struct RootView: View {
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
+        .currentWorkoutBar(store.active, model: model, language: language) { openWorkout() }
         .onChange(of: model.request, initial: true) { _, request in
             guard let request else { return }
             model.request = nil
-            if store.active != nil || (request == .startOrResume && store.start()) { showWorkout = true }
+            if store.active != nil || (request == .startOrResume && store.start()) { openWorkout() }
         }
         .sheet(isPresented: $showWorkout) {
             NavigationStack { ActiveWorkoutView(store: store, model: model, language: language) { showWorkout = false } }
-                .zoomDestination(Self.workoutCard, in: tab == 0 ? zoom : nil)
+                .zoomDestination(Self.workoutCard, in: opensFromCard ? zoom : nil)
         }
         .alert(language.text("Could not complete", "Չհաջողվեց ավարտել"), isPresented: Binding(
             get: { store.errorMessage != nil && !showWorkout }, set: { if !$0 { store.errorMessage = nil } }
         )) {
             Button("OK", role: .cancel) { store.errorMessage = nil }
         } message: { Text(store.errorMessage ?? "") }
+    }
+
+    private func openWorkout(fromCard: Bool = false) {
+        opensFromCard = fromCard
+        showWorkout = true
     }
 }

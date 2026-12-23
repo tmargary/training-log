@@ -35,6 +35,27 @@ final class WorkoutLoggingTests: XCTestCase {
         XCTAssertThrowsError(try workout.replaceExercise(a, with: row))
     }
 
+    func testExerciseHistoryIsNewestFirstAndFollowsOlderNames() throws {
+        func session(_ exercise: ExerciseDefinition, daysAgo: Double, loads: [Double]) throws -> WorkoutSession {
+            let start = now.addingTimeInterval(-daysAgo * 86_400)
+            var workout = WorkoutSession(startedAt: start)
+            try workout.addExercise(exercise, at: start)
+            let id = workout.exercises[0].id
+            for _ in loads.dropFirst() { try workout.addSet(to: id) }
+            for (index, load) in loads.enumerated() {
+                try workout.logSet(exerciseID: id, setID: workout.exercises[0].sets[index].id, weightKg: load, amount: 8, rir: nil, at: start)
+            }
+            try workout.finish(at: start.addingTimeInterval(600))
+            return workout
+        }
+        let older = ExerciseDefinition(id: "flat_bench", en: "Flat bench", hy: "Flat bench", unit: .reps)
+        let workouts = [try session(older, daysAgo: 9, loads: [40, 45, 42.5]), try session(row, daysAgo: 5, loads: [30]), try session(press, daysAgo: 2, loads: [50])]
+        let sessions = ExerciseHistory(aliases: ["flat bench": "bench"]).sessions(of: press, in: workouts)
+        XCTAssertEqual(sessions.map(\.id), [workouts[2].id, workouts[0].id])
+        XCTAssertEqual(sessions.last?.topSet?.weightKg, 45)
+        XCTAssertEqual(ExerciseHistory().sessions(of: press, in: workouts).count, 1)
+    }
+
     func testPrefillUsesHistoryAndDropDoesNotCountAsLogged() throws {
         var past = WorkoutSession(startedAt: now.addingTimeInterval(-86400))
         try past.addExercise(press)

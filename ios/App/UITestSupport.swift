@@ -18,4 +18,15 @@ enum UITestSupport {
     #else
     static let isActive = false
     #endif
+
+    /// Identifier of the isolated store, or nil outside UI tests.
+    nonisolated static let storeID: String? = {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-ui-test-store-id"), arguments.indices.contains(index + 1) else { return nil }
+        return arguments[index + 1]
+        #else
+        return nil
+        #endif
+    }()
 }

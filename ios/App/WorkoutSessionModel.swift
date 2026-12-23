@@ -21,9 +21,7 @@ struct NextSet: Equatable {
 
     func detail(_ language: TrainingLanguage) -> String {
         let position = language.text("Set \(number) of \(exercise.sets.count)", "Մոտեցում \(number)/\(exercise.sets.count)")
-        let load = exercise.definition.unit.needsWeight ? weight.map { language.kilograms($0) + " × " } ?? "" : ""
-        let target = amount.map { load + language.number($0) + (exercise.isRepetitionBased ? "" : " " + exercise.definition.unit.label(language)) }
-        return [position, target].compactMap { $0 }.joined(separator: " · ")
+        return [position, exercise.definition.unit.load(weight: weight, amount: amount, language)].compactMap { $0 }.joined(separator: " · ")
     }
 }
 
@@ -98,10 +96,20 @@ final class WorkoutSessionModel {
         guard let store, let session = store.active, let position = logging.next(in: session),
               let exercise = session.exercises.first(where: { $0.id == position.exerciseID }),
               let index = exercise.sets.firstIndex(where: { $0.id == position.setID }) else { return nil }
+        return planned(index, of: exercise, in: session, store: store)
+    }
+
+    /// The values that logging this set now would store: typed ones first, then the suggestion.
+    func planned(_ index: Int, of exercise: WorkoutExercise) -> NextSet? {
+        guard let store, let session = store.active, exercise.sets.indices.contains(index) else { return nil }
+        return planned(index, of: exercise, in: session, store: store)
+    }
+
+    private func planned(_ index: Int, of exercise: WorkoutExercise, in session: WorkoutSession, store: WorkoutStore) -> NextSet {
         let previous = logging.previousSets(for: exercise, in: session, history: store.completed, aliases: store.aliases)
         let id = exercise.definition.id
         let entry = logging.entry(for: exercise, index: index, previous: previous, bodyweight: store.profiles[id]?.bodyweight ?? false, increment: store.weightStep(for: id))
-        let draft = drafts[position.setID]
+        let draft = drafts[exercise.sets[index].id]
         return NextSet(exercise: exercise, set: exercise.sets[index], number: index + 1,
                        weight: draft?.weight.map { Double(userInput: $0) } ?? entry.weight,
                        amount: draft?.amount.map { Double(userInput: $0) } ?? entry.amount, rir: draft?.rir ?? exercise.sets[index].rir)

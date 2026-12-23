@@ -22,20 +22,8 @@ public struct WorkoutLogging: Sendable {
     }
 
     public func previousSets(for exercise: WorkoutExercise, in session: WorkoutSession, history: [WorkoutSession], aliases: [String: String] = [:]) -> [WorkoutSet] {
-        func canonical(_ id: String) -> String {
-            if id.hasPrefix("custom-") { return id }
-            let key = id.lowercased().replacingOccurrences(of: "_", with: " ").replacingOccurrences(of: "-", with: " ")
-            return aliases[id] ?? aliases[key] ?? id
-        }
-        let matching = history.filter { $0.status == .completed && $0.id != session.id && $0.startedAt <= session.startedAt }
-            .sorted { $0.startedAt > $1.startedAt }
-        for workout in matching {
-            let sets = workout.exercises.filter {
-                canonical($0.definition.id) == canonical(exercise.definition.id) && $0.definition.unit == exercise.definition.unit
-            }.flatMap(\.sets).filter { $0.isLogged && !$0.needsReview && !$0.isDrop && !$0.isWarmup }
-            if !sets.isEmpty { return sets }
-        }
-        return []
+        let earlier = history.filter { $0.id != session.id && $0.startedAt <= session.startedAt }
+        return ExerciseHistory(aliases: aliases).sessions(of: exercise.definition, in: earlier).first?.sets ?? []
     }
 
     public func entry(for exercise: WorkoutExercise, index: Int, previous: [WorkoutSet], bodyweight: Bool = false, increment: Double = 2.5) -> Entry {

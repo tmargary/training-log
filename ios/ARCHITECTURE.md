@@ -146,8 +146,15 @@ Not ported: the waist-to-height ratio. Cloud synchronization is a separate miles
 
 - `DailyBackups` writes one standard backup file per day to `Documents/Backups`, visible in Files, and keeps the last 14. `DailyBackupSaver` saves a few seconds after a change and at once when the app goes to the background. An empty store is never saved over a backup.
 - Restoring uses `BackupService.replacement`, an import plan that replaces everything, so Undo last import also reverts a restore. An imported file that conflicts with the phone's records can be applied the same way.
-- iOS deletes these files together with the app. They do not replace a copy kept elsewhere.
+- iOS deletes these files together with the app, so `BackupFolder` can also copy each one to a folder the user picks, such as one in iCloud Drive. A bookmark keeps access across restarts and updates. After a reinstall the user picks the folder again; a file already there for that day is set aside under a number first, so a new installation never replaces it. Folders inside the app's own are refused.
 - Values typed for sets that are not logged yet are stored in `UserDefaults`, like the rest timer, so closing the app, restarting the phone and updating keep them. Opening the store is tried again when the app becomes active, because storage can be locked right after a restart.
+
+## Milestone 15: the workout screen
+
+- `ActiveWorkoutView` shows one exercise at a time. `ExerciseStrip` switches between them and shows their progress, and `WorkoutExercisePage` holds the sets, previous sessions and notes. The screen follows the next set, also when it was logged from the Lock Screen.
+- Only the current set is open for entry; the others take one line. `StepperField` changes a value by one weight step or one repetition, and typing replaces the suggested value.
+- `ExerciseHistory` in the core finds finished sessions of an exercise under its current and older names. Suggestions, the workout screen and the library share it.
+- `CurrentWorkoutBar` sits above the tab bar while a workout runs, so it can be reopened from every tab.
 
 ## Design references
 

@@ -1,0 +1,52 @@
+import SwiftUI
+import TrainingCore
+import UIKit
+
+/// A large number that can be typed or changed with the buttons beside it.
+struct StepperField: View {
+    let title: String
+    let name: String
+    @Binding var text: String
+    let step: Double
+    let keyboard: UIKeyboardType
+    let identifier: String
+    let language: TrainingLanguage
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        VStack(spacing: 2) {
+            HStack(spacing: 0) {
+                button("minus", by: -step, label: language.text("Decrease ", "Նվազեցնել՝ ") + name)
+                TextField("—", text: $text)
+                    .font(.title.bold()).monospacedDigit().multilineTextAlignment(.center).minimumScaleFactor(0.6)
+                    .keyboardType(keyboard).focused($isFocused)
+                    .accessibilityIdentifier(identifier).accessibilityLabel(name)
+                button("plus", by: step, label: language.text("Increase ", "Ավելացնել՝ ") + name)
+            }
+            Text(title).font(.caption).foregroundStyle(Color.secondaryText).accessibilityHidden(true)
+        }
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+        .background(Color.imageBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        // Typing replaces the suggested value instead of adding digits to it.
+        .task(id: isFocused) {
+            guard isFocused else { return }
+            // The tap that opens the keyboard also places the cursor, so the text is selected right after it.
+            try? await Task.sleep(for: .milliseconds(80))
+            if !Task.isCancelled { UIApplication.shared.sendAction(#selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil) }
+        }
+        .sensoryFeedback(.selection, trigger: text) { _, _ in !isFocused }
+    }
+
+    private func button(_ symbol: String, by change: Double, label: String) -> some View {
+        Button { text = max(0, (Double(userInput: text) ?? 0) + change).inputText } label: {
+            Image(systemName: symbol).font(.headline).frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless).buttonRepeatBehavior(.enabled).accessibilityLabel(label)
+    }
+}
+
+extension Double {
+    /// Plain digits for a text field, readable by `Double(userInput:)` in every language.
+    var inputText: String { formatted(.number.grouping(.never).precision(.fractionLength(0...6)).locale(Locale(identifier: "en_US_POSIX"))) }
+}

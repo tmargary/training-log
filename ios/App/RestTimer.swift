@@ -137,7 +137,7 @@ struct RestTimerBar: View {
 }
 
 /// Timer icon, with the remaining time while a countdown runs.
-private struct RestTimerPill: View {
+struct RestTimerPill: View {
     let timer: RestTimerController
 
     var body: some View {

@@ -22,7 +22,11 @@ struct DailyBackupSaver: ViewModifier {
     private func save() async {
         guard let data = store?.data, data != saved else { return }
         do {
-            try await inBackground { try DailyBackups.current.save(data) }
+            let folder = BackupFolder.current
+            try await inBackground {
+                try DailyBackups.current.save(data)
+                try folder?.save(data)
+            }
             saved = data
         } catch { Self.logger.error("Daily backup failed: \(error.localizedDescription, privacy: .public)") }
     }
@@ -43,12 +47,7 @@ struct DailyBackupSaver: ViewModifier {
 nonisolated extension DailyBackups {
     /// The real folder, or a separate one for each UI-test store.
     static let current: DailyBackups = {
-        #if DEBUG
-        let arguments = ProcessInfo.processInfo.arguments
-        if let index = arguments.firstIndex(of: "-ui-test-store-id"), arguments.indices.contains(index + 1) {
-            return DailyBackups(directory: .temporaryDirectory.appending(path: "Backups-" + arguments[index + 1], directoryHint: .isDirectory))
-        }
-        #endif
-        return standard()
+        guard let id = UITestSupport.storeID else { return standard() }
+        return DailyBackups(directory: .temporaryDirectory.appending(path: "Backups-" + id, directoryHint: .isDirectory))
     }()
 }

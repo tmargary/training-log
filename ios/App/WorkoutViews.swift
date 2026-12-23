@@ -10,6 +10,8 @@ struct SetEditor: View {
     let previous: WorkoutSet?
     let isNext: Bool
     let bar: Double?
+    /// Kilograms added or removed by one tap.
+    let step: Double
     let hold: ((Int) -> Void)?
     let draftChanged: ((SetDraft) -> Void)?
     let save: (Double?, Double, Int?) -> Bool
@@ -18,12 +20,13 @@ struct SetEditor: View {
     @State private var rir: Int?
     @FocusState private var focused: Field?
     private enum Field { case weight, amount }
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(language: TrainingLanguage, unit: ExerciseUnit, index: Int, initial: WorkoutSet? = nil,
-         suggestion: WorkoutLogging.Entry? = nil, previous: WorkoutSet? = nil, isNext: Bool = false, bar: Double? = nil,
+         suggestion: WorkoutLogging.Entry? = nil, previous: WorkoutSet? = nil, isNext: Bool = false, bar: Double? = nil, step: Double = 2.5,
          hold: ((Int) -> Void)? = nil, draft: SetDraft? = nil, draftChanged: ((SetDraft) -> Void)? = nil, save: @escaping (Double?, Double, Int?) -> Bool) {
         self.language = language; self.unit = unit; self.index = index; self.initial = initial
-        self.suggestion = suggestion; self.previous = previous; self.isNext = isNext; self.bar = bar; self.hold = hold; self.draftChanged = draftChanged; self.save = save
+        self.suggestion = suggestion; self.previous = previous; self.isNext = isNext; self.bar = bar; self.step = step; self.hold = hold; self.draftChanged = draftChanged; self.save = save
         _editedWeight = State(initialValue: draft?.weight)
         _editedAmount = State(initialValue: draft?.amount)
         _rir = State(initialValue: draft?.rir ?? initial?.rir)
@@ -37,51 +40,36 @@ struct SetEditor: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text(initial?.isDrop == true ? language.text("Drop set", "Drop-սեթ") : language.text("Set", "Մոտեցում") + " \(index)").font(.caption.bold())
-                    .foregroundStyle(isNext ? Color.brand : .secondaryText)
+                Text(initial?.isDrop == true ? language.text("Drop set", "Drop-սեթ") : language.text("Set", "Մոտեցում") + " \(index)")
+                    .font(.headline).foregroundStyle(isNext ? Color.brand : .primary)
                 Spacer()
-                if let previous, let value = previous.amount {
-                    Text(language.text("Previous", "Նախորդը") + ": " + (previous.weightKg.map { language.number($0) + " × " } ?? "") + language.number(value))
-                        .font(.caption).foregroundStyle(Color.secondaryText)
+                if let previous, let load = unit.load(weight: previous.weightKg, amount: previous.amount, language) {
+                    Text(language.text("Last time ", "Նախորդը՝ ") + load).font(.subheadline).foregroundStyle(Color.secondaryText)
                 }
             }
-            HStack(alignment: .bottom, spacing: 8) {
+            fieldLayout {
                 if unit.needsWeight {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(language.text("kg", "կգ")).font(.caption)
-                        TextField("—", text: weight).keyboardType(.decimalPad).textFieldStyle(.roundedBorder)
-                            .focused($focused, equals: .weight).accessibilityIdentifier("set-weight")
-                            .accessibilityLabel(language.text("Weight in kilograms", "Քաշը կիլոգրամներով"))
-                    }
+                    StepperField(title: language.text("kg", "կգ"), name: language.text("Weight in kilograms", "Քաշը կիլոգրամներով"), text: weight, step: step,
+                                 keyboard: .decimalPad, identifier: "set-weight", language: language).focused($focused, equals: .weight)
                 }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(unit.label(language)).font(.caption).lineLimit(1)
-                    TextField("—", text: amount).keyboardType(unit.wholeNumber ? .numberPad : .decimalPad).textFieldStyle(.roundedBorder)
-                        .focused($focused, equals: .amount).accessibilityIdentifier("set-amount")
-                        .accessibilityLabel(unit.label(language))
-                }
-                if unit != .s || initial?.rir != nil {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("RIR").font(.caption)
-                        Picker("RIR", selection: $rir) {
-                            Text("—").tag(Int?.none)
-                            ForEach(0...4, id: \.self) { Text($0 == 4 ? "4+" : String($0)).tag(Optional($0)) }
-                            if let rir, rir > 4 { Text(String(rir)).tag(Optional(rir)) }
-                        }.pickerStyle(.menu).labelsHidden().fixedSize()
-                    }
-                }
-                Button {
-                    if save(unit.needsWeight ? Double(userInput: weight.wrappedValue) : nil, Double(userInput: amount.wrappedValue) ?? 0, rir) { focused = nil }
-                } label: {
-                    Image(systemName: "checkmark").font(.headline).frame(minWidth: 32, minHeight: 30)
-                }.buttonStyle(.glassProminent).tint(.prominentFill)
-                    .accessibilityLabel(language.text("Log set", "Գրանցել մոտեցումը")).accessibilityIdentifier("log-set")
-                    .disabled(!validEntry)
+                StepperField(title: unit.label(language), name: unit.label(language), text: amount, step: unit == .s ? 5 : 1,
+                             keyboard: unit.wholeNumber ? .numberPad : .decimalPad, identifier: "set-amount", language: language).focused($focused, equals: .amount)
             }
             if isNext, let bar, let total = Double(userInput: weight.wrappedValue), let loading = PlateLoading(total: total, bar: bar) {
                 PlateLoadingRow(loading: loading, language: language)
+            }
+            if unit != .s || initial?.rir != nil {
+                HStack(spacing: 12) {
+                    Text("RIR").font(.subheadline).foregroundStyle(Color.secondaryText)
+                        .accessibilityLabel(language.text("Reps in reserve", "Պահուստային կրկնություններ"))
+                    Picker("RIR", selection: $rir) {
+                        Text("—").tag(Int?.none)
+                        ForEach(0...4, id: \.self) { Text($0 == 4 ? "4+" : String($0)).tag(Optional($0)) }
+                        if let rir, rir > 4 { Text(String(rir)).tag(Optional(rir)) }
+                    }.pickerStyle(.segmented).labelsHidden()
+                }
             }
             if let hold {
                 Button {
@@ -89,15 +77,45 @@ struct SetEditor: View {
                 } label: { Label(language.text("Start hold timer", "Սկսել պահման ժամանակաչափը"), systemImage: "timer") }
                     .buttonStyle(.borderless).disabled(!validEntry)
             }
-        }.padding(.vertical, 6)
+            Button {
+                if save(unit.needsWeight ? Double(userInput: weight.wrappedValue) : nil, Double(userInput: amount.wrappedValue) ?? 0, rir) { focused = nil }
+            } label: {
+                WideButtonLabel(title: language.text("Log set", "Գրանցել մոտեցումը"), systemImage: "checkmark")
+            }
+            .buttonStyle(.glassProminent).tint(.prominentFill).accessibilityIdentifier("log-set").disabled(!validEntry)
+        }
+        .padding(.vertical, 8)
+        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         .onChange(of: SetDraft(weight: editedWeight, amount: editedAmount, rir: rir)) { _, draft in draftChanged?(draft) }
+    }
+
+    private var fieldLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
     }
 
     private var validEntry: Bool {
         unit.accepts(weight: Double(userInput: weight.wrappedValue), amount: Double(userInput: amount.wrappedValue))
     }
     private func text(_ value: Double?) -> String {
-        value.map { $0.formatted(.number.grouping(.never).precision(.fractionLength(0...6)).locale(Locale(identifier: "en_US_POSIX"))) } ?? ""
+        value.map(\.inputText) ?? ""
+    }
+}
+
+/// A set that waits for its turn, on one line with the values it would be logged with.
+struct WaitingSetRow: View {
+    let planned: NextSet
+    let language: TrainingLanguage
+
+    var body: some View {
+        AdaptiveRow {
+            Image(systemName: "circle").foregroundStyle(Color.secondaryText).accessibilityHidden(true)
+            Text(planned.set.isDrop ? "↓" : "\(planned.number)").foregroundStyle(Color.secondaryText)
+            Spacer()
+            Text(planned.exercise.definition.unit.load(weight: planned.weight, amount: planned.amount, language) ?? "—").foregroundStyle(Color.secondaryText)
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(language.text("Opens this set for logging", "Բացում է մոտեցումը գրանցելու համար"))
     }
 }
 
@@ -119,11 +137,7 @@ struct LoggedSetRow: View {
                     Text(language.text("Needs review", "Ստուգել")).font(.caption).foregroundStyle(Color.caution)
                 }
             } else {
-                if let weight = set.weightKg {
-                    Text(language.kilograms(weight) + " ·")
-                }
-                Text(language.number(set.amount ?? 0))
-                Text(unit.label(language)).foregroundStyle(Color.secondaryText).font(.caption)
+                Text(unit.load(weight: set.weightKg, amount: set.amount ?? 0, language) ?? "").fontWeight(.medium).monospacedDigit()
             }
             if let rir = set.rir { Text("RIR \(rir)").font(.caption).foregroundStyle(Color.secondaryText) }
         }

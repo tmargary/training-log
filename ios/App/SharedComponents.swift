@@ -80,6 +80,20 @@ struct SetFormSheet: View {
     }
 }
 
+/// Label of a full-width button. A plain `Label` in a list takes the list's icon colour and column.
+struct WideButtonLabel: View {
+    let title: String
+    let systemImage: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: systemImage).accessibilityHidden(true)
+            Text(title)
+        }
+        .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 8)
+    }
+}
+
 /// Reorder and remove menu items shared by the live workout and the history editor.
 struct ExerciseOrderMenuItems: View {
     let exerciseID: UUID
@@ -89,8 +103,8 @@ struct ExerciseOrderMenuItems: View {
     let remove: () -> Void
 
     var body: some View {
-        Button(language.text("Move up", "Տեղափոխել վերև")) { move(-1) }.disabled(exercises.first?.id == exerciseID)
-        Button(language.text("Move down", "Տեղափոխել ներքև")) { move(1) }.disabled(exercises.last?.id == exerciseID)
+        Button(language.text("Move earlier", "Տեղափոխել առաջ")) { move(-1) }.disabled(exercises.first?.id == exerciseID)
+        Button(language.text("Move later", "Տեղափոխել հետ")) { move(1) }.disabled(exercises.last?.id == exerciseID)
         Button(language.text("Remove exercise", "Հեռացնել վարժությունը"), role: .destructive, action: remove)
     }
 }

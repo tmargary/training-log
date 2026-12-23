@@ -137,6 +137,11 @@ final class TrainingLogUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
         app.buttons["start-workout"].tap()
+        XCTAssertTrue(app.buttons["add-exercise"].waitForExistence(timeout: 5))
+        capture("en-session-empty")
+        let options = app.buttons["workout-options"]
+        XCTAssertTrue(options.waitForExistence(timeout: 5))
+        options.tap()
         let vitals = app.buttons["workout-vitals"]
         XCTAssertTrue(vitals.waitForExistence(timeout: 5))
         vitals.tap()
@@ -148,6 +153,8 @@ final class TrainingLogUITests: XCTestCase {
         app.textFields["vitals-sleep"].typeText("7")
         app.buttons["vitals-save"].tap()
         XCTAssertTrue(weight.waitForNonExistence(timeout: 5))
+        options.tap()
+        XCTAssertTrue(vitals.waitForExistence(timeout: 5))
         XCTAssertTrue(vitals.label.contains("81 kg") && vitals.label.contains("7 h"))
     }
 
@@ -171,7 +178,7 @@ final class TrainingLogUITests: XCTestCase {
         let visible = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in plates.frame.maxY < timer.frame.minY }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [visible], timeout: 5), .completed, "The rest timer must not cover the next set")
         capture("en-plates")
-        app.buttons["Close"].tap()
+        app.buttons["minimize-workout"].tap()
 
         app.tabBars.buttons["Library"].tap()
         XCTAssertTrue(app.buttons["muscle-filter"].waitForExistence(timeout: 5))
@@ -219,7 +226,7 @@ final class TrainingLogUITests: XCTestCase {
         capture("en-room-resting")
         app.swipeDown()
         XCTAssertTrue(app.buttons["+30 s"].waitForExistence(timeout: 5), "Scrolling back restores the timer")
-        app.buttons["Close"].tap()
+        app.buttons["minimize-workout"].tap()
 
         app.tabBars.buttons["Library"].tap()
         XCTAssertTrue(app.buttons["exercise-bench"].waitForExistence(timeout: 5))
@@ -326,6 +333,49 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Restored from'")).firstMatch.waitForExistence(timeout: 5))
     }
 
+    /// Uses the system folder picker. A second, empty store stands for the app after it was deleted and installed again.
+    func testBackupsInAChosenFolderCanBeRestoredAfterReinstalling() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        chooseBackupFolder()
+        capture("en-folder")
+
+        app.launchArguments = ["-ui-test-store-id", UUID().uuidString, "-training.language", "en"]
+        app.launchEnvironment["UI_TEST_SEED"] = nil
+        app.launch()
+        chooseBackupFolder()
+        capture("en-folder-reinstalled")
+        app.buttons["folder-backup"].firstMatch.tap()
+        let confirm = app.buttons.matching(identifier: "restore-confirm").firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Restored from'")).firstMatch.waitForExistence(timeout: 5))
+        app.tabBars.buttons["History"].tap()
+        XCTAssertTrue(app.buttons["history-session"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    private func chooseBackupFolder() {
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.tabBars.buttons["Settings"].tap()
+        app.buttons["Data & backups"].tap()
+        app.buttons["daily-backups"].tap()
+        XCTAssertTrue(app.buttons["choose-backup-folder"].waitForExistence(timeout: 5))
+        app.buttons["choose-backup-folder"].tap()
+        let browse = app.tabBars["DOC.browsingModeTabBar"].buttons["Browse"]
+        XCTAssertTrue(browse.waitForExistence(timeout: 15))
+        browse.tap()
+        let phone = app.cells.matching(NSPredicate(format: "label CONTAINS 'On My iPhone' OR identifier CONTAINS 'On My iPhone'")).firstMatch
+        if phone.waitForExistence(timeout: 4) { phone.tap() }
+        let folder = app.cells.matching(NSPredicate(format: "label CONTAINS 'Gym backups' OR identifier CONTAINS 'Gym backups'")).firstMatch
+        if folder.waitForExistence(timeout: 4) { folder.tap() }
+        let open = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"].buttons["Open"].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 5))
+        capture("en-folder-picker")
+        // The picker ignores a tap while it is still opening the folder.
+        for _ in 0..<3 where open.exists { open.tap(); _ = open.waitForNonExistence(timeout: 4) }
+        XCTAssertTrue(app.buttons["folder-backup"].firstMatch.waitForExistence(timeout: 10), "The folder holds a backup")
+    }
+
     func testClosingTheAppMidWorkoutLosesNothing() throws {
         app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
         app.launch()
@@ -340,6 +390,7 @@ final class TrainingLogUITests: XCTestCase {
         amount.tap()
         amount.typeText("1")
         let typed = amount.value as? String
+        XCTAssertEqual(typed, "1", "Typing replaces the suggested value")
         app.terminate()
 
         app.launch()
@@ -349,6 +400,56 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertEqual(amount.value as? String, typed, "The typed value is still there")
         XCTAssertTrue(app.buttons["+30 s"].waitForExistence(timeout: 5) || app.buttons["show-rest-timer"].exists, "The rest is still running")
         capture("en-reopened")
+    }
+
+    func testReturningToTheWorkoutFromEveryTab() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        let bar = app.buttons["current-workout"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 20))
+        for tab in ["Today", "History", "Library", "Progress", "Settings"] {
+            app.tabBars.buttons[tab].tap()
+            XCTAssertTrue(bar.waitForExistence(timeout: 5), "The workout is reachable from \(tab)")
+            if tab == "History" { capture("en-bar") }
+            bar.tap()
+            XCTAssertTrue(totals("6/6").waitForExistence(timeout: 5))
+            app.buttons["minimize-workout"].tap()
+            XCTAssertTrue(app.buttons["minimize-workout"].waitForNonExistence(timeout: 5))
+        }
+    }
+
+    func testMovingBetweenExercisesAndTheirHistory() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.buttons["start-workout"].tap()
+        let exercises = app.buttons.matching(identifier: "workout-exercise")
+        XCTAssertTrue(exercises.firstMatch.waitForExistence(timeout: 5))
+        capture("en-session-done")
+        exercises.element(boundBy: 1).tap()
+        app.buttons["add-set"].tap()
+        app.buttons["add-set"].tap()
+        XCTAssertEqual(app.buttons.matching(identifier: "log-set").count, 1, "Only the current set is open")
+        XCTAssertTrue(app.buttons["waiting-set"].exists)
+        capture("en-session-set")
+        let weight = app.textFields["set-weight"]
+        XCTAssertEqual(weight.value as? String, "62.5")
+        app.buttons["Increase Weight in kilograms"].tap()
+        XCTAssertEqual(weight.value as? String, "65")
+        app.buttons["log-set"].tap()
+        XCTAssertTrue(totals("7/8").waitForExistence(timeout: 5))
+        exercises.element(boundBy: 0).tap()
+        let next = app.buttons["advance-workout"]
+        XCTAssertTrue(next.waitForExistence(timeout: 5))
+        XCTAssertTrue(next.label.contains("Lat Pulldown"))
+        next.tap()
+        XCTAssertTrue(exercises.element(boundBy: 1).isSelected)
+        let history = app.buttons["exercise-history"]
+        for _ in 0..<4 where !(history.exists && history.isHittable) { app.swipeUp() }
+        capture("en-session-history")
+        history.tap()
+        XCTAssertTrue(app.staticTexts["Heaviest set · kg"].waitForExistence(timeout: 5))
+        capture("en-exercise-history")
     }
 
     func testWaistToHeightRatio() throws {
@@ -372,17 +473,17 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(start.waitForExistence(timeout: 20))
         start.tap()
         let sets = app.buttons.matching(identifier: "logged-set")
-        XCTAssertTrue(app.staticTexts["6/6"].waitForExistence(timeout: 5))
+        XCTAssertTrue(totals("6/6").waitForExistence(timeout: 5))
         sets.firstMatch.swipeLeft()
         XCTAssertTrue(app.buttons["Repeat"].waitForExistence(timeout: 5))
         capture("en-swipe-set")
         app.buttons["Repeat"].tap()
-        XCTAssertTrue(app.staticTexts["7/7"].waitForExistence(timeout: 5), "Repeat logs a copy of the set")
+        XCTAssertTrue(totals("7/7").waitForExistence(timeout: 5), "Repeat logs a copy of the set")
         sets.firstMatch.swipeLeft()
         XCTAssertTrue(app.buttons["Delete"].waitForExistence(timeout: 5))
         app.buttons["Delete"].tap()
-        XCTAssertTrue(app.staticTexts["6/6"].waitForExistence(timeout: 5), "Delete removes the set")
-        app.buttons["Close"].tap()
+        XCTAssertTrue(totals("6/6").waitForExistence(timeout: 5), "Delete removes the set")
+        app.buttons["minimize-workout"].tap()
 
         app.tabBars.buttons["History"].tap()
         let row = app.buttons.matching(identifier: "history-session").firstMatch
@@ -414,7 +515,7 @@ final class TrainingLogUITests: XCTestCase {
         capture("en-rest")
         app.buttons["Stop"].tap()
         XCTAssertTrue(app.buttons["60 s"].waitForExistence(timeout: 5))
-        app.buttons["Close"].tap()
+        app.buttons["minimize-workout"].tap()
 
         app.tabBars.buttons["Library"].tap()
         let bench = app.buttons["exercise-bench"]
@@ -477,6 +578,8 @@ final class TrainingLogUITests: XCTestCase {
         for page in 1...4 { capture("\(language)-today-\(page)"); app.swipeUp() }
         for _ in 0..<8 where !resume.isHittable { app.swipeDown() }
         resume.tap()
+        XCTAssertTrue(app.buttons["add-set"].waitForExistence(timeout: 5))
+        capture("\(language)-session")
         finishWorkout()
         let record = language == "en" ? "New personal record" : "Նոր անձնական ռեկորդ"
         XCTAssertTrue(app.staticTexts[record].waitForExistence(timeout: 10))
@@ -493,12 +596,15 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(exporterOpened)
     }
 
-    /// Finishes the open workout from the bottom of the list and waits for its summary.
+    /// Sets logged out of all sets, as shown in the workout's title.
+    private func totals(_ progress: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'workout-totals' AND label CONTAINS %@", progress)).firstMatch
+    }
+
+    /// Finishes the open workout and waits for its summary.
     private func finishWorkout() {
         let finish = app.buttons["finish-workout"]
-        for _ in 0..<8 where !finish.exists { app.swipeUp() }
-        // The rest timer floats over the list, so a button at the edge can be covered yet reported as hittable.
-        app.swipeUp()
+        XCTAssertTrue(finish.waitForExistence(timeout: 5))
         finish.tap()
         // SwiftUI confirmation dialogs can expose nested accessibility buttons for one action.
         let confirmation = app.buttons.matching(identifier: "finish-confirm").firstMatch

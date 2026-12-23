@@ -11,19 +11,25 @@ private struct CollapsesOnScroll<Target: Equatable>: ViewModifier {
     private final class Tracker {
         var direction = ScrollDirection()
         var position = 0.0
+        var awaitsAutomaticMovement = false
         var ignoresMovementUntil = Date.distantPast
     }
     private struct Position: Equatable { let current: Double; let maximum: Double }
 
     func body(content: Content) -> some View {
         content
-            // `List` does not report scroll phases, so movement right after an automatic jump is ignored by time.
-            .onChange(of: automaticTarget, initial: true) { tracker.ignoresMovementUntil = Date().addingTimeInterval(0.8) }
+            // `List` does not report scroll phases, so an automatic jump is ignored by time, counted from its first movement
+            // because a busy phone can start it late.
+            .onChange(of: automaticTarget, initial: true) { tracker.awaitsAutomaticMovement = true }
             .onScrollGeometryChange(for: Position.self) { geometry in
                 Position(current: geometry.contentOffset.y + geometry.contentInsets.top,
                          maximum: geometry.contentSize.height + geometry.contentInsets.top + geometry.contentInsets.bottom - geometry.containerSize.height)
             } action: { _, new in
                 tracker.position = new.current
+                if tracker.awaitsAutomaticMovement {
+                    tracker.awaitsAutomaticMovement = false
+                    tracker.ignoresMovementUntil = Date().addingTimeInterval(0.8)
+                }
                 guard Date() > tracker.ignoresMovementUntil else { return tracker.direction.reset(isCollapsed: isCollapsed, at: new.current) }
                 tracker.direction.update(position: new.current, maximum: new.maximum)
                 if isCollapsed != tracker.direction.isCollapsed { isCollapsed = tracker.direction.isCollapsed }

@@ -38,6 +38,25 @@ struct DailyBackupsTests {
         #expect(try backups.files().isEmpty)
     }
 
+    @Test func `a chosen folder keeps what was there before a reinstall`() throws {
+        try FileManager.default.createDirectory(at: backups.directory, withIntermediateDirectories: true)
+        let folder = try BackupFolder(choosing: backups.directory)
+        try folder.save(data(kg: 75), on: start)
+
+        // A new installation only knows the folder once it is chosen again.
+        let reopened = BackupFolder(bookmark: try BackupFolder(choosing: backups.directory).bookmark)
+        try reopened.connect(on: start)
+        try reopened.save(data(kg: 60), on: start)
+        let files = try reopened.files()
+        #expect(files.map(\.copy) == [nil, 1])
+        let earlier = try BackupService().replacement(reopened.read(files[1]), existing: TrainingData(), catalog: [])
+        #expect(earlier.after == data(kg: 75))
+    }
+
+    @Test func `refuses a folder that is deleted with the app`() {
+        #expect(throws: BackupFolder.FolderError.insideApp) { try BackupFolder(choosing: .documentsDirectory.appending(path: "Backups")) }
+    }
+
     @Test func `restoring can be undone`() throws {
         let store = try WorkoutStore(repository: LocalWorkoutRepository(inMemory: true), catalog: WorkoutStore.bundledCatalog())
         #expect(store.updateData { $0 = data(kg: 75) })

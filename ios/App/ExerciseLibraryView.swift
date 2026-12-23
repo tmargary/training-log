@@ -68,12 +68,7 @@ struct ExerciseDetailView: View {
             }
             if let note = custom["note"].string, !note.isEmpty { Section(language.text("Notes", "Նշումներ")) { Text(note) } }
             if let media = custom["media"].string, let url = URL(string: media), url.scheme == "https" { Link(language.text("Exercise media", "Վարժության մեդիա"), destination: url) }
-            Section(language.text("History", "Պատմություն")) {
-                ForEach(store.completed.filter { $0.exercises.contains { $0.definition.id == exercise.id } }) { workout in
-                    NavigationLink { WorkoutDetailView(store: store, workoutID: workout.id, language: language) } label: { Text(workout.startedAt, format: .dateTime.day().month().year()) }
-                        .workoutRowActions(workout, store: store, language: language)
-                }
-            }
+            ExerciseHistorySection(store: store, exercise: current, language: language)
             if store.data.records("exercises")[exercise.id] != nil {
                 Button(language.text("Remove custom definition", "Հեռացնել անհատական սահմանումը"), role: .destructive) { deleting = true }
             }

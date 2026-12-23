@@ -32,6 +32,16 @@ extension TrainingLanguage {
     }
 }
 
+extension ExerciseUnit {
+    /// Weight and amount of one set, such as `60 kg × 8`, or nil without an amount.
+    func load(weight: Double?, amount: Double?, _ language: TrainingLanguage) -> String? {
+        amount.map { amount in
+            (needsWeight ? weight.map { language.kilograms($0) + " × " } ?? "" : "")
+                + language.number(amount) + (self == .reps ? "" : " " + label(language))
+        }
+    }
+}
+
 extension Error {
     /// Text to show the user, in the app language when the error comes from the app itself.
     var userMessage: String { (self as? any BilingualError)?.message(.current) ?? localizedDescription }

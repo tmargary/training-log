@@ -11,21 +11,25 @@ struct WorkoutVitalsRow: View {
 
     var body: some View {
         Button { editing = true } label: {
-            LabeledContent(language.text("Body weight · sleep", "Մարմնի քաշ · քուն")) { Text(summary) }
+            LabeledContent(language.text("Body weight · sleep", "Մարմնի քաշ · քուն")) { Text(workout.vitalsSummary(language)) }
         }
         .foregroundStyle(Color.primary)
         .accessibilityIdentifier("workout-vitals")
         .sheet(isPresented: $editing) { WorkoutVitalsForm(workout: workout, language: language, save: save) }
     }
 
-    private var summary: String {
-        let weight = workout.bodyWeightKg.map { language.kilograms($0) }
-        let sleep = workout.sleepHours.map { "\(language.number($0)) \(language.text("h", "ժ"))" }
+}
+
+extension WorkoutSession {
+    /// Body weight and sleep, with a dash for a missing value.
+    func vitalsSummary(_ language: TrainingLanguage) -> String {
+        let weight = bodyWeightKg.map { language.kilograms($0) }
+        let sleep = sleepHours.map { "\(language.number($0)) \(language.text("h", "ժ"))" }
         return "\(weight ?? "—") · \(sleep ?? "—")"
     }
 }
 
-private struct WorkoutVitalsForm: View {
+struct WorkoutVitalsForm: View {
     let language: TrainingLanguage
     let save: (Double?, Double?) -> String?
     @State private var weight: String

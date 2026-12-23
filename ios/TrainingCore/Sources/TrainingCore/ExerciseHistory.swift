@@ -1,0 +1,34 @@
+import Foundation
+
+/// Finished sessions of one exercise, newest first, matched across the names older data used for it.
+public struct ExerciseHistory: Sendable {
+    public struct Session: Identifiable, Equatable, Sendable {
+        /// Identifier of the workout.
+        public let id: UUID
+        public let startedAt: Date
+        /// Working sets only: warm-ups, drop sets and unclear imports are left out.
+        public let sets: [WorkoutSet]
+
+        /// The heaviest set, or the longest one without a weight.
+        public var topSet: WorkoutSet? { sets.max { ($0.weightKg ?? 0, $0.amount ?? 0) < ($1.weightKg ?? 0, $1.amount ?? 0) } }
+    }
+
+    private let aliases: [String: String]
+
+    public init(aliases: [String: String] = [:]) { self.aliases = aliases }
+
+    public func sessions(of definition: ExerciseDefinition, in workouts: [WorkoutSession]) -> [Session] {
+        let id = canonical(definition.id)
+        return workouts.filter { $0.status == .completed }.sorted { $0.startedAt > $1.startedAt }.compactMap { workout in
+            let sets = workout.exercises.filter { $0.definition.unit == definition.unit && canonical($0.definition.id) == id }
+                .flatMap(\.sets).filter { $0.isLogged && !$0.needsReview && !$0.isDrop && !$0.isWarmup }
+            return sets.isEmpty ? nil : Session(id: workout.id, startedAt: workout.startedAt, sets: sets)
+        }
+    }
+
+    private func canonical(_ id: String) -> String {
+        if id.hasPrefix("custom-") { return id }
+        let key = id.lowercased().replacingOccurrences(of: "_", with: " ").replacingOccurrences(of: "-", with: " ")
+        return aliases[id] ?? aliases[key] ?? id
+    }
+}
