@@ -609,6 +609,7 @@ const ENGLISH_TECHNIQUE = {
   farmer:['Pick up one weight in each hand and start with a clear walking path.','Walk with even steps and keep your shoulders level.'],
   incline_machine:['Adjust the seat so the handles line up with your upper chest.','Keep your back on the pad and press without shrugging.'],
   machine_press:['Adjust the seat so the handles start near mid-chest.','Press evenly and keep your shoulders against the support.'],
+  iso_lateral_press:['Lie down with the handles level with your mid-chest and your feet planted.','Press both handles evenly and lower them under control.'],
   bench:['Set the rack and safeties, then plant your feet before unracking.','Lower the bar under control and keep your wrists over your forearms.'],
   seated_row:['Set the foot supports and sit upright with the handle in reach.','Row without rocking backward.'],
   machine_row:['Adjust the chest pad so you can reach the handles with your chest supported.','Pull your elbows back while staying on the pad.'],

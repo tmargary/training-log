@@ -148,6 +148,10 @@ const EXERCISE_GUIDES = {
     "form": "Բռնակները կարգավորիր կրծքի միջնամասի բարձրությանը։ Նստիր մեջքով հենված, հրիր առաջ, հետո դանդաղ վերադարձրու։",
     "mistakes": "Ուսերն առաջ գցելը, արմունկները կտրուկ ուղղելը, բռնակները բաց թողնելը։"
   },
+  "iso_lateral_press": {
+    "form": "Պառկիր նստարանին՝ բռնակները կրծքի միջնամասի բարձրությանը։ Երկու բռնակը միասին հրիր վեր, ապա սահուն իջեցրու։ Լայն կամ նեղ բռնվածքը և քաշի գրանցման ձևը պահիր նույնը, որ սեթերը համեմատելի լինեն։",
+    "mistakes": "Մի կողմն ավելի արագ հրելը, ուսերն առաջ գցելը, բռնակները կտրուկ իջեցնելը։"
+  },
   "bench": {
     "form": "Ոտքերը դիր հատակին ու թիակները հենիր նստարանին։ Ձողը վերահսկված իջեցրու կրծքին և մամլիր վեր։ Օգտագործիր անվտանգության հենակներ կամ օգնող մարդ։",
     "mistakes": "Ձողը կրծքից հետ ցատկեցնելը, դաստակները չափից հետ ծալելը, նստարանից կոնքը պոկելը։"
@@ -276,6 +280,7 @@ Object.assign(ALTS, {
   incline_barbell:['incline_db','incline_machine','smith_incline'],
   smith_incline:['incline_db','incline_machine','incline_barbell'],
   bench:['flat_db','machine_press','smith_flat'],
+  iso_lateral_press:['machine_press','flat_db','smith_flat'],
   leg_press:[...ALTS.leg_press,'pendulum_squat'],
   lat_pd:[...ALTS.lat_pd,'pull_up'],
   cs_row:[...ALTS.cs_row,'plate_tbar'],
@@ -345,6 +350,7 @@ const REPDB_FRAMES = {
   incline_barbell:["/guide-media/repdb-240f8021-incline_barbell-0.webp","/guide-media/repdb-240f8021-incline_barbell-1.webp"],
   smith_incline:["/guide-media/repdb-240f8021-smith_incline-0.webp","/guide-media/repdb-240f8021-smith_incline-1.webp"],
   smith_flat:["/guide-media/repdb-240f8021-smith_flat-0.webp","/guide-media/repdb-240f8021-smith_flat-1.webp"],
+  iso_lateral_press:["/guide-media/repdb-240f8021-smith_flat-0.webp","/guide-media/repdb-240f8021-smith_flat-1.webp"],
   push_up:["/guide-media/repdb-240f8021-push_up-0.webp","/guide-media/repdb-240f8021-push_up-1.webp"],
   dip:["/guide-media/repdb-240f8021-dip-0.webp","/guide-media/repdb-240f8021-dip-1.webp"],
   pull_up:["/guide-media/repdb-240f8021-pull_up-0.webp","/guide-media/repdb-240f8021-pull_up-1.webp"],
@@ -387,7 +393,8 @@ for (const [name, id] of [
   ['incline machine press','incline_machine'], ['chest supported t bar row','plate_tbar'],
   ['barbell bent over row','bent_barbell_row'],
   ['leg press machine','leg_press'], ['standing calf raise machine','calf'],
-  ['chest press machine','machine_press'], ['chest fly machine','pec_deck'],
+  ['chest press machine','machine_press'], ['horizontal bench press','iso_lateral_press'],
+  ['iso lateral chest press machine','iso_lateral_press'], ['chest fly machine','pec_deck'],
   ['rear delt reverse fly machine','rev_pec'], ['seated shoulder press machine','machine_ohp'],
   ['cable fly crossovers','cable_fly']
 ]) EXERCISE_CATALOGUE.set(name, id);

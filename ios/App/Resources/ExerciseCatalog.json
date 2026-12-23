@@ -318,6 +318,12 @@
     "unit": "reps"
   },
   {
+    "id": "iso_lateral_press",
+    "en": "Iso-Lateral Bench Press",
+    "hy": "Պառկած մամլում առանձին բռնակներով մեքենայով",
+    "unit": "reps"
+  },
+  {
     "id": "kettlebell_swing",
     "en": "Kettlebell Swing",
     "hy": "Գիրայի ճոճում",

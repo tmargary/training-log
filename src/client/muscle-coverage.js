@@ -21,7 +21,7 @@ function muscleName(id){
 }
 
 const MUSCLE_EXERCISES = [
-  ['chest', 'incline_db flat_db db_floor_press incline_machine machine_press bench incline_barbell smith_incline smith_flat decline_bench push_up wall_push dip cable_fly pec_deck incline_db_fly'],
+  ['chest', 'incline_db flat_db db_floor_press incline_machine machine_press bench iso_lateral_press incline_barbell smith_incline smith_flat decline_bench push_up wall_push dip cable_fly pec_deck incline_db_fly'],
   ['shoulders', 'db_ohp machine_ohp lat_raise db_lat_raise lateral_raise_machine'],
   ['shoulders upperBack', 'face_pull rev_pec prone_w'],
   ['upperTraps', 'db_shrug barbell_shrug machine_shrug shrug shrugs'],
@@ -49,9 +49,9 @@ for (const [groups, ids] of MUSCLE_EXERCISES) {
   }
 }
 const MUSCLE_IMPORT_ALIASES = new Map([
-  ['iso lateral chest press machine','machine_press'], ['lat pull down','lat_pd'],
-  ['single arm rope tricep extension','oh_ext'],
-  ['hack leg press dual','leg_press'], ['seated leg curl machine','leg_curl'],
+  ['lat pull down','lat_pd'],
+  ['single arm rope tricep extension','single_arm_pushdown'],
+  ['hack leg press dual','hack_squat'], ['seated leg curl machine','leg_curl'],
   ['single arm cable tricep extension','oh_ext'], ['seated calf raise machine','seated_calf'],
   ['hyperextension','back_ext'], ['45 degree back extension','back_ext'],
   ['lying hamstring curl','lying_curl'], ['seated hamstring curl','leg_curl'],
@@ -66,7 +66,7 @@ function exerciseMuscles(id){
 const EXPOSURE_TARGET = 2;
 const COVERAGE_HOURS = 168;
 const SECONDARY_MUSCLES = [
-  ['triceps shoulders','incline_db flat_db db_floor_press incline_machine machine_press bench incline_barbell smith_incline smith_flat decline_bench push_up wall_push'],
+  ['triceps shoulders','incline_db flat_db db_floor_press incline_machine machine_press bench iso_lateral_press incline_barbell smith_incline smith_flat decline_bench push_up wall_push'],
   ['triceps','db_pullover'],
   ['triceps','db_ohp machine_ohp'],
   ['biceps forearms','cs_row sa_row seated_row machine_row plate_tbar bent_barbell_row lat_pd neutral_pd pull_up'],

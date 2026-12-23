@@ -226,7 +226,7 @@ function exerciseMenu(ei){
       + '</div><button class="btn quiet" data-act="closeSheet">Փակել</button>';
 }
 const EXERCISE_SEARCH_ALIASES = {
-  flat_db:'dumbbell bench chest press', incline_db:'incline dumbbell bench chest press',
+  flat_db:'dumbbell bench chest press', iso_lateral_press:'horizontal lying chest press machine separate handles plate loaded', incline_db:'incline dumbbell bench chest press',
   incline_machine:'inclined bench press incline machine chest press leverage plate loaded upper chest', cable_fly:'cable crossover chest fly',
   pec_deck:'machine chest fly butterfly', rdl:'barbell rdl', db_rdl:'dumbbell rdl',
   plank:'forearm plank', calf:'calf raise machine', hack_squat:'hack squat sled',

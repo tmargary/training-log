@@ -1047,6 +1047,34 @@
     "mistakesEn": "Rolling your shoulders forward, snapping your elbows straight, or letting the handles fly back.",
     "video": ""
   },
+  "iso_lateral_press": {
+    "roles": {
+      "triceps": 0.5,
+      "shoulders": 0.5,
+      "chest": 1
+    },
+    "pattern": "push",
+    "area": "upper",
+    "demand": 2,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 2.5,
+    "bar": null,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-smith_flat-0.webp",
+      "repdb-240f8021-smith_flat-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "formHy": "Պառկիր նստարանին՝ բռնակները կրծքի միջնամասի բարձրությանը։ Երկու բռնակը միասին հրիր վեր, ապա սահուն իջեցրու։ Լայն կամ նեղ բռնվածքը և քաշի գրանցման ձևը պահիր նույնը, որ սեթերը համեմատելի լինեն։",
+    "formEn": "Lie on the bench with the handles level with your mid-chest. Press both handles up together, then lower them smoothly. Keep the same grip width and the same way of counting the weight so your sets stay comparable.",
+    "mistakesHy": "Մի կողմն ավելի արագ հրելը, ուսերն առաջ գցելը, բռնակները կտրուկ իջեցնելը։",
+    "mistakesEn": "Pressing one side faster, rolling your shoulders forward, or dropping the handles.",
+    "video": ""
+  },
   "bench": {
     "roles": {
       "triceps": 0.5,

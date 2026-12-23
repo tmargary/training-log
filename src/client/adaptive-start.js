@@ -10,7 +10,7 @@ const ADAPTIVE_GEAR = [
   [/hack[ -]?squat|հաք մեքենա/i,'hack_squat bulgarian_hack_squat'],
   [/cables?|բլոկ|кроссовер/i,'lat_pd neutral_pd seated_row cable_fly lat_raise face_pull pushdown single_arm_pushdown oh_ext straight_arm_pd cable_curl pallof cable_crunch cable_kickback'],
   [/barbells?|ձող|штанг/i,'bench incline_barbell decline_bench squat rdl conv_dl bent_barbell_row barbell_shrug ez_curl ez_skullcrusher hip_thrust'],
-  [/machines?|մեքենա|тренаж/i,'machine_shrug machine_press incline_machine machine_row cs_row plate_tbar machine_ohp leg_press single_leg_press hack_squat bulgarian_hack_squat pendulum_squat smith_squat leg_extension leg_curl lying_curl seated_calf calf lp_calf pec_deck rev_pec lateral_raise_machine ab_crunch_machine hip_abduction hip_adduction hip_thrust_machine back_ext'],
+  [/machines?|մեքենա|тренаж/i,'machine_shrug machine_press iso_lateral_press incline_machine machine_row cs_row plate_tbar machine_ohp leg_press single_leg_press hack_squat bulgarian_hack_squat pendulum_squat smith_squat leg_extension leg_curl lying_curl seated_calf calf lp_calf pec_deck rev_pec lateral_raise_machine ab_crunch_machine hip_abduction hip_adduction hip_thrust_machine back_ext'],
   [/dumbbells?|\bdbs?\b|հանտել|гантел/i,[...ADAPTIVE_DUMBBELL].join(' ')],
   [/kettlebells?|գիրա|гир[яи]/i,'kettlebell_swing'],
   [/back extension bench|roman chair|hyperextension bench/i,'back_ext'],
