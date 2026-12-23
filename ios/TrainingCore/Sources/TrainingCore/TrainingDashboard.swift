@@ -36,6 +36,7 @@ public struct WorkoutCompletion: Decodable, Sendable {
         public let now: Double
         public let prev: Double
         public let pct: Double
+        public let style: SetStyle?
     }
     public let volume: Double
     public let records: [Record]

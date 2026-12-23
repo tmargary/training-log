@@ -37,6 +37,11 @@ extension TrainingLanguage {
     }
 }
 
+extension SetStyle {
+    /// The name to show next to a set. Standard sets need none.
+    func label(_ language: TrainingLanguage) -> String? { self == .standard ? nil : name(language) }
+}
+
 extension ExerciseUnit {
     /// Weight and amount of one set, such as `60 kg × 8`, or nil without an amount.
     func load(weight: Double?, amount: Double?, _ language: TrainingLanguage) -> String? {
@@ -46,17 +51,18 @@ extension ExerciseUnit {
         }
     }
 
-    /// Sets as short lines. Neighbours with the same weight share one, such as `60 kg × 8, 8, 7`.
+    /// Sets as short lines. Neighbours with the same style and weight share one, such as `60 kg × 8, 8, 7` or `Wide · 50 kg × 12`.
     func lines(_ sets: [WorkoutSet], _ language: TrainingLanguage) -> [String] {
-        var groups: [(weight: Double?, amounts: [Double])] = []
+        var groups: [(style: SetStyle, weight: Double?, amounts: [Double])] = []
         for set in sets {
             guard let amount = set.amount else { continue }
-            if let last = groups.last, last.weight == set.weightKg { groups[groups.count - 1].amounts.append(amount) }
-            else { groups.append((set.weightKg, [amount])) }
+            if let last = groups.last, last.style == set.style, last.weight == set.weightKg { groups[groups.count - 1].amounts.append(amount) }
+            else { groups.append((set.style, set.weightKg, [amount])) }
         }
         return groups.map { group in
             let amounts = group.amounts.map { language.number($0) }.joined(separator: ", ") + (self == .reps ? "" : " " + label(language))
-            return needsWeight ? group.weight.map { "\(language.kilograms($0)) × \(amounts)" } ?? amounts : amounts
+            let load = needsWeight ? group.weight.map { "\(language.kilograms($0)) × \(amounts)" } ?? amounts : amounts
+            return [group.style.label(language), load].compactMap { $0 }.joined(separator: " · ")
         }
     }
 }

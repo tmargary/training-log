@@ -5,6 +5,11 @@ public struct WorkoutLogging: Sendable {
     public struct Entry: Equatable, Sendable {
         public let weight: Double?
         public let amount: Double?
+
+        public init(weight: Double?, amount: Double?) {
+            self.weight = weight
+            self.amount = amount
+        }
     }
 
     public struct Position: Equatable, Sendable {
@@ -21,18 +26,37 @@ public struct WorkoutLogging: Sendable {
         session.exercises.filter(\.isRepetitionBased).flatMap(\.sets).map(\.volume).reduce(0, +)
     }
 
-    public func previousSets(for exercise: WorkoutExercise, in session: WorkoutSession, history: [WorkoutSession], aliases: [String: String] = [:]) -> [WorkoutSet] {
+    /// Earlier sessions of an exercise, newest first.
+    public func earlierSessions(of exercise: WorkoutExercise, in session: WorkoutSession, history: [WorkoutSession], aliases: [String: String] = [:]) -> [ExerciseHistory.Session] {
         let earlier = history.filter { $0.id != session.id && $0.startedAt <= session.startedAt }
-        return ExerciseHistory(aliases: aliases).sessions(of: exercise.definition, in: earlier).first?.sets ?? []
+        return ExerciseHistory(aliases: aliases).sessions(of: exercise.definition, in: earlier)
     }
 
-    public func entry(for exercise: WorkoutExercise, index: Int, previous: [WorkoutSet], bodyweight: Bool = false, increment: Double = 2.5) -> Entry {
+    /// The style a set most likely has: the pattern of the last session while today follows it, otherwise the style of the set before.
+    public func style(for exercise: WorkoutExercise, index: Int, previous: [WorkoutSet]) -> SetStyle {
+        guard exercise.sets.indices.contains(index) else { return .standard }
+        let set = exercise.sets[index], logged = exercise.sets[..<index].filter(\.isWorkingSet)
+        if set.isLogged { return set.style }
+        if set.isDrop, let last = logged.last { return last.style }
+        let position = exercise.sets[..<index].filter { !$0.isDrop && !$0.isWarmup }.count
+        let follows = zip(logged, previous).allSatisfy { $0.style == $1.style }
+        if follows, !previous.isEmpty { return previous[min(position, previous.count - 1)].style }
+        return logged.last?.style ?? exercise.prescription?.style ?? .standard
+    }
+
+    /// Values to begin with. `previous` holds the sets of the same style from the last session that had any.
+    public func entry(for exercise: WorkoutExercise, index: Int, previous: [WorkoutSet], style: SetStyle = .standard, bodyweight: Bool = false, increment: Double = 2.5) -> Entry {
         guard exercise.sets.indices.contains(index) else { return Entry(weight: nil, amount: nil) }
         let set = exercise.sets[index]
-        let preceding = exercise.sets[..<index].last { $0.isLogged && !$0.isDrop && !$0.isWarmup }
-        let regularIndex = exercise.sets[..<index].filter { !$0.isDrop && !$0.isWarmup }.count
+        let logged = exercise.sets[..<index].filter(\.isWorkingSet)
+        let preceding = logged.last { $0.style == style } ?? (previous.isEmpty ? logged.last { $0.style.isComparable(to: style) } : nil)
+        // Waiting sets before this one count as the same style unless a logged one says otherwise.
+        let regularIndex = exercise.sets[..<index].filter { !$0.isDrop && !$0.isWarmup && (!$0.isLogged || $0.style == style) }.count
         let historical = previous.isEmpty ? nil : previous[min(regularIndex, previous.count - 1)]
-        let prescription = exercise.prescription
+        let prescription = exercise.prescription.flatMap { plan in
+            let planned = plan.style ?? .standard
+            return planned == style || (previous.isEmpty && planned.isComparable(to: style)) ? plan : nil
+        }
         let plannedAmount = prescription?.amounts.flatMap { $0.indices.contains(regularIndex) ? $0[regularIndex] : nil } ?? prescription?.amount
         var weight = prescription?.load ?? preceding?.weightKg ?? historical?.weightKg ?? (bodyweight ? 0 : nil)
         var amount = plannedAmount ?? preceding?.amount ?? historical?.amount
@@ -111,10 +135,13 @@ public struct WorkoutLogging: Sendable {
         }.max()
     }
 
-    /// The new estimated maximum when these sets beat every earlier session.
+    /// The new estimated maximum when these sets beat every earlier session in the same style.
     public func record(of exercise: WorkoutExercise, earlier: [ExerciseHistory.Session]) -> Double? {
-        guard exercise.isRepetitionBased, let now = estimatedMaximum(exercise.sets),
-              let best = earlier.compactMap({ estimatedMaximum($0.sets) }).max(), now > best + 0.05 else { return nil }
-        return now
+        guard exercise.isRepetitionBased else { return nil }
+        return SetStyle.allCases.compactMap { style -> Double? in
+            guard let now = estimatedMaximum(exercise.sets.filter { $0.style == style }),
+                  let best = ExerciseHistory.sessions(earlier, of: style).compactMap({ estimatedMaximum($0.sets) }).max(), now > best + 0.05 else { return nil }
+            return now
+        }.max()
     }
 }

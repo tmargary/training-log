@@ -155,7 +155,7 @@ struct RecordRow: View {
     private var improvement: some View {
         HStack(spacing: 6) {
             Image(systemName: "trophy.fill").font(.caption).foregroundStyle(Color.caution).accessibilityLabel(language.text("Personal record", "Անձնական ռեկորդ"))
-            Text(record.improvement(language)).font(.subheadline).foregroundStyle(Color.brand)
+            Text([record.style?.label(language), record.improvement(language)].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(Color.brand)
         }
     }
 }

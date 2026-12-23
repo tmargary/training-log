@@ -73,7 +73,7 @@ final class WorkoutLoggingTests: XCTestCase {
         var workout = WorkoutSession(startedAt: now)
         try workout.addExercise(press)
         let a = workout.exercises[0].id
-        let previous = logging.previousSets(for: workout.exercises[0], in: workout, history: [past])
+        let previous = logging.earlierSessions(of: workout.exercises[0], in: workout, history: [past]).first?.sets ?? []
         let entry = logging.entry(for: workout.exercises[0], index: 0, previous: previous)
         XCTAssertEqual(entry.weight, 40)
         XCTAssertEqual(entry.amount, 10)

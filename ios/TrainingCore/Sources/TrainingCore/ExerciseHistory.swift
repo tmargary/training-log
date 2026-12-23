@@ -15,13 +15,21 @@ public struct ExerciseHistory: Sendable {
 
     private let aliases: [String: String]
 
+    /// The sessions with sets of one style, and only those sets.
+    public static func sessions(_ sessions: [Session], of style: SetStyle) -> [Session] {
+        sessions.compactMap { session in
+            let sets = session.sets.filter { $0.style == style }
+            return sets.isEmpty ? nil : Session(id: session.id, startedAt: session.startedAt, sets: sets)
+        }
+    }
+
     public init(aliases: [String: String] = [:]) { self.aliases = aliases }
 
     public func sessions(of definition: ExerciseDefinition, in workouts: [WorkoutSession]) -> [Session] {
         let id = canonical(definition.id)
         return workouts.filter { $0.status == .completed }.sorted { $0.startedAt > $1.startedAt }.compactMap { workout in
             let sets = workout.exercises.filter { $0.definition.unit == definition.unit && canonical($0.definition.id) == id }
-                .flatMap(\.sets).filter { $0.isLogged && !$0.needsReview && !$0.isDrop && !$0.isWarmup }
+                .flatMap(\.sets).filter(\.isWorkingSet)
             return sets.isEmpty ? nil : Session(id: workout.id, startedAt: workout.startedAt, sets: sets)
         }
     }

@@ -24,6 +24,8 @@ public struct PlannedExercise: Codable, Identifiable, Equatable, Sendable {
     public let amount: Double
     public let amounts: [Double]?
     public let reason: String
+    /// The style that the suggested weight belongs to. Nil means standard.
+    public let style: SetStyle?
 }
 public struct WorkoutPlan: Codable, Sendable {
     public struct Deferred: Codable, Sendable { public let id: String; public let reason: String }

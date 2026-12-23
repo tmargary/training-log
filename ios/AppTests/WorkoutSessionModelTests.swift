@@ -174,4 +174,19 @@ struct WorkoutSessionModelTests {
         #expect(workout.shareText(.en).contains("40"))
         #expect(try !ExportFile.exerciseList(store).contents().isEmpty)
     }
+
+    @Test func `the style is logged, offered again and shown on the Lock Screen`() throws {
+        try startWorkout(sets: 2)
+        let first = try #require(model.nextSet)
+        #expect(first.style == .standard)
+        model.keepDraft(SetDraft(weight: "50", amount: "12", style: .wide), for: first.set.id)
+        #expect(model.nextSet?.detail(.en).contains("Wide") == true)
+        try model.logNextSet()
+        #expect(store.active?.exercises[0].sets[0].style == .wide)
+        #expect(model.nextSet?.style == .wide)
+        #expect(model.nextSet?.weight == 50)
+        let exercise = try #require(store.active?.exercises[0])
+        #expect(model.suggestion(1, of: exercise, style: .single).entry.weight == nil)
+        #expect(ExerciseUnit.reps.lines(exercise.sets.filter(\.isLogged), .en) == ["Wide · 50 kg × 12"])
+    }
 }

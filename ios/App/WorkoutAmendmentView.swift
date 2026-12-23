@@ -62,8 +62,8 @@ struct WorkoutAmendmentView: View {
         .errorAlert(language.text("Could not save", "Չհաջողվեց պահպանել"), message: $error)
         .sheet(item: $setForm) { form in
             SetFormSheet(title: form.initial == nil ? language.text("Add set", "Ավելացնել մոտեցում") : language.text("Edit set", "Խմբագրել մոտեցումը"),
-                         unit: form.exercise.definition.unit, index: form.index, initial: form.initial, language: language) { weight, amount, rir in
-                errorMessage { try submit(form, weight: weight, amount: amount, rir: rir) }
+                         unit: form.exercise.definition.unit, index: form.index, initial: form.initial, language: language) { weight, amount, rir, style in
+                errorMessage { try submit(form, weight: weight, amount: amount, rir: rir, style: style) }
             }
         }
         .sheet(isPresented: $picking) {
@@ -116,10 +116,10 @@ struct WorkoutAmendmentView: View {
         setForm = SetForm(exercise: exercise, index: exercise.sets.count + 1, mode: .add(isDrop: isDrop))
     }
 
-    private func submit(_ form: SetForm, weight: Double?, amount: Double, rir: Int?) throws {
+    private func submit(_ form: SetForm, weight: Double?, amount: Double, rir: Int?, style: SetStyle) throws {
         switch form.mode {
-        case .add(let isDrop): try amendment.addSet(to: form.exercise.id, weightKg: weight, amount: amount, rir: rir, isDrop: isDrop)
-        case .edit(let set): try amendment.editSet(set.id, in: form.exercise.id, weightKg: weight, amount: amount, rir: rir)
+        case .add(let isDrop): try amendment.addSet(to: form.exercise.id, weightKg: weight, amount: amount, rir: rir, style: style, isDrop: isDrop)
+        case .edit(let set): try amendment.editSet(set.id, in: form.exercise.id, weightKg: weight, amount: amount, rir: rir, style: style)
         }
     }
 

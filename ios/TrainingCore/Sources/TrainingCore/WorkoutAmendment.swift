@@ -25,18 +25,18 @@ public struct WorkoutAmendment: Equatable, Sendable {
     }
 
     /// New sets take the workout's finish time so history, coverage and analytics keep them on the right day.
-    public mutating func addSet(to exerciseID: UUID, weightKg: Double?, amount: Double, rir: Int?, isDrop: Bool = false, at: Date = Date()) throws {
+    public mutating func addSet(to exerciseID: UUID, weightKg: Double?, amount: Double, rir: Int?, style: SetStyle = .standard, isDrop: Bool = false, at: Date = Date()) throws {
         let index = try draft.exerciseIndex(exerciseID)
         let exercise = draft.exercises[index]
         guard !isDrop || exercise.canAddDropSet else { throw WorkoutError.invalidDrop }
         var set = isDrop ? WorkoutSet.drop() : WorkoutSet()
-        try set.log(weightKg: weightKg, amount: amount, rir: rir, unit: exercise.definition.unit, at: draft.finishedAt ?? draft.startedAt)
+        try set.log(weightKg: weightKg, amount: amount, rir: rir, style: style, unit: exercise.definition.unit, at: draft.finishedAt ?? draft.startedAt)
         draft.exercises[index].insert(set)
         draft.change(at: at)
     }
 
-    public mutating func editSet(_ setID: UUID, in exerciseID: UUID, weightKg: Double?, amount: Double, rir: Int?, at: Date = Date()) throws {
-        try draft.editSet(exerciseID: exerciseID, setID: setID, weightKg: weightKg, amount: amount, rir: rir, at: at)
+    public mutating func editSet(_ setID: UUID, in exerciseID: UUID, weightKg: Double?, amount: Double, rir: Int?, style: SetStyle? = nil, at: Date = Date()) throws {
+        try draft.editSet(exerciseID: exerciseID, setID: setID, weightKg: weightKg, amount: amount, rir: rir, style: style, at: at)
     }
 
     public mutating func duplicateSet(_ setID: UUID, in exerciseID: UUID, at: Date = Date()) throws {

@@ -182,6 +182,12 @@ Not ported: the waist-to-height ratio. Cloud synchronization is a separate miles
 - `WorkoutSession.combine` stores several edits as one revision, because the repository accepts one revision per save.
 - `ExerciseLibrary.json` is generated. The catalog lists a library exercise only once it was trained or edited; searching and filtering reach the rest.
 
+## Milestone 19: set styles
+
+- A set can be wide, narrow or one-sided (`SetStyle`), stored in the set's record as `style`. Backups keep it. The web app ignores the field and compares all sets of an exercise together.
+- `WorkoutLogging.style` offers the pattern of the last session, so alternating sets come back in the same order. Weights, "last time", records, trends and charts compare one style. Muscle work and volume count every set.
+- The planner suggests a weight for the most frequent style of the latest session (`currentStyles` in `build-native-resources.mjs`) and names it in `PlannedExercise.style`.
+
 ## Design references
 
 Reviewed on 2026-12-22 as inspiration, not copied code:

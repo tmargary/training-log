@@ -33,6 +33,7 @@ struct WorkoutExercisePage<Banner: View>: View {
         ScrollViewReader { scroll in
             List {
                 banner
+                highlights
                 Section {
                     ForEach(Array(exercise.sets.enumerated()), id: \.element.id) { index, set in row(set, index: index) }
                     Button { store.change { try $0.addSet(to: exercise.id) } } label: {
@@ -108,18 +109,33 @@ struct WorkoutExercisePage<Banner: View>: View {
 
     private func editor(_ set: WorkoutSet, index: Int) -> some View {
         let id = exercise.definition.id
-        let previous = logging.previousSets(for: exercise, in: session, history: store.completed, aliases: store.aliases)
-        let entry = logging.entry(for: exercise, index: index, previous: previous, bodyweight: store.profiles[id]?.bodyweight ?? false, increment: store.weightStep(for: id))
         let hold: ((Int) -> Void)? = exercise.definition.unit == .s ? { seconds in
             model.timer.startHold(set.id, seconds: seconds, bothSides: store.profile(for: id)?.bothSides == true)
         } : nil
         let round = model.openRound(from: set.id)
         let logRound = round.isEmpty ? nil : SetEditor.Round(count: round.count) { model.logRound(from: set.id) }
-        return SetEditor(language: language, unit: exercise.definition.unit, index: index + 1, initial: set, suggestion: entry,
-                         previous: previous.indices.contains(index) && !set.isDrop ? previous[index] : nil, isNext: true,
+        return SetEditor(language: language, unit: exercise.definition.unit, index: index + 1, initial: set,
+                         style: model.planned(index, of: exercise)?.style ?? .standard, suggest: { model.suggestion(index, of: exercise, style: $0) }, isNext: true,
                          bar: store.barWeight(for: id), step: store.weightStep(for: id), hold: hold, round: logRound,
-                         draft: model.draft(for: set.id), draftChanged: { model.keepDraft($0, for: set.id) }) { weight, amount, rir in
-            model.log(set.id, in: exercise.id, weight: weight, amount: amount, rir: rir)
+                         draft: model.draft(for: set.id), draftChanged: { model.keepDraft($0, for: set.id) }) { weight, amount, rir, style in
+            model.log(set.id, in: exercise.id, weight: weight, amount: amount, rir: rir, style: style)
+        }
+    }
+
+    /// A record of today and the reason for the suggested weight. They scroll away, unlike the header.
+    @ViewBuilder
+    private var highlights: some View {
+        let record = model.record(of: exercise), advice = exercise.prescription?.advice(language)
+        if record != nil || advice != nil {
+            Section {
+                VStack(alignment: .leading, spacing: 6) {
+                    if let record {
+                        Label(language.text("New record · est. max ", "Նոր ռեկորդ · գնահատված առավելագույնը՝ ") + language.kilograms(record, digits: 1), systemImage: "trophy.fill")
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(Color.caution).accessibilityIdentifier("live-record")
+                    }
+                    if let advice { Text(advice).font(.subheadline).foregroundStyle(Color.secondaryText) }
+                }
+            }
         }
     }
 
@@ -130,11 +146,6 @@ struct WorkoutExercisePage<Banner: View>: View {
                     Text("\(exercise.definition.name(language)) \(Text(Image(systemName: "info.circle")).font(.body).foregroundStyle(Color.brand))")
                         .font(.title3.bold()).foregroundStyle(Color.primary).lineLimit(2)
                     if let target { Text(target).font(.subheadline).foregroundStyle(Color.secondaryText) }
-                    if let advice = exercise.prescription?.advice(language) { Text(advice).font(.footnote).foregroundStyle(Color.secondaryText) }
-                    if let record = model.record(of: exercise) {
-                        Label(language.text("New record · est. max ", "Նոր ռեկորդ · գնահատված առավելագույնը՝ ") + language.kilograms(record, digits: 1), systemImage: "trophy.fill")
-                            .font(.subheadline.weight(.semibold)).foregroundStyle(Color.caution).accessibilityIdentifier("live-record")
-                    }
                     if exercise.groupID != nil { Text(language.text("Superset", "Սուպերսեթ")).font(.subheadline.weight(.semibold)).foregroundStyle(Color.brand) }
                 }.multilineTextAlignment(.leading)
             }

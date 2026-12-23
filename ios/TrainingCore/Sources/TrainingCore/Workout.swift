@@ -75,6 +75,17 @@ public struct WorkoutSet: Codable, Equatable, Identifiable, Sendable {
         return weightKg * amount
     }
     public var isDrop: Bool { webRecord?["drop"].bool == true }
+    /// Kept in the record, so backups carry it and the web app ignores it.
+    public fileprivate(set) var style: SetStyle {
+        get { webRecord?["style"].string.flatMap(SetStyle.init(rawValue:)) ?? .standard }
+        set {
+            var record = webRecord?.object ?? [:]
+            record["style"] = newValue == .standard ? nil : .string(newValue.rawValue)
+            webRecord = record.isEmpty ? nil : .object(record)
+        }
+    }
+    /// Counts for progress: finished and readable, not a warm-up or drop set.
+    var isWorkingSet: Bool { isLogged && !needsReview && !isDrop && !isWarmup }
     public var isWarmup: Bool {
         guard let record = webRecord else { return false }
         if ["warmup", "warmUp", "isWarmup"].contains(where: { record[$0].bool == true }) { return true }
@@ -84,7 +95,7 @@ public struct WorkoutSet: Codable, Equatable, Identifiable, Sendable {
         }
     }
 
-    mutating func log(weightKg: Double?, amount: Double, rir: Int?, unit: ExerciseUnit, at: Date) throws {
+    mutating func log(weightKg: Double?, amount: Double, rir: Int?, style: SetStyle, unit: ExerciseUnit, at: Date) throws {
         if unit.needsWeight {
             guard let weightKg, weightKg.isFinite, weightKg >= 0, weightKg <= 10_000 else {
                 throw WorkoutError.invalidWeight
@@ -96,6 +107,7 @@ public struct WorkoutSet: Codable, Equatable, Identifiable, Sendable {
         self.weightKg = unit.needsWeight ? weightKg : nil
         self.amount = amount
         self.rir = rir
+        self.style = style
         self.loggedAt = at
     }
 }
@@ -270,12 +282,12 @@ public struct WorkoutSession: Codable, Equatable, Identifiable, Sendable {
         change(at: at)
     }
 
-    public mutating func logSet(exerciseID: UUID, setID: UUID, weightKg: Double?, amount: Double, rir: Int?, at: Date = Date()) throws {
+    public mutating func logSet(exerciseID: UUID, setID: UUID, weightKg: Double?, amount: Double, rir: Int?, style: SetStyle = .standard, at: Date = Date()) throws {
         guard status == .active else { throw WorkoutError.finished }
         let index = try exerciseIndex(exerciseID)
         guard let setIndex = exercises[index].sets.firstIndex(where: { $0.id == setID }) else { throw WorkoutError.missingSet }
         let unit = exercises[index].definition.unit
-        try exercises[index].sets[setIndex].log(weightKg: weightKg, amount: amount, rir: rir, unit: unit, at: at)
+        try exercises[index].sets[setIndex].log(weightKg: weightKg, amount: amount, rir: rir, style: style, unit: unit, at: at)
         change(at: at)
     }
 
@@ -286,11 +298,12 @@ public struct WorkoutSession: Codable, Equatable, Identifiable, Sendable {
         change(at: at)
     }
 
-    public mutating func editSet(exerciseID: UUID, setID: UUID, weightKg: Double?, amount: Double, rir: Int?, at: Date = Date()) throws {
+    /// Without a style, the set keeps the one it has.
+    public mutating func editSet(exerciseID: UUID, setID: UUID, weightKg: Double?, amount: Double, rir: Int?, style: SetStyle? = nil, at: Date = Date()) throws {
         let e = try exerciseIndex(exerciseID)
         guard let s = exercises[e].sets.firstIndex(where: { $0.id == setID }) else { throw WorkoutError.missingSet }
         let loggedAt = exercises[e].sets[s].loggedAt ?? at
-        try exercises[e].sets[s].log(weightKg: weightKg, amount: amount, rir: rir, unit: exercises[e].definition.unit, at: loggedAt)
+        try exercises[e].sets[s].log(weightKg: weightKg, amount: amount, rir: rir, style: style ?? exercises[e].sets[s].style, unit: exercises[e].definition.unit, at: loggedAt)
         change(at: at)
     }
 
@@ -304,7 +317,7 @@ public struct WorkoutSession: Codable, Equatable, Identifiable, Sendable {
         guard let amount = original.amount, let loggedAt = original.loggedAt else { throw WorkoutError.missingSet }
         var copy = original.isDrop ? WorkoutSet.drop() : WorkoutSet()
         if original.isWarmup { copy.webRecord = .object(["warmup": .bool(true)]) }
-        try copy.log(weightKg: original.weightKg, amount: amount, rir: original.rir, unit: exercises[e].definition.unit, at: status == .active ? at : loggedAt)
+        try copy.log(weightKg: original.weightKg, amount: amount, rir: original.rir, style: original.style, unit: exercises[e].definition.unit, at: status == .active ? at : loggedAt)
         exercises[e].sets.insert(copy, at: s + 1)
         change(at: at)
         return copy.id

@@ -622,6 +622,40 @@ final class TrainingLogUITests: XCTestCase {
         found.tap()
     }
 
+    func testWideAndNarrowSetsAreKeptApart() throws {
+        try checkStyles("en", wide: "Wide", narrow: "Narrow")
+    }
+
+    func testSetStylesInArmenianWithLargeText() throws {
+        try checkStyles("hy", wide: "Լայն", narrow: "Նեղ", extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
+    }
+
+    private func checkStyles(_ language: String, wide: String, narrow: String, extra: [String] = []) throws {
+        app.launchArguments = ["-ui-test-store-id", storeID, "-training.language", language] + extra
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.buttons["start-workout"].tap()
+        let add = app.buttons["add-set"], style = app.buttons["set-style"], log = app.buttons["log-set"]
+        for name in [wide, narrow] {
+            centre(add)
+            add.tap()
+            XCTAssertTrue(style.waitForExistence(timeout: 5))
+            centre(style)
+            style.tap()
+            let choice = app.buttons[name].firstMatch
+            XCTAssertTrue(choice.waitForExistence(timeout: 5))
+            choice.tap()
+            XCTAssertTrue(waitUntil { style.value as? String == name })
+            capture("\(language)-style-\(name == wide ? "wide" : "narrow")")
+            centre(log)
+            log.tap()
+            let logged = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'logged-set' AND label CONTAINS %@", name)).firstMatch
+            XCTAssertTrue(logged.waitForExistence(timeout: 5), "The logged set names its style")
+        }
+        capture("\(language)-style-logged")
+    }
+
     func testMovingBetweenExercisesAndTheirHistory() throws {
         app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
         app.launch()
@@ -850,6 +884,17 @@ final class TrainingLogUITests: XCTestCase {
     private func openTab(_ index: Int) {
         for _ in 0..<4 where !app.tabBars.buttons.element(boundBy: 4).exists { app.swipeDown() }
         app.tabBars.buttons.element(boundBy: index).tap()
+    }
+
+    /// Drags in short steps until the element is between the workout's pinned header and the timer. A swipe can overshoot at large text.
+    private func centre(_ element: XCUIElement) {
+        let area = app.frame
+        for _ in 0..<14 {
+            let isBelow = !element.exists || element.frame.midY > area.height * 0.8
+            guard isBelow || element.frame.minY < area.height * 0.42 else { return }
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: isBelow ? 0.42 : 0.82))
+            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.1)
+        }
     }
 
     private func scroll(to element: XCUIElement) {

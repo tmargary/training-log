@@ -6,6 +6,7 @@ struct SetDraft: Codable, Equatable {
     var weight: String?
     var amount: String?
     var rir: Int?
+    var style: SetStyle?
 }
 
 /// The next set to perform, with the values that logging it would store.
@@ -16,12 +17,13 @@ struct NextSet: Equatable {
     let weight: Double?
     let amount: Double?
     let rir: Int?
+    let style: SetStyle
 
     var canLog: Bool { exercise.definition.unit.accepts(weight: weight, amount: amount) }
 
     func detail(_ language: TrainingLanguage) -> String {
         let position = language.text("Set \(number) of \(exercise.sets.count)", "Մոտեցում \(number)/\(exercise.sets.count)")
-        return [position, exercise.definition.unit.load(weight: weight, amount: amount, language)].compactMap { $0 }.joined(separator: " · ")
+        return [position, style.label(language), exercise.definition.unit.load(weight: weight, amount: amount, language)].compactMap { $0 }.joined(separator: " · ")
     }
 }
 
@@ -112,13 +114,28 @@ final class WorkoutSessionModel {
     }
 
     private func planned(_ index: Int, of exercise: WorkoutExercise, in session: WorkoutSession, store: WorkoutStore) -> NextSet {
-        let previous = logging.previousSets(for: exercise, in: session, history: store.completed, aliases: store.aliases)
-        let id = exercise.definition.id
-        let entry = logging.entry(for: exercise, index: index, previous: previous, bodyweight: store.profiles[id]?.bodyweight ?? false, increment: store.weightStep(for: id))
         let draft = drafts[exercise.sets[index].id]
+        let earlier = logging.earlierSessions(of: exercise, in: session, history: store.completed, aliases: store.aliases)
+        let style = draft?.style ?? logging.style(for: exercise, index: index, previous: earlier.first?.sets ?? [])
+        let entry = suggestion(index, of: exercise, style: style, earlier: earlier, store: store).entry
         return NextSet(exercise: exercise, set: exercise.sets[index], number: index + 1,
                        weight: draft?.weight.map { Double(userInput: $0) } ?? entry.weight,
-                       amount: draft?.amount.map { Double(userInput: $0) } ?? entry.amount, rir: draft?.rir ?? exercise.sets[index].rir)
+                       amount: draft?.amount.map { Double(userInput: $0) } ?? entry.amount, rir: draft?.rir ?? exercise.sets[index].rir, style: style)
+    }
+
+    /// What a set of this style begins with, and the same set of the last session in that style.
+    func suggestion(_ index: Int, of exercise: WorkoutExercise, style: SetStyle) -> (entry: WorkoutLogging.Entry, previous: WorkoutSet?) {
+        guard let store, let session = store.active else { return (WorkoutLogging.Entry(weight: nil, amount: nil), nil) }
+        let earlier = logging.earlierSessions(of: exercise, in: session, history: store.completed, aliases: store.aliases)
+        return suggestion(index, of: exercise, style: style, earlier: earlier, store: store)
+    }
+
+    private func suggestion(_ index: Int, of exercise: WorkoutExercise, style: SetStyle, earlier: [ExerciseHistory.Session], store: WorkoutStore) -> (entry: WorkoutLogging.Entry, previous: WorkoutSet?) {
+        let id = exercise.definition.id, previous = ExerciseHistory.sessions(earlier, of: style).first?.sets ?? []
+        let entry = logging.entry(for: exercise, index: index, previous: previous, style: style,
+                                  bodyweight: store.profiles[id]?.bodyweight ?? false, increment: store.weightStep(for: id))
+        let position = exercise.sets[..<index].filter { !$0.isDrop && !$0.isWarmup && (!$0.isLogged || $0.style == style) }.count
+        return (entry, exercise.sets[index].isDrop || !previous.indices.contains(position) ? nil : previous[position])
     }
 
     /// Remembers typed values, so logging from the Lock Screen stores what the app shows.
@@ -132,8 +149,8 @@ final class WorkoutSessionModel {
     }
 
     @discardableResult
-    func log(_ setID: UUID, in exerciseID: UUID, weight: Double?, amount: Double, rir: Int?) -> Bool {
-        guard let store, store.change({ try $0.logSet(exerciseID: exerciseID, setID: setID, weightKg: weight, amount: amount, rir: rir) }) else { return false }
+    func log(_ setID: UUID, in exerciseID: UUID, weight: Double?, amount: Double, rir: Int?, style: SetStyle = .standard) -> Bool {
+        guard let store, store.change({ try $0.logSet(exerciseID: exerciseID, setID: setID, weightKg: weight, amount: amount, rir: rir, style: style) }) else { return false }
         drafts[setID] = nil
         startRest(after: setID)
         return true
@@ -155,7 +172,7 @@ final class WorkoutSessionModel {
         let round = openRound(from: setID).filter(\.canLog), now = Date()
         guard let store, let last = round.last, store.change({ session in
             for (order, next) in round.enumerated() {
-                try session.logSet(exerciseID: next.exercise.id, setID: next.set.id, weightKg: next.weight, amount: next.amount ?? 0, rir: next.rir,
+                try session.logSet(exerciseID: next.exercise.id, setID: next.set.id, weightKg: next.weight, amount: next.amount ?? 0, rir: next.rir, style: next.style,
                                    at: now.addingTimeInterval(Double(order) / 1000))
             }
         }) else { return }
@@ -177,7 +194,7 @@ final class WorkoutSessionModel {
         guard let next = nextSet else { throw ActionError.nothingToLog }
         if let expected, expected != next.set.id { return nil }
         guard next.canLog, let amount = next.amount else { throw ActionError.needsValues }
-        guard log(next.set.id, in: next.exercise.id, weight: next.weight, amount: amount, rir: next.rir) else {
+        guard log(next.set.id, in: next.exercise.id, weight: next.weight, amount: amount, rir: next.rir, style: next.style) else {
             defer { store.errorMessage = nil }
             throw DataError.invalid(store.errorMessage ?? "")
         }

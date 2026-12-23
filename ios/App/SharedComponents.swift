@@ -56,15 +56,15 @@ struct SetFormSheet: View {
     let index: Int
     var initial: WorkoutSet? = nil
     let language: TrainingLanguage
-    let save: (Double?, Double, Int?) -> String?
+    let save: (Double?, Double, Int?, SetStyle) -> String?
     @State private var error: String?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             Form {
-                SetEditor(language: language, unit: unit, index: index, initial: initial) { weight, amount, rir in
-                    error = save(weight, amount, rir)
+                SetEditor(language: language, unit: unit, index: index, initial: initial, style: initial?.style ?? .standard) { weight, amount, rir, style in
+                    error = save(weight, amount, rir, style)
                     if error == nil { dismiss() }
                     return error == nil
                 }

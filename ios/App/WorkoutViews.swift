@@ -6,8 +6,10 @@ struct SetEditor: View {
     let unit: ExerciseUnit
     let index: Int
     let initial: WorkoutSet?
-    let suggestion: WorkoutLogging.Entry?
-    let previous: WorkoutSet?
+    /// The style the set most likely has.
+    let style: SetStyle
+    /// What a set of a style begins with, and what it was last time.
+    let suggest: ((SetStyle) -> (entry: WorkoutLogging.Entry, previous: WorkoutSet?))?
     let isNext: Bool
     let bar: Double?
     /// Kilograms added or removed by one tap.
@@ -17,7 +19,8 @@ struct SetEditor: View {
     struct Round { let count: Int; let log: () -> Void }
     let round: Round?
     let draftChanged: ((SetDraft) -> Void)?
-    let save: (Double?, Double, Int?) -> Bool
+    let save: (Double?, Double, Int?, SetStyle) -> Bool
+    @State private var chosenStyle: SetStyle?
     @State private var editedWeight: String?
     @State private var editedAmount: String?
     @State private var rir: Int?
@@ -26,14 +29,18 @@ struct SetEditor: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     init(language: TrainingLanguage, unit: ExerciseUnit, index: Int, initial: WorkoutSet? = nil,
-         suggestion: WorkoutLogging.Entry? = nil, previous: WorkoutSet? = nil, isNext: Bool = false, bar: Double? = nil, step: Double = 2.5,
-         hold: ((Int) -> Void)? = nil, round: Round? = nil, draft: SetDraft? = nil, draftChanged: ((SetDraft) -> Void)? = nil, save: @escaping (Double?, Double, Int?) -> Bool) {
+         style: SetStyle = .standard, suggest: ((SetStyle) -> (entry: WorkoutLogging.Entry, previous: WorkoutSet?))? = nil, isNext: Bool = false, bar: Double? = nil, step: Double = 2.5,
+         hold: ((Int) -> Void)? = nil, round: Round? = nil, draft: SetDraft? = nil, draftChanged: ((SetDraft) -> Void)? = nil, save: @escaping (Double?, Double, Int?, SetStyle) -> Bool) {
         self.language = language; self.unit = unit; self.index = index; self.initial = initial
-        self.suggestion = suggestion; self.previous = previous; self.isNext = isNext; self.bar = bar; self.step = step; self.hold = hold; self.round = round; self.draftChanged = draftChanged; self.save = save
+        self.style = style; self.suggest = suggest; self.isNext = isNext; self.bar = bar; self.step = step; self.hold = hold; self.round = round; self.draftChanged = draftChanged; self.save = save
         _editedWeight = State(initialValue: draft?.weight)
         _editedAmount = State(initialValue: draft?.amount)
         _rir = State(initialValue: draft?.rir ?? initial?.rir)
+        _chosenStyle = State(initialValue: draft?.style)
     }
+
+    private var currentStyle: SetStyle { chosenStyle ?? style }
+    private var suggestion: WorkoutLogging.Entry? { suggest?(currentStyle).entry }
 
     private var weight: Binding<String> {
         Binding(get: { editedWeight ?? text(initial?.weightKg ?? suggestion?.weight) }, set: { editedWeight = $0 })
@@ -44,13 +51,15 @@ struct SetEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Text(initial?.isDrop == true ? language.text("Drop set", "Drop-սեթ") : language.text("Set", "Մոտեցում") + " \(index)")
-                    .font(.headline).foregroundStyle(isNext ? Color.brand : .primary)
-                Spacer()
-                if let previous, let load = unit.load(weight: previous.weightKg, amount: previous.amount, language) {
-                    Text(language.text("Last time ", "Նախորդը՝ ") + load).font(.subheadline).foregroundStyle(Color.secondaryText)
-                }
+            AdaptiveRow {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(initial?.isDrop == true ? language.text("Drop set", "Drop-սեթ") : language.text("Set", "Մոտեցում") + " \(index)")
+                        .font(.headline).foregroundStyle(isNext ? Color.brand : .primary)
+                    if let previous = suggest?(currentStyle).previous, let load = unit.load(weight: previous.weightKg, amount: previous.amount, language) {
+                        Text(language.text("Last time ", "Նախորդը՝ ") + load).font(.subheadline).foregroundStyle(Color.secondaryText)
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                if !SetStyle.options(for: unit).isEmpty { styleMenu }
             }
             fieldLayout {
                 if unit.needsWeight {
@@ -81,7 +90,7 @@ struct SetEditor: View {
                     .buttonStyle(.borderless).disabled(!validEntry)
             }
             Button {
-                if save(unit.needsWeight ? Double(userInput: weight.wrappedValue) : nil, Double(userInput: amount.wrappedValue) ?? 0, rir) { focused = nil }
+                if save(unit.needsWeight ? Double(userInput: weight.wrappedValue) : nil, Double(userInput: amount.wrappedValue) ?? 0, rir, currentStyle) { focused = nil }
             } label: {
                 WideButtonLabel(title: language.text("Log set", "Գրանցել մոտեցումը"), systemImage: "checkmark")
             }
@@ -95,7 +104,24 @@ struct SetEditor: View {
         }
         .padding(.vertical, 8)
         .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
-        .onChange(of: SetDraft(weight: editedWeight, amount: editedAmount, rir: rir)) { _, draft in draftChanged?(draft) }
+        .onChange(of: SetDraft(weight: editedWeight, amount: editedAmount, rir: rir, style: chosenStyle)) { _, draft in draftChanged?(draft) }
+    }
+
+    private var styleMenu: some View {
+        Menu {
+            Picker(language.text("Style", "Ձև"), selection: Binding(get: { currentStyle }, set: { chosenStyle = $0 })) {
+                ForEach(SetStyle.options(for: unit), id: \.self) { Text($0.name(language)).tag($0) }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(currentStyle.name(language))
+                Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+            }
+            .font(.subheadline.weight(currentStyle == .standard ? .regular : .semibold))
+            .foregroundStyle(currentStyle == .standard ? Color.secondaryText : .brand)
+            .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel(language.text("Style", "Ձև")).accessibilityValue(currentStyle.name(language)).accessibilityIdentifier("set-style")
     }
 
     private var fieldLayout: AnyLayout {
@@ -119,6 +145,7 @@ struct WaitingSetRow: View {
         AdaptiveRow {
             Image(systemName: "circle").foregroundStyle(Color.secondaryText).accessibilityHidden(true)
             Text(planned.set.isDrop ? "↓" : "\(planned.number)").foregroundStyle(Color.secondaryText)
+            if let style = planned.style.label(language) { Text(style).font(.subheadline).foregroundStyle(Color.secondaryText) }
             Spacer()
             Text(planned.exercise.definition.unit.load(weight: planned.weight, amount: planned.amount, language) ?? "—").foregroundStyle(Color.secondaryText)
         }
@@ -139,6 +166,7 @@ struct LoggedSetRow: View {
             Image(systemName: set.needsReview ? "questionmark.circle.fill" : "checkmark.circle.fill")
                 .foregroundStyle(set.needsReview ? Color.caution : .success).accessibilityHidden(true)
             Text(set.isDrop ? "↓" : "\(index)").foregroundStyle(Color.secondaryText)
+            if let style = set.style.label(language) { Text(style).font(.subheadline).foregroundStyle(Color.brand) }
             Spacer()
             if set.needsReview {
                 VStack(alignment: .trailing, spacing: 2) {
@@ -231,10 +259,10 @@ struct SetEditingView: View {
     let language: TrainingLanguage
     var body: some View {
         SetFormSheet(title: language.text("Edit set", "Խմբագրել մոտեցումը"), unit: selection.exercise.definition.unit,
-                     index: selection.index, initial: selection.set, language: language) { weight, amount, rir in
+                     index: selection.index, initial: selection.set, language: language) { weight, amount, rir, style in
             store.capturingError {
                 store.edit(selection.workoutID) {
-                    try $0.editSet(exerciseID: selection.exercise.id, setID: selection.set.id, weightKg: weight, amount: amount, rir: rir)
+                    try $0.editSet(exerciseID: selection.exercise.id, setID: selection.set.id, weightKg: weight, amount: amount, rir: rir, style: style)
                 }
             }
         }

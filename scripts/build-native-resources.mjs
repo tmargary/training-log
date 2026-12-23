@@ -100,6 +100,41 @@ const rules = [
     const names = String(S.settings.nativeProfile?.liked || '').toLowerCase().split(/[,;\\n]/).map(name=>name.trim()).filter(Boolean);
     return id => [EXERCISE_NAMES[id]?.en,EXERCISE_NAMES[id]?.hy].some(name => name && names.includes(name.toLowerCase()));
   }`,
+  // Sets can be wide, narrow or one-sided in the iPhone app. Loads, records and trends compare one style: the one of the latest
+  // session, or its most frequent one. Muscle work and volume count every set.
+  `const SET_STYLES = ['standard','wide','narrow','single'];
+  const styleOf = set => SET_STYLES.includes(set?.style) ? set.style : 'standard';
+  const styleKey = id => sharedExerciseId(id) ?? id;
+  const withSets = (session,keep) => ({...session,exercises:(session.exercises || []).map(entry => ({...entry,sets:(entry.sets || []).filter(set => keep(entry,set))}))});
+  const eachSession = (sessions,change) => Object.fromEntries(Object.entries(sessions || {}).map(([id,session]) => [id,change(session)]));
+  const usesStyles = sessions => Object.values(sessions || {}).some(session => session?.exercises?.some(entry => entry.sets?.some(set => styleOf(set) !== 'standard')));
+  function currentStyles(sessions){
+    const styles = {};
+    if (!usesStyles(sessions)) return styles;
+    for (const session of doneSessions(sessions)) {
+      const counts = {};
+      for (const entry of session.exercises || []) for (const set of entry.sets || []) if (completedWork(set) && !set.drop)
+        ((counts[styleKey(entry.ex)] ??= {})[styleOf(set)] ??= 0, counts[styleKey(entry.ex)][styleOf(set)]++);
+      for (const [id,count] of Object.entries(counts)) styles[id] = SET_STYLES.reduce((best,style) => (count[style] || 0) > (count[best] || 0) ? style : best);
+    }
+    return styles;
+  }
+  function comparableSessions(sessions){
+    if (!usesStyles(sessions)) return sessions;
+    const styles = currentStyles(sessions);
+    return eachSession(sessions,session => withSets(session,(entry,set) => styleOf(set) === (styles[styleKey(entry.ex)] ?? 'standard')));
+  }
+  // The best record of each exercise over all styles.
+  function styleRecords(session,sessions){
+    if (!usesStyles(sessions)) return sessionPRs(session,sessions);
+    const best = new Map();
+    for (const style of SET_STYLES) {
+      const only = value => withSets(value,(entry,set) => styleOf(set) === style);
+      for (const record of sessionPRs(only(session),eachSession(sessions,only)))
+        if (!(best.get(record.ex)?.pct >= record.pct)) best.set(record.ex,{...record,style});
+    }
+    return [...best.values()].sort((a,b) => b.pct - a.pct);
+  }`,
   `function nativePlan(inputJSON) {
     const input = JSON.parse(inputJSON); nativeNow = input.now;
     const backup = input.backup;
@@ -140,11 +175,12 @@ const rules = [
     const goal = String(S.settings.nativeProfile?.goal || '').trim() || 'Build muscle';
     const gainsWeightFast = !!(personalPlan && suggestedWeightPace(backup.weights || {},s,today(),goal));
     const cur = {id:'native-preview',date:today(),startedAt:nativeNow};
+    const styles = currentStyles(S.sessions), comparable = comparableSessions(S.sessions);
     const items = plan.items.map(item=>{
       const rx = rxFor(item.slot,c.wk,s);
-      const history = exerciseWorkoutHistory(item.id,S.sessions,cur,true);
+      const history = exerciseWorkoutHistory(item.id,comparable,cur,true);
       const suggestion = suggest(item.id,rx,history,s);
-      return {id:item.id,sets:rx.sets,low:rx.lo,high:rx.hi,rir:rx.rlo,rest:rx.rest,load:suggestion.load,amount:exInfo(item.id).unit==='s' ? suggestedHold(item.id,rx,S.sessions,cur) : suggestion.reps[0],amounts:exInfo(item.id).unit==='s' ? Array(rx.sets).fill(suggestedHold(item.id,rx,S.sessions,cur)) : suggestion.reps,reason:suggestion.kind};
+      return {id:item.id,sets:rx.sets,low:rx.lo,high:rx.hi,rir:rx.rlo,rest:rx.rest,load:suggestion.load,amount:exInfo(item.id).unit==='s' ? suggestedHold(item.id,rx,S.sessions,cur) : suggestion.reps[0],amounts:exInfo(item.id).unit==='s' ? Array(rx.sets).fill(suggestedHold(item.id,rx,S.sessions,cur)) : suggestion.reps,reason:suggestion.kind,style:styles[styleKey(item.id)]};
     });
     return JSON.stringify({items,minutes:plan.minutes,credits:coverage.credits,gaps:coverage.gaps,unmapped:[...coverage.unmapped],deferred:plan.deferred,unknownEffort:plan.unknownEffort,
       alternatives,originals:Object.fromEntries(plan.items.map(item=>[item.id,item.original])),offersDumbbells,gainsWeightFast});
@@ -159,6 +195,7 @@ const rules = [
     const layout=layoutOf(s), week=Math.max(1,weekOf(today(),s.startDate));
     const translations=${JSON.stringify(locale)};
     const cur={id:'native-preview',date:today(),startedAt:nativeNow};
+    const styles=currentStyles(S.sessions),comparable=comparableSessions(S.sessions);
     return JSON.stringify(workoutRoutineIds(layout).map(id=>{
       const routine=layout[id], hy=routine.displayName||routine.name||id;
       const name=translations.messages[routine.nameKey];
@@ -166,9 +203,9 @@ const rules = [
       const en=translations[hy]||parts.map(part=>translations[part]||part).join(' · ');
       const items=planBlocks(routine,s).flatMap(block=>block.members.map(slot=>{
         const ex=effId(slot.id,s), rx=rxFor(holdPrescription(slot,exInfo(ex)),week,s);
-        const suggestion=suggest(ex,rx,exerciseWorkoutHistory(ex,S.sessions,cur,true),s);
+        const suggestion=suggest(ex,rx,exerciseWorkoutHistory(ex,comparable,cur,true),s);
         return {id:ex,sets:rx.sets,low:rx.lo,high:rx.hi,rir:rx.rlo,rest:rx.rest,load:suggestion.load,
-          amount:exInfo(ex).unit==='s'?suggestedHold(ex,rx,S.sessions,cur):suggestion.reps[0],amounts:exInfo(ex).unit==='s'?Array(rx.sets).fill(suggestedHold(ex,rx,S.sessions,cur)):suggestion.reps,reason:suggestion.kind};
+          amount:exInfo(ex).unit==='s'?suggestedHold(ex,rx,S.sessions,cur):suggestion.reps[0],amounts:exInfo(ex).unit==='s'?Array(rx.sets).fill(suggestedHold(ex,rx,S.sessions,cur)):suggestion.reps,reason:suggestion.kind,style:styles[styleKey(ex)]};
       }));
       return {id,en:name?.en||en,hy:name?.hy||hy,plan:{items,minutes:Math.ceil(estMinutes(id,s,week)*1.4),
         credits:{},gaps:{},unmapped:[],deferred:[],unknownEffort:false}};
@@ -217,7 +254,7 @@ const rules = [
     for(const e of d.exercises||[])if(e.sets?.some(completedWork))for(const [id,role] of Object.entries(muscleRoles(e.ex)))roles[id]=Math.max(roles[id]||0,role);
     const volume=tonnage(d),prior=previous?tonnage(previous):0,week=weekOf(d.date,s.startDate);
     const completed=Object.fromEntries(doneSessions(S.sessions).filter(x=>x.date<=d.date).map(x=>[x.id,x]));
-    return JSON.stringify({volume,records:sessionPRs(d,S.sessions),roles,volumeChange:prior>0?(volume/prior-1)*100:null,
+    return JSON.stringify({volume,records:styleRecords(d,S.sessions),roles,volumeChange:prior>0?(volume/prior-1)*100:null,
       week:personalPlan?week:null,completed:personalPlan?weekCount(completed,s.startDate,week):null,
       target:personalPlan?weekNeed(Math.max(1,week),s):null,streak:personalPlan?streak(completed,s,d.date):null});
   }`,
@@ -226,7 +263,7 @@ const rules = [
     const backup=input.backup;
     const s={...DEFAULTS,...backup.settings};
     if(s.nativeProfile?.start) s.startDate=s.nativeProfile.start;
-    S={settings:s,sessions:backup.sessions||{},exercises:backup.exercises||{}};
+    S={settings:s,sessions:comparableSessions(backup.sessions),exercises:backup.exercises||{}};
     const t=today(), weights=backup.weights||{};
     return JSON.stringify({weights:rollingSeries(weights).filter(point=>point.date<=t),
       trend:trendWindow(weights,s,t,s.startDate), strength:strengthProgress({s,t}), outliers:weightFlags(weights)});

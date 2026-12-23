@@ -31,22 +31,36 @@ struct ExerciseTrendSection: View {
     let language: TrainingLanguage
     private enum Measure { case weight, amount }
     @State private var chosen: Measure?
+    @State private var chosenStyle: SetStyle?
 
     var body: some View {
-        let sessions = store.history(of: exercise).reversed()
+        let all = store.history(of: exercise)
+        // Weights of different styles do not make one trend.
+        let styles = SetStyle.allCases.filter { style in all.contains { $0.sets.contains { $0.style == style } } }
+        let style = chosenStyle ?? all.first?.sets.first?.style ?? .standard
+        let sessions = ExerciseHistory.sessions(all, of: style).reversed()
         let weights = points(sessions) { $0.weightKg }, amounts = points(sessions) { $0.amount }
         let hasWeights = exercise.unit.needsWeight && weights.contains { $0.value > 0 }
         let measure = hasWeights ? chosen ?? .weight : .amount
         let title = measure == .weight ? language.text("Heaviest set · kg", "Ամենածանր մոտեցումը · կգ") : language.text("Best set", "Լավագույն մոտեցումը") + " · " + exercise.unit.label(language).lowercased()
-        if amounts.count > 1 {
+        if amounts.count > 1 || (styles.count > 1 && all.count > 1) {
             Section(title) {
+                if styles.count > 1 {
+                    Picker(language.text("Style", "Ձև"), selection: Binding(get: { style }, set: { chosenStyle = $0 })) {
+                        ForEach(styles, id: \.self) { Text($0.name(language)).tag($0) }
+                    }.accessibilityIdentifier("trend-style")
+                }
                 if hasWeights {
                     Picker(language.text("Chart", "Գծապատկեր"), selection: Binding(get: { measure }, set: { chosen = $0 })) {
                         Text(language.text("Weight", "Քաշ")).tag(Measure.weight)
                         Text(exercise.unit == .side ? ExerciseUnit.reps.label(language) : exercise.unit.label(language)).tag(Measure.amount)
                     }.pickerStyle(.segmented).listRowSeparator(.hidden).accessibilityIdentifier("trend-measure")
                 }
-                TrendChart(title: title, points: measure == .weight ? weights : amounts, language: language).padding(.vertical, 8)
+                if amounts.count > 1 {
+                    TrendChart(title: title, points: measure == .weight ? weights : amounts, language: language).padding(.vertical, 8)
+                } else {
+                    Text(language.text("The chart needs two sessions in this style.", "Գծապատկերի համար պետք է այս ձևով երկու մարզում։")).foregroundStyle(Color.secondaryText)
+                }
             }
         }
     }
