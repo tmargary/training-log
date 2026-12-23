@@ -17,7 +17,7 @@ public struct BackupService: Sendable {
         guard bytes.count <= 50_000_000 else { throw DataError.invalid("file size (maximum 50 MB)") }
         let root = try JSONDecoder().decode(JSONValue.self, from: bytes)
         guard root["version"].number == 1 else { throw DataError.invalid("version") }
-        let incoming: TrainingData
+        var incoming: TrainingData
         var recovery: RecoveryBundle?
         switch root["app"].string {
         case "training-log-native": incoming = try JSONDecoder().decode(NativeBackup.self, from: bytes).data
@@ -28,6 +28,9 @@ public struct BackupService: Sendable {
             incoming = try decodeWeb(bundle.backup, bytes: bytes, catalog: catalog)
         default: throw DataError.invalid("app (use a web app backup, a recovery bundle or a native backup)")
         }
+        let links = existing.storedLinks.merging(incoming.storedLinks) { here, _ in here }
+        incoming.apply(links, catalog: catalog)
+        if !incoming.storedLinks.isEmpty { incoming.storedLinks = [:] }
         try incoming.validate()
         var result = existing
         var added = 0, skipped = 0, records = 0, kept = 0, unclear = 0
@@ -64,6 +67,7 @@ public struct BackupService: Sendable {
             } else { result.collections[name] = value; records += 1 }
         }
         for source in incoming.sourceFiles where !result.sourceFiles.contains(source) { result.sourceFiles.append(source) }
+        if !links.isEmpty { result.storedLinks = links }
         try result.validate()
         return ImportPlan(before: existing, after: result, addedWorkouts: added, skippedWorkouts: skipped, addedRecords: records,
                           keptRecords: kept, differingWorkouts: recovery?.differingWorkouts ?? 0, setsNeedingReview: unclear)

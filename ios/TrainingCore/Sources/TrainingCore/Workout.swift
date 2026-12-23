@@ -76,7 +76,7 @@ public struct WorkoutSet: Codable, Equatable, Identifiable, Sendable {
     }
     public var isDrop: Bool { webRecord?["drop"].bool == true }
     /// Kept in the record, so backups carry it and the web app ignores it.
-    public fileprivate(set) var style: SetStyle {
+    public internal(set) var style: SetStyle {
         get { webRecord?["style"].string.flatMap(SetStyle.init(rawValue:)) ?? .standard }
         set {
             var record = webRecord?.object ?? [:]
@@ -117,7 +117,7 @@ public struct WorkoutExercise: Codable, Equatable, Identifiable, Sendable {
     public internal(set) var definition: ExerciseDefinition
     public internal(set) var sets: [WorkoutSet]
     public internal(set) var webRecord: JSONValue?
-    public let prescription: PlannedExercise?
+    public internal(set) var prescription: PlannedExercise?
     public fileprivate(set) var note: String?
     public fileprivate(set) var groupID: String? {
         get { webRecord?["g"].string }
@@ -248,12 +248,11 @@ public struct WorkoutSession: Codable, Equatable, Identifiable, Sendable {
         change(at: at)
     }
 
-    /// Shows an exercise under another name in this workout only. Its history stays connected.
-    public mutating func renameExercise(_ id: UUID, to name: String, at: Date = Date()) throws {
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, name.count <= 80 else { throw DataError.invalid("exercise name") }
-        let index = try exerciseIndex(id), definition = exercises[index].definition
-        exercises[index].definition = ExerciseDefinition(id: definition.id, en: name, hy: name, unit: definition.unit)
+    /// Corrects which exercise was done. All its sets move to the other one, in this workout only.
+    public mutating func changeExercise(_ id: UUID, to link: ExerciseLink, at: Date = Date()) throws {
+        let index = try exerciseIndex(id)
+        try exercises[index].become(link)
+        exercises[index].prescription = nil
         change(at: at)
     }
 
@@ -342,6 +341,14 @@ public struct WorkoutSession: Codable, Equatable, Identifiable, Sendable {
     public mutating func moveExercise(_ id: UUID, by offset: Int, at: Date = Date()) throws {
         guard let old = exercises.firstIndex(where: { $0.id == id }), exercises.indices.contains(old + offset) else { throw WorkoutError.missingExercise }
         exercises.swapAt(old, old + offset)
+        clearSplitGroups()
+        change(at: at)
+    }
+
+    /// Moves an exercise to the place of another one.
+    public mutating func moveExercise(_ id: UUID, to target: UUID, at: Date = Date()) throws {
+        let destination = try exerciseIndex(target)
+        exercises.insert(exercises.remove(at: try exerciseIndex(id)), at: destination)
         clearSplitGroups()
         change(at: at)
     }

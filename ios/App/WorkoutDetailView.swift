@@ -9,6 +9,7 @@ struct WorkoutDetailView: View {
     let language: TrainingLanguage
     @State private var completion: WorkoutCompletion?
     @State private var editing: SetSelection?
+    @State private var correcting: WorkoutExercise?
     @State private var deleting = false
     @State private var amending = false
     @State private var destination: TrainingDestination?
@@ -56,6 +57,7 @@ struct WorkoutDetailView: View {
                 WorkoutAmendmentView(store: store, amendment: amendment, language: language)
             }
         }
+        .correctsExercise($correcting, in: workoutID, store: store, language: language)
         .sheet(item: $editing) { SetEditingView(store: store, selection: $0, language: language) }
         .motion(Motion.enter, value: store.workouts)
         .motion(Motion.enter, value: completion == nil)
@@ -116,7 +118,11 @@ struct WorkoutDetailView: View {
             }
             note(exercise.note, title: language.text("Exercise notes", "Վարժության նշումներ"), workout: workout, exerciseID: exercise.id)
         } header: {
-            ExerciseHeader(store: store, exercise: exercise.definition, language: language)
+            HStack {
+                ExerciseHeader(store: store, exercise: exercise.definition, language: language)
+                Spacer(minLength: 0)
+                ChangeExerciseButton(exercise: exercise.definition, language: language) { correcting = exercise }
+            }
         }
     }
 

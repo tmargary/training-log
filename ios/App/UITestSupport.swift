@@ -15,8 +15,12 @@ enum UITestSupport {
               let seed = process.environment["UI_TEST_SEED"], store.data == TrainingData() else { return }
         guard store.importData(try store.previewImport(Data(seed.utf8))) else { throw CocoaError(.coderInvalidValue) }
     }
+
+    /// A file to import without the system's file picker.
+    static let importFile = isActive ? ProcessInfo.processInfo.environment["UI_TEST_IMPORT"].map { Data($0.utf8) } : nil
     #else
     static let isActive = false
+    static let importFile: Data? = nil
     #endif
 
     /// Identifier of the isolated store, or nil outside UI tests.

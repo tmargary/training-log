@@ -78,12 +78,15 @@ struct WebFeatureTests {
         #expect(workout.exercises.count == 1)
     }
 
-    @Test func renamingKeepsTheExercise() throws {
-        var workout = try workout(press)
-        try workout.renameExercise(workout.exercises[0].id, to: " Wide bench ")
-        #expect(workout.exercises[0].definition.en == "Wide bench")
-        #expect(workout.exercises[0].definition.id == "bench")
-        #expect(throws: DataError.self) { try workout.renameExercise(workout.exercises[0].id, to: " ") }
+    @Test func anExerciseMovesToThePlaceOfAnother() throws {
+        var workout = try workout(press, row, fly)
+        let ids = workout.exercises.map(\.id)
+        try workout.moveExercise(ids[0], to: ids[2])
+        #expect(workout.exercises.map(\.id) == [ids[1], ids[2], ids[0]])
+        try workout.moveExercise(ids[0], to: ids[1])
+        #expect(workout.exercises.map(\.id) == ids)
+        #expect(throws: WorkoutError.self) { try workout.moveExercise(UUID(), to: ids[1]) }
+        #expect(workout.exercises.map(\.id) == ids)
     }
 
     @Test func arrangingSplitsSeparatedSupersets() throws {

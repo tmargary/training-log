@@ -188,6 +188,19 @@ Not ported: the waist-to-height ratio. Cloud synchronization is a separate miles
 - `WorkoutLogging.style` offers the pattern of the last session, so alternating sets come back in the same order. Weights, "last time", records, trends and charts compare one style. Muscle work and volume count every set.
 - The planner suggests a weight for the most frequent style of the latest session (`currentStyles` in `build-native-resources.mjs`) and names it in `PlannedExercise.style`.
 
+## Milestone 20: matching and merging exercises
+
+- `ExerciseMatcher` compares the words of a name with every known exercise and its aliases. Words that contradict each other (incline and decline, barbell and dumbbell) rule a match out, and seconds never match repetitions. A style word that only the imported name has ("single-leg", "wide") becomes the `SetStyle` of the sets.
+- An import lists names that are new on the device. Clear matches are chosen in advance, and nothing changes until the import is confirmed. Library › More › Duplicate exercises does the same for existing data, and an own exercise can be merged from its page.
+- `TrainingData.merge` moves workouts, preferences, replacements and notes together, and rewrites the retained web records so exports agree. It stores the choice in `settings.exerciseLinks`. `BackupService.preview` repeats those links on every file, so importing the same file again finds its workouts instead of adding them twice.
+- A merge uses the import checkpoint, so "Undo last import or merge" reverts whichever came last until the data changes again.
+
+## Milestone 21: choosing exercises
+
+- An exercise is always chosen by search or by tapping a muscle (`CatalogView`). When it replaces another one, the list opens on that exercise's main muscle. Free text only creates an exercise whose name is unknown: `ExerciseEditor` lists similar known ones and refuses a taken name. The app's own exercises cannot be renamed.
+- `WorkoutSession.changeExercise` corrects which exercise was done and moves its sets, in the running workout and in history. For an own exercise in several workouts, history also offers the change everywhere, which is a merge.
+- In a running workout, holding and dragging a picture in `ExerciseStrip` moves the exercise. The button beside it opens the full list with handles.
+
 ## Design references
 
 Reviewed on 2026-12-22 as inspiration, not copied code:

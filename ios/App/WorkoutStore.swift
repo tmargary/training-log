@@ -59,6 +59,18 @@ final class WorkoutStore {
         libraryIDs.intersection(data.workouts.lazy.flatMap(\.exercises).map(\.definition.id))
     }
 
+    /// The app's own exercises, in the order the planner prefers them.
+    var builtInExercises: [ExerciseDefinition] { bundledExercises + libraryExercises.filter { $0.twin == nil }.map(\.definition) }
+
+    /// Exercises that a name can stand for: the app's own and the user's.
+    var matchCandidates: [ExerciseDefinition] {
+        let builtIn = builtInExercises
+        return builtIn + data.ownExercises(except: Set(builtIn.map(\.id))).map(\.exercise)
+    }
+
+    /// Whether the user added or imported the exercise.
+    func isOwn(_ id: String) -> Bool { !libraryIDs.contains(id) && !bundledExercises.contains { $0.id == id } }
+
     /// Every known exercise, for reading files.
     private var knownExercises: [ExerciseDefinition] { Array(exercisesByID.values) }
 
@@ -151,9 +163,21 @@ final class WorkoutStore {
     func delete(_ id: UUID) { _ = updateData { $0.workouts.removeAll { $0.id == id } } }
     func previewImport(_ bytes: Data) throws -> ImportPlan { try BackupService().preview(bytes, existing: data, catalog: knownExercises) }
     func previewReplacement(_ bytes: Data) throws -> ImportPlan { try BackupService().replacement(bytes, existing: data, catalog: knownExercises) }
-    func importData(_ plan: ImportPlan) -> Bool {
+    func importData(_ plan: ImportPlan) -> Bool { replace(plan.before) { _ in plan.after } }
+
+    /// Records the exercises under the ones they are linked to. `undoImport` reverts it.
+    func merge(_ links: [String: ExerciseLink]) -> Bool {
+        replace(data) { data in
+            var result = data
+            for (id, link) in links.sorted(by: { $0.key < $1.key }) { try result.merge(id, into: link) }
+            return result
+        }
+    }
+
+    /// Stores a change to all data that can be undone until the next one.
+    private func replace(_ current: TrainingData, with result: (TrainingData) throws -> TrainingData) -> Bool {
         do {
-            try repository.commit(plan.after, replacing: plan.before, isImport: true)
+            try repository.commit(result(current), replacing: current, isImport: true)
             try refresh(); errorMessage = nil; return true
         } catch { errorMessage = error.userMessage; return false }
     }

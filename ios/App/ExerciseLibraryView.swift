@@ -8,6 +8,8 @@ struct ExerciseLibraryView<Header: View>: View {
     @ViewBuilder let header: Header
     @State private var filter = ExerciseFilter()
     @State private var adding = false
+    @State private var findingDuplicates = false
+    @State private var destination: TrainingDestination?
     @Namespace private var zoom
     var body: some View {
         List {
@@ -36,10 +38,15 @@ struct ExerciseLibraryView<Header: View>: View {
                 Button(language.text("Add exercise", "Ավելացնել վարժություն"), systemImage: "plus") { adding = true }
             }
             ToolbarItem(placement: .secondaryAction) {
+                Button(language.text("Duplicate exercises", "Կրկնվող վարժություններ"), systemImage: "arrow.triangle.merge") { findingDuplicates = true }
+            }
+            ToolbarItem(placement: .secondaryAction) {
                 ExportLink(title: language.text("Export exercise list", "Արտահանել վարժությունների ցանկը"), file: .exerciseList(store))
             }
         }
-        .sheet(isPresented: $adding) { ExerciseEditor(store: store, exercise: nil, language: language) }
+        .navigationDestination(isPresented: $findingDuplicates) { DuplicateExercisesView(store: store, language: language) }
+        .opensTraining($destination, store: store, language: language)
+        .sheet(isPresented: $adding) { ExerciseEditor(store: store, exercise: nil, language: language) { destination = .exercise($0) } }
     }
 }
 
@@ -83,6 +90,7 @@ struct ExerciseDetailView: View {
             if let note = custom["note"].string, !note.isEmpty { Section(language.text("Notes", "Նշումներ")) { Text(note) } }
             if let media = custom["media"].string, let url = URL(string: media), url.scheme == "https" { Link(language.text("Exercise media", "Վարժության մեդիա"), destination: url) }
             if store.profiles[exercise.id] == nil { ExercisePreferencesSection(store: store, exercise: current, language: language) }
+            if store.isOwn(exercise.id) { MergeExerciseButton(store: store, exercise: current, language: language) { dismiss() } }
             if store.data.records("exercises")[exercise.id] != nil {
                 Button(language.text("Remove custom definition", "Հեռացնել անհատական սահմանումը"), role: .destructive) { deleting = true }
             }
@@ -119,47 +127,109 @@ struct ExerciseDetailView: View {
     }
 }
 
+/// Adds an exercise the app doesn't know, or edits one. Exercises of the app keep their names.
 @MainActor
 struct ExerciseEditor: View {
     let store: WorkoutStore
     let exercise: ExerciseDefinition?
     let language: TrainingLanguage
-    @State private var name = ""
+    /// Receives the saved exercise, or a known one that was chosen instead.
+    let chosen: ((ExerciseDefinition) -> Void)?
+    @State private var name: String
     @State private var armenian = ""
     @State private var unit = ExerciseUnit.reps
     @State private var note = ""
     @State private var media = ""
+    @State private var similar: [ExerciseMatcher.Match] = []
     @State private var error: String?
     @Environment(\.dismiss) private var dismiss
+
+    init(store: WorkoutStore, exercise: ExerciseDefinition?, name: String = "", language: TrainingLanguage, chosen: ((ExerciseDefinition) -> Void)? = nil) {
+        self.store = store
+        self.exercise = exercise
+        self.language = language
+        self.chosen = chosen
+        _name = State(initialValue: name)
+    }
+
+    private var canRename: Bool { exercise.map { store.isOwn($0.id) } ?? true }
+    /// Another exercise already has this name.
+    private var isTaken: Bool { similar.first?.score == 1 }
+
     var body: some View {
         NavigationStack {
             Form {
-                TextField(language.text("Name", "Անուն"), text: $name)
-                TextField(language.text("Armenian name", "Հայերեն անուն"), text: $armenian)
-                Picker(language.text("Unit", "Չափման միավոր"), selection: $unit) {
-                    ForEach([ExerciseUnit.reps, .side, .s, .m], id: \.rawValue) { Text($0.label(language)).tag($0) }
+                if canRename {
+                    Section {
+                        TextField(language.text("Name", "Անուն"), text: $name).accessibilityIdentifier("exercise-name")
+                        TextField(language.text("Armenian name", "Հայերեն անուն"), text: $armenian)
+                    }
+                    if !similar.isEmpty { knownExercises }
+                } else if let exercise { LabeledContent(language.text("Name", "Անուն"), value: exercise.name(language)) }
+                Section {
+                    if canRename {
+                        Picker(language.text("Unit", "Չափման միավոր"), selection: $unit) {
+                            ForEach([ExerciseUnit.reps, .side, .s, .m], id: \.rawValue) { Text($0.label(language)).tag($0) }
+                        }
+                    }
+                    TextField(language.text("Notes", "Նշումներ"), text: $note, axis: .vertical)
+                    TextField(language.text("Media link · https", "Մեդիայի հղում · https"), text: $media).keyboardType(.URL).textInputAutocapitalization(.never)
                 }
-                TextField(language.text("Notes", "Նշումներ"), text: $note, axis: .vertical)
-                TextField(language.text("Media link · https", "Մեդիայի հղում · https"), text: $media).keyboardType(.URL).textInputAutocapitalization(.never)
                 if let error { Text(error).foregroundStyle(.red) }
             }
-            .navigationTitle(language.text("Exercise", "Վարժություն"))
+            .navigationTitle(exercise == nil ? language.text("New exercise", "Նոր վարժություն") : language.text("Exercise", "Վարժություն"))
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Չեղարկել")) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button(language.text("Save", "Պահպանել")) { save() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(language.text("Save", "Պահպանել")) { save() }.disabled(canRename && (isTaken || name.trimmingCharacters(in: .whitespaces).isEmpty))
+                        .accessibilityIdentifier("save-exercise")
+                }
             }
             .onAppear {
-                name = exercise?.en ?? ""; armenian = exercise?.hy ?? ""; unit = exercise?.unit ?? .reps
-                if let id = exercise?.id { let record = store.data.records("exercises")[id]; note = record?["note"].string ?? ""; media = record?["media"].string ?? "" }
+                guard let exercise else { return }
+                let record = store.data.records("exercises")[exercise.id]
+                name = exercise.en; armenian = exercise.hy; unit = exercise.unit
+                note = record?["note"].string ?? ""; media = record?["media"].string ?? ""
             }
+            .task(id: name) { await findSimilar() }
         }
     }
+
+    private var knownExercises: some View {
+        Section {
+            ForEach(similar) { match in
+                let known = match.link.target
+                if let chosen {
+                    Button { dismiss(); chosen(known) } label: {
+                        ExerciseRow(exercise: known, profile: store.profiles[known.id], language: language)
+                    }.accessibilityIdentifier("known-exercise")
+                } else { ExerciseRow(exercise: known, profile: store.profiles[known.id], language: language) }
+            }
+        } header: { Text(language.text("Already in the app", "Արդեն կա հավելվածում")) } footer: {
+            if isTaken { Text(language.text("This name is taken. Use the exercise above.", "Այս անունն արդեն կա։ Օգտագործիր վերևի վարժությունը։")).foregroundStyle(Color.caution) }
+        }
+    }
+
+    private func findSimilar() async {
+        // Waits for a pause in typing. A newer name cancels this one.
+        guard canRename, (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
+        let candidates = store.matchCandidates.filter { $0.id != exercise?.id }, aliases = store.aliases
+        let typed = [name, armenian].filter { !$0.isEmpty }.map { ExerciseDefinition(id: "", en: $0, hy: $0, unit: unit) }
+        let found = try? await inBackground {
+            let matcher = ExerciseMatcher(candidates: candidates, aliases: aliases)
+            return typed.lazy.map { matcher.matches(for: $0) }.first { !$0.isEmpty } ?? []
+        }
+        if !Task.isCancelled { similar = found ?? [] }
+    }
+
     private func save() {
         do {
             let id = exercise?.id ?? "custom-" + UUID().uuidString.lowercased()
             let record = try ExerciseLibraryService().record(name: name, armenian: armenian, unit: unit, note: note, media: media, original: store.data.records("exercises")[id] ?? .null)
-            if store.updateData({ $0.setRecord(record, id: id, collection: "exercises") }) { dismiss() }
-            else { error = store.errorMessage }
+            guard store.updateData({ $0.setRecord(record, id: id, collection: "exercises") }) else { error = store.errorMessage; return }
+            dismiss()
+            if let saved = store.exercise(id) { chosen?(saved) }
         } catch { self.error = error.userMessage }
     }
 }

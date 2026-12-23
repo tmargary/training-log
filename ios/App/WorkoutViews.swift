@@ -184,38 +184,104 @@ struct LoggedSetRow: View {
     }
 }
 
-/// Exercises to choose from. The info button shows an exercise without choosing it.
+/// Exercises to choose from, by name or by tapping a muscle. A new one can only be added when its name is unknown.
 struct CatalogView: View {
     let store: WorkoutStore
     let language: TrainingLanguage
     var includesLibrary = true
+    /// The exercise that the choice takes the place of. The list opens on its main muscle.
+    let replaced: ExerciseDefinition?
     let choose: (ExerciseDefinition) -> Void
-    @State private var filter = ExerciseFilter()
+    @State private var filter: ExerciseFilter
     @State private var destination: TrainingDestination?
+    @State private var creating = false
+
+    init(store: WorkoutStore, language: TrainingLanguage, includesLibrary: Bool = true, replaced: ExerciseDefinition? = nil, choose: @escaping (ExerciseDefinition) -> Void) {
+        self.store = store
+        self.language = language
+        self.includesLibrary = includesLibrary
+        self.replaced = replaced
+        self.choose = choose
+        let muscle = replaced.flatMap { store.profile(for: $0.id) }?.primaryMuscles(order: MuscleNames.order).first
+        _filter = State(initialValue: ExerciseFilter(muscle: muscle))
+    }
+
+    private var query: String { filter.query.trimmingCharacters(in: .whitespaces) }
 
     var body: some View {
+        let exercises = matching(filter)
+        // A search also finds exercises of other muscles, after the ones of the chosen muscle.
+        let others = query.isEmpty || filter.muscle == nil ? [] : matching(ExerciseFilter(query: query)).filter { !exercises.contains($0) }
         List {
-            let exercises = store.exercises(matching: filter, includingLibrary: includesLibrary, language)
-            if exercises.isEmpty { ContentUnavailableView.search(text: filter.query) }
-            ForEach(exercises) { exercise in
-                HStack(spacing: 4) {
-                    Button { choose(exercise) } label: {
-                        ExerciseRow(exercise: exercise, profile: store.profiles[exercise.id], language: language)
-                            .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                    }.buttonStyle(.plain).accessibilityIdentifier("exercise-" + exercise.id)
-                    Button(language.text("About ", "Մանրամասն՝ ") + exercise.name(language), systemImage: "info.circle") { destination = .exercise(exercise) }
-                        .labelStyle(.iconOnly).font(.body).foregroundStyle(Color.brand)
-                        .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()).buttonStyle(.borderless)
-                        .accessibilityIdentifier("about-exercise")
-                }
+            if query.isEmpty { Section { MusclePicker(muscle: $filter.muscle, trained: roles, language: language) } }
+            if !exercises.isEmpty {
+                Section { rows(exercises) } header: { if let muscle = filter.muscle { Text(MuscleNames.name(muscle, language)) } }
+            }
+            if !others.isEmpty { Section(language.text("Other muscles", "Այլ մկաններ")) { rows(others) } }
+            if exercises.isEmpty, others.isEmpty { ContentUnavailableView.search(text: filter.query) }
+            if includesLibrary, !query.isEmpty, !(exercises + others).contains(where: { $0.isNamed(query) }) {
+                Section {
+                    Button { creating = true } label: { Label(language.text("Create “\(query)”", "Ստեղծել «\(query)»"), systemImage: "plus") }
+                        .accessibilityIdentifier("create-exercise")
+                } footer: { Text(language.text("Only if it isn't in the list.", "Միայն եթե ցանկում չկա։")) }
             }
         }
         .opensTraining($destination, store: store, language: language)
         .toolbar { ToolbarItem(placement: .primaryAction) { MuscleFilterMenu(muscle: $filter.muscle, language: language) } }
-        .searchable(text: $filter.query, prompt: language.text("Search exercises", "Որոնել վարժություններ"))
-        .navigationTitle(language.text("Exercises", "Վարժություններ"))
+        .searchable(text: $filter.query, placement: .navigationBarDrawer(displayMode: .always), prompt: language.text("Search exercises", "Որոնել վարժություններ"))
+        .navigationTitle(replaced?.name(language) ?? language.text("Exercises", "Վարժություններ")).navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $creating) { ExerciseEditor(store: store, exercise: nil, name: query, language: language, chosen: choose) }
     }
 
+    private var roles: [String: Double] { replaced.flatMap { store.profile(for: $0.id) }.map { TrainingFocus([($0, 1)]).roles } ?? [:] }
+
+    private func matching(_ filter: ExerciseFilter) -> [ExerciseDefinition] {
+        store.exercises(matching: filter, includingLibrary: includesLibrary, language).filter { $0 != replaced }
+    }
+
+    private func rows(_ exercises: [ExerciseDefinition]) -> some View {
+        ForEach(exercises) { exercise in
+            HStack(spacing: 4) {
+                Button { choose(exercise) } label: {
+                    ExerciseRow(exercise: exercise, profile: store.profiles[exercise.id], language: language)
+                        .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityIdentifier("exercise-" + exercise.id)
+                Button(language.text("About ", "Մանրամասն՝ ") + exercise.name(language), systemImage: "info.circle") { destination = .exercise(exercise) }
+                    .labelStyle(.iconOnly).font(.body).foregroundStyle(Color.brand)
+                    .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()).buttonStyle(.borderless)
+                    .accessibilityIdentifier("about-exercise")
+            }
+        }
+    }
+}
+
+/// The body to tap for a muscle. The filter menu offers the same choice by name.
+private struct MusclePicker: View {
+    @Binding var muscle: String?
+    /// Muscles of the exercise that is being replaced.
+    let trained: [String: Double]
+    let language: TrainingLanguage
+
+    var body: some View {
+        VStack(spacing: 10) {
+            MuscleFigures(values: muscle.map { trained.merging([$0: 2]) { $1 } } ?? trained, target: 2, language: language, selected: muscle) { tapped in
+                muscle = muscle == tapped ? nil : tapped
+            }
+            .frame(maxWidth: .infinity, maxHeight: 210)
+            if let muscle {
+                Button { self.muscle = nil } label: { Label(MuscleNames.name(muscle, language), systemImage: "xmark").font(.subheadline.weight(.semibold)) }
+                    .buttonStyle(.bordered).buttonBorderShape(.capsule).frame(minHeight: 44)
+                    .accessibilityHint(language.text("Shows all muscles", "Ցուցադրում է բոլոր մկանները")).accessibilityIdentifier("chosen-muscle")
+            } else { MuscleHint(language: language) }
+        }
+        .padding(.vertical, 4)
+        .motion(Motion.enter, value: muscle)
+        .sensoryFeedback(.selection, trigger: muscle)
+    }
+}
+
+private extension ExerciseDefinition {
+    func isNamed(_ name: String) -> Bool { [en, hy].contains { $0.localizedCaseInsensitiveCompare(name) == .orderedSame } }
 }
 
 struct ExerciseRow: View {

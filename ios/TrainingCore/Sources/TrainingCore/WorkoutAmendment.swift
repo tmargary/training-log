@@ -47,6 +47,8 @@ public struct WorkoutAmendment: Equatable, Sendable {
         try draft.removeSet(exerciseID: exerciseID, setID: setID, at: at)
     }
 
+    public mutating func changeExercise(_ id: UUID, to link: ExerciseLink, at: Date = Date()) throws { try draft.changeExercise(id, to: link, at: at) }
+
     public mutating func removeExercise(_ id: UUID, at: Date = Date()) throws { try draft.removeExercise(id, at: at) }
 
     public mutating func moveExercise(_ id: UUID, by offset: Int, at: Date = Date()) throws {

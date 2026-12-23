@@ -10,6 +10,10 @@ struct ActiveWorkoutView: View {
     let close: () -> Void
     @State private var selected: UUID?
     @State private var picker: Picker?
+    /// Applied once the picker is gone, so that a question can follow.
+    @State private var picked: (purpose: Picker, exercise: ExerciseDefinition)?
+    /// A change of an exercise that already has finished sets.
+    @State private var change: Change?
     @State private var arranging = false
     /// The exchange also applies to later routines.
     @State private var replacesAlways = false
@@ -29,6 +33,11 @@ struct ActiveWorkoutView: View {
         var id: String { if case .replace(let id) = self { id.uuidString } else { "add" } }
     }
 
+    private struct Change {
+        let old: WorkoutExercise
+        let new: ExerciseDefinition
+    }
+
     var body: some View {
         if let completedWorkoutID, let workout = store.completed.first(where: { $0.id == completedWorkoutID }) {
             WorkoutCompletionView(store: store, workout: workout, language: language, done: close)
@@ -46,7 +55,9 @@ struct ActiveWorkoutView: View {
                         .id(exercise.id).transition(.opacity)
                         .safeAreaBar(edge: .top) {
                             ExerciseStrip(exercises: session.exercises, profiles: store.profiles, selected: exercise.id, language: language,
-                                          select: { selected = $0 }, add: { picker = .add })
+                                          select: { selected = $0 }, add: { picker = .add }, arrange: { arranging = true }) { id, target in
+                                store.change { try $0.moveExercise(id, to: target) }
+                            }
                         }
                 } else { emptyWorkout(session) }
             }
@@ -59,9 +70,12 @@ struct ActiveWorkoutView: View {
         .navigationDestination(isPresented: $editingNote) {
             if let id = store.active?.id { WorkoutNoteEditor(store: store, workoutID: id, language: language) }
         }
-        .sheet(item: $picker) { purpose in
-            ExercisePickerSheet(store: store, language: language) { choose($0, for: purpose) }
-                .safeAreaInset(edge: .bottom) { if planned(purpose) != nil { alwaysToggle } }
+        .sheet(item: $picker) {
+            if let picked { choose(picked.exercise, for: picked.purpose) }
+            picked = nil
+        } content: { purpose in
+            ExercisePickerSheet(store: store, language: language, replaced: exercise(of: purpose)?.definition) { picked = (purpose, $0); picker = nil }
+                .safeAreaInset(edge: .bottom) { if exercise(of: purpose).map(isPlanned) == true { alwaysToggle } }
         }
         .sheet(isPresented: $arranging) {
             if let session = store.active { ArrangeExercisesSheet(store: store, exercises: session.exercises, language: language) }
@@ -82,6 +96,23 @@ struct ActiveWorkoutView: View {
         .confirmationDialog(language.text("Discard this workout and its sets?", "Չեղարկե՞լ այս մարզումն ու մոտեցումները"), isPresented: $discarding, titleVisibility: .visible) {
             Button(language.text("Discard workout", "Չեղարկել մարզումը"), role: .destructive) {
                 if let id = store.active?.id { store.delete(id); if store.active == nil { timer.cancel(); close() } }
+            }
+        }
+        .confirmationDialog(change.map { language.text("Change to \($0.new.name(language))", "Փոխել՝ \($0.new.name(language))") } ?? "",
+                            isPresented: Binding(get: { change != nil }, set: { if !$0 { change = nil } }), titleVisibility: .visible) {
+            if let change {
+                Button(language.text("Switch now, keep finished sets", "Փոխել հիմա, կատարվածը թողնել")) { replace(change.old, with: change.new) }
+                if change.old.definition.unit.isConvertible(to: change.new.unit) {
+                    Button(language.text("Move finished sets too", "Տեղափոխել նաև կատարվածը")) {
+                        let link = ExerciseMatcher.link(change.old.definition, to: change.new)
+                        store.change { try $0.changeExercise(change.old.id, to: link) }
+                    }
+                }
+            }
+        } message: {
+            if let change {
+                Text(language.text("\(language.sets(change.old.sets.count(where: \.isLogged))) finished as \(change.old.definition.name(language)).",
+                                   "Կատարված է \(language.sets(change.old.sets.count(where: \.isLogged)))՝ \(change.old.definition.name(language))։"))
             }
         }
         .errorAlert(language.text("Could not save", "Չհաջողվեց պահպանել"), message: $store.errorMessage)
@@ -153,25 +184,30 @@ struct ActiveWorkoutView: View {
     }
 
     private func choose(_ exercise: ExerciseDefinition, for purpose: Picker) {
-        let planned = planned(purpose)
-        var added: UUID?
-        let saved = store.change { session in
-            switch purpose {
-            case .add: try session.addExercise(exercise); added = session.exercises.last?.id
-            case .replace(let id): added = try session.replaceExercise(id, with: exercise)
-            }
+        guard let old = self.exercise(of: purpose) else {
+            if store.change({ try $0.addExercise(exercise) }) { selected = store.active?.exercises.last?.id }
+            return
         }
-        guard saved else { return }
-        if replacesAlways, let planned { store.updateData { $0.replaceAlways(planned, with: exercise.id) } }
-        selected = added
-        picker = nil
+        if old.sets.contains(where: \.isLogged) { change = Change(old: old, new: exercise) } else { replace(old, with: exercise) }
     }
 
-    /// The exercise to exchange, when it belongs to the routine. Only those can be exchanged for good.
-    private func planned(_ purpose: Picker) -> String? {
-        guard case .replace(let id) = purpose, let session = store.active, session.routineID != nil else { return nil }
-        return session.exercises.first { $0.id == id && $0.prescription != nil }?.definition.id
+    /// Finished sets stay with the old exercise, and the new one follows it.
+    private func replace(_ old: WorkoutExercise, with exercise: ExerciseDefinition) {
+        let isPlanned = isPlanned(old)
+        var added: UUID?
+        guard store.change({ added = try $0.replaceExercise(old.id, with: exercise) }) else { return }
+        if replacesAlways, isPlanned { store.updateData { $0.replaceAlways(old.definition.id, with: exercise.id) } }
+        selected = added
     }
+
+    /// The exercise the picker replaces, or nil when it adds one.
+    private func exercise(of purpose: Picker) -> WorkoutExercise? {
+        guard case .replace(let id) = purpose else { return nil }
+        return store.active?.exercises.first { $0.id == id }
+    }
+
+    /// Only exercises of a routine can be exchanged for good.
+    private func isPlanned(_ exercise: WorkoutExercise) -> Bool { store.active?.routineID != nil && exercise.prescription != nil }
 
     private var alwaysToggle: some View {
         Toggle(language.text("Also in later routines", "Նաև հաջորդ պատրաստի մարզումներում"), isOn: $replacesAlways)

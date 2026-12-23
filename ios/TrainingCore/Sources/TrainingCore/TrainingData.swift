@@ -75,7 +75,7 @@ public struct TrainingData: Codable, Equatable, Sendable {
 public struct ImportPlan: Identifiable, Sendable {
     public let id = UUID()
     public let before: TrainingData
-    public let after: TrainingData
+    public private(set) var after: TrainingData
     public let addedWorkouts: Int
     public let skippedWorkouts: Int
     public let addedRecords: Int
@@ -87,6 +87,27 @@ public struct ImportPlan: Identifiable, Sendable {
     public var setsNeedingReview = 0
     /// Replacement only: workouts on this device that the file's contents take the place of.
     public var replacedWorkouts: Int?
+
+    init(before: TrainingData, after: TrainingData, addedWorkouts: Int, skippedWorkouts: Int, addedRecords: Int, keptRecords: Int = 0,
+         differingWorkouts: Int = 0, setsNeedingReview: Int = 0, replacedWorkouts: Int? = nil) {
+        self.before = before; self.after = after
+        self.addedWorkouts = addedWorkouts; self.skippedWorkouts = skippedWorkouts; self.addedRecords = addedRecords
+        self.keptRecords = keptRecords; self.differingWorkouts = differingWorkouts
+        self.setsNeedingReview = setsNeedingReview; self.replacedWorkouts = replacedWorkouts
+    }
+
+    /// Workouts that are not on this device yet.
+    public var newWorkouts: [WorkoutSession] {
+        let known = Set(before.workouts.map(\.id))
+        return after.workouts.filter { !known.contains($0.id) }
+    }
+
+    /// The same import with exercises recorded under the ones they were matched to.
+    public func merging(_ links: [String: ExerciseLink]) throws -> ImportPlan {
+        var plan = self
+        for (id, link) in links.sorted(by: { $0.key < $1.key }) { try plan.after.merge(id, into: link) }
+        return plan
+    }
 }
 
 public struct ImportCheckpoint: Codable, Sendable {

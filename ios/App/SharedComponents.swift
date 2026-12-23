@@ -36,12 +36,13 @@ struct ExercisePickerSheet: View {
     let language: TrainingLanguage
     /// Also finds exercises that plans never use.
     var includesLibrary = true
+    var replaced: ExerciseDefinition? = nil
     let choose: (ExerciseDefinition) -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            CatalogView(store: store, language: language, includesLibrary: includesLibrary, choose: choose)
+            CatalogView(store: store, language: language, includesLibrary: includesLibrary, replaced: replaced, choose: choose)
                 .toolbar { ToolbarItem(placement: .cancellationAction) {
                     Button(language.text("Cancel", "Չեղարկել")) { dismiss() }
                 } }
@@ -78,6 +79,23 @@ struct SetFormSheet: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Չեղարկել")) { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
+    }
+}
+
+/// Opens the search for the exercise that was really done, or should be done instead.
+struct ChangeExerciseButton: View {
+    let exercise: ExerciseDefinition
+    let language: TrainingLanguage
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "arrow.left.arrow.right").font(.body.weight(.medium)).foregroundStyle(Color.brand)
+                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(language.text("Change exercise: ", "Փոխել վարժությունը՝ ") + exercise.name(language))
+        .accessibilityIdentifier("change-exercise")
     }
 }
 

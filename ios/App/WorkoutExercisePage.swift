@@ -19,8 +19,6 @@ struct WorkoutExercisePage<Banner: View>: View {
     @State private var editing: SetSelection?
     @State private var removing = false
     @State private var editingRest = false
-    @State private var renaming = false
-    @State private var name = ""
     private let logging = WorkoutLogging()
 
     /// The set open for logging.
@@ -75,15 +73,6 @@ struct WorkoutExercisePage<Banner: View>: View {
                 store.change { try $0.setRest(seconds, for: exercise.id) }
             }
         }
-        .alert(language.text("Rename for this workout", "Վերանվանել այս մարզման համար"), isPresented: $renaming) {
-            TextField(language.text("Name", "Անուն"), text: $name)
-            Button(language.text("Save", "Պահպանել")) {
-                let original = store.exercise(exercise.definition.id)?.name(language) ?? exercise.definition.name(language)
-                let typed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-                store.change { try $0.renameExercise(exercise.id, to: typed.isEmpty ? original : typed) }
-            }
-            Button(language.text("Cancel", "Չեղարկել"), role: .cancel) {}
-        } message: { Text(language.text("Leave it empty to use the original name.", "Սկզբնական անունը վերադարձնելու համար թող դատարկ։")) }
         .confirmationDialog(language.text("Remove this exercise and its sets?", "Հեռացնե՞լ վարժությունն ու մոտեցումները"), isPresented: $removing, titleVisibility: .visible) {
             Button(language.text("Remove exercise", "Հեռացնել վարժությունը"), role: .destructive) { store.change { try $0.removeExercise(exercise.id) } }
         }
@@ -152,6 +141,7 @@ struct WorkoutExercisePage<Banner: View>: View {
             .buttonStyle(.plain)
             .accessibilityHint(language.text("Shows technique", "Ցուցադրում է տեխնիկան"))
             Spacer()
+            ChangeExerciseButton(exercise: exercise.definition, language: language, action: replace)
             menu
         }
         .padding(.horizontal, 20)
@@ -166,8 +156,6 @@ struct WorkoutExercisePage<Banner: View>: View {
 
     private var menu: some View {
         Menu {
-            Button(language.text("Replace exercise", "Փոխարինել վարժությունը"), action: replace)
-            Button(language.text("Rename for this workout", "Վերանվանել այս մարզման համար")) { name = exercise.definition.name(language); renaming = true }
             Button(language.text("Reorder exercises", "Դասավորել վարժությունները"), action: arrange).disabled(session.exercises.count < 2)
             Toggle(language.text("Suggest less often", "Առաջարկել ավելի հազվադեպ"), isOn: Binding(
                 get: { store.data.exercisePreferences(for: exercise.definition.id).suggestLess },

@@ -530,24 +530,25 @@ final class TrainingLogUITests: XCTestCase {
         app.buttons["save-rest"].tap()
         XCTAssertTrue(waitUntil { rest.label.contains("2:30") }, "The chosen rest is shown")
 
-        // Replacing keeps the finished sets.
-        openExerciseMenu()
-        app.buttons["Replace exercise"].tap()
+        // The search opens on the exercise's main muscle. Switching keeps the finished sets.
+        app.buttons["change-exercise"].tap()
+        XCTAssertTrue(app.buttons["chosen-muscle"].waitForExistence(timeout: 5))
+        capture("en-change-muscle")
         pickExercise("kettlebell", id: nil)
+        XCTAssertTrue(app.buttons["Switch now, keep finished sets"].waitForExistence(timeout: 5))
+        capture("en-change-question")
+        app.buttons["Switch now, keep finished sets"].tap()
         XCTAssertTrue(waitUntil { exercises.count == 3 })
         XCTAssertTrue(exercises.element(boundBy: 1).isSelected, "The new exercise is open")
         capture("en-session-library-exercise")
 
-        openExerciseMenu()
-        app.buttons["Rename for this workout"].tap()
-        let name = app.alerts.textFields.firstMatch
-        XCTAssertTrue(name.waitForExistence(timeout: 5))
-        name.typeText("X")
-        app.alerts.buttons["Save"].tap()
-        XCTAssertTrue(waitUntil { exercises.element(boundBy: 1).label.hasSuffix("X") })
+        // Holding a picture and dragging it moves the exercise.
+        let last = exercises.element(boundBy: 2).label
+        exercises.element(boundBy: 2).press(forDuration: 1, thenDragTo: exercises.element(boundBy: 0), withVelocity: .slow, thenHoldForDuration: 0.6)
+        XCTAssertTrue(waitUntil { exercises.element(boundBy: 0).label == last }, "Dragging the picture changes the order")
+        capture("en-session-dragged")
 
-        openExerciseMenu()
-        app.buttons["Reorder exercises"].tap()
+        app.buttons["arrange-strip"].tap()
         XCTAssertTrue(app.buttons["save-order"].waitForExistence(timeout: 5))
         capture("en-session-arrange")
         let handles = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Reorder' AND NOT label CONTAINS 'exercises'"))
@@ -556,6 +557,56 @@ final class TrainingLogUITests: XCTestCase {
         handles.element(boundBy: 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.6, thenDragTo: top, withVelocity: .slow, thenHoldForDuration: 0.5)
         app.buttons["save-order"].tap()
         XCTAssertTrue(waitUntil { exercises.element(boundBy: 0).label == moved }, "The order changed")
+    }
+
+    func testChangingAnExerciseInHistoryAndNamingNewOnes() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons.element(boundBy: 1).waitForExistence(timeout: 20))
+        openTab(1)
+        let session = app.descendants(matching: .any)["history-session"].firstMatch
+        XCTAssertTrue(session.waitForExistence(timeout: 5))
+        session.tap()
+        let change = app.buttons.matching(identifier: "change-exercise").firstMatch
+        scroll(to: change)
+        capture("en-history-change")
+        change.tap()
+        pickExercise("machine chest", id: "machine_press")
+        let changed = app.buttons.matching(identifier: "exercise-header").matching(NSPredicate(format: "label CONTAINS 'Machine Chest Press'")).firstMatch
+        XCTAssertTrue(changed.waitForExistence(timeout: 10), "The sets moved to the chosen exercise")
+        capture("en-history-changed")
+
+        // A known name cannot be added again.
+        openTab(2)
+        app.buttons["Add exercise"].tap()
+        let name = app.textFields["exercise-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Lat pull down")
+        XCTAssertTrue(app.buttons["known-exercise"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(waitUntil { !self.app.buttons["save-exercise"].isEnabled })
+        capture("en-known-name")
+        app.buttons["Cancel"].tap()
+    }
+
+    func testChoosingByMuscleInArmenianWithLargeText() throws {
+        app.launchArguments = ["-ui-test-store-id", storeID, "-training.language", "hy", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.buttons["start-workout"].tap()
+        XCTAssertTrue(app.buttons["change-exercise"].waitForExistence(timeout: 5))
+        capture("hy-change-header")
+        app.buttons["change-exercise"].tap()
+        let muscle = app.buttons["chosen-muscle"]
+        XCTAssertTrue(muscle.waitForExistence(timeout: 5))
+        capture("hy-change-muscle")
+        let before = muscle.label
+        app.descendants(matching: .any)["body-front"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.42, dy: 0.58)).tap()
+        XCTAssertTrue(waitUntil { muscle.exists && muscle.label != before }, "Tapping the body chooses another muscle")
+        capture("hy-change-tapped")
+        app.swipeUp()
+        capture("hy-change-options")
     }
 
     func testSwappingInThePlanAndSharingAWorkout() throws {
@@ -620,6 +671,63 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(found.waitForExistence(timeout: 5))
         capture("en-picker-" + query)
         found.tap()
+    }
+
+    func testImportedNamesAreMatchedAndMerged() throws {
+        try checkMatching("en", settings: "Settings", backups: "Data & backups", separate: "Keep separate", another: "Choose another exercise")
+        // The unknown exercise is still separate. Its own page can move it too.
+        openTab(2)
+        app.navigationBars.buttons["More"].firstMatch.tap()
+        app.buttons["Duplicate exercises"].tap()
+        let row = app.buttons["exercise-match"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        XCTAssertTrue(row.label.contains("Atlas Stone"))
+        XCTAssertTrue(app.buttons["merge-exercises"].label.contains("1"), "Only the name that is known is chosen")
+        row.tap()
+        app.buttons["Choose another exercise"].tap()
+        pickExercise("goblet", id: "goblet")
+        XCTAssertTrue(waitUntil { row.label.contains("Goblet Squat") })
+        capture("en-duplicates")
+        app.buttons["merge-exercises"].tap()
+        XCTAssertTrue(app.buttons["undo-merge"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["No exercises to merge"].waitForExistence(timeout: 10))
+        capture("en-duplicates-merged")
+        app.buttons["undo-merge"].tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "Undo brings the exercise back")
+    }
+
+    func testImportedNamesInArmenianWithLargeText() throws {
+        try checkMatching("hy", settings: "Կարգավորումներ", backups: "Տվյալներ և պահուստներ", separate: "Թողնել առանձին", another: "Ընտրել այլ վարժություն",
+                          extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
+    }
+
+    private func checkMatching(_ language: String, settings: String, backups: String, separate: String, another: String, extra: [String] = []) throws {
+        app.launchArguments = ["-ui-test-store-id", storeID, "-training.language", language] + extra
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launchEnvironment["UI_TEST_IMPORT"] = try SampleBackup.otherApp()
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons[settings].waitForExistence(timeout: 20))
+        app.tabBars.buttons[settings].tap()
+        centre(app.buttons[backups])
+        app.buttons[backups].tap()
+        XCTAssertTrue(app.buttons["import-backup"].waitForExistence(timeout: 5))
+        app.buttons["import-backup"].tap()
+        let rows = app.buttons.matching(identifier: "exercise-match")
+        func row(_ name: String) -> XCUIElement { rows.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch }
+        let pulldown = row("LAT PULL-DOWN")
+        for _ in 0..<8 where !pulldown.isHittable { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(pulldown.exists)
+        capture("\(language)-import-names")
+        centre(row("Seated Leg Curl"))
+        row("Seated Leg Curl").tap()
+        XCTAssertTrue(app.buttons[separate].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons[another].exists)
+        capture("\(language)-import-options")
+        app.buttons[separate].tap()
+        centre(app.buttons["confirm-import"])
+        capture("\(language)-import-names-end")
+        app.buttons["confirm-import"].tap()
+        XCTAssertTrue(waitUntil { !self.app.buttons["confirm-import"].exists })
     }
 
     func testWideAndNarrowSetsAreKeptApart() throws {

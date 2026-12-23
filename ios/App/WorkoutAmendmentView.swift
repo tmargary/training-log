@@ -9,6 +9,8 @@ struct WorkoutAmendmentView: View {
     @State private var amendment: WorkoutAmendment
     @State private var setForm: SetForm?
     @State private var picking = false
+    @State private var changing: WorkoutExercise?
+    @State private var changed: UUID?
     @State private var discarding = false
     @State private var error: String?
     @Environment(\.dismiss) private var dismiss
@@ -66,6 +68,9 @@ struct WorkoutAmendmentView: View {
                 errorMessage { try submit(form, weight: weight, amount: amount, rir: rir, style: style) }
             }
         }
+        .exerciseTargetPicker(Binding(get: { changing?.definition }, set: { if $0 == nil { changing = nil } }), store: store, language: language) { target, exercise in
+            if let changed { perform { try amendment.changeExercise(changed, to: ExerciseMatcher.link(exercise, to: target)) } }
+        }
         .sheet(isPresented: $picking) {
             ExercisePickerSheet(store: store, language: language) { exercise in
                 amendment.addExercise(exercise)
@@ -98,6 +103,7 @@ struct WorkoutAmendmentView: View {
             HStack {
                 ExerciseHeader(store: store, exercise: exercise.definition, language: language)
                 Spacer()
+                ChangeExerciseButton(exercise: exercise.definition, language: language) { changing = exercise; changed = exercise.id }
                 Menu {
                     if exercise.canAddDropSet {
                         Button(language.text("Add drop set", "Ավելացնել drop-սեթ")) { addSet(to: exercise, isDrop: true) }

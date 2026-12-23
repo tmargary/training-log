@@ -2,6 +2,17 @@ import Foundation
 
 /// Web-format backup used to seed isolated UI-test stores.
 enum SampleBackup {
+    /// A finished workout from another app, with its names for two known exercises and one that is unknown.
+    static func otherApp() throws -> String {
+        let start = Date().addingTimeInterval(-90 * 86_400).timeIntervalSince1970 * 1000
+        let exercises = ["LAT PULL-DOWN", "Single-Leg Seated Leg Curl", "Atlas Stone"].map { name in
+            ["ex": name, "sets": [["done": true, "w": 20, "r": 10, "at": start + 60_000] as [String: Any]]] as [String: Any]
+        }
+        let session: [String: Any] = ["id": "other-1", "status": "done", "startedAt": start, "finishedAt": start + 2_700_000, "exercises": exercises]
+        let backup: [String: Any] = ["app": "w26", "version": 1, "sessions": ["other-1": session]]
+        return String(decoding: try JSONSerialization.data(withJSONObject: backup), as: UTF8.self)
+    }
+
     /// Synthetic history relative to today: seven program weeks, weigh-ins and an active workout with a record.
     static func make(earlierThisWeek: Int = 0) throws -> String {
         let calendar = Calendar.current

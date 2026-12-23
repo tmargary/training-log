@@ -27,6 +27,35 @@ final class PersistenceTests: XCTestCase {
         XCTAssertEqual(try repository.loadData().workouts, [workout])
     }
 
+    func testMatchedNamesAreMergedAndCanBeUndone() async throws {
+        let file = Data("""
+        {"app":"w26","version":1,"sessions":{"a":{"id":"a","status":"done","startedAt":1796112000000,"finishedAt":1796115600000,"exercises":[
+          {"ex":"LAT PULL-DOWN","sets":[{"done":true,"w":50,"r":10,"at":1796113000000}]},
+          {"ex":"Atlas Stone","sets":[{"done":true,"w":80,"r":3,"at":1796114000000}]}]}}}
+        """.utf8)
+        let store = try WorkoutStore(repository: LocalWorkoutRepository(inMemory: true), catalog: WorkoutStore.bundledCatalog())
+        let model = ExerciseMatchingModel()
+        let plan = try store.previewImport(file)
+        await model.load(from: store, plan: plan)
+        XCTAssertEqual(model.links.mapValues(\.target.id), ["LAT PULL-DOWN": "lat_pd"], "Only the known name is chosen in advance")
+        XCTAssertEqual(model.items.count, 2)
+        XCTAssertTrue(store.importData(try plan.merging(model.links)))
+        XCTAssertEqual(store.workouts.first?.exercises.map(\.definition.id), ["lat_pd", "Atlas Stone"])
+        XCTAssertEqual(try store.previewImport(file).addedWorkouts, 0, "The same file is recognised afterwards")
+
+        await model.load(from: store)
+        XCTAssertEqual(model.items.map(\.id), ["Atlas Stone"])
+        let squat = try XCTUnwrap(store.exercise("goblet"))
+        model.choose(squat, for: model.items[0].exercise)
+        let before = store.data
+        XCTAssertTrue(store.merge(model.links))
+        XCTAssertEqual(store.workouts.first?.exercises.last?.definition, squat)
+        XCTAssertFalse(store.isOwn("goblet"))
+        store.undoImport()
+        XCTAssertNil(store.errorMessage)
+        XCTAssertEqual(store.data, before)
+    }
+
     func testEveryChangeSurvivesReopeningTheStore() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
