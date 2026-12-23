@@ -3,7 +3,7 @@ import Testing
 
 struct BilingualErrorTests {
     @Test(arguments: [WorkoutError.finished, .missingExercise, .missingSet, .invalidWeight, .invalidAmount, .invalidRIR, .emptyWorkout,
-                      .activeWorkoutExists, .duplicateRecord, .loggedExercise, .invalidGrouping, .invalidDrop, .notFinished, .futureDate])
+                      .activeWorkoutExists, .duplicateRecord, .invalidGrouping, .invalidDrop, .notFinished, .futureDate])
     func workoutErrorsAreTranslated(_ error: WorkoutError) {
         #expect(error.message(.hy) != error.message(.en))
         #expect(error.localizedDescription == error.message(.en))

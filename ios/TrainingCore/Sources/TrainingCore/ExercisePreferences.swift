@@ -41,4 +41,21 @@ public extension TrainingData {
         if preferences.suggestLess { lessOften.append(.string(id)) }
         setRecord(.array(lessOften), id: "suggestLess", collection: "settings")
     }
+
+    /// Exercises that routines always exchange, in the web app's `swaps` setting: the planned identifier and the chosen one.
+    var replacements: [String: String] { (records("settings")["swaps"]?.object ?? [:]).compactMapValues(\.string) }
+
+    /// Exchanges an exercise in every later routine. An exercise that already stands for another keeps pointing to that one.
+    mutating func replaceAlways(_ id: String, with replacement: String) {
+        var swaps = replacements
+        let planned = swaps.first { $0.value == id }?.key ?? id
+        swaps[planned] = planned == replacement ? nil : replacement
+        setRecord(.object(swaps.mapValues(JSONValue.string)), id: "swaps", collection: "settings")
+    }
+
+    mutating func removeReplacement(of id: String) {
+        var swaps = replacements
+        swaps[id] = nil
+        setRecord(.object(swaps.mapValues(JSONValue.string)), id: "swaps", collection: "settings")
+    }
 }

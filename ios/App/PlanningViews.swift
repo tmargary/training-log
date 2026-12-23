@@ -20,7 +20,14 @@ enum MuscleNames {
 @MainActor
 @Observable
 final class PlanningViewModel {
-    var checkIn = WorkoutCheckIn()
+    var checkIn = WorkoutCheckIn() {
+        didSet {
+            // Exchanges belong to the plan they were made for.
+            var previous = oldValue
+            previous.swaps = checkIn.swaps
+            if previous != checkIn, !checkIn.swaps.isEmpty { checkIn.swaps = [:] }
+        }
+    }
     /// Exercises the user left out.
     var removed = Set<String>()
     private(set) var suggestion: WorkoutPlan?
@@ -34,6 +41,11 @@ final class PlanningViewModel {
     var plan: WorkoutPlan? { suggestion?.removing(removed) }
     /// The plan when it has something to train.
     var startablePlan: WorkoutPlan? { plan.flatMap { $0.items.isEmpty ? nil : $0 } }
+
+    func exchange(_ id: String, for other: String) {
+        let original = suggestion?.originals?[id] ?? id
+        checkIn.swaps[original] = other == original ? nil : other
+    }
 
     /// Begins with the usual workout length. A length chosen for today stays until the usual one changes.
     func adoptUsualMinutes(_ minutes: Int) {
@@ -152,6 +164,9 @@ struct PlanningView: View {
                     }
                 }
             }.accessibilityIdentifier("sore-muscles")
+            if model.suggestion?.offersDumbbells == true {
+                Toggle(language.text("I have dumbbells today", "Այսօր հանտելներ ունեմ"), isOn: $model.checkIn.dumbbellsToday).font(.headline).accessibilityIdentifier("dumbbells-today")
+            }
         }.card()
     }
 
@@ -169,7 +184,8 @@ struct PlanningView: View {
                 Text(language.text("No suitable exercises for this check-in. Adjust the time or your preferences.", "Այս պայմանների համար համապատասխան վարժություններ չկան։ Փոխիր ժամանակը կամ նախընտրությունները։")).foregroundStyle(Color.secondaryText)
             }
             ForEach(plan.items) { item in
-                PlannedExerciseRow(store: store, item: item, language: language) { model.removed.insert(item.id) }
+                PlannedExerciseRow(store: store, item: item, language: language, alternatives: plan.alternatives?[item.id] ?? [],
+                                   exchange: { model.exchange(item.id, for: $0) }) { model.removed.insert(item.id) }
             }
             if !model.removed.isEmpty {
                 Button(language.text("Restore removed exercises", "Վերականգնել հեռացվածները"), systemImage: "arrow.uturn.backward") { model.removed = [] }
@@ -194,6 +210,12 @@ struct PlanningView: View {
                     Text(language.text("Not covered in this plan", "Այս պլանում չընդգրկված")).font(.headline).padding(.top, 6)
                     ForEach(plan.deferred, id: \.id) { LabeledContent(MuscleNames.name($0.id, language), value: reason($0.reason)) }
                 }
+                if plan.gainsWeightFast == true {
+                    Text(language.text("Your weight is rising faster than the 100–200 g a week meant for building muscle.", "Քաշդ աճում է ավելի արագ, քան մկանային զանգվածի համար նախատեսված շաբաթական 100–200 գ-ը։"))
+                }
+                if plan.unknownEffort {
+                    Text(language.text("Some sets have no RIR, so the plan used their date and number.", "Որոշ մոտեցումներ RIR չունեն, ուստի պլանը հաշվի է առել դրանց ամսաթիվն ու քանակը։")).foregroundStyle(Color.secondaryText)
+                }
                 if !plan.unmapped.isEmpty { Text(language.text("Unclassified exercises", "Չդասակարգված վարժություններ") + ": " + plan.unmapped.joined(separator: ", ")) }
             }.font(.subheadline).padding(.top, 10)
         } label: {
@@ -217,6 +239,9 @@ struct PlannedExerciseRow: View {
     let store: WorkoutStore
     let item: PlannedExercise
     let language: TrainingLanguage
+    /// Exercises that fit in its place, best match first.
+    var alternatives: [String] = []
+    var exchange: ((String) -> Void)? = nil
     /// Leaves the exercise out of the plan. Nil where the plan is fixed.
     var remove: (() -> Void)? = nil
 
@@ -237,6 +262,15 @@ struct PlannedExerciseRow: View {
                     Spacer(minLength: 0)
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain).disabled(exercise == nil).accessibilityIdentifier("planned-exercise")
+            if let exchange, !alternatives.isEmpty {
+                Menu {
+                    ForEach(alternatives.compactMap(store.exercise)) { other in Button(other.name(language)) { exchange(other.id) } }
+                } label: {
+                    Image(systemName: "arrow.triangle.2.circlepath").font(.footnote.bold()).foregroundStyle(Color.secondaryText)
+                        .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                        .accessibilityLabel(language.text("Swap ", "Փոխարինել՝ ") + name)
+                }.accessibilityIdentifier("swap-exercise")
+            }
             if let remove {
                 Button(language.text("Remove ", "Հեռացնել՝ ") + name, systemImage: "xmark", action: remove)
                     .labelStyle(.iconOnly).font(.footnote.bold()).foregroundStyle(Color.secondaryText)

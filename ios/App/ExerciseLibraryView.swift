@@ -13,20 +13,31 @@ struct ExerciseLibraryView<Header: View>: View {
         List {
             header
             Section {
-                ForEach(filter.apply(to: store.catalog, profiles: store.profiles, language: language)) { exercise in
+                let exercises = store.exercises(matching: filter, language)
+                if exercises.isEmpty { ContentUnavailableView.search(text: filter.query) }
+                ForEach(exercises) { exercise in
                     NavigationLink {
                         ExerciseDetailView(store: store, exercise: exercise, language: language).zoomDestination(exercise.id, in: zoom)
                     } label: {
                         ExerciseRow(exercise: exercise, profile: store.profiles[exercise.id], language: language, zoom: zoom)
                     }.accessibilityIdentifier("exercise-" + exercise.id)
                 }
+            } footer: {
+                if !filter.isActive {
+                    Text(language.text("Search or filter to find \(store.library.count) more exercises.", "Որոնիր կամ զտիր՝ ևս \(store.library.count) վարժություն գտնելու համար։"))
+                }
             }
         }
         .searchable(text: $filter.query, prompt: language.text("Search exercises", "Որոնել վարժություններ"))
         .navigationTitle(language.text("Exercises", "Վարժություններ")).compactLargeTitle()
         .toolbar {
-            MuscleFilterMenu(muscle: $filter.muscle, language: language)
-            Button(language.text("Add exercise", "Ավելացնել վարժություն"), systemImage: "plus") { adding = true }
+            ToolbarItem(placement: .primaryAction) { MuscleFilterMenu(muscle: $filter.muscle, language: language) }
+            ToolbarItem(placement: .primaryAction) {
+                Button(language.text("Add exercise", "Ավելացնել վարժություն"), systemImage: "plus") { adding = true }
+            }
+            ToolbarItem(placement: .secondaryAction) {
+                ExportLink(title: language.text("Export exercise list", "Արտահանել վարժությունների ցանկը"), file: .exerciseList(store))
+            }
         }
         .sheet(isPresented: $adding) { ExerciseEditor(store: store, exercise: nil, language: language) }
     }

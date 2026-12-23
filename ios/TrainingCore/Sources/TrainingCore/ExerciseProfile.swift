@@ -18,6 +18,10 @@ public struct ExerciseProfile: Codable, Sendable {
     public let mistakesHy: String
     public let mistakesEn: String
     public let video: String
+    /// Other words that find the exercise, such as its equipment and muscles.
+    public let search: String?
+    /// A hold done once on each side.
+    public let bothSides: Bool?
 
     /// Muscles the exercise mainly trains, in the given display order.
     public func primaryMuscles(order: [String]) -> [String] { Self.primaryMuscles(roles: roles, order: order) }

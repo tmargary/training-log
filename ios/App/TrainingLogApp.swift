@@ -86,6 +86,7 @@ struct RootView: View {
         .tabBarMinimizeBehavior(.onScrollDown)
         .workoutBar(store.active, offer: offer, model: model, language: language) { openWorkout() }
         .environment(offer)
+        .environment(\.bodyFigure, store.data.trainingPreferences.figure)
         .onChange(of: model.request, initial: true) { _, request in
             guard let request else { return }
             model.request = nil
@@ -93,6 +94,7 @@ struct RootView: View {
         }
         .sheet(isPresented: $showWorkout) {
             NavigationStack { ActiveWorkoutView(store: store, model: model, language: language) { showWorkout = false } }
+                .environment(\.bodyFigure, store.data.trainingPreferences.figure)
                 .zoomDestination(Self.workoutCard, in: opensFromCard ? zoom : nil)
         }
         .alert(language.text("Could not complete", "Չհաջողվեց ավարտել"), isPresented: Binding(

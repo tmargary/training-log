@@ -47,7 +47,7 @@ public struct ExerciseDefinition: Codable, Hashable, Identifiable, Sendable {
 }
 
 public enum WorkoutError: Error, LocalizedError, Equatable {
-    case finished, missingExercise, missingSet, invalidWeight, invalidAmount, invalidRIR, emptyWorkout, activeWorkoutExists, duplicateRecord, loggedExercise, invalidGrouping, invalidDrop, notFinished, futureDate
+    case finished, missingExercise, missingSet, invalidWeight, invalidAmount, invalidRIR, emptyWorkout, activeWorkoutExists, duplicateRecord, invalidGrouping, invalidDrop, notFinished, futureDate
 }
 
 public struct WorkoutSet: Codable, Equatable, Identifiable, Sendable {
@@ -102,18 +102,26 @@ public struct WorkoutSet: Codable, Equatable, Identifiable, Sendable {
 
 public struct WorkoutExercise: Codable, Equatable, Identifiable, Sendable {
     public let id: UUID
-    public let definition: ExerciseDefinition
+    public internal(set) var definition: ExerciseDefinition
     public internal(set) var sets: [WorkoutSet]
     public internal(set) var webRecord: JSONValue?
     public let prescription: PlannedExercise?
     public fileprivate(set) var note: String?
     public fileprivate(set) var groupID: String? {
         get { webRecord?["g"].string }
-        set {
-            var record = webRecord?.object ?? [:]
-            record["g"] = newValue.map(JSONValue.string)
-            webRecord = record.isEmpty ? nil : .object(record)
-        }
+        set { setField("g", newValue.map(JSONValue.string)) }
+    }
+    public static let restRange = 15...600
+    /// Rest in seconds chosen for this workout instead of the prescribed one, in the web app's `restSeconds` field.
+    public fileprivate(set) var restSeconds: Int? {
+        get { webRecord?["restSeconds"].number.map { Int($0) }.flatMap { Self.restRange.contains($0) ? $0 : nil } }
+        set { setField("restSeconds", newValue.map { .number(Decimal($0)) }) }
+    }
+
+    private mutating func setField(_ key: String, _ value: JSONValue?) {
+        var record = webRecord?.object ?? [:]
+        record[key] = value
+        webRecord = record.isEmpty ? nil : .object(record)
     }
 
     public init(id: UUID = UUID(), definition: ExerciseDefinition, prescription: PlannedExercise? = nil) {
@@ -164,6 +172,14 @@ public struct WorkoutSession: Codable, Equatable, Identifiable, Sendable {
         updatedAt = max(updatedAt, at)
     }
 
+    /// Applies several edits as one revision, because storage accepts one revision at a time. An error leaves the workout unchanged.
+    public mutating func combine(_ edits: (inout WorkoutSession) throws -> Void) rethrows {
+        var edited = self
+        try edits(&edited)
+        edited.revision = min(edited.revision, revision + 1)
+        self = edited
+    }
+
     func exerciseIndex(_ id: UUID) throws -> Int {
         guard let index = exercises.firstIndex(where: { $0.id == id }) else { throw WorkoutError.missingExercise }
         return index
@@ -190,15 +206,50 @@ public struct WorkoutSession: Codable, Equatable, Identifiable, Sendable {
         change(at: at)
     }
 
-    public mutating func replaceExercise(_ id: UUID, with definition: ExerciseDefinition, at: Date = Date()) throws {
+    /// Replaces an exercise and returns the identifier of the new one. Logged sets stay with the old exercise,
+    /// and the new one follows it with the sets that were left.
+    @discardableResult
+    public mutating func replaceExercise(_ id: UUID, with definition: ExerciseDefinition, at: Date = Date()) throws -> UUID {
         guard status == .active else { throw WorkoutError.finished }
         let index = try exerciseIndex(id)
         let old = exercises[index]
-        guard !old.sets.contains(where: \.isLogged) else { throw WorkoutError.loggedExercise }
         var replacement = WorkoutExercise(definition: definition)
-        replacement.groupID = old.groupID
-        replacement.sets = (0..<max(1, old.sets.filter { !$0.isDrop }.count)).map { _ in WorkoutSet() }
-        exercises[index] = replacement
+        replacement.sets = (0..<max(1, old.sets.filter { !$0.isDrop && !$0.isLogged }.count)).map { _ in WorkoutSet() }
+        if old.sets.contains(where: \.isLogged) {
+            exercises[index].sets.removeAll { !$0.isLogged }
+            let last = old.groupID.flatMap { group in exercises.lastIndex { $0.groupID == group } } ?? index
+            exercises.insert(replacement, at: last + 1)
+        } else {
+            replacement.groupID = old.groupID
+            exercises[index] = replacement
+        }
+        change(at: at)
+        return replacement.id
+    }
+
+    /// Sets the rest of an exercise. A superset rests once per round, so its members share the time.
+    public mutating func setRest(_ seconds: Int, for exerciseID: UUID, at: Date = Date()) throws {
+        guard status == .active else { throw WorkoutError.finished }
+        guard WorkoutExercise.restRange.contains(seconds) else { throw DataError.invalid("rest (15–600 seconds)") }
+        let index = try exerciseIndex(exerciseID), group = exercises[index].groupID
+        for member in exercises.indices where member == index || (group != nil && exercises[member].groupID == group) { exercises[member].restSeconds = seconds }
+        change(at: at)
+    }
+
+    /// Shows an exercise under another name in this workout only. Its history stays connected.
+    public mutating func renameExercise(_ id: UUID, to name: String, at: Date = Date()) throws {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name.count <= 80 else { throw DataError.invalid("exercise name") }
+        let index = try exerciseIndex(id), definition = exercises[index].definition
+        exercises[index].definition = ExerciseDefinition(id: definition.id, en: name, hy: name, unit: definition.unit)
+        change(at: at)
+    }
+
+    /// Puts the exercises in the given order. Supersets whose members are no longer together are split.
+    public mutating func arrangeExercises(_ order: [UUID], at: Date = Date()) throws {
+        guard order.count == exercises.count, Set(order) == Set(exercises.map(\.id)) else { throw WorkoutError.missingExercise }
+        exercises = try order.map { exercises[try exerciseIndex($0)] }
+        clearSplitGroups()
         change(at: at)
     }
 

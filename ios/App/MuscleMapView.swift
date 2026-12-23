@@ -5,6 +5,7 @@ private struct MuscleArtwork: Decodable {
     struct Command: Decodable { let op: String; let points: [Double] }
     struct Region: Decodable { let id: String; let commands: [Command]; let x: Double; let y: Double; let mirror: Bool; let show: Bool }
     let outline: [Command]
+    let outlineFemale: [Command]
     let front: [Region]
     let back: [Region]
 
@@ -62,6 +63,11 @@ struct CoverageLegend: View {
     }
 }
 
+extension EnvironmentValues {
+    /// The outline that every body map uses.
+    @Entry var bodyFigure = TrainingPreferences.Figure.male
+}
+
 /// The front and back of the body with trained muscles coloured. With `select`, muscles react to taps.
 struct MuscleFigures: View {
     let values: [String: Double]
@@ -70,6 +76,7 @@ struct MuscleFigures: View {
     var isLabelled = true
     var selected: String? = nil
     var select: ((String) -> Void)? = nil
+    @Environment(\.bodyFigure) private var bodyFigure
 
     var body: some View {
         if let artwork = MuscleArtwork.bundled {
@@ -85,8 +92,9 @@ struct MuscleFigures: View {
         let side = back ? language.text("Back", "Հետևից") : language.text("Front", "Առջևից")
         return VStack(spacing: 4) {
             ZStack {
-                MuscleShape(commands: artwork.outline).fill(.secondary.opacity(0.14))
-                MuscleShape(commands: artwork.outline).stroke(.secondary.opacity(0.4), lineWidth: 0.8)
+                let outline = bodyFigure == .female ? artwork.outlineFemale : artwork.outline
+                MuscleShape(commands: outline).fill(.secondary.opacity(0.14))
+                MuscleShape(commands: outline).stroke(.secondary.opacity(0.4), lineWidth: 0.8)
                 ForEach(Array(regions.enumerated()), id: \.offset) { _, region in
                     let value = values[region.id, default: 0], shape = MuscleShape(commands: region.commands, mirrored: region.mirror)
                     shape.fill(value >= target ? Color.mint : value > 0 ? .orange : .secondary.opacity(0.22))

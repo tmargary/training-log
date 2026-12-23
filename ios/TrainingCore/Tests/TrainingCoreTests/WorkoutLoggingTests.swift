@@ -32,7 +32,6 @@ final class WorkoutLoggingTests: XCTestCase {
         let imported = try BackupService().preview(backup, existing: TrainingData(), catalog: [press, row]).after.workouts[0]
         XCTAssertEqual(imported.exercises[0].groupID, imported.exercises[1].groupID)
         XCTAssertTrue(imported.exercises[0].sets.last!.isDrop)
-        XCTAssertThrowsError(try workout.replaceExercise(a, with: row))
     }
 
     func testExerciseHistoryIsNewestFirstAndFollowsOlderNames() throws {

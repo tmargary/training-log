@@ -70,6 +70,10 @@ struct InsightCharts: View {
             if !showsAll && series.count > Self.shown {
                 Button(language.text("Show all \(series.count) exercises", "Ցույց տալ բոլոր \(series.count) վարժությունները")) { showsAll = true }
             }
+            if !store.completed.isEmpty {
+                NavigationLink(language.text("Exercise history", "Վարժությունների պատմություն")) { TrainedExercisesView(store: store, language: language) }
+                    .accessibilityIdentifier("trained-exercises")
+            }
         } header: {
             Text(language.text("Strength", "Ուժ"))
         } footer: {

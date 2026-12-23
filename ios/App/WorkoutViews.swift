@@ -13,6 +13,9 @@ struct SetEditor: View {
     /// Kilograms added or removed by one tap.
     let step: Double
     let hold: ((Int) -> Void)?
+    /// The rest of a superset round, which can be logged together with this set.
+    struct Round { let count: Int; let log: () -> Void }
+    let round: Round?
     let draftChanged: ((SetDraft) -> Void)?
     let save: (Double?, Double, Int?) -> Bool
     @State private var editedWeight: String?
@@ -24,9 +27,9 @@ struct SetEditor: View {
 
     init(language: TrainingLanguage, unit: ExerciseUnit, index: Int, initial: WorkoutSet? = nil,
          suggestion: WorkoutLogging.Entry? = nil, previous: WorkoutSet? = nil, isNext: Bool = false, bar: Double? = nil, step: Double = 2.5,
-         hold: ((Int) -> Void)? = nil, draft: SetDraft? = nil, draftChanged: ((SetDraft) -> Void)? = nil, save: @escaping (Double?, Double, Int?) -> Bool) {
+         hold: ((Int) -> Void)? = nil, round: Round? = nil, draft: SetDraft? = nil, draftChanged: ((SetDraft) -> Void)? = nil, save: @escaping (Double?, Double, Int?) -> Bool) {
         self.language = language; self.unit = unit; self.index = index; self.initial = initial
-        self.suggestion = suggestion; self.previous = previous; self.isNext = isNext; self.bar = bar; self.step = step; self.hold = hold; self.draftChanged = draftChanged; self.save = save
+        self.suggestion = suggestion; self.previous = previous; self.isNext = isNext; self.bar = bar; self.step = step; self.hold = hold; self.round = round; self.draftChanged = draftChanged; self.save = save
         _editedWeight = State(initialValue: draft?.weight)
         _editedAmount = State(initialValue: draft?.amount)
         _rir = State(initialValue: draft?.rir ?? initial?.rir)
@@ -83,6 +86,12 @@ struct SetEditor: View {
                 WideButtonLabel(title: language.text("Log set", "Գրանցել մոտեցումը"), systemImage: "checkmark")
             }
             .buttonStyle(.glassProminent).tint(.prominentFill).accessibilityIdentifier("log-set").disabled(!validEntry)
+            if let round {
+                Button { focused = nil; round.log() } label: {
+                    Label(language.text("Log the round · \(round.count) sets", "Գրանցել շրջանը · \(round.count) մոտեցում"), systemImage: "checkmark.circle")
+                        .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+                }.buttonStyle(.borderless).accessibilityIdentifier("log-round")
+            }
         }
         .padding(.vertical, 8)
         .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
@@ -151,13 +160,16 @@ struct LoggedSetRow: View {
 struct CatalogView: View {
     let store: WorkoutStore
     let language: TrainingLanguage
+    var includesLibrary = true
     let choose: (ExerciseDefinition) -> Void
     @State private var filter = ExerciseFilter()
     @State private var destination: TrainingDestination?
 
     var body: some View {
         List {
-            ForEach(filter.apply(to: store.catalog, profiles: store.profiles, language: language)) { exercise in
+            let exercises = store.exercises(matching: filter, includingLibrary: includesLibrary, language)
+            if exercises.isEmpty { ContentUnavailableView.search(text: filter.query) }
+            ForEach(exercises) { exercise in
                 HStack(spacing: 4) {
                     Button { choose(exercise) } label: {
                         ExerciseRow(exercise: exercise, profile: store.profiles[exercise.id], language: language)

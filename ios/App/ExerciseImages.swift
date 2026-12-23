@@ -1,20 +1,32 @@
 import SwiftUI
 import UIKit
 
-/// Loads bundled exercise artwork and keeps decoded thumbnails in memory.
+/// Loads exercise artwork: bundled files, and pictures of library exercises from their public source, which stay on the phone.
+/// Decoded thumbnails are kept in memory.
 @MainActor
 enum ExerciseImages {
     private static let cache = NSCache<NSString, UIImage>()
 
-    static func image(named name: String) -> UIImage? {
-        url(for: name).flatMap { UIImage(contentsOfFile: $0.path) }
+    private static let session = {
+        let configuration = URLSessionConfiguration.default
+        configuration.requestCachePolicy = .returnCacheDataElseLoad
+        configuration.urlCache = URLCache(memoryCapacity: 4_000_000, diskCapacity: 100_000_000, directory: URL.cachesDirectory.appending(path: "ExercisePictures"))
+        configuration.httpShouldSetCookies = false
+        return URLSession(configuration: configuration)
+    }()
+
+    static func image(named name: String) async -> UIImage? {
+        if let file = url(for: name) { return UIImage(contentsOfFile: file.path) }
+        guard let source = URL(string: name), source.scheme == "https", source.host() == "raw.githubusercontent.com",
+              let (data, response) = try? await session.data(from: source), (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return UIImage(data: data)
     }
 
     static func cachedThumbnail(_ name: String) -> UIImage? { cache.object(forKey: name as NSString) }
 
     static func thumbnail(_ name: String, side: CGFloat) async -> UIImage? {
         if let cached = cachedThumbnail(name) { return cached }
-        guard let image = image(named: name) else { return nil }
+        guard let image = await image(named: name) else { return nil }
         let scale = side / max(1, min(image.size.width, image.size.height))
         let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
         guard let thumbnail = await image.byPreparingThumbnail(ofSize: size) else { return nil }
@@ -66,6 +78,8 @@ struct ExerciseTechniqueImage: View {
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
             ZStack {
+                // Keeps the place while a picture loads, or when there is no connection.
+                if frames.isEmpty { Image(systemName: "dumbbell").font(.largeTitle).foregroundStyle(Color.secondaryText).frame(maxWidth: .infinity, minHeight: 220) }
                 ForEach(frames.indices, id: \.self) { frame in
                     Image(uiImage: frames[frame]).resizable().scaledToFit().opacity(frame == index ? 1 : 0)
                 }
@@ -78,9 +92,12 @@ struct ExerciseTechniqueImage: View {
             }
         }
         .motion(.easeInOut(duration: 0.35), value: index)
-        .onAppear {
+        .task {
             guard frames.isEmpty else { return }
-            frames = names.compactMap(ExerciseImages.image)
+            var loaded: [UIImage] = []
+            for name in names { if let image = await ExerciseImages.image(named: name) { loaded.append(image) } }
+            guard !Task.isCancelled else { return }
+            frames = loaded
             playing = frames.count > 1 && !reduceMotion
         }
         .task(id: playing) {

@@ -1553,6 +1553,13 @@ function plannerPriorities(){
 }
 
 
+function suggestedWeightPace(weights,settings,date,goal){
+  if (!/^(?:Մկանային զանգված|Build muscle)$/i.test(goal || '') || !settings.startDate) return false;
+  const trend = trendWindow(weights,settings,date);
+  return trend.enough && trend.se <= TREND.maxSe && trend.kgWk - trend.se*trend.level/100 > 0.25;
+}
+
+
 let personalPlan = null;
 
 function makePlan(answers, date){
@@ -1699,14 +1706,33 @@ function nativePlan(inputJSON) {
     const coverage = muscleCoverage(S.sessions,active,nativeNow);
     const recent = recentExerciseHistory(S.sessions,active,nativeNow);
     const policy = suggestedWorkoutPolicy(coverage.evidence,nativeNow);
-    const catalog = adjustSuggestedCandidates(adaptiveCatalogue(c,coverage,false,S.sessions,policy),policy,nativeNow,recent.ids);
-    const favorite = nativeFavorites();
     const checkIn = input.checkIn;
+    const catalog = adjustSuggestedCandidates(adaptiveCatalogue(c,coverage,!!checkIn.dumbbellsToday,S.sessions,policy),policy,nativeNow,recent.ids);
+    const favorite = nativeFavorites();
     // Enough to win its movement pattern. Recovery, time and sore muscles still decide first.
     const sore = new Set(checkIn.sore);
     for (const item of catalog)
       if (favorite(item.id) && !Object.keys(item.roles).some(id => sore.has(id))) item.continuity = (item.continuity || 0) + 6;
-    const plan = adaptiveWorkout({coverage,catalog,checkIn,now:nativeNow,priorities:plannerPriorities(),preferGym:Boolean(personalPlan?.gym)});
+    const suggested = adaptiveWorkout({coverage,catalog,checkIn,now:nativeNow,priorities:plannerPriorities(),preferGym:Boolean(personalPlan?.gym)});
+    // Chosen exchanges, by the same rules as the web preview: they must be usable, distinct and fit in the time.
+    const prefs = checkInValues(checkIn), recovery = workoutRecovery(coverage.evidence,nativeNow);
+    const assessed = catalog.map(item => evaluatePlannerCandidate(item,recovery,prefs));
+    let chosen = suggested.items.map(item => {
+      const swap = assessed.find(other => other.id === checkIn.swaps?.[item.id]);
+      return swap && !swap.blocked ? {...swap,bonus:item.bonus,original:item.id} : {...item,original:item.id};
+    });
+    if (new Set(chosen.map(item => item.id)).size !== chosen.length || adaptiveSeconds(chosen) > prefs.minutes*60)
+      chosen = suggested.items.map(item => ({...item,original:item.id}));
+    const plan = describeAdaptivePlan(orderAdaptiveItems(chosen),coverage,assessed,prefs);
+    const planned = new Set(plan.items.map(item => item.id));
+    const alternatives = Object.fromEntries(plan.items.map((item,index) => [item.id,assessed.filter(other => !other.blocked && other.penalty < 3
+      && !planned.has(other.id) && other.area === item.area && !plan.items.some(entry => entry !== item && entry.pattern === other.pattern)
+      && adaptiveSeconds(plan.items.map((current,i) => i === index ? other : current)) <= prefs.minutes*60)
+      .sort((a,b) => Number(b.pattern === item.pattern)-Number(a.pattern === item.pattern) || Number(!!a.suggestLess)-Number(!!b.suggestLess)).map(other => other.id)]));
+    const offersDumbbells = !!checkIn.dumbbellsToday || plan.deferred.some(({id,reason}) => reason === 'equipment' && coverage.credits[id] === 0
+      && [...ADAPTIVE_DUMBBELL].some(key => !BENCH_GEAR.has(key) && muscleRoles(key)[id] === 1 && !personalPlan?.isExcluded(key)));
+    const goal = String(S.settings.nativeProfile?.goal || '').trim() || 'Build muscle';
+    const gainsWeightFast = !!(personalPlan && suggestedWeightPace(backup.weights || {},s,today(),goal));
     const cur = {id:'native-preview',date:today(),startedAt:nativeNow};
     const items = plan.items.map(item=>{
       const rx = rxFor(item.slot,c.wk,s);
@@ -1714,7 +1740,8 @@ function nativePlan(inputJSON) {
       const suggestion = suggest(item.id,rx,history,s);
       return {id:item.id,sets:rx.sets,low:rx.lo,high:rx.hi,rir:rx.rlo,rest:rx.rest,load:suggestion.load,amount:exInfo(item.id).unit==='s' ? suggestedHold(item.id,rx,S.sessions,cur) : suggestion.reps[0],amounts:exInfo(item.id).unit==='s' ? Array(rx.sets).fill(suggestedHold(item.id,rx,S.sessions,cur)) : suggestion.reps,reason:suggestion.kind};
     });
-    return JSON.stringify({items,minutes:plan.minutes,credits:coverage.credits,gaps:coverage.gaps,unmapped:[...coverage.unmapped],deferred:plan.deferred,unknownEffort:plan.unknownEffort});
+    return JSON.stringify({items,minutes:plan.minutes,credits:coverage.credits,gaps:coverage.gaps,unmapped:[...coverage.unmapped],deferred:plan.deferred,unknownEffort:plan.unknownEffort,
+      alternatives,originals:Object.fromEntries(plan.items.map(item=>[item.id,item.original])),offersDumbbells,gainsWeightFast});
   }
 function nativeRoutines(inputJSON) {
     const input=JSON.parse(inputJSON); nativeNow=input.now;

@@ -10,6 +10,7 @@ struct WorkoutExercisePage<Banner: View>: View {
     let language: TrainingLanguage
     @Binding var isTimerCollapsed: Bool
     let replace: () -> Void
+    let arrange: () -> Void
     /// Opens the exercise to do after this one, or finishes when nothing is left.
     let advance: () -> Void
     @ViewBuilder let banner: Banner
@@ -17,6 +18,9 @@ struct WorkoutExercisePage<Banner: View>: View {
     @State private var chosen: UUID?
     @State private var editing: SetSelection?
     @State private var removing = false
+    @State private var editingRest = false
+    @State private var renaming = false
+    @State private var name = ""
     private let logging = WorkoutLogging()
 
     /// The set open for logging.
@@ -38,6 +42,10 @@ struct WorkoutExercisePage<Banner: View>: View {
                 if exercise.isComplete { Section { nextButton }.listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
                 ExerciseHistorySection(store: store, exercise: exercise.definition, language: language)
                 Section {
+                    Button { editingRest = true } label: {
+                        LabeledContent(language.text("Rest between sets", "Հանգիստ մոտեցումների միջև"), value: language.clock(logging.restLength(of: exercise)))
+                            .foregroundStyle(Color.primary)
+                    }.accessibilityIdentifier("exercise-rest")
                     NavigationLink {
                         WorkoutNoteEditor(store: store, workoutID: session.id, exerciseID: exercise.id, language: language)
                     } label: {
@@ -61,6 +69,20 @@ struct WorkoutExercisePage<Banner: View>: View {
             }
         }
         .sheet(item: $editing) { SetEditingView(store: store, selection: $0, language: language) }
+        .sheet(isPresented: $editingRest) {
+            RestLengthSheet(seconds: logging.restLength(of: exercise), isShared: exercise.groupID != nil, language: language) { seconds in
+                store.change { try $0.setRest(seconds, for: exercise.id) }
+            }
+        }
+        .alert(language.text("Rename for this workout", "Վերանվանել այս մարզման համար"), isPresented: $renaming) {
+            TextField(language.text("Name", "Անուն"), text: $name)
+            Button(language.text("Save", "Պահպանել")) {
+                let original = store.exercise(exercise.definition.id)?.name(language) ?? exercise.definition.name(language)
+                let typed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                store.change { try $0.renameExercise(exercise.id, to: typed.isEmpty ? original : typed) }
+            }
+            Button(language.text("Cancel", "Չեղարկել"), role: .cancel) {}
+        } message: { Text(language.text("Leave it empty to use the original name.", "Սկզբնական անունը վերադարձնելու համար թող դատարկ։")) }
         .confirmationDialog(language.text("Remove this exercise and its sets?", "Հեռացնե՞լ վարժությունն ու մոտեցումները"), isPresented: $removing, titleVisibility: .visible) {
             Button(language.text("Remove exercise", "Հեռացնել վարժությունը"), role: .destructive) { store.change { try $0.removeExercise(exercise.id) } }
         }
@@ -89,11 +111,13 @@ struct WorkoutExercisePage<Banner: View>: View {
         let previous = logging.previousSets(for: exercise, in: session, history: store.completed, aliases: store.aliases)
         let entry = logging.entry(for: exercise, index: index, previous: previous, bodyweight: store.profiles[id]?.bodyweight ?? false, increment: store.weightStep(for: id))
         let hold: ((Int) -> Void)? = exercise.definition.unit == .s ? { seconds in
-            model.timer.start(seconds: seconds, title: language.text("Hold finished", "Պահումն ավարտված է"), holdSetID: set.id)
+            model.timer.startHold(set.id, seconds: seconds, bothSides: store.profile(for: id)?.bothSides == true)
         } : nil
+        let round = model.openRound(from: set.id)
+        let logRound = round.isEmpty ? nil : SetEditor.Round(count: round.count) { model.logRound(from: set.id) }
         return SetEditor(language: language, unit: exercise.definition.unit, index: index + 1, initial: set, suggestion: entry,
                          previous: previous.indices.contains(index) && !set.isDrop ? previous[index] : nil, isNext: true,
-                         bar: store.barWeight(for: id), step: store.weightStep(for: id), hold: hold,
+                         bar: store.barWeight(for: id), step: store.weightStep(for: id), hold: hold, round: logRound,
                          draft: model.draft(for: set.id), draftChanged: { model.keepDraft($0, for: set.id) }) { weight, amount, rir in
             model.log(set.id, in: exercise.id, weight: weight, amount: amount, rir: rir)
         }
@@ -106,6 +130,11 @@ struct WorkoutExercisePage<Banner: View>: View {
                     Text("\(exercise.definition.name(language)) \(Text(Image(systemName: "info.circle")).font(.body).foregroundStyle(Color.brand))")
                         .font(.title3.bold()).foregroundStyle(Color.primary).lineLimit(2)
                     if let target { Text(target).font(.subheadline).foregroundStyle(Color.secondaryText) }
+                    if let advice = exercise.prescription?.advice(language) { Text(advice).font(.footnote).foregroundStyle(Color.secondaryText) }
+                    if let record = model.record(of: exercise) {
+                        Label(language.text("New record · est. max ", "Նոր ռեկորդ · գնահատված առավելագույնը՝ ") + language.kilograms(record, digits: 1), systemImage: "trophy.fill")
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(Color.caution).accessibilityIdentifier("live-record")
+                    }
                     if exercise.groupID != nil { Text(language.text("Superset", "Սուպերսեթ")).font(.subheadline.weight(.semibold)).foregroundStyle(Color.brand) }
                 }.multilineTextAlignment(.leading)
             }
@@ -126,7 +155,17 @@ struct WorkoutExercisePage<Banner: View>: View {
 
     private var menu: some View {
         Menu {
-            Button(language.text("Replace exercise", "Փոխարինել վարժությունը"), action: replace).disabled(exercise.sets.contains(where: \.isLogged))
+            Button(language.text("Replace exercise", "Փոխարինել վարժությունը"), action: replace)
+            Button(language.text("Rename for this workout", "Վերանվանել այս մարզման համար")) { name = exercise.definition.name(language); renaming = true }
+            Button(language.text("Reorder exercises", "Դասավորել վարժությունները"), action: arrange).disabled(session.exercises.count < 2)
+            Toggle(language.text("Suggest less often", "Առաջարկել ավելի հազվադեպ"), isOn: Binding(
+                get: { store.data.exercisePreferences(for: exercise.definition.id).suggestLess },
+                set: { value in store.updateData { data in
+                    var preferences = data.exercisePreferences(for: exercise.definition.id)
+                    preferences.suggestLess = value
+                    try data.setExercisePreferences(preferences, for: exercise.definition.id)
+                } }
+            ))
             if exercise.isRepetitionBased {
                 Button(language.text("Add drop set", "Ավելացնել drop-սեթ")) { store.change { try $0.addDropSet(to: exercise.id) } }
             }

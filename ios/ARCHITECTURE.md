@@ -164,6 +164,7 @@ Not ported: the waist-to-height ratio. Cloud synchronization is a separate miles
 - History follows the web app: a Monday-first calendar with a dot per workout and months to swipe through, the chosen day in detail, then all workouts by month. A finished workout shows totals, records at that time, trained muscles and every set.
 
 ## Milestone 17: interactive body map and page review
+18. **Web features on iPhone:** the whole RepDB library in search, filters and the exercise picker; exchanging a suggested exercise and "dumbbells today"; rest per exercise; replacing after logged sets, optionally for later routines; reordering and renaming; logging a superset round at once; holds that log themselves, for one or both sides; live records and the reason for a suggested weight; timer sound and a test alert; sharing a workout and exporting the exercise list; an index of trained exercises and a weight or repetitions chart; the female body outline. Cloud sync, its diagnostics and the translation table stay web-only. `WorkoutSession.combine` stores several edits as one revision.
 
 - `MuscleExplorer` is the one interactive body map, used on Today, in History, in a finished workout and after finishing one. `MuscleFigures` finds the touched muscle, or the nearest one because some are narrow. The names below the figure offer the same choices to VoiceOver.
 - `WorkoutStore.work(on:in:)` lists the exercises behind a muscle. Rows of a list cannot present screens, so the map sets a `TrainingDestination` that its screen opens with `opensTraining`.
@@ -183,7 +184,7 @@ Reviewed on 2026-12-22 as inspiration, not copied code:
 - [LiftLog](https://github.com/LiamMorrow/LiftLog): device-local workout logging and portable export; AGPL-3.0.
 - [wger](https://github.com/wger-project/wger): distinct workout, nutrition, measurement and exercise-library features; AGPL-3.0-or-later.
 
-The native images are reused from this repository's existing web media. `MediaAttribution.json` records the pinned RepDB and Open Exercise Illustrations sources and license links. No code or assets were imported from the three reference apps.
+The bundled images are reused from this repository's existing web media. Pictures of the other library exercises load on demand from the same pinned RepDB revision on raw.githubusercontent.com and stay in a 100 MB cache. This is the app's only network request, and it carries no user data. `MediaAttribution.json` records the pinned RepDB and Open Exercise Illustrations sources and license links. No code or assets were imported from the three reference apps.
 
 ## Regeneration and validation
 

@@ -9,7 +9,23 @@ final class RestTimerController {
     private(set) var deadline: Date?
     /// Length of the running countdown, used to draw its progress.
     private(set) var duration: TimeInterval = 0
-    private(set) var holdSetID: UUID?
+    /// A timed set. One for both sides pauses in between so the user can turn over.
+    struct Hold: Codable, Equatable {
+        let setID: UUID
+        let seconds: Int
+        let bothSides: Bool
+        /// Seconds held on the first side, once it is done.
+        var firstSide: Int?
+        var isSwitching = false
+    }
+    private(set) var hold: Hold? {
+        didSet { defaults.set(try? hold.map(JSONEncoder().encode), forKey: holdKey) }
+    }
+    var holdSetID: UUID? { hold?.setID }
+    private static let switchSeconds = 5
+    /// Receives the set and the seconds held.
+    @ObservationIgnored var holdFinished: ((UUID, Int) -> Void)?
+    @ObservationIgnored private var holding: Task<Void, Never>?
     var notificationError: String?
     private(set) var alertsEnabled = false
     /// The set an alert announces, and can log from its button.
@@ -33,7 +49,7 @@ final class RestTimerController {
         let stamp = defaults.double(forKey: key)
         deadline = stamp > 0 ? Date(timeIntervalSince1970: stamp) : nil
         duration = defaults.double(forKey: durationKey)
-        holdSetID = defaults.string(forKey: holdKey).flatMap(UUID.init(uuidString:))
+        hold = defaults.data(forKey: holdKey).flatMap { try? JSONDecoder().decode(Hold.self, from: $0) }
     }
     func refreshAlertStatus() async {
         let status = await center.notificationSettings().authorizationStatus
@@ -44,20 +60,62 @@ final class RestTimerController {
         if defaults.string(forKey: sessionKey) != sessionID { cancel() }
         defaults.set(sessionID, forKey: sessionKey)
         if let holdSetID, session?.exercises.flatMap(\.sets).contains(where: { $0.id == holdSetID && !$0.isLogged }) != true { cancel() }
+        else if hold != nil, holding == nil { waitForHold() }
+    }
+
+    func startHold(_ setID: UUID, seconds: Int, bothSides: Bool) { begin(Hold(setID: setID, seconds: seconds, bothSides: bothSides), for: seconds) }
+
+    /// Ends the current side early.
+    func finishHold() { advanceHold(early: true) }
+
+    private func begin(_ hold: Hold, for seconds: Int) {
+        let language = TrainingLanguage.current
+        let title = hold.isSwitching ? language.text("Start the second side", "Սկսիր երկրորդ կողմը")
+            : hold.bothSides && hold.firstSide == nil ? language.text("Switch sides", "Փոխիր կողմը") : language.text("Hold finished", "Պահումն ավարտված է")
+        start(seconds: seconds, title: title, hold: hold)
+        waitForHold()
+    }
+
+    /// The task sleeps with the app. When the app returns after the end, it continues at once.
+    private func waitForHold() {
+        holding?.cancel()
+        guard let deadline else { return }
+        holding = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(max(0, deadline.timeIntervalSinceNow))) } catch { return }
+            self?.advanceHold()
+        }
+    }
+
+    private func advanceHold(early: Bool = false) {
+        guard var hold, let deadline else { return }
+        if hold.isSwitching {
+            hold.isSwitching = false
+            return begin(hold, for: hold.seconds)
+        }
+        let held = max(0, min(hold.seconds, hold.seconds - Int(ceil(deadline.timeIntervalSinceNow))))
+        guard held > 0 else { return }
+        if hold.bothSides, hold.firstSide == nil {
+            hold.firstSide = held
+            hold.isSwitching = true
+            begin(hold, for: Self.switchSeconds)
+        } else {
+            cancel()
+            holdFinished?(hold.setID, min(hold.firstSide ?? held, held))
+        }
     }
     func startRest(seconds: Int) {
         start(seconds: seconds, title: TrainingLanguage.current.text("Rest finished", "Հանգիստն ավարտված է"))
     }
-    func start(seconds: Int, title: String, holdSetID: UUID? = nil) {
+    private func start(seconds: Int, title: String, hold: Hold? = nil) {
         let end = Date().addingTimeInterval(Double(seconds))
-        self.holdSetID = holdSetID
-        defaults.set(holdSetID?.uuidString, forKey: holdKey)
+        holding?.cancel(); holding = nil
+        self.hold = hold
         duration = Double(seconds); defaults.set(duration, forKey: durationKey)
         deadline = end; defaults.set(end.timeIntervalSince1970, forKey: key)
         center.removePendingNotificationRequests(withIdentifiers: [key])
         center.removeDeliveredNotifications(withIdentifiers: [key])
         // During a hold the next set is the one being held, so the alert only names the next set after a rest.
-        let notice = holdSetID == nil ? nextSet?() : nil
+        let notice = hold == nil ? nextSet?() : nil
         scheduling = Task { await scheduleAlert(at: end, title: title, notice: notice) }
     }
     private func scheduleAlert(at end: Date, title: String, notice: NextSetNotice?) async {
@@ -68,7 +126,7 @@ final class RestTimerController {
         guard alertsEnabled, deadline == end, end > .now else { return }
         let content = UNMutableNotificationContent()
         content.title = title
-        content.sound = .default
+        content.sound = WorkoutPreference.isOn(WorkoutPreference.playsSound, in: defaults) ? .default : nil
         if holdSetID == nil { content.categoryIdentifier = notice?.canLog == true ? RestNotifications.loggable : RestNotifications.plain }
         if let notice {
             content.body = notice.text
@@ -92,9 +150,26 @@ final class RestTimerController {
     }
     func cancel() {
         deadline = nil; defaults.removeObject(forKey: key)
-        holdSetID = nil; defaults.removeObject(forKey: holdKey)
+        holding?.cancel(); holding = nil
+        hold = nil
         center.removePendingNotificationRequests(withIdentifiers: [key])
         center.removeDeliveredNotifications(withIdentifiers: [key])
+    }
+    /// Shows and plays an alert now, so the user can check it.
+    func testAlert() async {
+        notificationError = nil
+        _ = try? await center.requestAuthorization(options: [.alert, .sound])
+        await refreshAlertStatus()
+        let language = TrainingLanguage.current
+        guard alertsEnabled else {
+            notificationError = language.text("Notifications are off for this app. Turn them on in iPhone Settings.", "Այս հավելվածի ծանուցումներն անջատված են։ Միացրու դրանք iPhone-ի կարգավորումներում։")
+            return
+        }
+        let content = UNMutableNotificationContent()
+        content.title = language.text("Rest finished", "Հանգիստն ավարտված է")
+        content.body = language.text("This is a test.", "Սա փորձնական ծանուցում է։")
+        content.sound = WorkoutPreference.isOn(WorkoutPreference.playsSound, in: defaults) ? .default : nil
+        try? await center.add(UNNotificationRequest(identifier: RestNotifications.test, content: content, trigger: nil))
     }
     func enableAlerts() {
         Task {
@@ -166,16 +241,19 @@ struct RestTimerView: View {
                     let seconds = max(0, Int(ceil(deadline.timeIntervalSince(context.date))))
                     HStack {
                         CountdownRing(seconds: seconds, duration: timer.duration)
-                        Text(timer.holdSetID != nil ? (seconds == 0 ? language.text("Hold finished", "Պահումն ավարտված է") : language.text("Hold", "Պահում")) : (seconds == 0 ? language.text("Rest finished", "Հանգիստն ավարտված է") : language.text("Rest", "Հանգիստ")))
+                        Text(timer.hold.map(holdTitle) ?? (seconds == 0 ? language.text("Rest finished", "Հանգիստն ավարտված է") : language.text("Rest", "Հանգիստ")))
                             .font(.headline).foregroundStyle(seconds == 0 ? Color.success : .primary)
                         Spacer()
                         Text(String(format: "%d:%02d", seconds / 60, seconds % 60)).font(.title3.bold()).rollingNumber(Double(seconds))
                         if timer.holdSetID == nil {
                             Button("+" + language.seconds(30)) { timer.extend() }.buttonStyle(.bordered)
+                        } else if timer.hold?.isSwitching == false {
+                            Button(language.text("Done", "Պատրաստ է"), action: timer.finishHold).buttonStyle(.bordered).accessibilityIdentifier("finish-hold")
                         }
                         Button(language.text("Stop", "Կանգնեցնել"), systemImage: "xmark.circle", action: timer.cancel).labelStyle(.iconOnly)
                     }
                     .sensoryFeedback(.success, trigger: seconds == 0) { _, finished in finished }
+                    .sensoryFeedback(.impact, trigger: seconds) { _, left in timer.hold != nil && (1...3).contains(left) }
                 }
             } else {
                 HStack {
@@ -194,6 +272,12 @@ struct RestTimerView: View {
             if let error = timer.notificationError { Text(error).font(.caption).foregroundStyle(Color.secondaryText) }
         }
         .task { await timer.refreshAlertStatus() }
+    }
+
+    private func holdTitle(_ hold: RestTimerController.Hold) -> String {
+        if hold.isSwitching { return language.text("Switch sides", "Փոխիր կողմը") }
+        guard hold.bothSides else { return language.text("Hold", "Պահում") }
+        return hold.firstSide == nil ? language.text("First side", "Առաջին կողմ") : language.text("Second side", "Երկրորդ կողմ")
     }
 }
 

@@ -29,6 +29,7 @@ struct NextSet: Equatable {
 enum WorkoutPreference {
     static let keepsScreenOn = "training.workout.keepsScreenOn"
     static let showsLiveActivity = "training.workout.liveActivity"
+    static let playsSound = "training.workout.alertSound"
     static func isOn(_ key: String, in defaults: UserDefaults = .standard) -> Bool { defaults.object(forKey: key) as? Bool ?? true }
 }
 
@@ -75,6 +76,11 @@ final class WorkoutSessionModel {
             guard let next = self?.nextSet else { return nil }
             let language = TrainingLanguage.current
             return RestTimerController.NextSetNotice(id: next.set.id, text: "\(next.exercise.definition.name(language)) · \(next.detail(language))", canLog: next.canLog)
+        }
+        // A finished hold is logged with the time held, and the rest begins.
+        timer.holdFinished = { [weak self] setID, seconds in
+            guard let self, let exercise = self.store?.active?.exercises.first(where: { $0.sets.contains { $0.id == setID } }) else { return }
+            self.log(setID, in: exercise.id, weight: nil, amount: Double(seconds), rir: nil)
         }
     }
 
@@ -131,6 +137,36 @@ final class WorkoutSessionModel {
         drafts[setID] = nil
         startRest(after: setID)
         return true
+    }
+
+    /// The waiting sets of the superset round that begins with this set, when there is more than one.
+    func openRound(from setID: UUID) -> [NextSet] {
+        guard let store, let session = store.active else { return [] }
+        let round = logging.openRound(from: setID, in: session).compactMap { position -> NextSet? in
+            guard let exercise = session.exercises.first(where: { $0.id == position.exerciseID }),
+                  let index = exercise.sets.firstIndex(where: { $0.id == position.setID }) else { return nil }
+            return planned(index, of: exercise, in: session, store: store)
+        }
+        return round.count > 1 ? round : []
+    }
+
+    /// Logs a whole round with the shown values in one step, then rests. A set without values stays open.
+    func logRound(from setID: UUID) {
+        let round = openRound(from: setID).filter(\.canLog), now = Date()
+        guard let store, let last = round.last, store.change({ session in
+            for (order, next) in round.enumerated() {
+                try session.logSet(exerciseID: next.exercise.id, setID: next.set.id, weightKg: next.weight, amount: next.amount ?? 0, rir: next.rir,
+                                   at: now.addingTimeInterval(Double(order) / 1000))
+            }
+        }) else { return }
+        for next in round { drafts[next.set.id] = nil }
+        startRest(after: last.set.id)
+    }
+
+    /// The estimated maximum of an exercise when its sets today beat every earlier workout.
+    func record(of exercise: WorkoutExercise) -> Double? {
+        guard let store, store.profile(for: exercise.definition.id)?.noEstimate != true, exercise.sets.contains(where: \.isLogged) else { return nil }
+        return logging.record(of: exercise, earlier: store.history(of: exercise.definition))
     }
 
     /// Logs the next set with the shown values. With `expected`, does nothing when that set was already logged.

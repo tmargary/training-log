@@ -103,4 +103,75 @@ struct WorkoutSessionModelTests {
         try model.logNextSet()
         #expect(throws: WorkoutSessionModel.ActionError.nothingToLog) { try model.logNextSet() }
     }
+
+    @Test func `a round is logged in one step`() throws {
+        #expect(store.start())
+        for id in ["machine_press", "seated_row"] {
+            let exercise = try #require(store.exercise(id))
+            #expect(store.change { try $0.addExercise(exercise) })
+        }
+        let first = try #require(store.active?.exercises.first)
+        #expect(model.openRound(from: first.sets[0].id).isEmpty)
+        #expect(store.change { try $0.groupWithNext(first.id) })
+        let round = model.openRound(from: first.sets[0].id)
+        #expect(round.count == 2)
+        for next in round { model.keepDraft(SetDraft(weight: "40", amount: "8"), for: next.set.id) }
+        model.logRound(from: first.sets[0].id)
+        #expect(store.active?.loggedSets == 2)
+        #expect(model.nextSet == nil)
+        #expect(store.errorMessage == nil)
+    }
+
+    private func startHold(_ id: String) throws -> UUID {
+        #expect(store.start())
+        let exercise = try #require(store.exercise(id))
+        #expect(exercise.unit == .s)
+        #expect(store.change { try $0.addExercise(exercise) })
+        return try #require(store.active?.exercises.first?.sets.first?.id)
+    }
+
+    @Test func `a finished hold is logged`() async throws {
+        let set = try startHold("plank")
+        model.timer.startHold(set, seconds: 1, bothSides: false)
+        try await Task.sleep(for: .seconds(1.6))
+        #expect(store.active?.exercises[0].sets[0].amount == 1)
+        #expect(model.timer.hold == nil)
+    }
+
+    @Test func `a hold for both sides pauses in between and logs the shorter side`() async throws {
+        let set = try startHold("side_plank")
+        #expect(store.profile(for: "side_plank")?.bothSides == true)
+        model.timer.startHold(set, seconds: 3, bothSides: true)
+        try await Task.sleep(for: .seconds(1.5))
+        model.timer.finishHold()
+        #expect(model.timer.hold?.isSwitching == true)
+        #expect(model.timer.hold?.firstSide == 1)
+        #expect(store.active?.loggedSets == 0)
+        // Skips the pause, then holds the second side.
+        model.timer.finishHold()
+        #expect(model.timer.hold?.isSwitching == false)
+        try await Task.sleep(for: .seconds(3.5))
+        #expect(store.active?.exercises[0].sets[0].amount == 1)
+    }
+
+    @Test func `library exercises are found, trained and kept in the catalog`() throws {
+        let extra = try #require(store.exercises(matching: ExerciseFilter(query: "kettlebell"), .en).first { $0.id.hasPrefix("repdb-") })
+        #expect(!store.catalog.contains(extra))
+        #expect(store.profile(for: extra.id) != nil)
+        #expect(store.start())
+        #expect(store.change { try $0.addExercise(extra) })
+        #expect(store.catalog.contains(extra))
+        #expect(!store.library.contains(extra))
+    }
+
+    @Test func `an exported workout can be read again`() throws {
+        try startWorkout(sets: 1)
+        let next = try #require(model.nextSet)
+        #expect(model.log(next.set.id, in: next.exercise.id, weight: 40, amount: 8, rir: 2))
+        let workout = try #require(store.active)
+        let read = try BackupService().preview(ExportFile.workout(workout).contents(), existing: TrainingData(), catalog: store.catalog)
+        #expect(read.after.workouts.first?.loggedSets == 1)
+        #expect(workout.shareText(.en).contains("40"))
+        #expect(try !ExportFile.exerciseList(store).contents().isEmpty)
+    }
 }

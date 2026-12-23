@@ -21,13 +21,33 @@ vm.runInContext(read('src/client/adaptive-planner.js'), context);
 const barSource = domain.match(/^const BAR = (\{.*?\});/m);
 if (!barSource) throw new Error('Bar weights not found');
 context.BAR = vm.runInNewContext('(' + barSource[1] + ')');
+// Equipment, muscle names in both languages and other names, so search finds an exercise by any of them.
+const searchAliases = read('src/client/sheets.js').match(/const EXERCISE_SEARCH_ALIASES = (\{[\s\S]*?\n\});/);
+if (!searchAliases) throw new Error('Search aliases not found');
+context.SEARCH_ALIASES = vm.runInNewContext('(' + searchAliases[1] + ')');
+context.UI_MESSAGES = locale.messages;
+vm.runInContext(`function searchWords(id) {
+  const source = repDbExercise(exerciseVisualId(id));
+  const muscles = Object.keys(muscleRoles(id)).filter(muscle => muscleRoles(id)[muscle] === 1).flatMap(muscle => Object.values(UI_MESSAGES[MUSCLE_LABELS[muscle]]));
+  return [EX[id]?.search,SEARCH_ALIASES[id],source?.en,source?.equipment,source?.category,...(EXERCISE_EQUIVALENTS[id] ?? []),...muscles].filter(Boolean).join(' ');
+}`, context);
 const profiles = vm.runInContext(`Object.fromEntries(Object.keys(EX).map(id => [id, {
   roles:muscleRoles(id), pattern:MOVEMENT_BY_ID.get(id)?.pattern ?? '', area:MOVEMENT_BY_ID.get(id)?.area ?? '',
   demand:ADAPTIVE_HEAVY.has(id) ? 3 : COMPOUND_PATTERNS.has(MOVEMENT_BY_ID.get(id)?.pattern) && !ADAPTIVE_BODYWEIGHT.has(id) ? 2 : 1,
   bodyweight:ADAPTIVE_BODYWEIGHT.has(id), dumbbell:ADAPTIVE_DUMBBELL.has(id), increment:EX[id].inc ?? 0, bar:BAR[id] ?? null,
   noEstimate:!!EX[id].noE1, frames:exerciseFrames(id), guide:EXERCISE_GUIDES[id] ?? {},
-  range:EX[id].range ?? [8,12]
+  range:EX[id].range ?? [8,12], search:searchWords(id), bothSides:!!EX[id].ps
 }]))`, context);
+// The rest of the RepDB library. An entry that shows the same movement as one of ours names it as its twin.
+context.SOURCES = JSON.parse(read('exercise-media-sources.json')).repDB.exercises;
+const extras = vm.runInContext(`(() => {
+  const ours = new Map(Object.entries(SOURCES).filter(([id]) => Object.hasOwn(EX,id)).map(([id,slug]) => [slug,id]));
+  return Object.entries(REPDB_EXERCISES).filter(([id]) => !Object.hasOwn(EX,id)).map(([id,entry]) => {
+    const named = EXERCISE_CATALOGUE.get(exerciseNameKey(entry.en)) ?? EQUIPMENT_EXERCISE_ALIASES.get(exerciseNameKey(entry.en));
+    return {id,en:entry.en,unit:entry.unit ?? 'reps',roles:muscleRoles(id),bodyweight:entry.equipment === 'bodyweight',increment:entry.inc ?? 2.5,
+      noEstimate:!!entry.noE1,frames:exerciseFrames(id),search:searchWords(id),twin:ours.get(entry.slug) ?? (Object.hasOwn(EX,named) ? named : null)};
+  });
+})()`, context);
 const media = JSON.parse(read('src/server/guide-media.json'));
 const resourceDir = path.join(root,'ios/App/Resources');
 const mediaDir = path.join(resourceDir,'ExerciseMedia');
@@ -47,6 +67,7 @@ for (const [id, p] of Object.entries(profiles)) {
   });
 }
 fs.writeFileSync(path.join(resourceDir,'ExerciseProfiles.json'),JSON.stringify(profiles,null,2)+'\n');
+fs.writeFileSync(path.join(resourceDir,'ExerciseLibrary.json'),'[\n'+extras.map(entry=>JSON.stringify(entry)).join(',\n')+'\n]\n');
 fs.copyFileSync(path.join(root,'exercise-media-sources.json'),path.join(resourceDir,'MediaAttribution.json'));
 const aliases = vm.runInContext(`Object.fromEntries([...EXERCISE_CATALOGUE, ...MUSCLE_IMPORT_ALIASES, ...EQUIPMENT_EXERCISE_ALIASES])`,context);
 fs.writeFileSync(path.join(resourceDir,'ExerciseAliases.json'),JSON.stringify(aliases,null,2)+'\n');
@@ -64,6 +85,7 @@ const rules = [
   muscles.slice(0,muscles.indexOf('// Both views share')),
   read('src/client/adaptive-planner.js'),
   adaptiveStart.slice(0,adaptiveStart.indexOf('function openAdaptiveStart')),
+  adaptiveStart.slice(adaptiveStart.indexOf('function suggestedWeightPace'),adaptiveStart.indexOf('function adaptivePreviewMarkup')),
   actions.slice(actions.indexOf('let personalPlan = null;'),actions.indexOf('function profileGate')),
   progress.slice(progress.indexOf('function strengthProgress'),progress.indexOf('function weightChart')),
   // Answers that only the iPhone app acts on. A strength goal trains the main lifts with fewer reps and longer rest.
@@ -90,14 +112,33 @@ const rules = [
     const coverage = muscleCoverage(S.sessions,active,nativeNow);
     const recent = recentExerciseHistory(S.sessions,active,nativeNow);
     const policy = suggestedWorkoutPolicy(coverage.evidence,nativeNow);
-    const catalog = adjustSuggestedCandidates(adaptiveCatalogue(c,coverage,false,S.sessions,policy),policy,nativeNow,recent.ids);
-    const favorite = nativeFavorites();
     const checkIn = input.checkIn;
+    const catalog = adjustSuggestedCandidates(adaptiveCatalogue(c,coverage,!!checkIn.dumbbellsToday,S.sessions,policy),policy,nativeNow,recent.ids);
+    const favorite = nativeFavorites();
     // Enough to win its movement pattern. Recovery, time and sore muscles still decide first.
     const sore = new Set(checkIn.sore);
     for (const item of catalog)
       if (favorite(item.id) && !Object.keys(item.roles).some(id => sore.has(id))) item.continuity = (item.continuity || 0) + 6;
-    const plan = adaptiveWorkout({coverage,catalog,checkIn,now:nativeNow,priorities:plannerPriorities(),preferGym:Boolean(personalPlan?.gym)});
+    const suggested = adaptiveWorkout({coverage,catalog,checkIn,now:nativeNow,priorities:plannerPriorities(),preferGym:Boolean(personalPlan?.gym)});
+    // Chosen exchanges, by the same rules as the web preview: they must be usable, distinct and fit in the time.
+    const prefs = checkInValues(checkIn), recovery = workoutRecovery(coverage.evidence,nativeNow);
+    const assessed = catalog.map(item => evaluatePlannerCandidate(item,recovery,prefs));
+    let chosen = suggested.items.map(item => {
+      const swap = assessed.find(other => other.id === checkIn.swaps?.[item.id]);
+      return swap && !swap.blocked ? {...swap,bonus:item.bonus,original:item.id} : {...item,original:item.id};
+    });
+    if (new Set(chosen.map(item => item.id)).size !== chosen.length || adaptiveSeconds(chosen) > prefs.minutes*60)
+      chosen = suggested.items.map(item => ({...item,original:item.id}));
+    const plan = describeAdaptivePlan(orderAdaptiveItems(chosen),coverage,assessed,prefs);
+    const planned = new Set(plan.items.map(item => item.id));
+    const alternatives = Object.fromEntries(plan.items.map((item,index) => [item.id,assessed.filter(other => !other.blocked && other.penalty < 3
+      && !planned.has(other.id) && other.area === item.area && !plan.items.some(entry => entry !== item && entry.pattern === other.pattern)
+      && adaptiveSeconds(plan.items.map((current,i) => i === index ? other : current)) <= prefs.minutes*60)
+      .sort((a,b) => Number(b.pattern === item.pattern)-Number(a.pattern === item.pattern) || Number(!!a.suggestLess)-Number(!!b.suggestLess)).map(other => other.id)]));
+    const offersDumbbells = !!checkIn.dumbbellsToday || plan.deferred.some(({id,reason}) => reason === 'equipment' && coverage.credits[id] === 0
+      && [...ADAPTIVE_DUMBBELL].some(key => !BENCH_GEAR.has(key) && muscleRoles(key)[id] === 1 && !personalPlan?.isExcluded(key)));
+    const goal = String(S.settings.nativeProfile?.goal || '').trim() || 'Build muscle';
+    const gainsWeightFast = !!(personalPlan && suggestedWeightPace(backup.weights || {},s,today(),goal));
     const cur = {id:'native-preview',date:today(),startedAt:nativeNow};
     const items = plan.items.map(item=>{
       const rx = rxFor(item.slot,c.wk,s);
@@ -105,7 +146,8 @@ const rules = [
       const suggestion = suggest(item.id,rx,history,s);
       return {id:item.id,sets:rx.sets,low:rx.lo,high:rx.hi,rir:rx.rlo,rest:rx.rest,load:suggestion.load,amount:exInfo(item.id).unit==='s' ? suggestedHold(item.id,rx,S.sessions,cur) : suggestion.reps[0],amounts:exInfo(item.id).unit==='s' ? Array(rx.sets).fill(suggestedHold(item.id,rx,S.sessions,cur)) : suggestion.reps,reason:suggestion.kind};
     });
-    return JSON.stringify({items,minutes:plan.minutes,credits:coverage.credits,gaps:coverage.gaps,unmapped:[...coverage.unmapped],deferred:plan.deferred,unknownEffort:plan.unknownEffort});
+    return JSON.stringify({items,minutes:plan.minutes,credits:coverage.credits,gaps:coverage.gaps,unmapped:[...coverage.unmapped],deferred:plan.deferred,unknownEffort:plan.unknownEffort,
+      alternatives,originals:Object.fromEntries(plan.items.map(item=>[item.id,item.original])),offersDumbbells,gainsWeightFast});
   }`,
   `function nativeRoutines(inputJSON) {
     const input=JSON.parse(inputJSON); nativeNow=input.now;
@@ -202,7 +244,10 @@ console.log('Generated shared training rules; smoke plan:',result.items.length,'
 
 // Convert the existing web muscle artwork into native drawing commands at build time.
 const mapSource = muscles.slice(muscles.indexOf('const MUSCLE_OUTLINE'), muscles.indexOf('function muscleFigure'));
-const map = vm.runInNewContext(mapSource + '\n({outline:MUSCLE_OUTLINE,front:MUSCLE_MAP_FRONT,back:MUSCLE_MAP_BACK})');
+// The web app draws the female figure by changing two curves of the outline.
+const femaleSource = muscles.match(/const outline = female \? ([\s\S]*?) : MUSCLE_OUTLINE;/);
+if (!femaleSource) throw new Error('Female outline not found');
+const map = vm.runInNewContext(mapSource + '\n({outline:MUSCLE_OUTLINE,outlineFemale:' + femaleSource[1] + ',front:MUSCLE_MAP_FRONT,back:MUSCLE_MAP_BACK})');
 function pathCommands(path) {
   const tokens = path.match(/[A-Z]|-?\d+(?:\.\d+)?/g) || [];
   const lengths = {M:2,L:2,Q:4,C:6,Z:0};
@@ -217,4 +262,4 @@ function pathCommands(path) {
   return commands;
 }
 const regions = rows => rows.map(([id,path,x,y,mirror,show])=>({id,commands:pathCommands(path),x,y,mirror,show:show!==false}));
-fs.writeFileSync(path.join(resourceDir,'MuscleMap.json'),JSON.stringify({outline:pathCommands(map.outline),front:regions(map.front),back:regions(map.back)},null,2)+'\n');
+fs.writeFileSync(path.join(resourceDir,'MuscleMap.json'),JSON.stringify({outline:pathCommands(map.outline),outlineFemale:pathCommands(map.outlineFemale),front:regions(map.front),back:regions(map.back)},null,2)+'\n');

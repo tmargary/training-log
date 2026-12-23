@@ -5,8 +5,12 @@ public struct WorkoutCheckIn: Codable, Equatable, Sendable {
     public var minutes: Int
     public var energy: String
     public var sore: [String]
-    public init(minutes: Int = 60, energy: String = "normal", sore: [String] = []) {
-        self.minutes = minutes; self.energy = energy; self.sore = sore
+    /// Dumbbells are at hand today, whatever the saved equipment says.
+    public var dumbbellsToday: Bool
+    /// Suggested exercises exchanged for another one: the original's identifier and the chosen one.
+    public var swaps: [String: String]
+    public init(minutes: Int = 60, energy: String = "normal", sore: [String] = [], dumbbellsToday: Bool = false, swaps: [String: String] = [:]) {
+        self.minutes = minutes; self.energy = energy; self.sore = sore; self.dumbbellsToday = dumbbellsToday; self.swaps = swaps
     }
 }
 public struct PlannedExercise: Codable, Identifiable, Equatable, Sendable {
@@ -30,6 +34,14 @@ public struct WorkoutPlan: Codable, Sendable {
     public let unmapped: [String]
     public let deferred: [Deferred]
     public let unknownEffort: Bool
+    /// What each exercise can be exchanged for within the available time.
+    public let alternatives: [String: [String]]?
+    /// Which suggestion an exchanged exercise stands for.
+    public let originals: [String: String]?
+    /// Dumbbells would fill a gap that the saved equipment leaves.
+    public let offersDumbbells: Bool?
+    /// Body weight rises faster than intended for building muscle.
+    public let gainsWeightFast: Bool?
 
     public var sets: Int { items.map(\.sets).reduce(0, +) }
 
@@ -40,7 +52,8 @@ public struct WorkoutPlan: Codable, Sendable {
         func work(_ items: [PlannedExercise]) -> Double { items.map { Double($0.sets * ($0.rest + 45)) }.reduce(0, +) }
         let share = work(kept) / max(1, work(items))
         return WorkoutPlan(items: kept, minutes: Int((Double(minutes) * share).rounded()), credits: credits, gaps: gaps, unmapped: unmapped,
-                           deferred: deferred, unknownEffort: unknownEffort)
+                           deferred: deferred, unknownEffort: unknownEffort, alternatives: alternatives, originals: originals,
+                           offersDumbbells: offersDumbbells, gainsWeightFast: gainsWeightFast)
     }
 }
 

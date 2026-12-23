@@ -47,6 +47,8 @@ struct TrainingPreferencesView: View {
             priorities
             favorites
             exclusions
+            if !store.data.replacements.isEmpty { replacements }
+            figure
             if !store.data.unusedAnswers.isEmpty { oldAnswers }
         }
         .navigationTitle(language.text("Training preferences", "Նախընտրություններ"))
@@ -57,7 +59,7 @@ struct TrainingPreferencesView: View {
         }
         .opensTraining($destination, store: store, language: language)
         .sheet(item: $picking) { list in
-            ExercisePickerSheet(store: store, language: language) { exercise in
+            ExercisePickerSheet(store: store, language: language, includesLibrary: false) { exercise in
                 switch list {
                 case .favorite: draft.favor(exercise.en)
                 case .excluded: draft.exclude(exercise.en)
@@ -140,6 +142,31 @@ struct TrainingPreferencesView: View {
             }
             Button(language.text("Add exercise", "Ավելացնել վարժություն"), systemImage: "plus") { picking = list }.accessibilityIdentifier("add-\(list.rawValue)")
         } header: { Text(title) } footer: { if let footer { Text(footer) } }
+    }
+
+    /// Chosen while replacing an exercise in a workout. These are stored at once, like there.
+    private var replacements: some View {
+        Section(language.text("Replaced in routines", "Փոխարինված պատրաստի մարզումներում")) {
+            ForEach(store.data.replacements.sorted { $0.key < $1.key }, id: \.key) { planned, chosen in
+                LabeledContent {
+                    Button(language.text("Remove", "Հեռացնել"), systemImage: "xmark") { store.updateData { $0.removeReplacement(of: planned) } }
+                        .labelStyle(.iconOnly).font(.footnote.bold()).foregroundStyle(Color.secondaryText)
+                        .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()).buttonStyle(.borderless)
+                } label: {
+                    Text(store.exercise(planned)?.name(language) ?? planned).font(.caption).foregroundStyle(Color.secondaryText)
+                    Text(store.exercise(chosen)?.name(language) ?? chosen)
+                }
+            }
+        }
+    }
+
+    private var figure: some View {
+        Section(language.text("Body map", "Մարմնի քարտեզ")) {
+            Picker(language.text("Figure", "Պատկեր"), selection: $draft.figure) {
+                Text(language.text("Male", "Տղամարդ")).tag(TrainingPreferences.Figure.male)
+                Text(language.text("Female", "Կին")).tag(TrainingPreferences.Figure.female)
+            }.pickerStyle(.segmented)
+        }
     }
 
     /// The former profile page asked for more than the app uses.

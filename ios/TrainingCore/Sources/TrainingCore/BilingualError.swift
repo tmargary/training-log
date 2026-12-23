@@ -21,7 +21,6 @@ extension WorkoutError: BilingualError {
         case .emptyWorkout: language.text("A workout needs at least one logged set.", "Մարզումը պետք է ունենա առնվազն մեկ գրանցված մոտեցում։")
         case .activeWorkoutExists: language.text("Finish or resume the existing workout first.", "Նախ ավարտիր կամ շարունակիր ընթացիկ մարզումը։")
         case .duplicateRecord: language.text("The stored workout conflicts with an existing record.", "Պահված մարզումը հակասում է առկա գրառմանը։")
-        case .loggedExercise: language.text("An exercise with logged sets cannot be replaced.", "Գրանցված մոտեցումներ ունեցող վարժությունը հնարավոր չէ փոխարինել։")
         case .invalidGrouping: language.text("Ungroup these exercises before creating another superset.", "Նոր սուպերսեթ ստեղծելուց առաջ բաժանիր այս վարժությունները։")
         case .invalidDrop: language.text("A drop set requires a repetition-based set.", "Drop-սեթը պահանջում է կրկնություններով մոտեցում։")
         case .notFinished: language.text("Only finished workouts can be edited from history.", "Պատմությունից կարելի է խմբագրել միայն ավարտված մարզումները։")
@@ -57,6 +56,7 @@ extension DataError: BilingualError {
         "bar weight (5–40 kg)": "ձողի քաշը (5–40 կգ)",
         "body weight (30–250 kg)": "մարմնի քաշը (30–250 կգ)",
         "sleep (0–24 hours)": "քունը (0–24 ժամ)",
+        "rest (15–600 seconds)": "հանգիստը (15–600 վայրկյան)",
         "exercise name": "վարժության անունը",
         "media URL (use https)": "մեդիայի հղումը (օգտագործիր https)",
         "measurement (enter at least one value)": "չափումը (մուտքագրիր առնվազն մեկ արժեք)",

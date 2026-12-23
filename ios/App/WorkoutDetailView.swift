@@ -42,7 +42,15 @@ struct WorkoutDetailView: View {
         .opensTraining($destination, store: store, language: language)
         .navigationTitle(language.text("Workout", "Մարզում"))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { Button(language.text("Edit", "Խմբագրել")) { amending = true }.accessibilityIdentifier("edit-workout") }
+        .toolbar {
+            if let workout {
+                Menu {
+                    ShareLink(item: workout.shareText(language)) { Label(language.text("Share as text", "Կիսվել որպես տեքստ"), systemImage: "text.alignleft") }
+                    ExportLink(title: language.text("Export file", "Արտահանել ֆայլը"), file: .workout(workout))
+                } label: { Label(language.text("Share", "Կիսվել"), systemImage: "square.and.arrow.up") }.accessibilityIdentifier("share-workout")
+            }
+            Button(language.text("Edit", "Խմբագրել")) { amending = true }.accessibilityIdentifier("edit-workout")
+        }
         .sheet(isPresented: $amending) {
             if let workout, let amendment = try? WorkoutAmendment(workout) {
                 WorkoutAmendmentView(store: store, amendment: amendment, language: language)

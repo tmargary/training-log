@@ -6,23 +6,33 @@ import TrainingCore
 @Observable
 final class WorkoutStore {
     private(set) var data: TrainingData {
-        didSet { if data.records("exercises") != oldValue.records("exercises") { rebuildCatalog() } }
+        didSet {
+            if data.records("exercises") != oldValue.records("exercises") || trainedLibrary(data) != trainedLibrary(oldValue) { rebuildCatalog() }
+        }
     }
-    /// Bundled exercises with the user's changes and additions, sorted by identifier.
+    /// Bundled exercises with the user's changes and additions, and library exercises that were trained, sorted by identifier.
     private(set) var catalog: [ExerciseDefinition] = []
+    /// The rest of the exercise library, listed only while searching or filtering.
+    private(set) var library: [ExerciseDefinition] = []
     var errorMessage: String?
     let profiles: [String: ExerciseProfile]
     let aliases: [String: String]
     private var exercisesByID: [String: ExerciseDefinition] = [:]
     private let repository: any TrainingDataRepository
     private let bundledExercises: [ExerciseDefinition]
+    private let libraryExercises: [LibraryExercise]
+    private let libraryIDs: Set<String>
 
     var workouts: [WorkoutSession] { data.workouts }
 
     init(repository: any TrainingDataRepository, catalog: [ExerciseDefinition]) throws {
         self.repository = repository
         self.bundledExercises = catalog
+        let libraryExercises = try Self.resource("ExerciseLibrary", as: [LibraryExercise].self)
+        self.libraryExercises = libraryExercises
+        libraryIDs = Set(libraryExercises.map(\.id))
         profiles = try Self.resource("ExerciseProfiles", as: [String: ExerciseProfile].self)
+            .merging(libraryExercises.map { ($0.id, $0.profile) }) { bundled, _ in bundled }
         aliases = try Self.resource("ExerciseAliases", as: [String: String].self)
         data = try repository.loadData()
         try data.validate()
@@ -33,13 +43,27 @@ final class WorkoutStore {
     }
 
     private func rebuildCatalog() {
-        exercisesByID = Dictionary(bundledExercises.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        exercisesByID = Dictionary((bundledExercises + libraryExercises.map(\.definition)).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         for (id, record) in data.records("exercises") {
             guard let name = record["name"].string, !name.isEmpty else { continue }
             let unit = record["unit"].string.flatMap(ExerciseUnit.init(rawValue:)) ?? exercisesByID[id]?.unit ?? .reps
             exercisesByID[id] = ExerciseDefinition(id: id, en: name, hy: record["hy"].string ?? name, unit: unit)
         }
-        catalog = exercisesByID.values.sorted { $0.id < $1.id }
+        let listed = trainedLibrary(data).union(data.records("exercises").keys)
+        let hidden = Set(libraryExercises.filter { !listed.contains($0.id) }.map(\.id))
+        catalog = exercisesByID.values.filter { !hidden.contains($0.id) }.sorted { $0.id < $1.id }
+        library = libraryExercises.filter { $0.twin == nil && hidden.contains($0.id) }.map(\.definition)
+    }
+
+    private func trainedLibrary(_ data: TrainingData) -> Set<String> {
+        libraryIDs.intersection(data.workouts.lazy.flatMap(\.exercises).map(\.definition.id))
+    }
+
+    /// Every known exercise, for reading files.
+    private var knownExercises: [ExerciseDefinition] { Array(exercisesByID.values) }
+
+    func exercises(matching filter: ExerciseFilter, includingLibrary: Bool = true, _ language: TrainingLanguage) -> [ExerciseDefinition] {
+        filter.apply(to: catalog, library: includingLibrary ? library : [], profiles: profiles, language: language)
     }
 
     func exercise(_ id: String) -> ExerciseDefinition? { exercisesByID[id] }
@@ -56,7 +80,7 @@ final class WorkoutStore {
     @discardableResult
     func change(_ mutation: (inout WorkoutSession) throws -> Void) -> Bool {
         guard var session = active else { return false }
-        do { try mutation(&session); return persist(session) }
+        do { try session.combine(mutation); return persist(session) }
         catch { errorMessage = error.userMessage; return false }
     }
 
@@ -125,8 +149,8 @@ final class WorkoutStore {
     }
 
     func delete(_ id: UUID) { _ = updateData { $0.workouts.removeAll { $0.id == id } } }
-    func previewImport(_ bytes: Data) throws -> ImportPlan { try BackupService().preview(bytes, existing: data, catalog: catalog) }
-    func previewReplacement(_ bytes: Data) throws -> ImportPlan { try BackupService().replacement(bytes, existing: data, catalog: catalog) }
+    func previewImport(_ bytes: Data) throws -> ImportPlan { try BackupService().preview(bytes, existing: data, catalog: knownExercises) }
+    func previewReplacement(_ bytes: Data) throws -> ImportPlan { try BackupService().replacement(bytes, existing: data, catalog: knownExercises) }
     func importData(_ plan: ImportPlan) -> Bool {
         do {
             try repository.commit(plan.after, replacing: plan.before, isImport: true)

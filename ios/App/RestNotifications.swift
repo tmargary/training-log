@@ -9,6 +9,7 @@ final class RestNotifications: NSObject, UNUserNotificationCenterDelegate {
     /// Alerts for a set whose values are known can log it directly.
     nonisolated static let loggable = "rest.loggable"
     nonisolated static let plain = "rest.plain"
+    nonisolated static let test = "rest.test"
     private enum Action { static let log = "log", extend = "extend" }
 
     func register(language: TrainingLanguage = .current) {
@@ -25,7 +26,7 @@ final class RestNotifications: NSObject, UNUserNotificationCenterDelegate {
     /// The timer is already on screen while the app is open, so only the sound is needed.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                             withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        completionHandler([.sound])
+        completionHandler(notification.request.identifier == Self.test ? [.banner, .sound] : [.sound])
     }
 
     /// UIKit requires the completion call on the main thread. The `async` form of this method makes it on another one and crashes.

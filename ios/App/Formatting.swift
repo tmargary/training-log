@@ -19,6 +19,8 @@ extension TrainingLanguage {
         "\(number(value, digits: digits, signed: signed)) \(kilogramUnit)"
     }
     func percent(_ value: Double) -> String { number(value, digits: 1, signed: true) + "%" }
+    /// Minutes and seconds, such as `1:30`.
+    func clock(_ seconds: Int) -> String { String(format: "%d:%02d", seconds / 60, seconds % 60) }
     func minutes(_ value: Int) -> String { "\(value) \(text("min", "րոպե"))" }
     func seconds(_ value: Int) -> String { "\(value) \(text("s", "վ"))" }
     func sets(_ count: Int) -> String { "\(count) \(text(count == 1 ? "set" : "sets", "մոտեցում"))" }
@@ -62,4 +64,24 @@ extension ExerciseUnit {
 extension Error {
     /// Text to show the user, in the app language when the error comes from the app itself.
     var userMessage: String { (self as? any BilingualError)?.message(.current) ?? localizedDescription }
+}
+
+extension PlannedExercise {
+    /// Why this weight and these repetitions were suggested. Nil when there is nothing to add.
+    func advice(_ language: TrainingLanguage) -> String? {
+        switch reason {
+        case "first": language.text("First time: choose a weight that leaves a few reps in reserve.", "Առաջին անգամ՝ ընտրիր քաշ, որով մի քանի կրկնություն դեռ կմնա պահուստում։")
+        case "up": language.text("You reached the top of the range, so the weight goes up.", "Հասել ես կրկնությունների վերին սահմանին, ուստի քաշն ավելանում է։")
+        case "reps": language.text("Same weight, one more rep per set.", "Նույն քաշով՝ մեկ կրկնություն ավելի յուրաքանչյուր մոտեցման մեջ։")
+        case "hold": language.text("Last time was harder than planned, so repeat it.", "Նախորդ անգամ նախատեսվածից դժվար էր․ կրկնիր նույնը։")
+        case "repeat": language.text("You fell just short last time. Try the same weight again.", "Նախորդ անգամ մի փոքր չհասար։ Կրկին փորձիր նույն քաշով։")
+        case "reset": language.text("Two workouts below the range, so the weight goes down a little.", "Երկու մարզում միջակայքից ցածր էիր, ուստի քաշը մի փոքր նվազում է։")
+        case "deload": language.text("Deload week: fewer sets, same weight.", "Թեթևացման շաբաթ՝ քիչ մոտեցում, նույն քաշը։")
+        case "resume": language.text("After the deload: your earlier weight, from the bottom of the range.", "Թեթևացումից հետո՝ նախկին քաշը, կրկնությունների ստորին սահմանից։")
+        case "harder": language.text("Lower for 3 seconds, or add weight.", "Իջեցրու 3 վայրկյանում կամ ավելացրու քաշը։")
+        case "recover": language.text("Last sets were close to failure. Stay at the low end and reduce the weight if needed.", "Նախորդ մոտեցումները մոտ էին ուժասպառմանը։ Մնա ստորին սահմանին և անհրաժեշտության դեպքում նվազեցրու քաշը։")
+        case "steady": language.text("Keep this weight until you reach the top of the range twice.", "Պահիր այս քաշը, մինչև երկու անգամ հասնես վերին սահմանին։")
+        default: nil
+        }
+    }
 }

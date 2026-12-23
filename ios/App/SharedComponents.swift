@@ -34,12 +34,14 @@ extension View {
 struct ExercisePickerSheet: View {
     let store: WorkoutStore
     let language: TrainingLanguage
+    /// Also finds exercises that plans never use.
+    var includesLibrary = true
     let choose: (ExerciseDefinition) -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            CatalogView(store: store, language: language, choose: choose)
+            CatalogView(store: store, language: language, includesLibrary: includesLibrary, choose: choose)
                 .toolbar { ToolbarItem(placement: .cancellationAction) {
                     Button(language.text("Cancel", "Չեղարկել")) { dismiss() }
                 } }

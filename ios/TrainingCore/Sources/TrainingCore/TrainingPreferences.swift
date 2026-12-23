@@ -27,6 +27,9 @@ public struct TrainingPreferences: Equatable, Sendable {
         case muscle = "Մկանային զանգված", strength = "Ուժ"
     }
 
+    /// The outline of the body map.
+    public enum Figure: Sendable { case male, female }
+
     /// Offered lengths, together with the user's own when it is another one.
     public static func minuteChoices(including own: Int) -> [Int] { Set([20, 30, 45, 60, 75, 90, 120, own]).sorted() }
     public static let weekChoices = [4, 6, 8, 12, 16, 26]
@@ -43,6 +46,7 @@ public struct TrainingPreferences: Equatable, Sendable {
     private var priorityText = ""
     private var excludedText = ""
     private var favoriteText = ""
+    private var sexText = ""
     /// Older answers in which the planner also looks for exercises to leave out.
     private var otherText: [String: String] = [:]
 
@@ -56,6 +60,11 @@ public struct TrainingPreferences: Equatable, Sendable {
     public var goal: Goal {
         get { [Goal.strength.rawValue, "strength"].contains { goalText.caseInsensitiveCompare($0) == .orderedSame } ? .strength : .muscle }
         set { if newValue != goal { goalText = newValue.rawValue } }
+    }
+
+    public var figure: Figure {
+        get { ["կին", "female", "woman"].contains(sexText.trimmingCharacters(in: .whitespaces).lowercased()) ? .female : .male }
+        set { if newValue != figure { sexText = newValue == .female ? "Կին" : "Տղամարդ" } }
     }
 
     public var priorities: Set<Priority> { Set(Priority.allCases.filter { $0.matches(priorityText) }) }
@@ -116,7 +125,7 @@ public struct TrainingPreferences: Equatable, Sendable {
 
     fileprivate var answers: [String: String] {
         ["equipment": equipment, "days": String(days), "priorities": priorityText, "disliked": excludedText, "start": MetricService.day(start),
-         "goal": goalText, "minutes": String(minutes), "duration": duration, "liked": favoriteText].merging(otherText) { answer, _ in answer }
+         "goal": goalText, "minutes": String(minutes), "duration": duration, "liked": favoriteText, "sex": sexText].merging(otherText) { answer, _ in answer }
     }
 
     fileprivate static let otherKeys: Set = ["technique", "limits"]
@@ -132,6 +141,7 @@ public struct TrainingPreferences: Equatable, Sendable {
         priorityText = answers["priorities"].string ?? ""
         excludedText = answers["disliked"].string ?? ""
         favoriteText = answers["liked"].string ?? ""
+        sexText = answers["sex"].string ?? ""
         for key in Self.otherKeys { otherText[key] = answers[key].string }
     }
 }

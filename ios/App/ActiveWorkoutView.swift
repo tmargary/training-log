@@ -10,6 +10,9 @@ struct ActiveWorkoutView: View {
     let close: () -> Void
     @State private var selected: UUID?
     @State private var picker: Picker?
+    @State private var arranging = false
+    /// The exchange also applies to later routines.
+    @State private var replacesAlways = false
     @State private var confirming = false
     @State private var discarding = false
     @State private var editingVitals = false
@@ -39,7 +42,7 @@ struct ActiveWorkoutView: View {
             if let session = store.active {
                 if let exercise = session.exercises.first(where: { $0.id == selected }) ?? session.exercises.first {
                     WorkoutExercisePage(store: store, model: model, session: session, exercise: exercise, language: language, isTimerCollapsed: $isTimerCollapsed,
-                                        replace: { picker = .replace(exercise.id) }, advance: advance) { staleSection(session) }
+                                        replace: { replacesAlways = false; picker = .replace(exercise.id) }, arrange: { arranging = true }, advance: advance) { staleSection(session) }
                         .id(exercise.id).transition(.opacity)
                         .safeAreaBar(edge: .top) {
                             ExerciseStrip(exercises: session.exercises, profiles: store.profiles, selected: exercise.id, language: language,
@@ -58,6 +61,10 @@ struct ActiveWorkoutView: View {
         }
         .sheet(item: $picker) { purpose in
             ExercisePickerSheet(store: store, language: language) { choose($0, for: purpose) }
+                .safeAreaInset(edge: .bottom) { if planned(purpose) != nil { alwaysToggle } }
+        }
+        .sheet(isPresented: $arranging) {
+            if let session = store.active { ArrangeExercisesSheet(store: store, exercises: session.exercises, language: language) }
         }
         .sheet(isPresented: $editingVitals) {
             if let session = store.active {
@@ -102,6 +109,8 @@ struct ActiveWorkoutView: View {
                         Text(session.vitalsSummary(language))
                     }.accessibilityIdentifier("workout-vitals")
                     Button(language.text("Workout notes", "Մարզման նշումներ"), systemImage: "note.text") { editingNote = true }
+                    Button(language.text("Reorder exercises", "Դասավորել վարժությունները"), systemImage: "arrow.up.arrow.down") { arranging = true }
+                        .disabled(session.exercises.count < 2).accessibilityIdentifier("arrange-exercises")
                     Button(language.text("Discard workout", "Չեղարկել մարզումը"), systemImage: "trash", role: .destructive) { discarding = true }
                 } label: {
                     Label(language.text("Workout options", "Մարզման ընտրանքներ"), systemImage: "ellipsis")
@@ -144,15 +153,29 @@ struct ActiveWorkoutView: View {
     }
 
     private func choose(_ exercise: ExerciseDefinition, for purpose: Picker) {
+        let planned = planned(purpose)
+        var added: UUID?
         let saved = store.change { session in
             switch purpose {
-            case .add: try session.addExercise(exercise)
-            case .replace(let id): try session.replaceExercise(id, with: exercise)
+            case .add: try session.addExercise(exercise); added = session.exercises.last?.id
+            case .replace(let id): added = try session.replaceExercise(id, with: exercise)
             }
         }
         guard saved else { return }
-        if case .add = purpose { selected = store.active?.exercises.last?.id }
+        if replacesAlways, let planned { store.updateData { $0.replaceAlways(planned, with: exercise.id) } }
+        selected = added
         picker = nil
+    }
+
+    /// The exercise to exchange, when it belongs to the routine. Only those can be exchanged for good.
+    private func planned(_ purpose: Picker) -> String? {
+        guard case .replace(let id) = purpose, let session = store.active, session.routineID != nil else { return nil }
+        return session.exercises.first { $0.id == id && $0.prescription != nil }?.definition.id
+    }
+
+    private var alwaysToggle: some View {
+        Toggle(language.text("Also in later routines", "Նաև հաջորդ պատրաստի մարզումներում"), isOn: $replacesAlways)
+            .padding(.horizontal, 20).padding(.vertical, 12).background(.bar).accessibilityIdentifier("replace-always")
     }
 
     private func advance() {

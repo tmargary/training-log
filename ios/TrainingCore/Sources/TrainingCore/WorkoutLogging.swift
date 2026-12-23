@@ -86,6 +86,35 @@ public struct WorkoutLogging: Sendable {
         if next.exerciseID == current.exerciseID && next.drop { return nil }
         let isGrouped = all.contains { $0.block == current.block && $0.exerciseID != current.exerciseID }
         if isGrouped && current.block == next.block && current.round == next.round { return 20 }
-        return isGrouped ? 90 : max(1, min(600, exercise.prescription?.rest ?? 90))
+        return restLength(of: exercise)
+    }
+
+    /// The rest after a set, or after a round of a superset: the chosen time, then the prescribed one.
+    public func restLength(of exercise: WorkoutExercise) -> Int {
+        exercise.restSeconds ?? (exercise.groupID != nil ? 90 : max(1, min(600, exercise.prescription?.rest ?? 90)))
+    }
+
+    /// The sets of a superset round that still wait, beginning with the given one. Drop sets are logged on their own.
+    public func openRound(from setID: UUID, in session: WorkoutSession) -> [Position] {
+        let all = positions(in: session)
+        guard let start = all.firstIndex(where: { $0.setID == setID }), !all[start].drop else { return [] }
+        let pending = Set(session.exercises.flatMap(\.sets).filter { !$0.isLogged }.map(\.id))
+        return all[start...].filter { $0.block == all[start].block && $0.round == all[start].round && !$0.drop && pending.contains($0.setID) }
+    }
+
+    /// Estimated one-repetition maximum by the web app's rule: two repetitions in reserve when unknown, and no estimate above 15.
+    public func estimatedMaximum(_ sets: [WorkoutSet]) -> Double? {
+        sets.compactMap { set in
+            guard set.isLogged, !set.isDrop, !set.isWarmup, let weight = set.weightKg, weight > 0, let amount = set.amount else { return nil }
+            let total = amount + Double(set.rir ?? 2)
+            return total > 15 ? nil : weight * (1 + total / 30)
+        }.max()
+    }
+
+    /// The new estimated maximum when these sets beat every earlier session.
+    public func record(of exercise: WorkoutExercise, earlier: [ExerciseHistory.Session]) -> Double? {
+        guard exercise.isRepetitionBased, let now = estimatedMaximum(exercise.sets),
+              let best = earlier.compactMap({ estimatedMaximum($0.sets) }).max(), now > best + 0.05 else { return nil }
+        return now
     }
 }
