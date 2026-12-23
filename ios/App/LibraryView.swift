@@ -28,22 +28,29 @@ struct LibraryView: View {
     let resume: () -> Void
     @State private var pane = 0
     var body: some View {
-        VStack(spacing: 0) {
+        // The switch belongs to the lists, so it scrolls away with them and the title can shrink.
+        if pane == 0 { ExerciseLibraryView(store: store, language: language) { paneSwitch } }
+        else { RoutineLibraryView(store: store, language: language, resume: resume) { paneSwitch } }
+    }
+
+    private var paneSwitch: some View {
+        Section {
             Picker(language.text("Library", "Գրադարան"), selection: $pane) {
                 Text(language.text("Exercises", "Վարժություններ")).tag(0)
                 Text(language.text("Routines", "Մարզման ծրագրեր")).tag(1)
-            }.pickerStyle(.segmented).padding()
-            if pane == 0 { ExerciseLibraryView(store: store, language: language) }
-            else { RoutineLibraryView(store: store, language: language, resume: resume) }
+            }
+            .pickerStyle(.segmented)
+            .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
         }
     }
 }
 
 @MainActor
-struct RoutineLibraryView: View {
+struct RoutineLibraryView<Header: View>: View {
     let store: WorkoutStore
     let language: TrainingLanguage
     let resume: () -> Void
+    @ViewBuilder let header: Header
     @State private var model = RoutineLibraryModel()
     @State private var starting = false
     @Environment(\.scenePhase) private var scenePhase
@@ -55,6 +62,7 @@ struct RoutineLibraryView: View {
 
     var body: some View {
         List {
+            header
             Section {
                 NavigationLink(language.text("Training preferences", "Մարզման նախընտրություններ")) {
                     TrainingPreferencesView(store: store, language: language)
@@ -91,7 +99,7 @@ struct RoutineLibraryView: View {
             }
             if let error = model.error { Text(error).foregroundStyle(.red) }
         }
-        .navigationTitle(language.text("Routines", "Մարզման ծրագրեր"))
+        .navigationTitle(language.text("Routines", "Մարզման ծրագրեր")).compactLargeTitle()
         .task(id: Request(data: store.data, isActive: scenePhase == .active)) {
             if scenePhase == .active { await model.refresh(store.data) }
         }

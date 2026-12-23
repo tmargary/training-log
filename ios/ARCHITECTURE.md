@@ -122,6 +122,14 @@ Not ported: the waist-to-height ratio. Cloud synchronization is a separate miles
 - Zoom transitions connect the Today card to the workout and an exercise picture to its details. Reaching the weekly goal plays one pulse and haptic per week, after the workout sheet has closed.
 - Logging sets, charts, lists and tabs deliberately get no extra motion.
 
+## Milestone 12: controls that make room
+
+- The tab bar minimizes while scrolling down. Main screens use `compactLargeTitle()`, and search scrolls away with the title until pulled down.
+- The Exercises/Routines switch is the first section of both lists, so it no longer stays pinned above them.
+- `RestTimerBar` shrinks to a small button, with the remaining time during a countdown, while scrolling down or typing. Scrolling up or tapping it restores the bar. `ScrollDirection` holds the tested rule: bouncing at either end and small movements change nothing.
+- `List` does not report scroll phases, so `collapsesOnScroll` ignores movement for a moment after the app jumps to the next set.
+- The workout title shows elapsed time and sets while the totals card is scrolled away.
+
 ## Design references
 
 Reviewed on 2026-12-22 as inspiration, not copied code:

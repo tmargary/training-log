@@ -15,6 +15,9 @@ struct ActiveWorkoutView: View {
     @State private var completedWorkoutID: UUID?
     @State private var keepsOpen = false
     @State private var timer = RestTimerController()
+    @State private var isCollapsed = false
+    /// True once the totals at the top of the list are out of view.
+    @State private var totalsHidden = false
     private let logging = WorkoutLogging()
 
     var body: some View {
@@ -62,20 +65,24 @@ struct ActiveWorkoutView: View {
                 }
             }
             .motion(Motion.enter, value: store.active?.exercises)
+            .scrollDismissesKeyboard(.interactively)
+            .collapsesOnScroll($isCollapsed, automaticTarget: nextSetID)
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 110 } action: { _, hidden in totalsHidden = hidden }
             .onChange(of: nextSetID, initial: true) { _, id in
                 if let id { withAnimation { scroll.scrollTo(id, anchor: .center) } }
             }
         }
         .safeAreaInset(edge: .bottom) {
-            RestTimerView(timer: timer, language: language)
-                .padding(.horizontal, 12).padding(.vertical, 6).frame(maxWidth: .infinity).glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24))
-                .padding(.horizontal).padding(.bottom, 4)
+            RestTimerBar(timer: timer, language: language, isCollapsed: $isCollapsed)
         }
         .navigationTitle(language.text("Workout", "Մարզում"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Button(language.text("Close", "Փակել"), systemImage: "xmark", action: close).labelStyle(.iconOnly)
+            }
+            ToolbarItem(placement: .principal) {
+                if let session = store.active { WorkoutTitle(session: session, showsTotals: totalsHidden, language: language) }
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button(language.text("Finish", "Ավարտել")) { confirming = true }
@@ -217,6 +224,40 @@ struct ActiveWorkoutView: View {
     }
 }
 
+/// The screen title, replaced by the workout's running totals while their card is scrolled away.
+private struct WorkoutTitle: View {
+    let session: WorkoutSession
+    let showsTotals: Bool
+    let language: TrainingLanguage
+
+    var body: some View {
+        ZStack {
+            if showsTotals {
+                VStack(spacing: 0) {
+                    WorkoutClock(start: session.startedAt).font(.headline)
+                    Text("\(session.loggedSets)/\(session.totalSets) \(language.text("sets", "մոտեցում"))").font(.caption).foregroundStyle(Color.secondaryText)
+                }.transition(.opacity)
+            } else {
+                Text(language.text("Workout", "Մարզում")).font(.headline).transition(.opacity)
+            }
+        }
+        .motion(Motion.enter, value: showsTotals)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Time since the workout started, updated every second.
+private struct WorkoutClock: View {
+    let start: Date
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let seconds = max(0, Int(context.date.timeIntervalSince(start)))
+            Text(String(format: "%d:%02d", seconds / 60, seconds % 60)).monospacedDigit()
+        }
+    }
+}
+
 struct WorkoutMetricsHeader: View {
     let session: WorkoutSession
     let language: TrainingLanguage
@@ -225,10 +266,7 @@ struct WorkoutMetricsHeader: View {
             AdaptiveRow {
                 VStack(alignment: .leading) {
                     Text(language.text("Duration", "Տևողություն")).font(.caption).foregroundStyle(Color.secondaryText)
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
-                        let seconds = max(0, Int(context.date.timeIntervalSince(session.startedAt)))
-                        Text(String(format: "%d:%02d", seconds / 60, seconds % 60)).font(.title2.bold()).monospacedDigit()
-                    }
+                    WorkoutClock(start: session.startedAt).font(.title2.bold())
                 }
                 Spacer()
                 VStack(alignment: .leading) {

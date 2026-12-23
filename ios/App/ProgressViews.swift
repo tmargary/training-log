@@ -17,7 +17,7 @@ struct ProgressDashboard: View {
             }
             if let insights { InsightCharts(insights: insights, catalog: store.catalog, language: language) }
             if let error { Text(error).foregroundStyle(Color.secondaryText) }
-        }.navigationTitle(language.text("Progress", "Առաջընթաց"))
+        }.navigationTitle(language.text("Progress", "Առաջընթաց")).compactLargeTitle()
         .task(id: store.data) {
             let data = store.data
             do {

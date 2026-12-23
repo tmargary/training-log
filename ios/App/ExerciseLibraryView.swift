@@ -2,22 +2,28 @@ import SwiftUI
 import TrainingCore
 
 @MainActor
-struct ExerciseLibraryView: View {
+struct ExerciseLibraryView<Header: View>: View {
     let store: WorkoutStore
     let language: TrainingLanguage
+    @ViewBuilder let header: Header
     @State private var filter = ExerciseFilter()
     @State private var adding = false
     @Namespace private var zoom
     var body: some View {
-        List(filter.apply(to: store.catalog, profiles: store.profiles, language: language)) { exercise in
-            NavigationLink {
-                ExerciseDetailView(store: store, exercise: exercise, language: language).zoomDestination(exercise.id, in: zoom)
-            } label: {
-                ExerciseRow(exercise: exercise, profile: store.profiles[exercise.id], language: language, zoom: zoom)
-            }.accessibilityIdentifier("exercise-" + exercise.id)
+        List {
+            header
+            Section {
+                ForEach(filter.apply(to: store.catalog, profiles: store.profiles, language: language)) { exercise in
+                    NavigationLink {
+                        ExerciseDetailView(store: store, exercise: exercise, language: language).zoomDestination(exercise.id, in: zoom)
+                    } label: {
+                        ExerciseRow(exercise: exercise, profile: store.profiles[exercise.id], language: language, zoom: zoom)
+                    }.accessibilityIdentifier("exercise-" + exercise.id)
+                }
+            }
         }
         .searchable(text: $filter.query, prompt: language.text("Search exercises", "Որոնել վարժություններ"))
-        .navigationTitle(language.text("Exercises", "Վարժություններ"))
+        .navigationTitle(language.text("Exercises", "Վարժություններ")).compactLargeTitle()
         .toolbar {
             MuscleFilterMenu(muscle: $filter.muscle, language: language)
             Button(language.text("Add exercise", "Ավելացնել վարժություն"), systemImage: "plus") { adding = true }

@@ -79,9 +79,56 @@ final class RestTimerController {
     }
 }
 
+/// The rest timer floating over the workout: a full bar, or a small button while more room is needed.
+struct RestTimerBar: View {
+    let timer: RestTimerController
+    let language: TrainingLanguage
+    @Binding var isCollapsed: Bool
+
+    var body: some View {
+        ZStack(alignment: .trailing) {
+            if isCollapsed {
+                Button { isCollapsed = false } label: { RestTimerPill(timer: timer).padding(.horizontal, 14).frame(minWidth: 52, minHeight: 48).contentShape(Capsule()) }
+                    .buttonStyle(.plain)
+                    .glassEffect(.regular.interactive(), in: Capsule())
+                    .accessibilityLabel(language.text("Show rest timer", "Ցուցադրել հանգստի ժամանակաչափը")).accessibilityIdentifier("show-rest-timer")
+                    .transition(.scale(scale: 0.95, anchor: .trailing).combined(with: .opacity))
+            } else {
+                RestTimerView(timer: timer, language: language)
+                    .padding(.horizontal, 12).padding(.vertical, 6).frame(maxWidth: .infinity)
+                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24))
+                    .transition(.scale(scale: 0.95, anchor: .trailing).combined(with: .opacity))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .padding(.horizontal).padding(.bottom, 4)
+        .motion(Motion.enter, value: isCollapsed)
+    }
+}
+
+/// Timer icon, with the remaining time while a countdown runs.
+private struct RestTimerPill: View {
+    let timer: RestTimerController
+
+    var body: some View {
+        if let deadline = timer.deadline {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let seconds = max(0, Int(ceil(deadline.timeIntervalSince(context.date))))
+                HStack(spacing: 8) {
+                    CountdownRing(seconds: seconds, duration: timer.duration)
+                    Text(String(format: "%d:%02d", seconds / 60, seconds % 60)).font(.headline).monospacedDigit()
+                }
+                .sensoryFeedback(.success, trigger: seconds == 0) { _, finished in finished }
+            }
+        } else {
+            Image(systemName: "timer").font(.title3).foregroundStyle(Color.brand)
+        }
+    }
+}
+
 struct RestTimerView: View {
     let timer: RestTimerController
-    let language: TrainingCore.TrainingLanguage
+    let language: TrainingLanguage
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let deadline = timer.deadline {

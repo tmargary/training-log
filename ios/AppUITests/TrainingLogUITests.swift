@@ -196,6 +196,50 @@ final class TrainingLogUITests: XCTestCase {
         capture("en-goal")
     }
 
+    func testControlsMakeRoomWhileScrolling() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        let start = app.buttons["start-workout"]
+        XCTAssertTrue(start.waitForExistence(timeout: 20))
+        capture("en-room-today")
+        start.tap()
+        let quickRest = app.buttons["60 s"]
+        XCTAssertTrue(quickRest.waitForExistence(timeout: 5))
+        app.swipeUp()
+        let pill = app.buttons["show-rest-timer"]
+        XCTAssertTrue(pill.waitForExistence(timeout: 5), "The timer shrinks while scrolling down")
+        XCTAssertFalse(quickRest.exists)
+        capture("en-room-workout")
+        pill.tap()
+        XCTAssertTrue(quickRest.waitForExistence(timeout: 5), "Tapping the small timer restores it")
+        quickRest.tap()
+        app.swipeDown()
+        app.swipeUp()
+        XCTAssertTrue(pill.waitForExistence(timeout: 5))
+        capture("en-room-resting")
+        app.swipeDown()
+        XCTAssertTrue(app.buttons["+30 s"].waitForExistence(timeout: 5), "Scrolling back restores the timer")
+        app.buttons["Close"].tap()
+
+        app.tabBars.buttons["Library"].tap()
+        XCTAssertTrue(app.buttons["exercise-bench"].waitForExistence(timeout: 5))
+        capture("en-room-library-top")
+        app.swipeUp()
+        capture("en-room-library-scrolled")
+        app.swipeDown(); app.swipeDown()
+        XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 5), "Search returns when pulled down")
+        capture("en-room-library-pulled")
+
+        app.tabBars.buttons["History"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["history-session"].firstMatch.waitForExistence(timeout: 5))
+        capture("en-room-history-top")
+        app.swipeUp()
+        capture("en-room-history-scrolled")
+        app.swipeDown(); app.swipeDown()
+        XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 5))
+        capture("en-room-history-pulled")
+    }
+
     func testSwipeActionsOnHistoryAndSets() throws {
         app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
         app.launch()

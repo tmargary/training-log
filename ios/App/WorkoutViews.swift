@@ -193,14 +193,14 @@ struct HistoryView: View {
             }
         }
         .motion(Motion.enter, value: months)
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: language.text("Search exercises and notes", "Որոնել վարժություններ և նշումներ"))
+        .searchable(text: $query, prompt: language.text("Search exercises and notes", "Որոնել վարժություններ և նշումներ"))
         .overlay {
             if !store.completed.isEmpty && months.isEmpty { ContentUnavailableView.search(text: query) }
             if store.completed.isEmpty {
                 ContentUnavailableView(language.text("No workouts yet", "Դեռ մարզումներ չկան"), systemImage: "calendar", description: Text(language.text("Finished workouts appear here.", "Ավարտված մարզումները կհայտնվեն այստեղ։")))
             }
         }
-        .navigationTitle(language.text("History", "Պատմություն"))
+        .navigationTitle(language.text("History", "Պատմություն")).compactLargeTitle()
     }
 }
 

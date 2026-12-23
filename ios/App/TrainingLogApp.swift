@@ -117,10 +117,11 @@ struct RootView: View {
                             NavigationLink(language.text("Training preferences", "Մարզման նախընտրություններ")) { TrainingPreferencesView(store: store, language: language) }
                         }
                     }
-                    .navigationTitle(language.text("Settings", "Կարգավորումներ"))
+                    .navigationTitle(language.text("Settings", "Կարգավորումներ")).compactLargeTitle()
                 }
             }
         }
+        .tabBarMinimizeBehavior(.onScrollDown)
         .sheet(isPresented: $showWorkout) {
             NavigationStack { ActiveWorkoutView(store: store, language: language) { showWorkout = false } }
                 .zoomDestination(Self.workoutCard, in: tab == 0 ? zoom : nil)
