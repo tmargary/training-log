@@ -4,7 +4,7 @@ import TrainingCore
 /// Preferences for one exercise: how often to suggest it, its weight step and its bar.
 @MainActor
 struct ExercisePreferencesSection: View {
-    @ObservedObject var store: WorkoutStore
+    let store: WorkoutStore
     let exercise: ExerciseDefinition
     let language: TrainingLanguage
 
@@ -28,7 +28,7 @@ struct ExercisePreferencesSection: View {
     private func weightStepper(_ title: String, value: Double, range: ClosedRange<Double>, step: Double,
                                save: @escaping (inout ExercisePreferences, Double) -> Void) -> some View {
         Stepper(value: Binding(get: { value }, set: { new in update { save(&$0, new) } }), in: range, step: step) {
-            LabeledContent(title, value: "\(value.formatted()) \(language.text("kg", "կգ"))")
+            LabeledContent(title, value: language.kilograms(value))
         }
     }
 

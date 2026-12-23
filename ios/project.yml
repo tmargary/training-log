@@ -23,6 +23,7 @@ targets:
       - package: TrainingCore
     settings:
       base:
+        SWIFT_VERSION: "6.0"
         PRODUCT_BUNDLE_IDENTIFIER: com.tigran.traininglog.dev
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Training Log

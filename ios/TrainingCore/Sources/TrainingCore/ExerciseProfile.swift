@@ -18,6 +18,10 @@ public struct ExerciseProfile: Codable, Sendable {
     public let mistakesHy: String
     public let mistakesEn: String
     public let video: String
+
+    /// Muscles the exercise mainly trains, in the given display order.
+    public func primaryMuscles(order: [String]) -> [String] { Self.primaryMuscles(roles: roles, order: order) }
+    static func primaryMuscles(roles: [String: Double], order: [String]) -> [String] { order.filter { roles[$0, default: 0] >= 1 } }
 }
 
 public struct ExerciseLibraryService: Sendable {

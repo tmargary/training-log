@@ -44,7 +44,7 @@ struct StartupView: View {
             #endif
             store = opened
             startupError = nil
-        } catch { startupError = error.localizedDescription }
+        } catch { startupError = error.userMessage }
     }
 
     #if DEBUG
@@ -61,17 +61,19 @@ struct StartupView: View {
 
 @MainActor
 struct RootView: View {
-    @ObservedObject var store: WorkoutStore
+    let store: WorkoutStore
     let language: TrainingLanguage
     @Binding var languageCode: String
     @State private var tab = 0
     @State private var showWorkout = false
+    @Namespace private var zoom
+    private static let workoutCard = "workout-card"
 
     var body: some View {
         TabView(selection: $tab) {
             Tab(language.text("Today", "Այսօր"), systemImage: "figure.strengthtraining.traditional", value: 0) {
                 NavigationStack {
-                    TodayView(store: store, language: language) {
+                    TodayView(store: store, language: language, isCovered: showWorkout, cardID: Self.workoutCard, zoom: zoom) {
                         if store.start() { showWorkout = true }
                     }
                 }
@@ -121,6 +123,7 @@ struct RootView: View {
         }
         .sheet(isPresented: $showWorkout) {
             NavigationStack { ActiveWorkoutView(store: store, language: language) { showWorkout = false } }
+                .zoomDestination(Self.workoutCard, in: tab == 0 ? zoom : nil)
         }
         .alert(language.text("Could not complete", "Չհաջողվեց ավարտել"), isPresented: Binding(
             get: { store.errorMessage != nil && !showWorkout }, set: { if !$0 { store.errorMessage = nil } }

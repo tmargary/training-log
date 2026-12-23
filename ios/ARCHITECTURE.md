@@ -113,6 +113,15 @@ Not ported: the waist-to-height ratio. Cloud synchronization is a separate miles
 - A full swipe never deletes. Workouts and measurements ask first. Deleting the only set of a finished workout offers to delete the workout instead.
 - `duplicateSet` logs a copy after the original. In finished workouts the copy keeps the original's time, so analytics stay on the right day.
 
+## Milestone 11: speed, consistent text and purposeful motion
+
+- `LocalWorkoutRepository` keeps the stored data in memory and is its only writer. A save writes only changed workouts, and the value in memory changes only after storage succeeds. The library record no longer repeats workouts; import checkpoints stay complete.
+- Routines, suggestions, analytics and the dashboard run through `inBackground`. The previous plan stays visible, dimmed, while a new one is calculated.
+- The app target uses Swift 6 mode. Stores and models are `@Observable`, and the catalog is rebuilt only when exercises change.
+- `Formatting.swift` is the only place that turns numbers, units and stored days into text. `BilingualError` gives app errors text in both languages; system errors keep the system language.
+- Zoom transitions connect the Today card to the workout and an exercise picture to its details. Reaching the weekly goal plays one pulse and haptic per week, after the workout sheet has closed.
+- Logging sets, charts, lists and tabs deliberately get no extra motion.
+
 ## Design references
 
 Reviewed on 2026-12-22 as inspiration, not copied code:

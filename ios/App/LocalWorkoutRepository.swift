@@ -17,6 +17,8 @@ final class StoredWorkout {
 final class LocalWorkoutRepository: TrainingDataRepository {
     private let container: ModelContainer
     private let context: ModelContext
+    /// Mirrors storage. This repository is the only writer, and the value changes only after a successful save.
+    private var cached: TrainingData?
     private let saveContext: (ModelContext) throws -> Void
 
     init(inMemory: Bool = false, storageURL: URL? = nil, saveContext: @escaping (ModelContext) throws -> Void = { try $0.save() }) throws {
@@ -41,61 +43,83 @@ final class LocalWorkoutRepository: TrainingDataRepository {
         context.autosaveEnabled = false
     }
 
-    func load() throws -> [WorkoutSession] {
-        try context.fetch(FetchDescriptor<StoredWorkout>()).map { record in
+    func load() throws -> [WorkoutSession] { try loadData().workouts }
+
+    /// Reads storage once. Later calls return the value this repository last wrote or read.
+    func loadData() throws -> TrainingData {
+        if let cached { return cached }
+        let metadata = try context.fetch(FetchDescriptor<StoredLibrary>()).first
+        var data = try metadata.map { try JSONDecoder().decode(TrainingData.self, from: $0.payload) } ?? TrainingData()
+        data.workouts = try context.fetch(FetchDescriptor<StoredWorkout>()).map { record in
             let workout = try JSONDecoder().decode(WorkoutSession.self, from: record.payload)
             guard workout.id == record.id else { throw WorkoutError.duplicateRecord }
             return workout
         }.sorted(by: Self.order)
-    }
-
-    func save(_ session: WorkoutSession) throws {
-        let existing = try load()
-        try WorkoutWritePolicy.validate(session, against: existing)
-        let payload = try JSONEncoder().encode(session)
-        let id = session.id
-        let descriptor = FetchDescriptor<StoredWorkout>(predicate: #Predicate { $0.id == id })
-        if let record = try context.fetch(descriptor).first {
-            record.payload = payload
-        } else {
-            context.insert(StoredWorkout(id: id, payload: payload))
-        }
-        do { try saveContext(context) } catch {
-            context.rollback()
-            throw error
-        }
-    }
-
-    func loadData() throws -> TrainingData {
-        let metadata = try context.fetch(FetchDescriptor<StoredLibrary>()).first
-        var data = try metadata.map { try JSONDecoder().decode(TrainingData.self, from: $0.payload) } ?? TrainingData()
-        data.workouts = try load()
+        cached = data
         return data
     }
 
+    func save(_ session: WorkoutSession) throws {
+        var data = try loadData()
+        try WorkoutWritePolicy.validate(session, against: data.workouts)
+        data.workouts.removeAll { $0.id == session.id }
+        data.workouts.insert(session, at: data.workouts.firstIndex { Self.order(session, $0) } ?? data.workouts.endIndex)
+        try transaction { try write([session]) }
+        cached = data
+    }
+
+    /// Writes only workouts that differ from storage, and the library record only when it changed.
     func commit(_ data: TrainingData, replacing expected: TrainingData, isImport: Bool = false) throws {
-        guard try loadData() == expected else { throw DataError.changedSincePreview }
+        let current = try loadData()
+        guard current == expected else { throw DataError.changedSincePreview }
         try data.validate()
         var ordered = data
         ordered.workouts.sort(by: Self.order)
-        let encoded = try JSONEncoder().encode(ordered)
-        let before = try JSONEncoder().encode(expected)
-        let payloads = try ordered.workouts.map { ($0.id, try JSONEncoder().encode($0)) }
-        do {
-            let records = try context.fetch(FetchDescriptor<StoredWorkout>())
-            let ids = Set(ordered.workouts.map(\.id))
-            for record in records where !ids.contains(record.id) { context.delete(record) }
-            for (id, payload) in payloads {
-                if let record = records.first(where: { $0.id == id }) { record.payload = payload }
-                else { context.insert(StoredWorkout(id: id, payload: payload)) }
+        let stored = Dictionary(current.workouts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let kept = Set(ordered.workouts.map(\.id))
+        let removed = stored.keys.filter { !kept.contains($0) }
+        try transaction {
+            if !removed.isEmpty { try context.fetch(Self.records(removed)).forEach(context.delete) }
+            try write(ordered.workouts.filter { stored[$0.id] != $0 })
+            if isImport || ordered.collections != current.collections || ordered.sourceFiles != current.sourceFiles {
+                try writeLibrary(ordered, before: isImport ? expected : nil)
             }
-            let metadata: StoredLibrary
-            if let old = try context.fetch(FetchDescriptor<StoredLibrary>()).first { metadata = old }
-            else { metadata = StoredLibrary(payload: encoded); context.insert(metadata) }
-            metadata.payload = encoded
-            if isImport { metadata.beforeImport = before; metadata.afterImport = encoded }
-            try saveContext(context)
-        } catch { context.rollback(); throw error }
+        }
+        // Undo compares with decoded checkpoints, so read an import back in the same form.
+        cached = isImport ? nil : ordered
+    }
+
+    private func write(_ workouts: [WorkoutSession]) throws {
+        guard !workouts.isEmpty else { return }
+        let records = try context.fetch(Self.records(workouts.map(\.id)))
+        let existing = Dictionary(records.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        for workout in workouts {
+            let payload = try JSONEncoder().encode(workout)
+            if let record = existing[workout.id] { record.payload = payload }
+            else { context.insert(StoredWorkout(id: workout.id, payload: payload)) }
+        }
+    }
+
+    /// Workouts live in their own records, so the library payload leaves them out. Import checkpoints are complete.
+    private func writeLibrary(_ data: TrainingData, before: TrainingData?) throws {
+        var library = data
+        library.workouts = []
+        let payload = try JSONEncoder().encode(library)
+        let metadata: StoredLibrary
+        if let old = try context.fetch(FetchDescriptor<StoredLibrary>()).first { metadata = old; metadata.payload = payload }
+        else { metadata = StoredLibrary(payload: payload); context.insert(metadata) }
+        if let before {
+            metadata.beforeImport = try JSONEncoder().encode(before)
+            metadata.afterImport = try JSONEncoder().encode(data)
+        }
+    }
+
+    private func transaction(_ changes: () throws -> Void) throws {
+        do { try changes(); try saveContext(context) } catch { context.rollback(); throw error }
+    }
+
+    private static func records(_ ids: [UUID]) -> FetchDescriptor<StoredWorkout> {
+        FetchDescriptor(predicate: #Predicate { ids.contains($0.id) })
     }
 
     func undoImport() throws -> TrainingData {

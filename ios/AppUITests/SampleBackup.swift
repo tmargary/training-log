@@ -3,7 +3,7 @@ import Foundation
 /// Web-format backup used to seed isolated UI-test stores.
 enum SampleBackup {
     /// Synthetic history relative to today: seven program weeks, weigh-ins and an active workout with a record.
-    static func make() throws -> String {
+    static func make(earlierThisWeek: Int = 0) throws -> String {
         let calendar = Calendar.current
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -31,6 +31,11 @@ enum SampleBackup {
             }
         }
         sessions["seed-active"] = session("seed-active", daysAgo: 0, routine: "A", active: true, lifts: [("bench", 60), ("lat_pd", 62.5)])
+        // The program starts 44 days ago, so today is always the third day of its week.
+        for day in 0..<earlierThisWeek {
+            let id = "seed-week-\(day)"
+            sessions[id] = session(id, daysAgo: day + 1, routine: "B", lifts: [("db_ohp", 26)])
+        }
         var weights: [String: Any] = [:]
         for day in stride(from: 1, through: 28, by: 3) { weights[formatter.string(from: date(day))] = ["date": formatter.string(from: date(day)), "kg": 80 + Double(day) / 10] }
         // One mistyped weigh-in, old enough to stay out of the current averages.

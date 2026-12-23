@@ -1,0 +1,38 @@
+import Foundation
+import TrainingCore
+
+/// The one place that turns values into text, so numbers, units and dates match on every screen.
+extension TrainingLanguage {
+    /// The language chosen in Settings, for text created outside a view.
+    static var current: TrainingLanguage {
+        UserDefaults.standard.string(forKey: "training.language").flatMap(TrainingLanguage.init(rawValue:)) ?? .en
+    }
+
+    /// Up to two decimals, or exactly `digits` when given.
+    func number(_ value: Double, digits: Int? = nil, signed: Bool = false) -> String {
+        let style = FloatingPointFormatStyle<Double>.number.locale(locale).precision(digits.map { .fractionLength($0) } ?? .fractionLength(0...2))
+        return value.formatted(signed ? style.sign(strategy: .always()) : style)
+    }
+
+    var kilogramUnit: String { text("kg", "կգ") }
+    func kilograms(_ value: Double, digits: Int? = nil, signed: Bool = false) -> String {
+        "\(number(value, digits: digits, signed: signed)) \(kilogramUnit)"
+    }
+    func percent(_ value: Double) -> String { number(value, digits: 1, signed: true) + "%" }
+    func minutes(_ value: Int) -> String { "\(value) \(text("min", "րոպե"))" }
+    func seconds(_ value: Int) -> String { "\(value) \(text("s", "վ"))" }
+    /// Sets and target range, such as `3 × 8–12`.
+    func target(sets: Int, low: Double, high: Double) -> String { "\(sets) × \(number(low))–\(number(high))" }
+
+    /// Readable form of a stored `yyyy-MM-dd` day. The year appears only when it is not the current one.
+    func day(_ stored: String, now: Date = Date()) -> String {
+        guard let date = MetricService.date(stored) else { return stored }
+        let style = Date.FormatStyle(locale: locale).day().month(.abbreviated)
+        return date.formatted(Calendar.current.isDate(date, equalTo: now, toGranularity: .year) ? style : style.year())
+    }
+}
+
+extension Error {
+    /// Text to show the user, in the app language when the error comes from the app itself.
+    var userMessage: String { (self as? any BilingualError)?.message(.current) ?? localizedDescription }
+}

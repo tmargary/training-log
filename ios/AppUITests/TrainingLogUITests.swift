@@ -89,6 +89,7 @@ final class TrainingLogUITests: XCTestCase {
         for _ in 0..<8 where !(begin.exists && begin.isHittable) { app.swipeUp() }
         XCTAssertTrue(begin.waitForExistence(timeout: 5))
         XCTAssertTrue(begin.isEnabled)
+        capture("en-plan")
         begin.tap()
         XCTAssertTrue(app.buttons["add-set"].firstMatch.waitForExistence(timeout: 5))
         app.terminate()
@@ -182,6 +183,19 @@ final class TrainingLogUITests: XCTestCase {
         capture("en-filter")
     }
 
+    func testReachingTheWeeklyGoalIsShownAfterFinishing() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make(earlierThisWeek: 2)
+        app.launch()
+        let start = app.buttons["start-workout"]
+        XCTAssertTrue(start.waitForExistence(timeout: 20))
+        XCTAssertTrue(weeklyGoal("2/3").waitForExistence(timeout: 10))
+        start.tap()
+        finishWorkout()
+        app.buttons["completion-done"].tap()
+        XCTAssertTrue(weeklyGoal("3/3").waitForExistence(timeout: 10))
+        capture("en-goal")
+    }
+
     func testSwipeActionsOnHistoryAndSets() throws {
         app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
         app.launch()
@@ -273,6 +287,10 @@ final class TrainingLogUITests: XCTestCase {
         app.buttons["log-set"].tap()
         XCTAssertTrue(weight.waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.buttons["amend-save"].isEnabled)
+    }
+
+    private func weeklyGoal(_ progress: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Weekly workouts " + progress)).firstMatch
     }
 
     private func loggedSet(containing amount: String) -> XCUIElement {

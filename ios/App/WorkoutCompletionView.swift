@@ -4,7 +4,7 @@ import TrainingCore
 
 @MainActor
 struct WorkoutCompletionView: View {
-    @ObservedObject var store: WorkoutStore
+    let store: WorkoutStore
     let workout: WorkoutSession
     let language: TrainingLanguage
     let done: () -> Void
@@ -23,18 +23,18 @@ struct WorkoutCompletionView: View {
                         .symbolEffect(.bounce, value: revealed)
                     if let record = result?.records.first {
                         Text(language.text("New personal record", "Նոր անձնական ռեկորդ")).font(.headline)
-                        Text(kilograms(revealed ? record.now : record.prev, digits: 1)).font(.system(size: heroSize, weight: .bold, design: .rounded))
+                        Text(language.kilograms(revealed ? record.now : record.prev, digits: 1)).font(.system(size: heroSize, weight: .bold, design: .rounded))
                             .rollingNumber(revealed ? record.now : record.prev)
-                        Text("\(name(record.ex)) · e1RM \(percent(record.pct))").foregroundStyle(Color.secondaryText)
+                        Text("\(name(record.ex)) · e1RM \(language.percent(record.pct))").foregroundStyle(Color.secondaryText)
                     } else {
-                        Text(kilograms(volume, digits: 0))
+                        Text(language.kilograms(volume, digits: 0))
                             .font(.system(.largeTitle, design: .rounded).bold())
                         Text(language.text("Total volume", "Ընդհանուր ծավալ")).foregroundStyle(Color.secondaryText)
                     }
                     AdaptiveRow {
                         Label("\(workout.loggedSets) " + language.text("sets", "մոտեցում"), systemImage: "checkmark.circle")
                         Spacer()
-                        Label("\(workout.durationMinutes ?? 0) " + language.text("min", "րոպե"), systemImage: "clock")
+                        Label(language.minutes(workout.durationMinutes ?? 0), systemImage: "clock")
                     }.font(.subheadline)
                 }
                 .padding(.vertical, 10)
@@ -43,7 +43,7 @@ struct WorkoutCompletionView: View {
             .listRowBackground(heroBackground)
             if let result {
                 Section(language.text("Progress", "Առաջընթաց")) {
-                    if let change = result.volumeChange { LabeledContent(language.text("Volume change", "Ծավալի փոփոխություն"), value: percent(change)) }
+                    if let change = result.volumeChange { LabeledContent(language.text("Volume change", "Ծավալի փոփոխություն"), value: language.percent(change)) }
                     if let completed = result.completed, let target = result.target {
                         LabeledContent(language.text("Weekly workouts", "Շաբաթական մարզումներ"), value: "\(completed)/\(target)")
                     }
@@ -67,7 +67,7 @@ struct WorkoutCompletionView: View {
                     do {
                         document = BackupDocument(bytes: try BackupService().exportWeb(TrainingData(workouts: [workout])))
                         exporting = true
-                    } catch { self.error = error.localizedDescription }
+                    } catch { self.error = error.userMessage }
                 }.accessibilityIdentifier("export-workout")
                 if let error { Text(error).font(.caption).foregroundStyle(Color.secondaryText) }
             }
@@ -79,11 +79,11 @@ struct WorkoutCompletionView: View {
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button(language.text("Done", "Պատրաստ է"), action: done).accessibilityIdentifier("completion-done") } }
         .task {
             let snapshot = store.data
-            do { result = try await Task.detached { try SharedTrainingDashboard().completion(data: snapshot, workout: workout) }.value; await reveal() }
-            catch { self.error = error.localizedDescription }
+            do { result = try await inBackground { try SharedTrainingDashboard().completion(data: snapshot, workout: workout) }; await reveal() }
+            catch { self.error = error.userMessage }
         }
         .fileExporter(isPresented: $exporting, document: document, contentType: .json, defaultFilename: "training-workout-" + MetricService.day(workout.startedAt)) { response in
-            if case .failure(let error) = response { self.error = error.localizedDescription }
+            if case .failure(let error) = response { self.error = error.userMessage }
         }
     }
 
@@ -98,10 +98,6 @@ struct WorkoutCompletionView: View {
     }
 
     private var volume: Double { result?.volume ?? WorkoutLogging().volume(workout) }
-
-    private func kilograms(_ value: Double, digits: Int) -> String {
-        "\(value.formatted(.number.precision(.fractionLength(digits)))) kg"
-    }
 
     private var loggedExercises: [WorkoutExercise] {
         workout.exercises.filter { $0.sets.contains(where: \.isLogged) }
@@ -120,11 +116,6 @@ struct WorkoutCompletionView: View {
     }
 
     private func improvement(_ record: WorkoutCompletion.Record) -> String {
-        let style = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(1))
-        return "\(record.prev.formatted(style)) → \(record.now.formatted(style)) kg · \(percent(record.pct))"
-    }
-
-    private func percent(_ value: Double) -> String {
-        value.formatted(.number.sign(strategy: .always()).precision(.fractionLength(1))) + "%"
+        "\(language.number(record.prev, digits: 1)) → \(language.kilograms(record.now, digits: 1)) · \(language.percent(record.pct))"
     }
 }

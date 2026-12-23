@@ -33,8 +33,8 @@ enum ExerciseImages {
 /// Small decorative exercise picture for lists.
 struct ExerciseThumbnail: View {
     let name: String?
+    var side: CGFloat = 48
     @State private var image: UIImage?
-    private let side: CGFloat = 48
 
     var body: some View {
         ZStack {
@@ -46,7 +46,7 @@ struct ExerciseThumbnail: View {
         }
         .frame(width: side, height: side)
         .background(Color.imageBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: side / 4, style: .continuous))
         .accessibilityHidden(true)
         .task(id: name) { if let name { image = await ExerciseImages.thumbnail(name, side: side * 3) } }
     }

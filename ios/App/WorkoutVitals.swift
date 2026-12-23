@@ -19,8 +19,8 @@ struct WorkoutVitalsRow: View {
     }
 
     private var summary: String {
-        let weight = workout.bodyWeightKg.map { "\($0.formatted()) \(language.text("kg", "կգ"))" }
-        let sleep = workout.sleepHours.map { "\($0.formatted()) \(language.text("h", "ժ"))" }
+        let weight = workout.bodyWeightKg.map { language.kilograms($0) }
+        let sleep = workout.sleepHours.map { "\(language.number($0)) \(language.text("h", "ժ"))" }
         return "\(weight ?? "—") · \(sleep ?? "—")"
     }
 }

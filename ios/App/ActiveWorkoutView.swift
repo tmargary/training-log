@@ -3,7 +3,7 @@ import TrainingCore
 
 @MainActor
 struct ActiveWorkoutView: View {
-    @ObservedObject var store: WorkoutStore
+    @Bindable var store: WorkoutStore
     let language: TrainingLanguage
     let close: () -> Void
     @State private var picking = false
@@ -14,7 +14,7 @@ struct ActiveWorkoutView: View {
     @State private var removing: UUID?
     @State private var completedWorkoutID: UUID?
     @State private var keepsOpen = false
-    @StateObject private var timer = RestTimerController()
+    @State private var timer = RestTimerController()
     private let logging = WorkoutLogging()
 
     var body: some View {
@@ -140,7 +140,7 @@ struct ActiveWorkoutView: View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
                 Label(language.text("This workout was left open", "Այս մարզումը բաց է մնացել"), systemImage: "clock.badge.exclamationmark").font(.headline)
-                Text(language.text("Last activity: ", "Վերջին գործողությունը՝ ") + session.lastActivity.formatted(date: .abbreviated, time: .shortened)).font(.subheadline)
+                Text(language.text("Last activity: ", "Վերջին գործողությունը՝ ") + session.lastActivity.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: language.locale))).font(.subheadline)
             }
             if session.loggedSets > 0 {
                 Button(language.text("Finish at last activity", "Ավարտել վերջին գործողության պահով")) { finish(at: session.lastActivity) }
@@ -156,7 +156,7 @@ struct ActiveWorkoutView: View {
         let complete = exercise.sets.allSatisfy(\.isLogged) && !exercise.sets.isEmpty
         return Section {
             if let prescription = exercise.prescription {
-                Text("\(prescription.sets) × \(prescription.low.formatted())–\(prescription.high.formatted())" + (prescription.load.map { " · \($0.formatted()) kg" } ?? "") + (prescription.rir.map { " · RIR \($0)" } ?? ""))
+                Text(language.target(sets: prescription.sets, low: prescription.low, high: prescription.high) + (prescription.load.map { " · " + language.kilograms($0) } ?? "") + (prescription.rir.map { " · RIR \($0)" } ?? ""))
                     .font(.caption).foregroundStyle(Color.secondaryText)
             }
             ForEach(Array(exercise.sets.enumerated()), id: \.element.id) { index, set in
@@ -188,6 +188,7 @@ struct ActiveWorkoutView: View {
             }
         } header: {
             HStack {
+                ExerciseThumbnail(name: profile?.frames.first, side: 36)
                 VStack(alignment: .leading, spacing: 3) {
                     NavigationLink { ExerciseDetailView(store: store, exercise: exercise.definition, language: language) } label: {
                         Text(exercise.definition.name(language)).font(.headline)

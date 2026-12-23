@@ -3,14 +3,17 @@ import TrainingCore
 
 @MainActor
 struct ExerciseLibraryView: View {
-    @ObservedObject var store: WorkoutStore
+    let store: WorkoutStore
     let language: TrainingLanguage
     @State private var filter = ExerciseFilter()
     @State private var adding = false
+    @Namespace private var zoom
     var body: some View {
         List(filter.apply(to: store.catalog, profiles: store.profiles, language: language)) { exercise in
-            NavigationLink { ExerciseDetailView(store: store, exercise: exercise, language: language) } label: {
-                ExerciseRow(exercise: exercise, image: store.profiles[exercise.id]?.frames.first, language: language)
+            NavigationLink {
+                ExerciseDetailView(store: store, exercise: exercise, language: language).zoomDestination(exercise.id, in: zoom)
+            } label: {
+                ExerciseRow(exercise: exercise, profile: store.profiles[exercise.id], language: language, zoom: zoom)
             }.accessibilityIdentifier("exercise-" + exercise.id)
         }
         .searchable(text: $filter.query, prompt: language.text("Search exercises", "Որոնել վարժություններ"))
@@ -25,14 +28,14 @@ struct ExerciseLibraryView: View {
 
 @MainActor
 struct ExerciseDetailView: View {
-    @ObservedObject var store: WorkoutStore
+    let store: WorkoutStore
     let exercise: ExerciseDefinition
     let language: TrainingLanguage
     @State private var editing = false
     @State private var deleting = false
     @Environment(\.dismiss) private var dismiss
     var body: some View {
-        let current = store.catalog.first { $0.id == exercise.id } ?? exercise
+        let current = store.exercise(exercise.id) ?? exercise
         let custom = store.data.records("exercises")[exercise.id] ?? .null
         List {
             Section {
@@ -82,7 +85,7 @@ struct ExerciseDetailView: View {
 
 @MainActor
 struct ExerciseEditor: View {
-    @ObservedObject var store: WorkoutStore
+    let store: WorkoutStore
     let exercise: ExerciseDefinition?
     let language: TrainingLanguage
     @State private var name = ""
@@ -121,6 +124,6 @@ struct ExerciseEditor: View {
             let record = try ExerciseLibraryService().record(name: name, armenian: armenian, unit: unit, note: note, media: media, original: store.data.records("exercises")[id] ?? .null)
             if store.updateData({ $0.setRecord(record, id: id, collection: "exercises") }) { dismiss() }
             else { error = store.errorMessage }
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.userMessage }
     }
 }

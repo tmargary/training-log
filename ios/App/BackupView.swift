@@ -12,7 +12,7 @@ struct BackupDocument: FileDocument {
 
 @MainActor
 struct BackupView: View {
-    @ObservedObject var store: WorkoutStore
+    let store: WorkoutStore
     let language: TrainingLanguage
     @State private var picking = false
     @State private var exporting = false
@@ -28,11 +28,11 @@ struct BackupView: View {
                     .accessibilityIdentifier("import-backup")
                 Button(language.text("Export all data", "Արտահանել բոլոր տվյալները")) {
                     do { document = BackupDocument(bytes: try BackupService().export(store.data)); exporting = true }
-                    catch { store.errorMessage = error.localizedDescription }
+                    catch { store.errorMessage = error.userMessage }
                 }.accessibilityIdentifier("export-backup")
                 Button(language.text("Export for web app", "Արտահանել վեբ հավելվածի համար")) {
                     do { document = BackupDocument(bytes: try BackupService().exportWeb(store.data)); exporting = true }
-                    catch { store.errorMessage = error.localizedDescription }
+                    catch { store.errorMessage = error.userMessage }
                 }
             } footer: {
                 Text(language.text("Import a standard JSON backup from the web app or this app. Review the preview before saving. Existing records are never overwritten.", "Ներմուծիր վեբ կամ այս հավելվածի JSON պահուստը։ Պահպանելուց առաջ ստուգիր նախադիտումը։ Առկա գրառումները չեն վերագրվում։"))
@@ -58,6 +58,9 @@ struct BackupView: View {
             }
             if let status { Section { Text(status) } }
         }
+        .motion(Motion.enter, value: plan == nil)
+        .motion(Motion.enter, value: status)
+        .sensoryFeedback(.success, trigger: status) { _, new in new != nil }
         .navigationTitle(language.text("Data & backups", "Տվյալներ և պահուստներ"))
         .fileImporter(isPresented: $picking, allowedContentTypes: [.json]) { result in
             do {
@@ -67,10 +70,10 @@ struct BackupView: View {
                 let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
                 guard size <= 50_000_000 else { throw DataError.invalid("file size (maximum 50 MB)") }
                 plan = try store.previewImport(Data(contentsOf: url)); status = nil
-            } catch { store.errorMessage = error.localizedDescription }
+            } catch { store.errorMessage = error.userMessage }
         }
         .fileExporter(isPresented: $exporting, document: document, contentType: .json, defaultFilename: "training-log-backup") { result in
-            if case .failure(let error) = result { store.errorMessage = error.localizedDescription }
+            if case .failure(let error) = result { store.errorMessage = error.userMessage }
         }
         .confirmationDialog(language.text("Undo the last import?", "Հետարկե՞լ վերջին ներմուծումը"), isPresented: $confirmUndo, titleVisibility: .visible) {
             Button(language.text("Undo import", "Հետարկել ներմուծումը"), role: .destructive) { store.undoImport(); plan = nil }

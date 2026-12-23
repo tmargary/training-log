@@ -2,20 +2,28 @@ import SwiftUI
 import TrainingCore
 
 @MainActor
-final class RoutineLibraryModel: ObservableObject {
-    @Published private(set) var routines: [WorkoutRoutine] = []
-    @Published private(set) var error: String?
+@Observable
+final class RoutineLibraryModel {
+    private(set) var routines: [WorkoutRoutine] = []
+    private(set) var error: String?
     private let provider: any WorkoutRoutineProviding
     init(provider: any WorkoutRoutineProviding = SharedWorkoutRoutines()) { self.provider = provider }
-    func refresh(_ data: TrainingData) {
-        do { routines = try provider.routines(data: data, now: Date()); error = nil }
-        catch { routines = []; self.error = error.localizedDescription }
+    func refresh(_ data: TrainingData) async {
+        let provider = provider
+        do {
+            let result = try await inBackground { try provider.routines(data: data, now: Date()) }
+            guard !Task.isCancelled else { return }
+            routines = result; error = nil
+        } catch {
+            guard !Task.isCancelled else { return }
+            routines = []; self.error = error.userMessage
+        }
     }
 }
 
 @MainActor
 struct LibraryView: View {
-    @ObservedObject var store: WorkoutStore
+    let store: WorkoutStore
     let language: TrainingLanguage
     let resume: () -> Void
     @State private var pane = 0
@@ -33,11 +41,18 @@ struct LibraryView: View {
 
 @MainActor
 struct RoutineLibraryView: View {
-    @ObservedObject var store: WorkoutStore
+    let store: WorkoutStore
     let language: TrainingLanguage
     let resume: () -> Void
-    @StateObject private var model = RoutineLibraryModel()
+    @State private var model = RoutineLibraryModel()
+    @State private var starting = false
     @Environment(\.scenePhase) private var scenePhase
+
+    private struct Request: Equatable {
+        let data: TrainingData
+        let isActive: Bool
+    }
+
     var body: some View {
         List {
             Section {
@@ -51,30 +66,34 @@ struct RoutineLibraryView: View {
                 DisclosureGroup {
                     ForEach(Array(routine.plan.items.enumerated()), id: \.offset) { _, item in
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(store.catalog.first { $0.id == item.id }?.name(language) ?? item.id).font(.headline)
-                            Text("\(item.sets) × \(item.low.formatted())–\(item.high.formatted()) " + (store.catalog.first { $0.id == item.id }?.unit.label(language) ?? ""))
-                            Text(language.text("Rest", "Հանգիստ") + ": \(item.rest) s" + (item.rir.map { " · RIR \($0)" } ?? ""))
+                            Text(store.exercise(item.id)?.name(language) ?? item.id).font(.headline)
+                            Text(language.target(sets: item.sets, low: item.low, high: item.high) + " " + (store.exercise(item.id)?.unit.label(language) ?? ""))
+                            Text(language.text("Rest", "Հանգիստ") + ": " + language.seconds(item.rest) + (item.rir.map { " · RIR \($0)" } ?? ""))
                                 .font(.caption).foregroundStyle(Color.secondaryText)
                         }
                     }
                     Button(store.active == nil ? language.text("Start workout", "Սկսել մարզումը") : language.text("Resume workout", "Շարունակել մարզումը")) {
                         if store.active != nil { resume(); return }
-                        model.refresh(store.data)
-                        guard let current = model.routines.first(where: { $0.id == routine.id }) else { return }
-                        if store.start(current.plan, routineID: current.id) { resume() }
-                    }.disabled(routine.plan.items.isEmpty)
+                        Task {
+                            starting = true
+                            defer { starting = false }
+                            await model.refresh(store.data)
+                            guard let current = model.routines.first(where: { $0.id == routine.id }) else { return }
+                            if store.start(current.plan, routineID: current.id) { resume() }
+                        }
+                    }.disabled(starting || routine.plan.items.isEmpty)
                 } label: {
                     VStack(alignment: .leading) {
                         Text(routine.name(language))
-                        Text("≈ \(routine.plan.minutes) min").font(.caption).foregroundStyle(Color.secondaryText)
+                        Text("≈ " + language.minutes(routine.plan.minutes)).font(.caption).foregroundStyle(Color.secondaryText)
                     }
                 }
             }
             if let error = model.error { Text(error).foregroundStyle(.red) }
         }
         .navigationTitle(language.text("Routines", "Մարզման ծրագրեր"))
-        .onAppear { model.refresh(store.data) }
-        .onChange(of: store.data) { model.refresh(store.data) }
-        .onChange(of: scenePhase) { if scenePhase == .active { model.refresh(store.data) } }
+        .task(id: Request(data: store.data, isActive: scenePhase == .active)) {
+            if scenePhase == .active { await model.refresh(store.data) }
+        }
     }
 }

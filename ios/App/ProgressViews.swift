@@ -4,7 +4,7 @@ import TrainingCore
 
 @MainActor
 struct ProgressDashboard: View {
-    @ObservedObject var store: WorkoutStore
+    let store: WorkoutStore
     let language: TrainingLanguage
     @State private var insights: TrainingInsights?
     @State private var error: String?
@@ -21,17 +21,17 @@ struct ProgressDashboard: View {
         .task(id: store.data) {
             let data = store.data
             do {
-                let value = try await Task.detached { try SharedTrainingAnalytics().analyze(data) }.value
+                let value = try await inBackground { try SharedTrainingAnalytics().analyze(data) }
                 guard !Task.isCancelled else { return }
                 insights = value; error = nil
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = error.userMessage }
         }
     }
 }
 
 @MainActor
 struct MeasurementsView: View {
-    @ObservedObject var store: WorkoutStore
+    let store: WorkoutStore
     let kind: MetricKind
     let language: TrainingLanguage
     @State private var editor: MeasurementSelection?
@@ -46,18 +46,7 @@ struct MeasurementsView: View {
             if keys.isEmpty { Text(language.text("No entries yet", "Դեռ գրառումներ չկան")) }
             ForEach(keys, id: \.self) { key in
                 Button { editor = MeasurementSelection(id: key, record: records[key] ?? .null) } label: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(key).font(.headline)
-                        if let difference = outliers[key] {
-                            Label(language.text("Unusual: ", "Անսովոր՝ ") + difference.formatted(.number.sign(strategy: .always()).precision(.fractionLength(1))) + " " + language.text("kg", "կգ"),
-                                  systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(Color.caution)
-                        }
-                        ForEach(kind.fields) { field in
-                            if let n = records[key]?[field.id].number {
-                                HStack { Text(field.label(language)); Spacer(); Text(n, format: .number) }.font(.subheadline)
-                            }
-                        }
-                    }.foregroundStyle(Color.primary)
+                    MeasurementRow(day: key, record: records[key] ?? .null, kind: kind, difference: outliers[key], language: language)
                 }
                 .rowActions(language, edit: { editor = MeasurementSelection(id: key, record: records[key] ?? .null) }, delete: { deleteID = key })
             }
@@ -88,15 +77,49 @@ private extension MeasurementsView {
     func refreshOutliers() async {
         guard kind == .weights else { return }
         let data = store.data
-        let result = try? await Task.detached { try SharedTrainingAnalytics().analyze(data).outliers }.value
+        let result = try? await inBackground { try SharedTrainingAnalytics().analyze(data).outliers }
         if !Task.isCancelled { outliers = result ?? [:] }
+    }
+}
+
+/// One entry: its day and value side by side, or the day above several values.
+private struct MeasurementRow: View {
+    let day: String
+    let record: JSONValue
+    let kind: MetricKind
+    /// Kilograms away from neighbouring weigh-ins, when that is unusual.
+    let difference: Double?
+    let language: TrainingLanguage
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if kind == .weights {
+                AdaptiveRow {
+                    Text(language.day(day)).foregroundStyle(Color.secondaryText)
+                    Spacer()
+                    Text(record["kg"].number.map { language.kilograms($0) } ?? "—").font(.title3.bold()).monospacedDigit()
+                }
+            } else {
+                Text(language.day(day)).font(.headline)
+                ForEach(kind.fields) { field in
+                    if let value = record[field.id].number {
+                        HStack { Text(field.label(language)); Spacer(); Text(language.number(value)).monospacedDigit() }.font(.subheadline)
+                    }
+                }
+            }
+            if let difference {
+                Label(language.text("Unusual: ", "Անսովոր՝ ") + language.kilograms(difference, digits: 1, signed: true), systemImage: "exclamationmark.triangle")
+                    .font(.caption).foregroundStyle(Color.caution)
+            }
+        }
+        .foregroundStyle(Color.primary)
     }
 }
 
 /// Optional date of the next InBody scan, shown on the program timeline.
 @MainActor
 private struct NextScanSection: View {
-    @ObservedObject var store: WorkoutStore
+    let store: WorkoutStore
     let language: TrainingLanguage
     private static let key = "nextInbodyDate"
 
@@ -121,7 +144,7 @@ struct MeasurementSelection: Identifiable { let id: String; let record: JSONValu
 
 @MainActor
 struct MeasurementEditor: View {
-    @ObservedObject var store: WorkoutStore
+    let store: WorkoutStore
     let kind: MetricKind
     let selection: MeasurementSelection
     let language: TrainingLanguage
@@ -133,7 +156,7 @@ struct MeasurementEditor: View {
         NavigationStack {
             Form {
                 if selection.id.isEmpty { DatePicker(language.text("Date", "Ամսաթիվ"), selection: $date, displayedComponents: .date) }
-                else { Text(selection.id) }
+                else { Text(language.day(selection.id)) }
                 NumericFields(fields: kind.fields, values: $values, language: language)
                 if let error { Text(error).foregroundStyle(.red) }
             }
@@ -152,7 +175,7 @@ struct MeasurementEditor: View {
             let record = try MetricService().record(kind: kind, date: id, values: values, original: selection.record)
             if store.updateData({ $0.setRecord(record, id: id, collection: kind.rawValue) }) { dismiss() }
             else { error = store.errorMessage }
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.userMessage }
     }
 }
 

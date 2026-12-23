@@ -1,7 +1,7 @@
 import Foundation
 import JavaScriptCore
 
-public struct WorkoutCheckIn: Codable, Sendable {
+public struct WorkoutCheckIn: Codable, Equatable, Sendable {
     public var minutes: Int
     public var energy: String
     public var sore: [String]

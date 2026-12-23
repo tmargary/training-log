@@ -33,16 +33,8 @@ public enum JSONValue: Codable, Equatable, Sendable {
     public static func numeric(_ value: Double) -> JSONValue { .number(Decimal(value)) }
 }
 
-public enum DataError: LocalizedError, Equatable {
+public enum DataError: Error, Equatable {
     case invalid(String), conflict(String), changedSincePreview, cannotUndo
-    public var errorDescription: String? {
-        switch self {
-        case .invalid(let path): "Invalid or unsupported data at \(path). Nothing was imported."
-        case .conflict(let path): "Different data already exists at \(path). Nothing was overwritten."
-        case .changedSincePreview: "Data changed since the preview. Please preview the file again."
-        case .cannotUndo: "Data changed after this import. Export a backup before making further changes."
-        }
-    }
 }
 
 public struct TrainingData: Codable, Equatable, Sendable {

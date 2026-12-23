@@ -48,25 +48,6 @@ public struct ExerciseDefinition: Codable, Hashable, Identifiable, Sendable {
 
 public enum WorkoutError: Error, LocalizedError, Equatable {
     case finished, missingExercise, missingSet, invalidWeight, invalidAmount, invalidRIR, emptyWorkout, activeWorkoutExists, duplicateRecord, loggedExercise, invalidGrouping, invalidDrop, notFinished, futureDate
-
-    public var errorDescription: String? {
-        switch self {
-        case .finished: "This workout is already finished."
-        case .missingExercise: "The exercise is no longer in this workout."
-        case .missingSet: "The set is no longer in this workout."
-        case .invalidWeight: "Enter a nonnegative weight in kilograms (0 for bodyweight)."
-        case .invalidAmount: "Enter a valid positive amount for the exercise."
-        case .invalidRIR: "Reps in reserve must be between 0 and 4."
-        case .emptyWorkout: "Log at least one set before finishing."
-        case .activeWorkoutExists: "Finish or resume the existing workout first."
-        case .duplicateRecord: "The stored workout conflicts with an existing record."
-        case .loggedExercise: "An exercise with logged sets cannot be replaced."
-        case .invalidGrouping: "Ungroup these exercises before creating another superset."
-        case .invalidDrop: "A drop set requires a repetition-based set."
-        case .notFinished: "Only finished workouts can be edited from history."
-        case .futureDate: "The workout cannot end in the future."
-        }
-    }
 }
 
 public struct WorkoutSet: Codable, Equatable, Identifiable, Sendable {

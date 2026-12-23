@@ -40,7 +40,7 @@ struct SetEditor: View {
                     .foregroundStyle(isNext ? Color.brand : .secondaryText)
                 Spacer()
                 if let previous, let value = previous.amount {
-                    Text(language.text("Previous", "Նախորդը") + ": " + (previous.weightKg.map { $0.formatted() + " × " } ?? "") + value.formatted())
+                    Text(language.text("Previous", "Նախորդը") + ": " + (previous.weightKg.map { language.number($0) + " × " } ?? "") + language.number(value))
                         .font(.caption).foregroundStyle(Color.secondaryText)
                 }
             }
@@ -112,9 +112,9 @@ struct LoggedSetRow: View {
             Text(set.isDrop ? "↓" : "\(index)").foregroundStyle(Color.secondaryText)
             Spacer()
             if let weight = set.weightKg {
-                Text(weight, format: .number) + Text(" " + language.text("kg", "կգ") + " · ")
+                Text(language.kilograms(weight) + " ·")
             }
-            Text(set.amount ?? 0, format: .number)
+            Text(language.number(set.amount ?? 0))
             Text(unit.label(language)).foregroundStyle(Color.secondaryText).font(.caption)
             if let rir = set.rir { Text("RIR \(rir)").font(.caption).foregroundStyle(Color.secondaryText) }
         }
@@ -133,7 +133,7 @@ struct CatalogView: View {
     var body: some View {
         List {
             ForEach(filter.apply(to: catalog, profiles: profiles, language: language)) { exercise in
-                Button { choose(exercise) } label: { ExerciseRow(exercise: exercise, image: profiles[exercise.id]?.frames.first, language: language) }
+                Button { choose(exercise) } label: { ExerciseRow(exercise: exercise, profile: profiles[exercise.id], language: language) }
                     .accessibilityIdentifier("exercise-" + exercise.id)
             }
         }
@@ -146,15 +146,25 @@ struct CatalogView: View {
 
 struct ExerciseRow: View {
     let exercise: ExerciseDefinition
-    let image: String?
+    let profile: ExerciseProfile?
     let language: TrainingLanguage
+
+    /// Set where opening the exercise should grow from its picture.
+    var zoom: Namespace.ID? = nil
+
+    /// Main muscles, plus the unit when it is not plain repetitions.
+    private var detail: String {
+        let muscles = profile?.primaryMuscles(order: MuscleNames.order).map { MuscleNames.name($0, language) } ?? []
+        let unit = exercise.unit == .reps && !muscles.isEmpty ? [] : [exercise.unit.label(language)]
+        return ((muscles.isEmpty ? [] : [muscles.joined(separator: ", ")]) + unit).joined(separator: " · ")
+    }
 
     var body: some View {
         HStack(spacing: 14) {
-            ExerciseThumbnail(name: image)
+            ExerciseThumbnail(name: profile?.frames.first).zoomSource(exercise.id, in: zoom)
             VStack(alignment: .leading, spacing: 3) {
                 Text(exercise.name(language)).font(.body.weight(.medium)).foregroundStyle(Color.primary)
-                Text(exercise.unit.label(language)).font(.caption).foregroundStyle(Color.secondaryText)
+                Text(detail).font(.caption).foregroundStyle(Color.secondaryText)
             }
         }
     }
@@ -162,7 +172,7 @@ struct ExerciseRow: View {
 
 @MainActor
 struct HistoryView: View {
-    @ObservedObject var store: WorkoutStore
+    let store: WorkoutStore
     let language: TrainingLanguage
     @State private var query = ""
 
@@ -221,8 +231,8 @@ private struct HistoryRow: View {
         let volume = WorkoutLogging().volume(workout)
         return [
             "\(workout.loggedSets) \(language.text("sets", "մոտեցում"))",
-            volume > 0 ? "\(volume.formatted(.number.precision(.fractionLength(0)))) \(language.text("kg", "կգ"))" : nil,
-            workout.durationMinutes.flatMap { $0 > 0 ? "\($0) \(language.text("min", "րոպե"))" : nil }
+            volume > 0 ? language.kilograms(volume, digits: 0) : nil,
+            workout.durationMinutes.flatMap { $0 > 0 ? language.minutes($0) : nil }
         ].compactMap { $0 }.joined(separator: " · ")
     }
 }
@@ -237,7 +247,7 @@ struct SetSelection: Identifiable {
 
 @MainActor
 struct SetEditingView: View {
-    @ObservedObject var store: WorkoutStore
+    let store: WorkoutStore
     let selection: SetSelection
     let language: TrainingLanguage
     var body: some View {
@@ -254,7 +264,7 @@ struct SetEditingView: View {
 
 @MainActor
 struct WorkoutDetailView: View {
-    @ObservedObject var store: WorkoutStore
+    let store: WorkoutStore
     let workoutID: UUID
     let language: TrainingLanguage
     @State private var editing: SetSelection?
@@ -309,7 +319,7 @@ struct WorkoutDetailView: View {
 
 @MainActor
 struct WorkoutNoteEditor: View {
-    @ObservedObject var store: WorkoutStore
+    let store: WorkoutStore
     let workoutID: UUID
     var exerciseID: UUID? = nil
     let language: TrainingLanguage

@@ -4,13 +4,14 @@ import UserNotifications
 
 /// Platform notification handling stays outside workout entities and recommendation rules.
 @MainActor
-final class RestTimerController: ObservableObject {
-    @Published private(set) var deadline: Date?
+@Observable
+final class RestTimerController {
+    private(set) var deadline: Date?
     /// Length of the running countdown, used to draw its progress.
-    @Published private(set) var duration: TimeInterval = 0
-    @Published private(set) var holdSetID: UUID?
-    @Published var notificationError: String?
-    @Published private(set) var alertsEnabled = false
+    private(set) var duration: TimeInterval = 0
+    private(set) var holdSetID: UUID?
+    var notificationError: String?
+    private(set) var alertsEnabled = false
     private let defaults: UserDefaults
     private let center: UNUserNotificationCenter
     private let key = "training.rest.deadline"
@@ -23,9 +24,8 @@ final class RestTimerController: ObservableObject {
         deadline = stamp > 0 ? Date(timeIntervalSince1970: stamp) : nil
         duration = defaults.double(forKey: durationKey)
         holdSetID = defaults.string(forKey: holdKey).flatMap(UUID.init(uuidString:))
-        Task { await refreshAlertStatus() }
     }
-    private func refreshAlertStatus() async {
+    func refreshAlertStatus() async {
         let status = await center.notificationSettings().authorizationStatus
         alertsEnabled = status == .authorized || status == .provisional
     }
@@ -49,12 +49,16 @@ final class RestTimerController: ObservableObject {
             let content = UNMutableNotificationContent(); content.title = title; content.sound = .default
             let request = UNNotificationRequest(identifier: key, content: content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(1, end.timeIntervalSinceNow), repeats: false))
             do { try await center.add(request) }
-            catch { notificationError = error.localizedDescription }
+            catch { notificationError = error.userMessage }
         }
     }
     func extend(title: String) {
         guard holdSetID == nil, let deadline else { return }
-        start(seconds: max(0, Int(ceil(deadline.timeIntervalSinceNow))) + 30, title: title)
+        let extra = 30
+        let total = duration + Double(extra)
+        start(seconds: max(0, Int(ceil(deadline.timeIntervalSinceNow))) + extra, title: title)
+        // Measure progress against the whole rest, so the ring grows by the added time instead of refilling.
+        duration = total; defaults.set(total, forKey: durationKey)
     }
     func cancel() {
         deadline = nil; defaults.removeObject(forKey: key)
@@ -66,16 +70,17 @@ final class RestTimerController: ObservableObject {
         Task {
             do {
                 if !(try await center.requestAuthorization(options: [.alert, .sound])) {
-                    notificationError = "Rest alerts are disabled. You can enable them in iPhone Settings."
+                    notificationError = TrainingLanguage.current.text("Rest alerts are disabled. You can enable them in iPhone Settings.",
+                                                                      "Հանգստի ծանուցումներն անջատված են։ Կարող ես միացնել դրանք iPhone-ի կարգավորումներում։")
                 }
                 await refreshAlertStatus()
-            } catch { notificationError = error.localizedDescription }
+            } catch { notificationError = error.userMessage }
         }
     }
 }
 
 struct RestTimerView: View {
-    @ObservedObject var timer: RestTimerController
+    let timer: RestTimerController
     let language: TrainingCore.TrainingLanguage
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -89,7 +94,7 @@ struct RestTimerView: View {
                         Spacer()
                         Text(String(format: "%d:%02d", seconds / 60, seconds % 60)).font(.title3.bold()).rollingNumber(Double(seconds))
                         if timer.holdSetID == nil {
-                            Button("+30 s") { timer.extend(title: language.text("Rest finished", "Հանգիստն ավարտված է")) }.buttonStyle(.bordered)
+                            Button("+" + language.seconds(30)) { timer.extend(title: language.text("Rest finished", "Հանգիստն ավարտված է")) }.buttonStyle(.bordered)
                         }
                         Button(language.text("Stop", "Կանգնեցնել"), systemImage: "xmark.circle", action: timer.cancel).labelStyle(.iconOnly)
                     }
@@ -98,7 +103,7 @@ struct RestTimerView: View {
             } else {
                 HStack {
                     ForEach([60, 90, 120], id: \.self) { seconds in
-                        Button("\(seconds) s") { timer.start(seconds: seconds, title: language.text("Rest finished", "Հանգիստն ավարտված է")) }.buttonStyle(.bordered)
+                        Button(language.seconds(seconds)) { timer.start(seconds: seconds, title: language.text("Rest finished", "Հանգիստն ավարտված է")) }.buttonStyle(.bordered)
                     }
                     if !timer.alertsEnabled {
                         Spacer()
@@ -111,6 +116,7 @@ struct RestTimerView: View {
             }
             if let error = timer.notificationError { Text(error).font(.caption).foregroundStyle(Color.secondaryText) }
         }
+        .task { await timer.refreshAlertStatus() }
     }
 }
 

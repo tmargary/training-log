@@ -26,8 +26,8 @@ struct InsightCharts: View {
                 Text(language.text("Dots: recorded weight. Line: 14-day average.", "Կետեր՝ գրանցված քաշ։ Գիծ՝ 14-օրյա միջին։")).font(.caption)
             }
             if insights.trend.enough, let rate = insights.trend.kgWk {
-                LabeledContent(language.text("Weekly change · kg", "Շաբաթական փոփոխություն · կգ"), value: rate.formatted(.number.precision(.fractionLength(2))))
-                if let error = insights.trend.se { LabeledContent(language.text("Uncertainty · %/week", "Անորոշություն · %/շաբաթ"), value: error.formatted(.number.precision(.fractionLength(2)))) }
+                LabeledContent(language.text("Weekly change · kg", "Շաբաթական փոփոխություն · կգ"), value: language.number(rate, digits: 2, signed: true))
+                if let error = insights.trend.se { LabeledContent(language.text("Uncertainty · %/week", "Անորոշություն · %/շաբաթ"), value: language.number(error, digits: 2)) }
             } else { Text(language.text("A trend needs at least 6 weigh-ins spanning 14 days.", "Միտումը պահանջում է առնվազն 6 կշռում՝ 14 օրվա ընթացքում։")).font(.caption) }
             if insights.trend.excl > 0 { Text(language.text("Excluded weigh-ins", "Բացառված կշռումներ") + ": \(insights.trend.excl)").font(.caption) }
         }
@@ -36,7 +36,7 @@ struct InsightCharts: View {
             ForEach(insights.strength) { series in
                 VStack(alignment: .leading, spacing: 6) {
                     Text(name(series.id)).font(.headline)
-                    Text(language.text("Best", "Լավագույն") + ": \(series.best.v.formatted(.number.precision(.fractionLength(1)))) kg")
+                    Text(language.text("Best", "Լավագույն") + ": " + language.kilograms(series.best.v, digits: 1))
                     if series.ser.count > 1 {
                         TrendChart(title: name(series.id), points: series.ser.map { MetricPoint(day: $0.date, value: $0.v) }, language: language)
                     }

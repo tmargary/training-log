@@ -4,7 +4,7 @@ import TrainingCore
 /// Edits a finished workout as a draft: nothing is stored until the user saves.
 @MainActor
 struct WorkoutAmendmentView: View {
-    @ObservedObject var store: WorkoutStore
+    let store: WorkoutStore
     let language: TrainingLanguage
     @State private var amendment: WorkoutAmendment
     @State private var setForm: SetForm?
@@ -130,6 +130,6 @@ struct WorkoutAmendmentView: View {
     private func perform(_ action: () throws -> Void) { error = errorMessage(action) }
 
     private func errorMessage(_ action: () throws -> Void) -> String? {
-        do { try action(); return nil } catch { return error.localizedDescription }
+        do { try action(); return nil } catch { return error.userMessage }
     }
 }

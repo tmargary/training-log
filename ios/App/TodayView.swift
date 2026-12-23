@@ -3,9 +3,16 @@ import TrainingCore
 
 @MainActor
 struct TodayView: View {
-    @ObservedObject var store: WorkoutStore
+    let store: WorkoutStore
     let language: TrainingLanguage
+    /// True while the workout sheet hides this screen, so a celebration can wait until it is seen.
+    let isCovered: Bool
+    let cardID: String
+    let zoom: Namespace.ID
     let start: () -> Void
+    /// The last week whose goal was celebrated, so it happens once.
+    @AppStorage("training.celebratedWeek") private var celebratedWeek = ""
+    @State private var celebrations = 0
     @State private var dashboard: TrainingDashboard?
     @State private var error: String?
     @State private var weightEditor: MeasurementSelection?
@@ -43,6 +50,7 @@ struct TodayView: View {
                     }
                 }
                 .card(highlighted: true)
+                .zoomSource(cardID, in: zoom)
                 if let dashboard {
                     if let program = dashboard.program { programCard(program) }
                     else {
@@ -68,17 +76,33 @@ struct TodayView: View {
         .background(Color.screen)
         .navigationTitle(language.text("Training Log", "Մարզման օրագիր"))
         .task(id: store.data) { await refreshLoop() }
+        .onChange(of: GoalState(week: reachedWeek, isCovered: isCovered), initial: true) { celebrateGoal() }
         .onChange(of: scenePhase) { if scenePhase == .active { Task { await refresh() } } }
         .sheet(item: $weightEditor) { selection in MeasurementEditor(store: store, kind: .weights, selection: selection, language: language) }
+    }
+
+    private struct GoalState: Equatable { let week: String?; let isCovered: Bool }
+
+    /// Identifies this program week once its workout goal is reached.
+    private var reachedWeek: String? {
+        guard let program = dashboard?.program, program.target > 0, program.completed >= program.target else { return nil }
+        let start = program.milestones.first { $0.kind == "start" }?.date ?? ""
+        return "\(start)#\(program.week)"
+    }
+
+    private func celebrateGoal() {
+        guard let week = reachedWeek, !isCovered, week != celebratedWeek else { return }
+        celebratedWeek = week
+        celebrations += 1
     }
 
     private func refresh() async {
         let snapshot = store.data
         do {
-            let result = try await Task.detached { try SharedTrainingDashboard().dashboard(data: snapshot) }.value
+            let result = try await inBackground { try SharedTrainingDashboard().dashboard(data: snapshot) }
             guard !Task.isCancelled, snapshot == store.data else { return }
             dashboard = result; error = nil
-        } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
+        } catch { if !Task.isCancelled { self.error = error.userMessage } }
     }
 
     private func refreshLoop() async {
@@ -107,8 +131,12 @@ struct TodayView: View {
             Text(language.text("This training week", "Այս մարզման շաբաթը")).font(.headline)
             AdaptiveRow {
                 ProgressRing(progress: Double(program.completed) / Double(max(1, program.target))) {
-                    Text("\(program.completed)/\(program.target)").font(.title2.bold()).rollingNumber(Double(program.completed))
-                }.frame(width: 78, height: 78).accessibilityLabel(language.text("Weekly workouts", "Շաբաթական մարզումներ") + " \(program.completed)/\(program.target)")
+                    let reached = reachedWeek != nil
+                    VStack(spacing: 0) {
+                        if reached { Image(systemName: "checkmark").font(.title2.bold()).foregroundStyle(Color.brand).transition(.opacity) }
+                        Text("\(program.completed)/\(program.target)").font(reached ? .caption.bold() : .title2.bold()).rollingNumber(Double(program.completed))
+                    }.motion(Motion.enter, value: reached)
+                }.frame(width: 78, height: 78).celebratesGoal(trigger: celebrations).accessibilityLabel(language.text("Weekly workouts", "Շաբաթական մարզումներ") + " \(program.completed)/\(program.target)")
                 VStack(alignment: .leading, spacing: 6) {
                     Text(language.text("Workout goal", "Մարզման նպատակ")).font(.headline)
                     Text(language.text("Streak", "Հաջորդական շաբաթներ") + " · \(program.streak)").foregroundStyle(Color.secondaryText)
@@ -116,7 +144,7 @@ struct TodayView: View {
                 }.font(.subheadline)
             }
             if program.week >= 1 { deloadButton(program) }
-            if let date = dashboard?.lastWorkout { Text(language.text("Last workout", "Վերջին մարզումը") + " · " + date).font(.caption).foregroundStyle(Color.secondaryText) }
+            if let date = dashboard?.lastWorkout { Text(language.text("Last workout", "Վերջին մարզումը") + " · " + language.day(date)).font(.caption).foregroundStyle(Color.secondaryText) }
         }
     }
 
@@ -135,14 +163,14 @@ struct TodayView: View {
     private func coverageCard(_ value: TrainingDashboard) -> some View {
         card {
             Text(language.text("Muscle coverage", "Մկանների ընդգրկում")).font(.headline)
-            Text(value.start + " – " + value.end).font(.caption).foregroundStyle(Color.secondaryText)
+            Text(language.day(value.start) + " – " + language.day(value.end)).font(.caption).foregroundStyle(Color.secondaryText)
             MuscleMapView(values: value.credits, target: 2, language: language)
             DisclosureGroup(language.text("Training frequency", "Մարզման հաճախականություն")) {
                 ForEach(MuscleNames.entries.sorted { value.credits[$0.0, default: 0] < value.credits[$1.0, default: 0] }, id: \.0) { row in
                     HStack {
                         Text(language.text(row.1, row.2)).font(.subheadline)
                         Spacer()
-                        Text(value.credits[row.0, default: 0].formatted() + "/2").monospacedDigit().foregroundStyle(value.credits[row.0, default: 0] >= 2 ? Color.brand : .secondaryText)
+                        Text(language.number(value.credits[row.0, default: 0]) + "/2").monospacedDigit().foregroundStyle(value.credits[row.0, default: 0] >= 2 ? Color.brand : .secondaryText)
                     }.padding(.vertical, 3)
                 }
             }
@@ -162,13 +190,13 @@ struct TodayView: View {
             }
             AdaptiveRow {
                 VStack(alignment: .leading) {
-                    Text(value.weightAverage.map { $0.formatted(.number.precision(.fractionLength(1))) + " kg" } ?? "—").font(.title2.bold()).rollingNumber(value.weightAverage ?? 0)
+                    Text(value.weightAverage.map { language.kilograms($0, digits: 1) } ?? "—").font(.title2.bold()).rollingNumber(value.weightAverage ?? 0)
                     Text(language.text("14-day average", "14-օրյա միջին")).font(.caption).foregroundStyle(Color.secondaryText)
                 }
                 Spacer()
                 if let change = value.program?.weightChange {
                     VStack(alignment: .leading) {
-                        Text(change.formatted(.number.sign(strategy: .always()).precision(.fractionLength(1))) + " kg").font(.title2.bold())
+                        Text(language.kilograms(change, digits: 1, signed: true)).font(.title2.bold())
                         Text(language.text("Weekly change", "Շաբաթական փոփոխություն")).font(.caption).foregroundStyle(Color.secondaryText)
                     }
                 }
@@ -192,7 +220,7 @@ struct TodayView: View {
                 HStack {
                     VStack(alignment: .leading) {
                         Text(milestoneName(milestone))
-                        Text(milestone.date).font(.caption).foregroundStyle(Color.secondaryText)
+                        Text(language.day(milestone.date)).font(.caption).foregroundStyle(Color.secondaryText)
                     }
                     Spacer()
                     Text(language.text("Days", "Օր") + " · \(milestone.days)").monospacedDigit().foregroundStyle(Color.secondaryText)

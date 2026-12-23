@@ -32,8 +32,7 @@ struct TrendChart: View {
 extension View {
     /// Reads a chart as one element: its name and how the value moved from first to last entry.
     func chartSummary(_ title: String, values: [Double], language: TrainingLanguage) -> some View {
-        let style = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(1))
-        let ends = [values.first, values.last].compactMap { $0?.formatted(style) }
+        let ends = [values.first, values.last].compactMap { $0.map { language.number($0, digits: 1) } }
         return accessibilityElement(children: .ignore)
             .accessibilityLabel(title)
             .accessibilityValue(ends.joined(separator: " → "))

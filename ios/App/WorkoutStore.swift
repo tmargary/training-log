@@ -3,23 +3,21 @@ import SwiftUI
 import TrainingCore
 
 @MainActor
-final class WorkoutStore: ObservableObject {
-    @Published private(set) var workouts: [WorkoutSession] = []
-    @Published var errorMessage: String?
-    @Published private(set) var data: TrainingData
-    private let repository: any TrainingDataRepository
-    private let bundledExercises: [ExerciseDefinition]
+@Observable
+final class WorkoutStore {
+    private(set) var data: TrainingData {
+        didSet { if data.records("exercises") != oldValue.records("exercises") { rebuildCatalog() } }
+    }
+    /// Bundled exercises with the user's changes and additions, sorted by identifier.
+    private(set) var catalog: [ExerciseDefinition] = []
+    var errorMessage: String?
     let profiles: [String: ExerciseProfile]
     let aliases: [String: String]
-    var catalog: [ExerciseDefinition] {
-        var values = Dictionary(uniqueKeysWithValues: bundledExercises.map { ($0.id, $0) })
-        for (id, record) in data.records("exercises") {
-            guard let name = record["name"].string, !name.isEmpty else { continue }
-            let unit = record["unit"].string.flatMap(ExerciseUnit.init(rawValue:)) ?? values[id]?.unit ?? .reps
-            values[id] = ExerciseDefinition(id: id, en: name, hy: record["hy"].string ?? name, unit: unit)
-        }
-        return values.values.sorted { $0.id < $1.id }
-    }
+    private var exercisesByID: [String: ExerciseDefinition] = [:]
+    private let repository: any TrainingDataRepository
+    private let bundledExercises: [ExerciseDefinition]
+
+    var workouts: [WorkoutSession] { data.workouts }
 
     init(repository: any TrainingDataRepository, catalog: [ExerciseDefinition]) throws {
         self.repository = repository
@@ -28,11 +26,23 @@ final class WorkoutStore: ObservableObject {
         aliases = try Self.resource("ExerciseAliases", as: [String: String].self)
         data = try repository.loadData()
         try data.validate()
-        workouts = data.workouts
+        rebuildCatalog()
         guard workouts.filter({ $0.status == .active }).count <= 1 else {
             throw WorkoutError.activeWorkoutExists
         }
     }
+
+    private func rebuildCatalog() {
+        exercisesByID = Dictionary(bundledExercises.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        for (id, record) in data.records("exercises") {
+            guard let name = record["name"].string, !name.isEmpty else { continue }
+            let unit = record["unit"].string.flatMap(ExerciseUnit.init(rawValue:)) ?? exercisesByID[id]?.unit ?? .reps
+            exercisesByID[id] = ExerciseDefinition(id: id, en: name, hy: record["hy"].string ?? name, unit: unit)
+        }
+        catalog = exercisesByID.values.sorted { $0.id < $1.id }
+    }
+
+    func exercise(_ id: String) -> ExerciseDefinition? { exercisesByID[id] }
 
     var active: WorkoutSession? { workouts.first { $0.status == .active } }
     var completed: [WorkoutSession] { workouts.filter { $0.status == .completed } }
@@ -47,7 +57,7 @@ final class WorkoutStore: ObservableObject {
     func change(_ mutation: (inout WorkoutSession) throws -> Void) -> Bool {
         guard var session = active else { return false }
         do { try mutation(&session); return persist(session) }
-        catch { errorMessage = error.localizedDescription; return false }
+        catch { errorMessage = error.userMessage; return false }
     }
 
     private func persist(_ session: WorkoutSession) -> Bool {
@@ -57,12 +67,12 @@ final class WorkoutStore: ObservableObject {
             errorMessage = nil
             return true
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
             return false
         }
     }
 
-    private func refresh() throws { data = try repository.loadData(); workouts = data.workouts }
+    private func refresh() throws { data = try repository.loadData() }
 
     @discardableResult
     func updateData(_ mutation: (inout TrainingData) throws -> Void) -> Bool {
@@ -70,7 +80,7 @@ final class WorkoutStore: ObservableObject {
             var candidate = data; try mutation(&candidate)
             try repository.commit(candidate, replacing: data, isImport: false)
             try refresh(); errorMessage = nil; return true
-        } catch { errorMessage = error.localizedDescription; return false }
+        } catch { errorMessage = error.userMessage; return false }
     }
 
     @discardableResult
@@ -120,11 +130,11 @@ final class WorkoutStore: ObservableObject {
         do {
             try repository.commit(plan.after, replacing: plan.before, isImport: true)
             try refresh(); errorMessage = nil; return true
-        } catch { errorMessage = error.localizedDescription; return false }
+        } catch { errorMessage = error.userMessage; return false }
     }
     func undoImport() {
         do { _ = try repository.undoImport(); try refresh(); errorMessage = nil }
-        catch { errorMessage = error.localizedDescription }
+        catch { errorMessage = error.userMessage }
     }
 
     func start(_ plan: WorkoutPlan, routineID: String? = nil) -> Bool {
@@ -133,10 +143,10 @@ final class WorkoutStore: ObservableObject {
             guard !plan.items.isEmpty else { throw WorkoutError.emptyWorkout }
             var session = WorkoutSession(routineID: routineID)
             for item in plan.items {
-                guard let exercise = catalog.first(where: { $0.id == item.id }), (1...20).contains(item.sets) else { throw WorkoutError.missingExercise }
-                try session.addExercise(exercise, prescription: item)
-                let id = session.exercises.last!.id
-                for _ in 1..<item.sets { try session.addSet(to: id) }
+                guard let definition = exercise(item.id), (1...20).contains(item.sets) else { throw WorkoutError.missingExercise }
+                try session.addExercise(definition, prescription: item)
+                guard let added = session.exercises.last else { throw WorkoutError.missingExercise }
+                for _ in 1..<item.sets { try session.addSet(to: added.id) }
             }
             data.workouts.insert(session, at: 0)
         }

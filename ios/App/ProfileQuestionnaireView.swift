@@ -11,7 +11,7 @@ private struct ProfileSection: Decodable, Identifiable {
 
 @MainActor
 struct ProfileQuestionnaireView: View {
-    @ObservedObject var store: WorkoutStore
+    let store: WorkoutStore
     let language: TrainingLanguage
     @State private var sections: [ProfileSection] = []
     @State private var values: [String: String] = [:]
@@ -57,7 +57,7 @@ struct ProfileQuestionnaireView: View {
                 guard let url = Bundle.main.url(forResource: "ProfileFields", withExtension: "json") else { throw CocoaError(.fileNoSuchFile) }
                 sections = try JSONDecoder().decode([ProfileSection].self, from: Data(contentsOf: url))
                 values = (store.data.collections["settings"]?["nativeProfile"].object ?? [:]).compactMapValues(\.string)
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = error.userMessage }
         }
     }
 }

@@ -42,7 +42,7 @@ extension View {
 
 @MainActor
 private struct WorkoutRowActions: ViewModifier {
-    @ObservedObject var store: WorkoutStore
+    let store: WorkoutStore
     let workout: WorkoutSession
     let language: TrainingLanguage
     @State private var editing = false
