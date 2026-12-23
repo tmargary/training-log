@@ -112,6 +112,7 @@ final class TrainingLogUITests: XCTestCase {
         app.tabBars.buttons["History"].tap()
         let row = app.descendants(matching: .any)["history-session"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
+        capture("en-history")
         row.tap()
 
         addSetToFirstExercise(amount: "11")
@@ -120,7 +121,9 @@ final class TrainingLogUITests: XCTestCase {
         let discard = app.buttons["Discard changes"].firstMatch
         XCTAssertTrue(discard.waitForExistence(timeout: 5))
         discard.tap()
-        XCTAssertTrue(app.buttons["edit-workout"].waitForExistence(timeout: 5))
+        // The closing sheet still shows the draft, so check history only after it has gone.
+        XCTAssertTrue(app.buttons["amend-cancel"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["edit-workout"].exists)
         XCTAssertFalse(loggedSet(containing: "11").exists, "Discarded edits must not reach history")
 
         addSetToFirstExercise(amount: "12")
@@ -145,6 +148,114 @@ final class TrainingLogUITests: XCTestCase {
         app.buttons["vitals-save"].tap()
         XCTAssertTrue(weight.waitForNonExistence(timeout: 5))
         XCTAssertTrue(vitals.label.contains("81 kg") && vitals.label.contains("7 h"))
+    }
+
+    func testDeloadMuscleFilterAndPlates() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        let start = app.buttons["start-workout"]
+        XCTAssertTrue(start.waitForExistence(timeout: 20))
+        let deload = app.buttons["deload-week"]
+        XCTAssertTrue(deload.waitForExistence(timeout: 10))
+        deload.tap()
+        XCTAssertTrue(app.staticTexts["Deload week"].waitForExistence(timeout: 10))
+        capture("en-deload")
+
+        start.tap()
+        app.buttons["add-set"].firstMatch.tap()
+        let plates = app.descendants(matching: .any)["plate-loading"].firstMatch
+        XCTAssertTrue(plates.waitForExistence(timeout: 5), "Bench press shows its plates")
+        let timer = app.buttons["60 s"]
+        XCTAssertTrue(timer.exists)
+        let visible = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in plates.frame.maxY < timer.frame.minY }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [visible], timeout: 5), .completed, "The rest timer must not cover the next set")
+        capture("en-plates")
+        app.buttons["Close"].tap()
+
+        app.tabBars.buttons["Library"].tap()
+        XCTAssertTrue(app.buttons["muscle-filter"].waitForExistence(timeout: 5))
+        capture("en-library")
+        app.buttons["muscle-filter"].tap()
+        app.buttons["Calves"].tap()
+        XCTAssertTrue(app.buttons["exercise-calf"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["exercise-bench"].exists)
+        capture("en-filter")
+    }
+
+    func testSwipeActionsOnHistoryAndSets() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        let start = app.buttons["start-workout"]
+        XCTAssertTrue(start.waitForExistence(timeout: 20))
+        start.tap()
+        let sets = app.buttons.matching(identifier: "logged-set")
+        XCTAssertTrue(app.staticTexts["6/6"].waitForExistence(timeout: 5))
+        sets.firstMatch.swipeLeft()
+        XCTAssertTrue(app.buttons["Repeat"].waitForExistence(timeout: 5))
+        capture("en-swipe-set")
+        app.buttons["Repeat"].tap()
+        XCTAssertTrue(app.staticTexts["7/7"].waitForExistence(timeout: 5), "Repeat logs a copy of the set")
+        sets.firstMatch.swipeLeft()
+        XCTAssertTrue(app.buttons["Delete"].waitForExistence(timeout: 5))
+        app.buttons["Delete"].tap()
+        XCTAssertTrue(app.staticTexts["6/6"].waitForExistence(timeout: 5), "Delete removes the set")
+        app.buttons["Close"].tap()
+
+        app.tabBars.buttons["History"].tap()
+        let row = app.buttons.matching(identifier: "history-session").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        let deleted = row.label
+        row.swipeLeft()
+        XCTAssertTrue(app.buttons["Delete"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Edit"].exists && app.buttons["Notes"].exists)
+        capture("en-swipe-history")
+        app.buttons["Delete"].tap()
+        let confirm = app.buttons.matching(identifier: "delete-workout-confirm").firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        XCTAssertEqual(row.label, deleted, "Nothing is deleted before confirming")
+        capture("en-swipe-confirm")
+        confirm.tap()
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in row.exists && row.label != deleted }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 5), .completed, "The workout leaves history")
+    }
+
+    func testRestTimerTechniqueAndTrends() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        let start = app.buttons["start-workout"]
+        XCTAssertTrue(start.waitForExistence(timeout: 20))
+        start.tap()
+        XCTAssertTrue(app.buttons["60 s"].waitForExistence(timeout: 5))
+        app.buttons["60 s"].tap()
+        XCTAssertTrue(app.buttons["+30 s"].waitForExistence(timeout: 5))
+        capture("en-rest")
+        app.buttons["Stop"].tap()
+        XCTAssertTrue(app.buttons["60 s"].waitForExistence(timeout: 5))
+        app.buttons["Close"].tap()
+
+        app.tabBars.buttons["Library"].tap()
+        let bench = app.buttons["exercise-bench"]
+        XCTAssertTrue(bench.waitForExistence(timeout: 5))
+        bench.tap()
+        let pause = app.buttons["Pause movement"]
+        XCTAssertTrue(pause.waitForExistence(timeout: 5), "The technique picture plays by itself")
+        pause.tap()
+        XCTAssertTrue(app.buttons["Play movement"].waitForExistence(timeout: 5))
+        capture("en-technique")
+
+        app.tabBars.buttons["Progress"].tap()
+        XCTAssertTrue(app.staticTexts["Weight trend"].waitForExistence(timeout: 10))
+        capture("en-progress")
+        app.buttons["Body weight"].tap()
+        let unusual = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Unusual'")).firstMatch
+        XCTAssertTrue(app.navigationBars["Body weight"].waitForExistence(timeout: 5))
+        app.swipeUp()
+        XCTAssertTrue(unusual.waitForExistence(timeout: 10), "A weigh-in far from its neighbours is flagged")
+        capture("en-unusual")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["Measurements"].tap()
+        XCTAssertTrue(app.navigationBars["Measurements"].waitForExistence(timeout: 5))
+        capture("en-measurements")
     }
 
     private func addSetToFirstExercise(amount: String) {

@@ -14,7 +14,7 @@ struct TodayView: View {
     var body: some View {
         let summary = WorkoutSummary(sessions: store.workouts)
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 12) {
                     Label(language.text("Your training", "Քո մարզումները"), systemImage: "figure.strengthtraining.traditional")
                         .font(.headline).foregroundStyle(Color.secondaryText)
@@ -22,7 +22,9 @@ struct TodayView: View {
                         .font(.largeTitle.bold())
                     if let active = store.active {
                         Text("\(active.loggedSets) " + language.text("sets logged", "գրանցված մոտեցում"))
-                            .foregroundStyle(Color.secondaryText)
+                            .foregroundStyle(Color.secondaryText).rollingNumber(Double(active.loggedSets))
+                        ProgressView(value: Double(active.loggedSets), total: Double(max(1, active.totalSets))).tint(.mint)
+                            .accessibilityLabel(language.text("Workout progress", "Մարզման առաջընթաց"))
                     }
                     Button(action: start) {
                         Label(store.active == nil ? language.text("Start workout", "Սկսել մարզումը") : language.text("Resume workout", "Շարունակել մարզումը"), systemImage: "play.fill")
@@ -40,9 +42,7 @@ struct TodayView: View {
                         }.buttonStyle(.glass).accessibilityIdentifier("suggest-workout")
                     }
                 }
-                .padding(22)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 28))
+                .card(highlighted: true)
                 if let dashboard {
                     if let program = dashboard.program { programCard(program) }
                     else {
@@ -60,9 +60,12 @@ struct TodayView: View {
                     weightCard(dashboard)
                     if let program = dashboard.program { timelineCard(program) }
                 } else if let error { Text(error).foregroundStyle(Color.secondaryText) }
-                else { ProgressView() }
-            }.padding(20)
+                else { ProgressView().frame(maxWidth: .infinity) }
+            }
+            .padding(16)
+            .motion(Motion.enter, value: dashboard == nil)
         }
+        .background(Color.screen)
         .navigationTitle(language.text("Training Log", "Մարզման օրագիր"))
         .task(id: store.data) { await refreshLoop() }
         .onChange(of: scenePhase) { if scenePhase == .active { Task { await refresh() } } }
@@ -88,8 +91,7 @@ struct TodayView: View {
 
     private func card<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 14, content: content)
-            .padding(18).frame(maxWidth: .infinity, alignment: .leading)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24))
+            .card()
     }
 
     private func linkLabel(_ title: String) -> some View {
@@ -104,11 +106,8 @@ struct TodayView: View {
         card {
             Text(language.text("This training week", "Այս մարզման շաբաթը")).font(.headline)
             AdaptiveRow {
-                ZStack {
-                    Circle().stroke(.secondary.opacity(0.16), lineWidth: 10)
-                    Circle().trim(from: 0, to: min(1, CGFloat(program.completed) / CGFloat(max(1, program.target))))
-                        .stroke(.mint, style: StrokeStyle(lineWidth: 10, lineCap: .round)).rotationEffect(.degrees(-90))
-                    Text("\(program.completed)/\(program.target)").font(.title2.bold()).monospacedDigit()
+                ProgressRing(progress: Double(program.completed) / Double(max(1, program.target))) {
+                    Text("\(program.completed)/\(program.target)").font(.title2.bold()).rollingNumber(Double(program.completed))
                 }.frame(width: 78, height: 78).accessibilityLabel(language.text("Weekly workouts", "Շաբաթական մարզումներ") + " \(program.completed)/\(program.target)")
                 VStack(alignment: .leading, spacing: 6) {
                     Text(language.text("Workout goal", "Մարզման նպատակ")).font(.headline)
@@ -116,7 +115,20 @@ struct TodayView: View {
                     if program.deload { Label(language.text("Deload week", "Թեթևացման շաբաթ"), systemImage: "leaf.fill").foregroundStyle(Color.caution) }
                 }.font(.subheadline)
             }
+            if program.week >= 1 { deloadButton(program) }
             if let date = dashboard?.lastWorkout { Text(language.text("Last workout", "Վերջին մարզումը") + " · " + date).font(.caption).foregroundStyle(Color.secondaryText) }
+        }
+    }
+
+    /// Weeks the program already schedules as deloads cannot be switched off here.
+    @ViewBuilder
+    private func deloadButton(_ program: TrainingDashboard.Program) -> some View {
+        let isManual = store.data.isManualDeload(week: program.week)
+        if isManual || !program.deload {
+            Button(isManual ? language.text("Cancel deload week", "Չեղարկել թեթևացման շաբաթը") : language.text("Make this a deload week", "Դարձնել թեթևացման շաբաթ"),
+                   systemImage: isManual ? "arrow.uturn.backward" : "leaf") {
+                store.updateData { try $0.setManualDeload(!isManual, week: program.week) }
+            }.buttonStyle(.glass).accessibilityIdentifier("deload-week")
         }
     }
 
@@ -150,7 +162,7 @@ struct TodayView: View {
             }
             AdaptiveRow {
                 VStack(alignment: .leading) {
-                    Text(value.weightAverage.map { $0.formatted(.number.precision(.fractionLength(1))) + " kg" } ?? "—").font(.title2.bold())
+                    Text(value.weightAverage.map { $0.formatted(.number.precision(.fractionLength(1))) + " kg" } ?? "—").font(.title2.bold()).rollingNumber(value.weightAverage ?? 0)
                     Text(language.text("14-day average", "14-օրյա միջին")).font(.caption).foregroundStyle(Color.secondaryText)
                 }
                 Spacer()
@@ -173,7 +185,7 @@ struct TodayView: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 12), spacing: 4) {
                 ForEach(1...total, id: \.self) { week in
                     RoundedRectangle(cornerRadius: 3).fill(week == program.week ? Color.mint : program.deloadWeeks.contains(week) ? .orange.opacity(0.7) : week < program.week ? .secondary.opacity(0.6) : .secondary.opacity(0.15))
-                        .frame(height: 12).accessibilityLabel(language.text("Week", "Շաբաթ") + " \(week)")
+                        .frame(height: 12).motion(Motion.value, value: program.deloadWeeks).accessibilityLabel(language.text("Week", "Շաբաթ") + " \(week)")
                 }
             }
             ForEach(program.milestones) { milestone in
@@ -200,7 +212,7 @@ struct TodayView: View {
 
     private func metric(_ value: Int, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(value, format: .number).font(.system(.largeTitle, design: .rounded).bold()).monospacedDigit()
+            Text(value, format: .number).font(.system(.largeTitle, design: .rounded).bold()).rollingNumber(Double(value))
             Text(label).font(.subheadline).foregroundStyle(Color.secondaryText)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }

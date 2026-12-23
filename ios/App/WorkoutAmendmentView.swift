@@ -67,7 +67,7 @@ struct WorkoutAmendmentView: View {
             }
         }
         .sheet(isPresented: $picking) {
-            ExercisePickerSheet(catalog: store.catalog, language: language) { exercise in
+            ExercisePickerSheet(catalog: store.catalog, profiles: store.profiles, language: language) { exercise in
                 amendment.addExercise(exercise)
                 picking = false
             }
@@ -88,10 +88,9 @@ struct WorkoutAmendmentView: View {
                         Text(language.text("Set \(index + 1) · not logged", "Մոտեցում \(index + 1) · գրանցված չէ")).foregroundStyle(Color.secondaryText)
                     }
                 }.buttonStyle(.plain)
-            }
-            .onDelete { offsets in
-                let removed = offsets.map { exercise.sets[$0].id }
-                perform { for id in removed { try amendment.removeSet(id, from: exercise.id) } }
+                .rowActions(language, edit: { setForm = SetForm(exercise: exercise, index: index + 1, mode: .edit(set)) },
+                            duplicate: set.isLogged ? { perform { try amendment.duplicateSet(set.id, in: exercise.id) } } : nil,
+                            delete: { perform { try amendment.removeSet(set.id, from: exercise.id) } })
             }
             Button(language.text("Add set", "Ավելացնել մոտեցում"), systemImage: "plus") { addSet(to: exercise, isDrop: false) }
                 .accessibilityIdentifier("amend-add-set")

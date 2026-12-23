@@ -13,7 +13,7 @@ struct WorkoutVitalsRow: View {
         Button { editing = true } label: {
             LabeledContent(language.text("Body weight · sleep", "Մարմնի քաշ · քուն")) { Text(summary) }
         }
-        .foregroundStyle(.primary)
+        .foregroundStyle(Color.primary)
         .accessibilityIdentifier("workout-vitals")
         .sheet(isPresented: $editing) { WorkoutVitalsForm(workout: workout, language: language, save: save) }
     }

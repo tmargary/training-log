@@ -87,7 +87,31 @@ Validation: 32 core tests, 100 web regression tests, four persistence tests and 
 - A workout without activity for six hours offers to finish at its last logged set. The next InBody date can be planned and appears on the timeline.
 - Number and date formats follow the device region in both languages.
 
-Not ported from the web app: bar weight and plate display, the exercise muscle filter, weight outlier flags, measurement trend charts and manual deload weeks. VoiceOver navigation and the largest text sizes still need a manual check on a device.
+VoiceOver navigation and the largest text sizes still need a manual check on a device.
+
+## Milestone 8: remaining web features
+
+- `PlateLoading` splits a barbell load into plates per side for the next set. Default bar weights are generated from the web rules and can be changed per exercise.
+- `ExerciseFilter` filters the library and the exercise picker by name and muscle, with exercises that mainly train the muscle first.
+- Weigh-ins that differ strongly from their neighbours are flagged by the shared `weightFlags` rule. Body measurements and InBody values have trend charts, drawn by the same `TrendChart` as strength progress.
+- The current week can be marked as a deload in the web app's `manualDeloads` setting, which also changes routine prescriptions and the timeline.
+
+Not ported: the waist-to-height ratio. Cloud synchronization is a separate milestone.
+
+## Milestone 9: visual design and motion
+
+- `Motion` holds the shared timings. `motion(_:value:)` and `rollingNumber(_:)` apply them and do nothing when Reduce Motion is on. Logging a set stays immediate.
+- `card()` is the one card surface. `ProgressRing` shows the weekly goal, and the rest timer has a countdown ring.
+- Finishing a workout with a record counts up from the previous best and plays one short `CelebrationBurst`.
+- `ExerciseThumbnail` adds bundled artwork to exercise lists through an in-memory cache. `ExerciseTechniqueImage` alternates between start and end positions, can be paused and starts paused with Reduce Motion.
+- `WorkoutHistory` groups history by month. Search covers trained exercises and notes, not skipped exercises.
+- The rest timer is one row and the next set scrolls into view, so the timer never covers it.
+
+## Milestone 10: swipe actions
+
+- `rowActions` is the one definition of swipe options for list rows. Finished workouts offer Delete, Edit and Notes; logged sets offer Delete, Edit and Repeat; measurements offer Delete and Edit.
+- A full swipe never deletes. Workouts and measurements ask first. Deleting the only set of a finished workout offers to delete the workout instead.
+- `duplicateSet` logs a copy after the original. In finished workouts the copy keeps the original's time, so analytics stay on the right day.
 
 ## Design references
 

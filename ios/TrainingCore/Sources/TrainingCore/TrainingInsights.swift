@@ -26,6 +26,8 @@ public struct TrainingInsights: Decodable, Sendable {
     public let weights: [Weight]
     public let trend: Trend
     public let strength: [Strength]
+    /// Weigh-ins far from their neighbours, by date, with the difference in kilograms.
+    public let outliers: [String: Double]
 }
 
 public protocol TrainingAnalyzing: Sendable {

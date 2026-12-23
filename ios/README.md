@@ -58,6 +58,9 @@ The native app now includes:
 - Workout completion summary with personal records, volume change against the previous session of the same routine, muscles trained and single-workout export.
 - History editing with save or cancel as a whole: start time, sets, drop sets, and adding, removing and reordering exercises.
 - Body weight and sleep on workouts, per-exercise weight steps and suggestion frequency, a prompt for workouts left open, and a planned InBody date.
+- Plates per side for barbell sets, filtering exercises by muscle, unusual weigh-in flags, measurement trends and manual deload weeks.
+- Exercise pictures in lists, animated technique, a record celebration and history grouped by month with search. Animations respect Reduce Motion.
+- Swipe left on workouts, sets and measurements for options, including a red Delete.
 - Library with searchable exercises and profile-based routine previews, start/resume, saved routine identity, bundled illustrations, technique details and media links.
 - Strength and weight-trend charts, body measurements and InBody entries. Nutrition controls were retired to match the updated site; archived nutrition fields remain intact in imports/exports.
 
@@ -88,7 +91,7 @@ Native and web data do not sync automatically. Recovery exports (`w26-recovery`)
 ## Migration gates
 
 1. Compare a real backup against the imported native records on the physical iPhone. Automated checks use synthetic data only.
-2. Complete the remaining interaction differences listed under milestone 7 in ARCHITECTURE.md and check VoiceOver and large text on a device.
+2. Check VoiceOver and large text on a device.
 3. Run the full simulator UI suite and the device acceptance checklist after updates.
 4. After Apple Developer enrollment, design CloudKit private database synchronization
    as a repository adapter. Use stable identifiers, explicit conflict resolution,

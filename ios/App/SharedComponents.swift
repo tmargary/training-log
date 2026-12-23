@@ -33,13 +33,14 @@ extension View {
 /// Searchable exercise list in a sheet with a cancel button.
 struct ExercisePickerSheet: View {
     let catalog: [ExerciseDefinition]
+    let profiles: [String: ExerciseProfile]
     let language: TrainingLanguage
     let choose: (ExerciseDefinition) -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            CatalogView(catalog: catalog, language: language, choose: choose)
+            CatalogView(catalog: catalog, profiles: profiles, language: language, choose: choose)
                 .toolbar { ToolbarItem(placement: .cancellationAction) {
                     Button(language.text("Cancel", "Չեղարկել")) { dismiss() }
                 } }

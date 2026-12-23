@@ -18,10 +18,13 @@ vm.runInContext(library.slice(0, library.indexOf('function exerciseDetailName'))
 const muscles = read('src/client/muscle-coverage.js');
 vm.runInContext(muscles.slice(0, muscles.indexOf('function coverageTime')), context);
 vm.runInContext(read('src/client/adaptive-planner.js'), context);
+const barSource = domain.match(/^const BAR = (\{.*?\});/m);
+if (!barSource) throw new Error('Bar weights not found');
+context.BAR = vm.runInNewContext('(' + barSource[1] + ')');
 const profiles = vm.runInContext(`Object.fromEntries(Object.keys(EX).map(id => [id, {
   roles:muscleRoles(id), pattern:MOVEMENT_BY_ID.get(id)?.pattern ?? '', area:MOVEMENT_BY_ID.get(id)?.area ?? '',
   demand:ADAPTIVE_HEAVY.has(id) ? 3 : COMPOUND_PATTERNS.has(MOVEMENT_BY_ID.get(id)?.pattern) && !ADAPTIVE_BODYWEIGHT.has(id) ? 2 : 1,
-  bodyweight:ADAPTIVE_BODYWEIGHT.has(id), dumbbell:ADAPTIVE_DUMBBELL.has(id), increment:EX[id].inc ?? 0,
+  bodyweight:ADAPTIVE_BODYWEIGHT.has(id), dumbbell:ADAPTIVE_DUMBBELL.has(id), increment:EX[id].inc ?? 0, bar:BAR[id] ?? null,
   noEstimate:!!EX[id].noE1, frames:exerciseFrames(id), guide:EXERCISE_GUIDES[id] ?? {},
   range:EX[id].range ?? [8,12]
 }]))`, context);
@@ -136,7 +139,7 @@ const rules = [
       if(personalPlan.weeks)add(weekStart(personalPlan.weeks+1,s.startDate),'finish');
       program={week,completed:week<1?0:weekCount(completed,s.startDate,week),target:weekNeed(Math.max(1,week),s),
         streak:streak(completed,s,t),totalWeeks:personalPlan.weeks,deload:week>=1&&isDeload(week,s),
-        deloadWeeks:PLAN.deloads,milestones:milestones.sort((a,b)=>a.date.localeCompare(b.date)).slice(0,3),
+        deloadWeeks:[...new Set([...PLAN.deloads,...(s.manualDeloads||[])])],milestones:milestones.sort((a,b)=>a.date.localeCompare(b.date)).slice(0,3),
         weightChange:means[week]&&means[week-1]?means[week].mean-means[week-1].mean:null};
     }
     return JSON.stringify({credits:coverage.credits,daily:coverage.daily,unmapped:[...coverage.unmapped],nextChange:coverage.nextChange,
@@ -167,7 +170,7 @@ const rules = [
     S={settings:s,sessions:backup.sessions||{},exercises:backup.exercises||{}};
     const t=today(), weights=backup.weights||{};
     return JSON.stringify({weights:rollingSeries(weights).filter(point=>point.date<=t),
-      trend:trendWindow(weights,s,t,s.startDate), strength:strengthProgress({s,t})});
+      trend:trendWindow(weights,s,t,s.startDate), strength:strengthProgress({s,t}), outliers:weightFlags(weights)});
   }`,
 ].join('\n');
 const rulesDirectory = path.join(root,'ios/TrainingCore/Sources/TrainingCore/Resources');

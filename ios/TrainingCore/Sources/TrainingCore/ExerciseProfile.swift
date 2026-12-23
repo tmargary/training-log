@@ -8,6 +8,8 @@ public struct ExerciseProfile: Codable, Sendable {
     public let bodyweight: Bool
     public let dumbbell: Bool
     public let increment: Double
+    /// Default bar weight in kilograms, for barbell exercises only.
+    public let bar: Double?
     public let noEstimate: Bool
     public let frames: [String]
     public let range: [Double]

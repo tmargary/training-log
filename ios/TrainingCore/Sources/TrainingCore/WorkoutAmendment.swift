@@ -39,6 +39,10 @@ public struct WorkoutAmendment: Equatable, Sendable {
         try draft.editSet(exerciseID: exerciseID, setID: setID, weightKg: weightKg, amount: amount, rir: rir, at: at)
     }
 
+    public mutating func duplicateSet(_ setID: UUID, in exerciseID: UUID, at: Date = Date()) throws {
+        try draft.duplicateSet(exerciseID: exerciseID, setID: setID, at: at)
+    }
+
     public mutating func removeSet(_ setID: UUID, from exerciseID: UUID, at: Date = Date()) throws {
         try draft.removeSet(exerciseID: exerciseID, setID: setID, at: at)
     }

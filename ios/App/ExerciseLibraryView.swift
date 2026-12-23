@@ -5,20 +5,20 @@ import TrainingCore
 struct ExerciseLibraryView: View {
     @ObservedObject var store: WorkoutStore
     let language: TrainingLanguage
-    @State private var query = ""
+    @State private var filter = ExerciseFilter()
     @State private var adding = false
     var body: some View {
-        List(store.catalog.filter { $0.matches(query) }.sorted { $0.name(language).localizedStandardCompare($1.name(language)) == .orderedAscending }) { exercise in
+        List(filter.apply(to: store.catalog, profiles: store.profiles, language: language)) { exercise in
             NavigationLink { ExerciseDetailView(store: store, exercise: exercise, language: language) } label: {
-                VStack(alignment: .leading) {
-                    Text(exercise.name(language))
-                    Text(exercise.unit.label(language)).font(.caption).foregroundStyle(Color.secondaryText)
-                }
+                ExerciseRow(exercise: exercise, image: store.profiles[exercise.id]?.frames.first, language: language)
             }.accessibilityIdentifier("exercise-" + exercise.id)
         }
-        .searchable(text: $query, prompt: language.text("Search exercises", "Որոնել վարժություններ"))
+        .searchable(text: $filter.query, prompt: language.text("Search exercises", "Որոնել վարժություններ"))
         .navigationTitle(language.text("Exercises", "Վարժություններ"))
-        .toolbar { Button(language.text("Add exercise", "Ավելացնել վարժություն"), systemImage: "plus") { adding = true } }
+        .toolbar {
+            MuscleFilterMenu(muscle: $filter.muscle, language: language)
+            Button(language.text("Add exercise", "Ավելացնել վարժություն"), systemImage: "plus") { adding = true }
+        }
         .sheet(isPresented: $adding) { ExerciseEditor(store: store, exercise: nil, language: language) }
     }
 }
@@ -35,12 +35,16 @@ struct ExerciseDetailView: View {
         let current = store.catalog.first { $0.id == exercise.id } ?? exercise
         let custom = store.data.records("exercises")[exercise.id] ?? .null
         List {
-            Section { Text(current.unit.label(language)) }
+            Section {
+                if let frames = store.profiles[exercise.id]?.frames, !frames.isEmpty {
+                    ExerciseTechniqueImage(title: current.name(language), names: frames,
+                                           playLabel: language.text("Play movement", "Ցուցադրել շարժումը"), pauseLabel: language.text("Pause movement", "Դադարեցնել շարժումը"))
+                        .listRowInsets(EdgeInsets())
+                }
+                Text(current.unit.label(language))
+            }
             ExercisePreferencesSection(store: store, exercise: current, language: language)
             if let profile = store.profiles[exercise.id] {
-                ForEach(profile.frames, id: \.self) { frame in
-                    if let image = bundledImage(frame) { Image(uiImage: image).resizable().scaledToFit().accessibilityLabel(current.name(language)) }
-                }
                 let form = language.text(profile.formEn, profile.formHy)
                 let mistakes = language.text(profile.mistakesEn, profile.mistakesHy)
                 if !form.isEmpty { Section(language.text("Technique", "Կատարման տեխնիկա")) { Text(form) } }
@@ -58,6 +62,7 @@ struct ExerciseDetailView: View {
             Section(language.text("History", "Պատմություն")) {
                 ForEach(store.completed.filter { $0.exercises.contains { $0.definition.id == exercise.id } }) { workout in
                     NavigationLink { WorkoutDetailView(store: store, workoutID: workout.id, language: language) } label: { Text(workout.startedAt, format: .dateTime.day().month().year()) }
+                        .workoutRowActions(workout, store: store, language: language)
                 }
             }
             if store.data.records("exercises")[exercise.id] != nil {
@@ -72,11 +77,6 @@ struct ExerciseDetailView: View {
                 if store.updateData({ $0.setRecord(nil, id: exercise.id, collection: "exercises") }) { dismiss() }
             }
         }
-    }
-    private func bundledImage(_ name: String) -> UIImage? {
-        let path = name as NSString
-        guard !name.contains("/"), let url = Bundle.main.url(forResource: path.deletingPathExtension, withExtension: path.pathExtension), let data = try? Data(contentsOf: url) else { return nil }
-        return UIImage(data: data)
     }
 }
 

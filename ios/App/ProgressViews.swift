@@ -36,26 +36,34 @@ struct MeasurementsView: View {
     let language: TrainingLanguage
     @State private var editor: MeasurementSelection?
     @State private var deleteID: String?
+    @State private var outliers: [String: Double] = [:]
     var body: some View {
         List {
             let records = store.data.records(kind.rawValue)
             let keys = records.keys.sorted(by: >)
             if kind == .inbody { NextScanSection(store: store, language: language) }
+            if kind != .weights { trends }
             if keys.isEmpty { Text(language.text("No entries yet", "Դեռ գրառումներ չկան")) }
             ForEach(keys, id: \.self) { key in
                 Button { editor = MeasurementSelection(id: key, record: records[key] ?? .null) } label: {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(key).font(.headline)
+                        if let difference = outliers[key] {
+                            Label(language.text("Unusual: ", "Անսովոր՝ ") + difference.formatted(.number.sign(strategy: .always()).precision(.fractionLength(1))) + " " + language.text("kg", "կգ"),
+                                  systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(Color.caution)
+                        }
                         ForEach(kind.fields) { field in
                             if let n = records[key]?[field.id].number {
                                 HStack { Text(field.label(language)); Spacer(); Text(n, format: .number) }.font(.subheadline)
                             }
                         }
-                    }.foregroundStyle(.primary)
-                }.swipeActions { Button(role: .destructive) { deleteID = key } label: { Label(language.text("Delete", "Ջնջել"), systemImage: "trash") } }
+                    }.foregroundStyle(Color.primary)
+                }
+                .rowActions(language, edit: { editor = MeasurementSelection(id: key, record: records[key] ?? .null) }, delete: { deleteID = key })
             }
         }
         .navigationTitle(kind.title(language))
+        .task(id: store.data) { await refreshOutliers() }
         .toolbar { Button(language.text("Add", "Ավելացնել"), systemImage: "plus") { editor = MeasurementSelection(id: "", record: .object([:])) } }
         .sheet(item: $editor) { selection in MeasurementEditor(store: store, kind: kind, selection: selection, language: language) }
         .confirmationDialog(language.text("Delete entry?", "Ջնջե՞լ գրառումը"), isPresented: Binding(get: { deleteID != nil }, set: { if !$0 { deleteID = nil } }), titleVisibility: .visible) {
@@ -63,6 +71,25 @@ struct MeasurementsView: View {
                 if let id = deleteID { store.updateData { $0.setRecord(nil, id: id, collection: kind.rawValue) } }; deleteID = nil
             }
         }
+    }
+}
+
+private extension MeasurementsView {
+    var trends: some View {
+        ForEach(kind.fields) { field in
+            let points = store.data.series(kind, field: field.id)
+            if points.count > 1 {
+                Section(field.label(language)) { TrendChart(title: field.label(language), points: points, language: language) }
+            }
+        }
+    }
+
+    /// Flags are advisory: when they cannot be calculated the entries are still listed without them.
+    func refreshOutliers() async {
+        guard kind == .weights else { return }
+        let data = store.data
+        let result = try? await Task.detached { try SharedTrainingAnalytics().analyze(data).outliers }.value
+        if !Task.isCancelled { outliers = result ?? [:] }
     }
 }
 

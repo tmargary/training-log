@@ -258,6 +258,22 @@ public struct WorkoutSession: Codable, Equatable, Identifiable, Sendable {
         change(at: at)
     }
 
+    /// Adds a logged copy right after the original and returns its identifier. In a finished workout the
+    /// copy keeps the original's time, so history stays on the right day.
+    @discardableResult
+    public mutating func duplicateSet(exerciseID: UUID, setID: UUID, at: Date = Date()) throws -> UUID {
+        let e = try exerciseIndex(exerciseID)
+        guard let s = exercises[e].sets.firstIndex(where: { $0.id == setID }) else { throw WorkoutError.missingSet }
+        let original = exercises[e].sets[s]
+        guard let amount = original.amount, let loggedAt = original.loggedAt else { throw WorkoutError.missingSet }
+        var copy = original.isDrop ? WorkoutSet.drop() : WorkoutSet()
+        if original.isWarmup { copy.webRecord = .object(["warmup": .bool(true)]) }
+        try copy.log(weightKg: original.weightKg, amount: amount, rir: original.rir, unit: exercises[e].definition.unit, at: status == .active ? at : loggedAt)
+        exercises[e].sets.insert(copy, at: s + 1)
+        change(at: at)
+        return copy.id
+    }
+
     public mutating func removeSet(exerciseID: UUID, setID: UUID, at: Date = Date()) throws {
         let e = try exerciseIndex(exerciseID)
         guard let s = exercises[e].sets.firstIndex(where: { $0.id == setID }) else { throw WorkoutError.missingSet }

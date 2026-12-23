@@ -31,6 +31,20 @@ private struct MuscleArtwork: Decodable {
     }
 }
 
+/// One region of the figure, optionally drawn on both sides of the body.
+private struct MuscleShape: Shape {
+    let commands: [MuscleArtwork.Command]
+    var mirrored = false
+
+    func path(in rect: CGRect) -> Path {
+        let scale = min(rect.width / 140, rect.height / 236)
+        let shape = MuscleArtwork.path(commands)
+        var path = shape
+        if mirrored { path.addPath(shape, transform: CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: 140, ty: 0)) }
+        return path.applying(CGAffineTransform(scaleX: scale, y: scale))
+    }
+}
+
 struct MuscleMapView: View {
     let values: [String: Double]
     let target: Double
@@ -69,23 +83,17 @@ struct MuscleMapView: View {
 
     private func figure(_ artwork: MuscleArtwork, back: Bool) -> some View {
         VStack(spacing: 4) {
-            Canvas { context, size in
-                let scale = min(size.width / 140, size.height / 236)
-                let transform = CGAffineTransform(scaleX: scale, y: scale)
-                let outline = MuscleArtwork.path(artwork.outline).applying(transform)
-                context.fill(outline, with: .color(.secondary.opacity(0.14)))
-                context.stroke(outline, with: .color(.secondary.opacity(0.4)), lineWidth: 0.8)
-                for region in back ? artwork.back : artwork.front {
+            ZStack {
+                MuscleShape(commands: artwork.outline).fill(.secondary.opacity(0.14))
+                MuscleShape(commands: artwork.outline).stroke(.secondary.opacity(0.4), lineWidth: 0.8)
+                ForEach(Array((back ? artwork.back : artwork.front).enumerated()), id: \.offset) { _, region in
                     let value = values[region.id, default: 0]
-                    let color: Color = value >= target ? .mint : value > 0 ? .orange : .secondary.opacity(0.22)
-                    let shape = MuscleArtwork.path(region.commands)
-                    context.fill(shape.applying(transform), with: .color(color))
-                    if region.mirror {
-                        let mirror = CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: 140, ty: 0)
-                        context.fill(shape.applying(mirror).applying(transform), with: .color(color))
-                    }
+                    MuscleShape(commands: region.commands, mirrored: region.mirror)
+                        .fill(value >= target ? Color.mint : value > 0 ? .orange : .secondary.opacity(0.22))
                 }
-            }.aspectRatio(140 / 236.0, contentMode: .fit)
+            }
+            .motion(Motion.reveal, value: values)
+            .aspectRatio(140 / 236.0, contentMode: .fit)
             Text(back ? language.text("Back", "Հետևից") : language.text("Front", "Առջևից")).font(.caption).foregroundStyle(.secondary)
         }
     }

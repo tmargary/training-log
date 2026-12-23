@@ -1742,7 +1742,7 @@ function nativeDashboard(inputJSON) {
       if(personalPlan.weeks)add(weekStart(personalPlan.weeks+1,s.startDate),'finish');
       program={week,completed:week<1?0:weekCount(completed,s.startDate,week),target:weekNeed(Math.max(1,week),s),
         streak:streak(completed,s,t),totalWeeks:personalPlan.weeks,deload:week>=1&&isDeload(week,s),
-        deloadWeeks:PLAN.deloads,milestones:milestones.sort((a,b)=>a.date.localeCompare(b.date)).slice(0,3),
+        deloadWeeks:[...new Set([...PLAN.deloads,...(s.manualDeloads||[])])],milestones:milestones.sort((a,b)=>a.date.localeCompare(b.date)).slice(0,3),
         weightChange:means[week]&&means[week-1]?means[week].mean-means[week-1].mean:null};
     }
     return JSON.stringify({credits:coverage.credits,daily:coverage.daily,unmapped:[...coverage.unmapped],nextChange:coverage.nextChange,
@@ -1773,5 +1773,5 @@ function nativeInsights(inputJSON) {
     S={settings:s,sessions:backup.sessions||{},exercises:backup.exercises||{}};
     const t=today(), weights=backup.weights||{};
     return JSON.stringify({weights:rollingSeries(weights).filter(point=>point.date<=t),
-      trend:trendWindow(weights,s,t,s.startDate), strength:strengthProgress({s,t})});
+      trend:trendWindow(weights,s,t,s.startDate), strength:strengthProgress({s,t}), outliers:weightFlags(weights)});
   }

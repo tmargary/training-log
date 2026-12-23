@@ -33,7 +33,14 @@ enum SampleBackup {
         sessions["seed-active"] = session("seed-active", daysAgo: 0, routine: "A", active: true, lifts: [("bench", 60), ("lat_pd", 62.5)])
         var weights: [String: Any] = [:]
         for day in stride(from: 1, through: 28, by: 3) { weights[formatter.string(from: date(day))] = ["date": formatter.string(from: date(day)), "kg": 80 + Double(day) / 10] }
-        let backup: [String: Any] = ["app": "w26", "version": 1, "sessions": sessions, "weights": weights,
+        // One mistyped weigh-in, old enough to stay out of the current averages.
+        weights[formatter.string(from: date(34))] = ["date": formatter.string(from: date(34)), "kg": 89.5]
+        for day in [31, 37] { weights[formatter.string(from: date(day))] = ["date": formatter.string(from: date(day)), "kg": 83.2] }
+        var body: [String: Any] = [:]
+        for (day, waist) in [(42, 90.0), (28, 88.5), (14, 87.5), (1, 86.0)] {
+            body[formatter.string(from: date(day))] = ["date": formatter.string(from: date(day)), "waist": waist]
+        }
+        let backup: [String: Any] = ["app": "w26", "version": 1, "sessions": sessions, "weights": weights, "body": body,
             "settings": ["nativeProfile": ["equipment": "gym", "days": "3", "start": formatter.string(from: date(44))]]]
         return String(decoding: try JSONSerialization.data(withJSONObject: backup), as: UTF8.self)
     }

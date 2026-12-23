@@ -12,15 +12,19 @@ struct WorkoutCompletionView: View {
     @State private var error: String?
     @State private var document: BackupDocument?
     @State private var exporting = false
+    @State private var revealed = false
+    @ScaledMetric(relativeTo: .largeTitle) private var heroSize = 52.0
 
     var body: some View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 12) {
                     Label(language.text("Workout saved", "Մարզումը պահպանված է"), systemImage: "checkmark.seal.fill").foregroundStyle(Color.brand).font(.headline)
+                        .symbolEffect(.bounce, value: revealed)
                     if let record = result?.records.first {
                         Text(language.text("New personal record", "Նոր անձնական ռեկորդ")).font(.headline)
-                        Text(kilograms(record.now, digits: 1)).font(.system(.largeTitle, design: .rounded).bold())
+                        Text(kilograms(revealed ? record.now : record.prev, digits: 1)).font(.system(size: heroSize, weight: .bold, design: .rounded))
+                            .rollingNumber(revealed ? record.now : record.prev)
                         Text("\(name(record.ex)) · e1RM \(percent(record.pct))").foregroundStyle(Color.secondaryText)
                     } else {
                         Text(kilograms(volume, digits: 0))
@@ -30,10 +34,13 @@ struct WorkoutCompletionView: View {
                     AdaptiveRow {
                         Label("\(workout.loggedSets) " + language.text("sets", "մոտեցում"), systemImage: "checkmark.circle")
                         Spacer()
-                        Label("\(minutes) " + language.text("min", "րոպե"), systemImage: "clock")
+                        Label("\(workout.durationMinutes ?? 0) " + language.text("min", "րոպե"), systemImage: "clock")
                     }.font(.subheadline)
-                }.padding(.vertical, 10)
+                }
+                .padding(.vertical, 10)
+                .motion(Motion.enter, value: result == nil)
             }
+            .listRowBackground(heroBackground)
             if let result {
                 Section(language.text("Progress", "Առաջընթաց")) {
                     if let change = result.volumeChange { LabeledContent(language.text("Volume change", "Ծավալի փոփոխություն"), value: percent(change)) }
@@ -65,12 +72,14 @@ struct WorkoutCompletionView: View {
                 if let error { Text(error).font(.caption).foregroundStyle(Color.secondaryText) }
             }
         }
+        .overlay { if revealed, result?.records.isEmpty == false { CelebrationBurst() } }
+        .sensoryFeedback(.success, trigger: revealed)
         .navigationTitle(language.text("Workout complete", "Մարզումն ավարտված է"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button(language.text("Done", "Պատրաստ է"), action: done).accessibilityIdentifier("completion-done") } }
         .task {
             let snapshot = store.data
-            do { result = try await Task.detached { try SharedTrainingDashboard().completion(data: snapshot, workout: workout) }.value }
+            do { result = try await Task.detached { try SharedTrainingDashboard().completion(data: snapshot, workout: workout) }.value; await reveal() }
             catch { self.error = error.localizedDescription }
         }
         .fileExporter(isPresented: $exporting, document: document, contentType: .json, defaultFilename: "training-workout-" + MetricService.day(workout.startedAt)) { response in
@@ -78,12 +87,17 @@ struct WorkoutCompletionView: View {
         }
     }
 
-    private var volume: Double { result?.volume ?? WorkoutLogging().volume(workout) }
-
-    private var minutes: Int {
-        let finished = workout.finishedAt ?? workout.startedAt
-        return max(0, Int(finished.timeIntervalSince(workout.startedAt) / 60))
+    private var heroBackground: some View {
+        Color.cardSurface.overlay(LinearGradient(colors: [.mint.opacity(0.28), .mint.opacity(0.04)], startPoint: .topLeading, endPoint: .bottomTrailing))
     }
+
+    /// Lets the previous best appear first, so the number visibly climbs to the new record.
+    private func reveal() async {
+        try? await Task.sleep(for: .milliseconds(250))
+        revealed = true
+    }
+
+    private var volume: Double { result?.volume ?? WorkoutLogging().volume(workout) }
 
     private func kilograms(_ value: Double, digits: Int) -> String {
         "\(value.formatted(.number.precision(.fractionLength(digits)))) kg"

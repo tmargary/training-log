@@ -93,6 +93,12 @@ final class WorkoutStore: ObservableObject {
         data.exercisePreferences(for: exerciseID).increment ?? profiles[exerciseID]?.increment ?? 2.5
     }
 
+    /// Bar weight for barbell exercises: the user's choice, then the default. Nil for other equipment.
+    func barWeight(for exerciseID: String) -> Double? {
+        guard let standard = profiles[exerciseID]?.bar else { return nil }
+        return data.exercisePreferences(for: exerciseID).bar ?? standard
+    }
+
     /// Finishes the active workout and returns its identifier.
     func finishActiveWorkout(at date: Date = Date()) -> UUID? {
         var id: UUID?

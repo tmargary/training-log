@@ -32,6 +32,31 @@ final class WorkoutAmendmentTests: XCTestCase {
         XCTAssertEqual(set.loggedAt, start.addingTimeInterval(600), "Correcting a value keeps when it was performed")
     }
 
+    func testDuplicatedSetFollowsTheOriginalAndKeepsItsDay() throws {
+        let workout = try finishedWorkout()
+        let exercise = workout.exercises[0]
+        var amendment = try WorkoutAmendment(workout)
+        try amendment.duplicateSet(exercise.sets[0].id, in: exercise.id, at: now)
+        let sets = try amendment.result().exercises[0].sets
+        XCTAssertEqual(sets.map(\.weightKg), [40, 40])
+        XCTAssertEqual(sets.map(\.amount), [8, 8])
+        XCTAssertEqual(sets[1].loggedAt, sets[0].loggedAt)
+        XCTAssertNotEqual(sets[1].id, sets[0].id)
+    }
+
+    func testDuplicatingInALiveWorkoutLogsNowAndNeedsALoggedSet() throws {
+        var workout = WorkoutSession(startedAt: start)
+        try workout.addExercise(press, at: start)
+        let exercise = workout.exercises[0]
+        XCTAssertThrowsError(try workout.duplicateSet(exerciseID: exercise.id, setID: exercise.sets[0].id, at: now))
+        try workout.logSet(exerciseID: exercise.id, setID: exercise.sets[0].id, weightKg: 40, amount: 8, rir: 2, at: start)
+        try workout.addSet(to: exercise.id, at: start)
+        let copy = try workout.duplicateSet(exerciseID: exercise.id, setID: exercise.sets[0].id, at: now)
+        XCTAssertEqual(workout.exercises[0].sets[1].id, copy)
+        XCTAssertEqual(workout.exercises[0].sets[1].loggedAt, now)
+        XCTAssertFalse(workout.exercises[0].sets[2].isLogged, "The pending set stays last")
+    }
+
     func testAddedSetsUseFinishTimeAndStayAheadOfDropSets() throws {
         let workout = try finishedWorkout()
         let id = workout.exercises[0].id

@@ -12,7 +12,40 @@ extension Color {
     /// Fill for prominent buttons, whose label is always white.
     static let prominentFill = Color(red: 0, green: 0.45, blue: 0.42)
 
+    static let screen = Color(uiColor: .systemGroupedBackground)
+    static let cardSurface = Color(uiColor: .secondarySystemGroupedBackground)
+    static let imageBackground = Color(uiColor: .tertiarySystemFill)
+
+    /// Competition plate colours, matching the web app.
+    static func plate(_ kilograms: Double) -> Color {
+        switch kilograms {
+        case 25, 2.5: Color(red: 0.84, green: 0.15, blue: 0.18)
+        case 20: Color(red: 0.15, green: 0.39, blue: 0.79)
+        case 15: Color(red: 0.95, green: 0.72, blue: 0.02)
+        case 10: Color(red: 0.18, green: 0.55, blue: 0.24)
+        case 5: Color(red: 0.91, green: 0.93, blue: 0.93)
+        default: Color(red: 0.60, green: 0.63, blue: 0.66)
+        }
+    }
+
     private static func adaptive(light: UIColor, dark: UIColor) -> Color {
         Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
+    }
+}
+
+extension View {
+    /// Standard card surface on a grouped screen.
+    func card(highlighted: Bool = false) -> some View {
+        padding(20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.cardSurface)
+                    .overlay {
+                        if highlighted {
+                            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                                .fill(LinearGradient(colors: [.mint.opacity(0.22), .mint.opacity(0.02)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                        }
+                    }
+            }
     }
 }

@@ -61,15 +61,14 @@ struct ActiveWorkoutView: View {
                     }
                 }
             }
-            .onChange(of: store.active?.loggedSets) { old, new in
-                if let old, let new, new > old, let session = store.active, let next = logging.next(in: session) {
-                    withAnimation { scroll.scrollTo(next.setID, anchor: .center) }
-                }
+            .motion(Motion.enter, value: store.active?.exercises)
+            .onChange(of: nextSetID, initial: true) { _, id in
+                if let id { withAnimation { scroll.scrollTo(id, anchor: .center) } }
             }
         }
         .safeAreaInset(edge: .bottom) {
             RestTimerView(timer: timer, language: language)
-                .padding(12).frame(maxWidth: .infinity).glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24))
+                .padding(.horizontal, 12).padding(.vertical, 6).frame(maxWidth: .infinity).glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24))
                 .padding(.horizontal).padding(.bottom, 4)
         }
         .navigationTitle(language.text("Workout", "Մարզում"))
@@ -84,7 +83,7 @@ struct ActiveWorkoutView: View {
             }
         }
         .sheet(isPresented: $picking) {
-            ExercisePickerSheet(catalog: store.catalog, language: language) { exercise in
+            ExercisePickerSheet(catalog: store.catalog, profiles: store.profiles, language: language) { exercise in
                 let saved = store.change { session in
                     if let replacing { try session.replaceExercise(replacing, with: exercise) }
                     else { try session.addExercise(exercise) }
@@ -113,6 +112,24 @@ struct ActiveWorkoutView: View {
         } message: {
             Text(language.text("Logged sets will be saved in history.", "Գրանցված մոտեցումները կպահպանվեն պատմության մեջ։"))
         }
+    }
+
+    private var nextSetID: UUID? { store.active.flatMap { logging.next(in: $0)?.setID } }
+
+    private func startRest(after setID: UUID) {
+        guard let current = store.active else { return }
+        if let seconds = logging.rest(after: setID, in: current) {
+            timer.start(seconds: seconds, title: language.text("Rest finished", "Հանգիստն ավարտված է"))
+        } else { timer.cancel() }
+    }
+
+    private func duplicate(_ set: WorkoutSet, in exercise: WorkoutExercise) {
+        var copy: UUID?
+        if store.change({ copy = try $0.duplicateSet(exerciseID: exercise.id, setID: set.id) }), let copy { startRest(after: copy) }
+    }
+
+    private func remove(_ set: WorkoutSet, from exercise: WorkoutExercise) {
+        store.change { try $0.removeSet(exerciseID: exercise.id, setID: set.id) }
     }
 
     private func finish(at date: Date = Date()) {
@@ -147,26 +164,20 @@ struct ActiveWorkoutView: View {
                     Button { editing = SetSelection(workoutID: session.id, exercise: exercise, set: set, index: index + 1) } label: {
                         LoggedSetRow(set: set, unit: exercise.definition.unit, language: language, index: index + 1)
                     }.buttonStyle(.plain)
+                    .rowActions(language, edit: { editing = SetSelection(workoutID: session.id, exercise: exercise, set: set, index: index + 1) },
+                                duplicate: { duplicate(set, in: exercise) }, delete: { remove(set, from: exercise) })
                 } else {
                     let entry = logging.entry(for: exercise, index: index, previous: previous, bodyweight: profile?.bodyweight ?? false, increment: store.weightStep(for: exercise.definition.id))
                     SetEditor(language: language, unit: exercise.definition.unit, index: index + 1, initial: set, suggestion: entry,
                               previous: previous.indices.contains(index) && !set.isDrop ? previous[index] : nil,
-                              isNext: next?.setID == set.id, hold: exercise.definition.unit == .s ? { seconds in
+                              isNext: next?.setID == set.id, bar: store.barWeight(for: exercise.definition.id), hold: exercise.definition.unit == .s ? { seconds in
                         timer.start(seconds: seconds, title: language.text("Hold finished", "Պահումն ավարտված է"), holdSetID: set.id)
                     } : nil) { weight, amount, rir in
                         let saved = store.change { try $0.logSet(exerciseID: exercise.id, setID: set.id, weightKg: weight, amount: amount, rir: rir) }
-                        if saved, let current = store.active {
-                            if let seconds = logging.rest(after: set.id, in: current) {
-                                timer.start(seconds: seconds, title: language.text("Rest finished", "Հանգիստն ավարտված է"))
-                            } else { timer.cancel() }
-                        }
+                        if saved { startRest(after: set.id) }
                         return saved
                     }
-                }
-            }
-            .onDelete { offsets in
-                store.change { current in
-                    for index in offsets { try current.removeSet(exerciseID: exercise.id, setID: exercise.sets[index].id) }
+                    .rowActions(language, delete: { remove(set, from: exercise) })
                 }
             }
             Button { store.change { try $0.addSet(to: exercise.id) } } label: {
@@ -221,15 +232,16 @@ struct WorkoutMetricsHeader: View {
                 Spacer()
                 VStack(alignment: .leading) {
                     Text(language.text("Volume · kg", "Ծավալ · կգ")).font(.caption).foregroundStyle(Color.secondaryText)
-                    Text(WorkoutLogging().volume(session), format: .number.precision(.fractionLength(0))).font(.title2.bold()).monospacedDigit()
+                    Text(WorkoutLogging().volume(session), format: .number.precision(.fractionLength(0))).font(.title2.bold()).rollingNumber(WorkoutLogging().volume(session))
                 }
                 Spacer()
                 VStack(alignment: .leading) {
                     Text(language.text("Sets", "Մոտեցումներ")).font(.caption).foregroundStyle(Color.secondaryText)
-                    Text("\(session.loggedSets)/\(session.totalSets)").font(.title2.bold()).monospacedDigit()
+                    Text("\(session.loggedSets)/\(session.totalSets)").font(.title2.bold()).rollingNumber(Double(session.loggedSets))
                 }
             }
             ProgressView(value: Double(session.loggedSets), total: Double(max(1, session.totalSets))).tint(.mint)
+                .motion(Motion.value, value: session.loggedSets)
                 .accessibilityLabel(language.text("Workout progress", "Մարզման առաջընթաց"))
         }.padding(.vertical, 8)
     }

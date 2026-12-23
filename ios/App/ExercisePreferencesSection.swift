@@ -1,7 +1,7 @@
 import SwiftUI
 import TrainingCore
 
-/// Planning preferences for one exercise: weight step and how often to suggest it.
+/// Preferences for one exercise: how often to suggest it, its weight step and its bar.
 @MainActor
 struct ExercisePreferencesSection: View {
     @ObservedObject var store: WorkoutStore
@@ -15,15 +15,22 @@ struct ExercisePreferencesSection: View {
                 get: { preferences.suggestLess }, set: { value in update { $0.suggestLess = value } }
             )).accessibilityIdentifier("suggest-less")
             if exercise.unit.needsWeight {
-                Stepper(value: Binding(get: { step }, set: { value in update { $0.increment = value } }),
-                        in: ExercisePreferences.incrementRange, step: 0.25) {
-                    LabeledContent(language.text("Weight step", "Քաշի քայլ"), value: "\(step.formatted()) \(language.text("kg", "կգ"))")
-                }
+                weightStepper(language.text("Weight step", "Քաշի քայլ"), value: store.weightStep(for: exercise.id),
+                              range: ExercisePreferences.incrementRange, step: 0.25) { $0.increment = $1 }
+            }
+            if let bar = store.barWeight(for: exercise.id) {
+                weightStepper(language.text("Bar weight", "Ձողի քաշ"), value: bar,
+                              range: ExercisePreferences.barRange, step: 0.5) { $0.bar = $1 }
             }
         }
     }
 
-    private var step: Double { store.weightStep(for: exercise.id) }
+    private func weightStepper(_ title: String, value: Double, range: ClosedRange<Double>, step: Double,
+                               save: @escaping (inout ExercisePreferences, Double) -> Void) -> some View {
+        Stepper(value: Binding(get: { value }, set: { new in update { save(&$0, new) } }), in: range, step: step) {
+            LabeledContent(title, value: "\(value.formatted()) \(language.text("kg", "կգ"))")
+        }
+    }
 
     private func update(_ change: (inout ExercisePreferences) -> Void) {
         store.updateData { data in

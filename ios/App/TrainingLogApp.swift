@@ -33,6 +33,7 @@ struct StartupView: View {
         }
         .task { if store == nil { openStore() } }
         .environment(\.locale, language.locale)
+        .tint(.brand)
     }
 
     private func openStore() {
@@ -93,7 +94,7 @@ struct RootView: View {
                                     languageCode = option.rawValue
                                 } label: {
                                     HStack {
-                                        Text(option == .en ? "English" : "Հայերեն")
+                                        Text(option == .en ? "English" : "Հայերեն").foregroundStyle(Color.primary)
                                         Spacer()
                                         if languageCode == option.rawValue {
                                             Image(systemName: "checkmark").foregroundStyle(.green)
@@ -118,7 +119,6 @@ struct RootView: View {
                 }
             }
         }
-        .tint(.primary)
         .sheet(isPresented: $showWorkout) {
             NavigationStack { ActiveWorkoutView(store: store, language: language) { showWorkout = false } }
         }

@@ -9,6 +9,7 @@ struct SetEditor: View {
     let suggestion: WorkoutLogging.Entry?
     let previous: WorkoutSet?
     let isNext: Bool
+    let bar: Double?
     let hold: ((Int) -> Void)?
     let save: (Double?, Double, Int?) -> Bool
     @State private var editedWeight: String?
@@ -18,10 +19,10 @@ struct SetEditor: View {
     private enum Field { case weight, amount }
 
     init(language: TrainingLanguage, unit: ExerciseUnit, index: Int, initial: WorkoutSet? = nil,
-         suggestion: WorkoutLogging.Entry? = nil, previous: WorkoutSet? = nil, isNext: Bool = false,
+         suggestion: WorkoutLogging.Entry? = nil, previous: WorkoutSet? = nil, isNext: Bool = false, bar: Double? = nil,
          hold: ((Int) -> Void)? = nil, save: @escaping (Double?, Double, Int?) -> Bool) {
         self.language = language; self.unit = unit; self.index = index; self.initial = initial
-        self.suggestion = suggestion; self.previous = previous; self.isNext = isNext; self.hold = hold; self.save = save
+        self.suggestion = suggestion; self.previous = previous; self.isNext = isNext; self.bar = bar; self.hold = hold; self.save = save
         _rir = State(initialValue: initial?.rir)
     }
 
@@ -76,6 +77,9 @@ struct SetEditor: View {
                     .accessibilityLabel(language.text("Log set", "Գրանցել մոտեցումը")).accessibilityIdentifier("log-set")
                     .disabled(!validEntry)
             }
+            if isNext, let bar, let total = Double(userInput: weight.wrappedValue), let loading = PlateLoading(total: total, bar: bar) {
+                PlateLoadingRow(loading: loading, language: language)
+            }
             if let hold {
                 Button {
                     if let seconds = Double(userInput: amount.wrappedValue), seconds >= 1, seconds <= 86400 { focused = nil; hold(Int(seconds)) }
@@ -121,30 +125,37 @@ struct LoggedSetRow: View {
 
 struct CatalogView: View {
     let catalog: [ExerciseDefinition]
+    let profiles: [String: ExerciseProfile]
     let language: TrainingLanguage
-    var choose: ((ExerciseDefinition) -> Void)? = nil
-    @State private var query = ""
+    let choose: (ExerciseDefinition) -> Void
+    @State private var filter = ExerciseFilter()
 
     var body: some View {
         List {
-            ForEach(catalog.filter { $0.matches(query) }.sorted { $0.name(language).localizedStandardCompare($1.name(language)) == .orderedAscending }) { exercise in
-                if let choose {
-                    Button { choose(exercise) } label: { row(exercise) }
-                        .accessibilityIdentifier("exercise-" + exercise.id)
-                } else {
-                    row(exercise)
-                        .accessibilityIdentifier("exercise-" + exercise.id)
-                }
+            ForEach(filter.apply(to: catalog, profiles: profiles, language: language)) { exercise in
+                Button { choose(exercise) } label: { ExerciseRow(exercise: exercise, image: profiles[exercise.id]?.frames.first, language: language) }
+                    .accessibilityIdentifier("exercise-" + exercise.id)
             }
         }
-        .searchable(text: $query, prompt: language.text("Search exercises", "Որոնել վարժություններ"))
+        .toolbar { ToolbarItem(placement: .primaryAction) { MuscleFilterMenu(muscle: $filter.muscle, language: language) } }
+        .searchable(text: $filter.query, prompt: language.text("Search exercises", "Որոնել վարժություններ"))
         .navigationTitle(language.text("Exercises", "Վարժություններ"))
     }
 
-    private func row(_ exercise: ExerciseDefinition) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(exercise.name(language)).foregroundStyle(.primary)
-            Text(exercise.unit.label(language)).font(.caption).foregroundStyle(Color.secondaryText)
+}
+
+struct ExerciseRow: View {
+    let exercise: ExerciseDefinition
+    let image: String?
+    let language: TrainingLanguage
+
+    var body: some View {
+        HStack(spacing: 14) {
+            ExerciseThumbnail(name: image)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(exercise.name(language)).font(.body.weight(.medium)).foregroundStyle(Color.primary)
+                Text(exercise.unit.label(language)).font(.caption).foregroundStyle(Color.secondaryText)
+            }
         }
     }
 }
@@ -153,25 +164,66 @@ struct CatalogView: View {
 struct HistoryView: View {
     @ObservedObject var store: WorkoutStore
     let language: TrainingLanguage
+    @State private var query = ""
 
     var body: some View {
-        List(store.completed) { workout in
-            NavigationLink {
-                WorkoutDetailView(store: store, workoutID: workout.id, language: language)
-            } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(workout.startedAt, format: .dateTime.weekday().day().month())
-                        .font(.headline)
-                    Text("\(workout.loggedSets) " + language.text("sets", "մոտեցում")).foregroundStyle(Color.secondaryText)
+        let months = WorkoutHistory().months(store.completed, matching: query)
+        List(months) { month in
+            Section {
+                ForEach(month.workouts) { workout in
+                    NavigationLink {
+                        WorkoutDetailView(store: store, workoutID: workout.id, language: language)
+                    } label: {
+                        HistoryRow(workout: workout, language: language)
+                    }.accessibilityIdentifier("history-session")
+                    .workoutRowActions(workout, store: store, language: language)
                 }
-            }.accessibilityIdentifier("history-session")
+            } header: {
+                Text(month.id, format: .dateTime.month(.wide).year())
+            }
         }
+        .motion(Motion.enter, value: months)
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: language.text("Search exercises and notes", "Որոնել վարժություններ և նշումներ"))
         .overlay {
+            if !store.completed.isEmpty && months.isEmpty { ContentUnavailableView.search(text: query) }
             if store.completed.isEmpty {
                 ContentUnavailableView(language.text("No workouts yet", "Դեռ մարզումներ չկան"), systemImage: "calendar", description: Text(language.text("Finished workouts appear here.", "Ավարտված մարզումները կհայտնվեն այստեղ։")))
             }
         }
         .navigationTitle(language.text("History", "Պատմություն"))
+    }
+}
+
+private struct HistoryRow: View {
+    let workout: WorkoutSession
+    let language: TrainingLanguage
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            VStack(spacing: 0) {
+                Text(workout.startedAt, format: .dateTime.weekday(.abbreviated)).font(.caption2)
+                Text(workout.startedAt, format: .dateTime.day()).font(.title3.bold()).monospacedDigit()
+            }
+            .foregroundStyle(Color.brand)
+            .frame(minWidth: 48, minHeight: 48)
+            .background(.mint.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(workout.trainedExercises.map { $0.definition.name(language) }.joined(separator: ", "))
+                    .font(.subheadline.weight(.medium)).lineLimit(2)
+                Text(summary).font(.caption).foregroundStyle(Color.secondaryText)
+            }
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var summary: String {
+        let volume = WorkoutLogging().volume(workout)
+        return [
+            "\(workout.loggedSets) \(language.text("sets", "մոտեցում"))",
+            volume > 0 ? "\(volume.formatted(.number.precision(.fractionLength(0)))) \(language.text("kg", "կգ"))" : nil,
+            workout.durationMinutes.flatMap { $0 > 0 ? "\($0) \(language.text("min", "րոպե"))" : nil }
+        ].compactMap { $0 }.joined(separator: " · ")
     }
 }
 
@@ -226,6 +278,9 @@ struct WorkoutDetailView: View {
                                 Button { editing = SetSelection(workoutID: workout.id, exercise: exercise, set: set, index: index + 1) } label: {
                                     LoggedSetRow(set: set, unit: exercise.definition.unit, language: language, index: index + 1)
                                 }.buttonStyle(.plain)
+                                .rowActions(language, edit: { editing = SetSelection(workoutID: workout.id, exercise: exercise, set: set, index: index + 1) },
+                                            duplicate: { store.edit(workout.id) { _ = try $0.duplicateSet(exerciseID: exercise.id, setID: set.id) } },
+                                            delete: { remove(set, from: exercise, in: workout) })
                             }
                         }
                     }
@@ -241,9 +296,14 @@ struct WorkoutDetailView: View {
             }
         }
         .sheet(item: $editing) { SetEditingView(store: store, selection: $0, language: language) }
-        .confirmationDialog(language.text("Delete this workout?", "Ջնջե՞լ այս մարզումը"), isPresented: $deleting, titleVisibility: .visible) {
-            Button(language.text("Delete", "Ջնջել"), role: .destructive) { store.delete(workoutID); if store.errorMessage == nil { dismiss() } }
-        }
+        .motion(Motion.enter, value: store.workouts)
+        .confirmsWorkoutDeletion(language, isPresented: $deleting) { store.delete(workoutID); if store.errorMessage == nil { dismiss() } }
+    }
+
+    /// A finished workout needs at least one set, so removing the last one means deleting the workout.
+    private func remove(_ set: WorkoutSet, from exercise: WorkoutExercise, in workout: WorkoutSession) {
+        if workout.loggedSets == 1 { deleting = true }
+        else { store.edit(workout.id) { try $0.removeSet(exerciseID: exercise.id, setID: set.id) } }
     }
 }
 

@@ -6,18 +6,6 @@ private func chartDate(_ value: String) -> Date {
     MetricService.date(value) ?? .distantPast
 }
 
-private extension View {
-    /// Reads a chart as one element: its name and how the value moved from first to last entry.
-    func chartSummary(_ title: String, values: [Double], language: TrainingLanguage) -> some View {
-        let style = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(1))
-        let ends = [values.first, values.last].compactMap { $0?.formatted(style) }
-        let separator = language.text(" kg to ", " կգ-ից ")
-        return accessibilityElement(children: .ignore)
-            .accessibilityLabel(title)
-            .accessibilityValue(ends.joined(separator: separator) + language.text(" kg", " կգ"))
-    }
-}
-
 struct InsightCharts: View {
     let insights: TrainingInsights
     let catalog: [ExerciseDefinition]
@@ -31,7 +19,8 @@ struct InsightCharts: View {
             else {
                 Chart(insights.weights) { point in
                     PointMark(x: .value("Date", chartDate(point.date)), y: .value("kg", point.kg)).foregroundStyle(.secondary)
-                    LineMark(x: .value("Date", chartDate(point.date)), y: .value("kg", point.avg)).foregroundStyle(.mint)
+                    LineMark(x: .value("Date", chartDate(point.date)), y: .value("kg", point.avg))
+                        .interpolationMethod(.monotone).lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round)).foregroundStyle(.mint)
                 }.frame(height: 170).chartYScale(domain: .automatic(includesZero: false))
                     .chartSummary(language.text("Weight trend", "Քաշի միտում"), values: insights.weights.map(\.avg), language: language)
                 Text(language.text("Dots: recorded weight. Line: 14-day average.", "Կետեր՝ գրանցված քաշ։ Գիծ՝ 14-օրյա միջին։")).font(.caption)
@@ -49,11 +38,7 @@ struct InsightCharts: View {
                     Text(name(series.id)).font(.headline)
                     Text(language.text("Best", "Լավագույն") + ": \(series.best.v.formatted(.number.precision(.fractionLength(1)))) kg")
                     if series.ser.count > 1 {
-                        Chart(Array(series.ser.enumerated()), id: \.offset) { _, point in
-                            LineMark(x: .value("Date", chartDate(point.date)), y: .value("kg", point.v))
-                            PointMark(x: .value("Date", chartDate(point.date)), y: .value("kg", point.v))
-                        }.frame(height: 130).chartYScale(domain: .automatic(includesZero: false))
-                            .chartSummary(name(series.id), values: series.ser.map(\.v), language: language)
+                        TrendChart(title: name(series.id), points: series.ser.map { MetricPoint(day: $0.date, value: $0.v) }, language: language)
                     }
                 }.padding(.vertical, 6)
             }
