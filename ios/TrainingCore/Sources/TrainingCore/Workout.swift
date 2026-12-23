@@ -65,6 +65,10 @@ public struct WorkoutSet: Codable, Equatable, Identifiable, Sendable {
         return set
     }
     public var isLogged: Bool { loggedAt != nil }
+    /// An imported set that was done, but whose repetitions or time could not be read from the original note.
+    public var needsReview: Bool { isLogged && amount == nil }
+    /// The text the set was imported from, such as `5–6x20kg`.
+    public var originalEntry: String? { webRecord?["source"]["Original entry"].string }
     /// Weight times repetitions for logged working sets, zero otherwise.
     var volume: Double {
         guard isLogged, !isWarmup, let weightKg, let amount else { return 0 }

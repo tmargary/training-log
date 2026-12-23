@@ -139,6 +139,7 @@ Not ported: the waist-to-height ratio. Cloud synchronization is a separate miles
 - Siri, Shortcuts and the Action button can start or resume a workout, log the next set and start a rest. The screen stays on while a workout is open.
 - `RecoveryBundle` turns the web app's recovery file into a standard backup. Per workout: finished beats unfinished, then more logged sets, then later activity. A workout deleted in the cloud stays deleted unless a copy has later activity. Older unfinished workouts are closed at their last activity.
 - Unlike a standard import, recovery fills gaps: records that differ on this phone are kept and counted in the preview.
+- Imported sets that were done but have unreadable values are kept with their original text and marked `needsReview`. They count as sets, but not towards volume or suggestions, until the values are filled in.
 - `WaistToHeight` uses the latest waist measurement and the height in settings.
 
 ## Design references

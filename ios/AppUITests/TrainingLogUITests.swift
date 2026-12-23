@@ -287,6 +287,27 @@ final class TrainingLogUITests: XCTestCase {
         capture("en-island-back-in-app")
     }
 
+    func testUnclearImportedSetKeepsItsNoteUntilFilledIn() {
+        app.launchEnvironment["UI_TEST_SEED"] = #"{"app":"w26","version":1,"sessions":{"n":{"id":"n","date":"2026-12-01","status":"done","startedAt":1796126400000,"finishedAt":1796130000000,"exercises":[{"ex":"bench","sets":[{"done":true,"w":"20","r":"","source":{"Original entry":"5–6x20kg"}}]}]}}}"#
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.tabBars.buttons["History"].tap()
+        app.descendants(matching: .any)["history-session"].firstMatch.tap()
+        let set = app.descendants(matching: .any)["logged-set"].firstMatch
+        XCTAssertTrue(set.waitForExistence(timeout: 5))
+        XCTAssertTrue(set.label.contains("5–6x20kg"))
+        capture("en-review-set")
+        set.tap()
+        let amount = app.textFields["set-amount"]
+        XCTAssertTrue(amount.waitForExistence(timeout: 5))
+        capture("en-review-edit")
+        amount.tap()
+        amount.typeText("6")
+        app.buttons["log-set"].tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'logged-set' AND label CONTAINS '20 kg'")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(set.label.contains("Needs review"))
+    }
+
     func testWaistToHeightRatio() throws {
         app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
         app.launch()

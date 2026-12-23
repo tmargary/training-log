@@ -168,7 +168,7 @@ struct ActiveWorkoutView: View {
                         LoggedSetRow(set: set, unit: exercise.definition.unit, language: language, index: index + 1)
                     }.buttonStyle(.plain)
                     .rowActions(language, edit: { editing = SetSelection(workoutID: session.id, exercise: exercise, set: set, index: index + 1) },
-                                duplicate: { duplicate(set, in: exercise) }, delete: { remove(set, from: exercise) })
+                                duplicate: set.needsReview ? nil : { duplicate(set, in: exercise) }, delete: { remove(set, from: exercise) })
                 } else {
                     let entry = logging.entry(for: exercise, index: index, previous: previous, bodyweight: profile?.bodyweight ?? false, increment: store.weightStep(for: exercise.definition.id))
                     SetEditor(language: language, unit: exercise.definition.unit, index: index + 1, initial: set, suggestion: entry,

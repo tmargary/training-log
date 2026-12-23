@@ -109,16 +109,25 @@ struct LoggedSetRow: View {
 
     var body: some View {
         AdaptiveRow {
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.success).accessibilityHidden(true)
+            Image(systemName: set.needsReview ? "questionmark.circle.fill" : "checkmark.circle.fill")
+                .foregroundStyle(set.needsReview ? Color.caution : .success).accessibilityHidden(true)
             Text(set.isDrop ? "↓" : "\(index)").foregroundStyle(Color.secondaryText)
             Spacer()
-            if let weight = set.weightKg {
-                Text(language.kilograms(weight) + " ·")
+            if set.needsReview {
+                VStack(alignment: .trailing, spacing: 2) {
+                    if let entry = set.originalEntry { Text(entry) }
+                    Text(language.text("Needs review", "Ստուգել")).font(.caption).foregroundStyle(Color.caution)
+                }
+            } else {
+                if let weight = set.weightKg {
+                    Text(language.kilograms(weight) + " ·")
+                }
+                Text(language.number(set.amount ?? 0))
+                Text(unit.label(language)).foregroundStyle(Color.secondaryText).font(.caption)
             }
-            Text(language.number(set.amount ?? 0))
-            Text(unit.label(language)).foregroundStyle(Color.secondaryText).font(.caption)
             if let rir = set.rir { Text("RIR \(rir)").font(.caption).foregroundStyle(Color.secondaryText) }
         }
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("logged-set")
     }
@@ -290,7 +299,7 @@ struct WorkoutDetailView: View {
                                     LoggedSetRow(set: set, unit: exercise.definition.unit, language: language, index: index + 1)
                                 }.buttonStyle(.plain)
                                 .rowActions(language, edit: { editing = SetSelection(workoutID: workout.id, exercise: exercise, set: set, index: index + 1) },
-                                            duplicate: { store.edit(workout.id) { _ = try $0.duplicateSet(exerciseID: exercise.id, setID: set.id) } },
+                                            duplicate: set.needsReview ? nil : { store.edit(workout.id) { _ = try $0.duplicateSet(exerciseID: exercise.id, setID: set.id) } },
                                             delete: { remove(set, from: exercise, in: workout) })
                             }
                         }

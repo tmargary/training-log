@@ -65,7 +65,7 @@ public struct TrainingData: Codable, Equatable, Sendable {
                     if let weight = set.weightKg, !weight.isFinite || weight < 0 { throw DataError.invalid("weight") }
                     if let amount = set.amount, !amount.isFinite || amount < 0 { throw DataError.invalid("amount") }
                     if let rir = set.rir, rir < 0 { throw DataError.invalid("RIR") }
-                    if set.isLogged && set.amount == nil { throw DataError.invalid("logged set amount") }
+                    if set.needsReview && set.webRecord == nil { throw DataError.invalid("logged set amount") }
                 }
             }
         }
@@ -83,6 +83,8 @@ public struct ImportPlan: Identifiable, Sendable {
     public var keptRecords = 0
     /// Recovery only: workouts with differing copies in the file, where the most complete one was chosen.
     public var differingWorkouts = 0
+    /// New sets that are kept as written because their values are unclear.
+    public var setsNeedingReview = 0
 }
 
 public struct ImportCheckpoint: Codable, Sendable {

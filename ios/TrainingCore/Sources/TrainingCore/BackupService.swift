@@ -30,7 +30,7 @@ public struct BackupService: Sendable {
         }
         try incoming.validate()
         var result = existing
-        var added = 0, skipped = 0, records = 0, kept = 0
+        var added = 0, skipped = 0, records = 0, kept = 0, unclear = 0
         /// A standard backup stops at the first difference. Recovery fills gaps, so it keeps this device's version and goes on.
         func resolve(_ path: String) throws {
             guard recovery != nil else { throw DataError.conflict(path) }
@@ -44,7 +44,10 @@ public struct BackupService: Sendable {
                 let unchangedWeb = old.revision == 0 && session.revision == 0 && old.webRecord != nil && old.webRecord == session.webRecord
                 if old == session || unchangedWeb { skipped += 1 }
                 else { try resolve("sessions/" + (session.webRecord?["id"].string ?? session.id.uuidString)) }
-            } else { result.workouts.append(session); added += 1 }
+            } else {
+                result.workouts.append(session); added += 1
+                unclear += session.exercises.flatMap(\.sets).count { $0.needsReview }
+            }
         }
         for (name, value) in incoming.collections {
             if let values = value.object {
@@ -63,7 +66,7 @@ public struct BackupService: Sendable {
         for source in incoming.sourceFiles where !result.sourceFiles.contains(source) { result.sourceFiles.append(source) }
         try result.validate()
         return ImportPlan(before: existing, after: result, addedWorkouts: added, skippedWorkouts: skipped, addedRecords: records,
-                          keptRecords: kept, differingWorkouts: recovery?.differingWorkouts ?? 0)
+                          keptRecords: kept, differingWorkouts: recovery?.differingWorkouts ?? 0, setsNeedingReview: unclear)
     }
 
     private func decodeWeb(_ root: JSONValue, bytes: Data, catalog: [ExerciseDefinition]) throws -> TrainingData {
@@ -102,7 +105,6 @@ public struct BackupService: Sendable {
                     let weight = try optionalNumber(set["w"], path: "w")
                     let effort = try optionalNumber(set["rir"], path: "rir")
                     guard effort == nil || (effort! >= 0 && effort! <= 100 && effort!.rounded() == effort!) else { throw DataError.invalid("rir") }
-                    if done && amount == nil { throw DataError.invalid(id + "/logged amount") }
                     let at = done ? try timestamp(set["at"], fallback: updated, path: id + "/set timestamp") : nil
                     return WorkoutSet(weight: weight, amount: amount, rir: effort.map(Int.init), loggedAt: at, webRecord: set)
                 }, webRecord: row)

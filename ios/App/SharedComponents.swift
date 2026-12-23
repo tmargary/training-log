@@ -67,6 +67,9 @@ struct SetFormSheet: View {
                     if error == nil { dismiss() }
                     return error == nil
                 }
+                if let initial, initial.needsReview, let entry = initial.originalEntry {
+                    LabeledContent(language.text("Original note", "Սկզբնական գրառում"), value: entry)
+                }
                 if let error { Text(error).foregroundStyle(.red) }
             }
             .navigationTitle(title)

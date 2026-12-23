@@ -65,6 +65,20 @@ struct RecoveryBundleTests {
         #expect(result.after.workouts.first { $0.webRecord?["id"].string == "a" }?.loggedSets == 1)
     }
 
+    @Test func `keeps unclear sets with their original note`() throws {
+        let unclear = #"{"id":"n","date":"2026-12-01","status":"done","startedAt":1796126400000,"exercises":[{"ex":"bench","sets":[{"done":true,"w":"20","r":"","source":{"Original entry":"5–6x20kg"}},{"done":true,"w":20,"r":8}]}]}"#
+        let result = try plan(bundle(live: #""n":\#(unclear)"#))
+        #expect(result.setsNeedingReview == 1)
+        var workout = try #require(result.after.workouts.first)
+        let set = workout.exercises[0].sets[0]
+        #expect(set.needsReview)
+        #expect(set.originalEntry == "5–6x20kg")
+        #expect(WorkoutLogging().volume(workout) == 160)
+        #expect(try plan(BackupService().export(result.after)).after == result.after)
+        try workout.editSet(exerciseID: workout.exercises[0].id, setID: set.id, weightKg: 20, amount: 6, rir: nil)
+        #expect(!workout.exercises[0].sets[0].needsReview)
+    }
+
     @Test func `rejects a bundle without data`() {
         #expect(throws: DataError.self) { try plan(Data(#"{"app":"w26-recovery","version":1}"#.utf8)) }
     }

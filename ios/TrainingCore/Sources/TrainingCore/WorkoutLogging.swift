@@ -32,7 +32,7 @@ public struct WorkoutLogging: Sendable {
         for workout in matching {
             let sets = workout.exercises.filter {
                 canonical($0.definition.id) == canonical(exercise.definition.id) && $0.definition.unit == exercise.definition.unit
-            }.flatMap(\.sets).filter { $0.isLogged && !$0.isDrop && !$0.isWarmup }
+            }.flatMap(\.sets).filter { $0.isLogged && !$0.needsReview && !$0.isDrop && !$0.isWarmup }
             if !sets.isEmpty { return sets }
         }
         return []

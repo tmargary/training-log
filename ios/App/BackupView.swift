@@ -42,6 +42,12 @@ struct BackupView: View {
                     LabeledContent(language.text("New workouts", "Նոր մարզումներ"), value: "\(plan.addedWorkouts)")
                     LabeledContent(language.text("Already imported", "Արդեն ներմուծված"), value: "\(plan.skippedWorkouts)")
                     LabeledContent(language.text("Other new records", "Այլ նոր գրառումներ"), value: "\(plan.addedRecords)")
+                    if plan.setsNeedingReview > 0 {
+                        LabeledContent(language.text("Sets to review", "Ստուգման ենթակա մոտեցումներ"), value: "\(plan.setsNeedingReview)")
+                        Text(language.text("Their reps or time are unclear in the file. They keep the original note, and you can fill in the values in History.",
+                                           "Դրանց կրկնությունները կամ տևողությունը ֆայլում հստակ չեն։ Սկզբնական գրառումը կպահպանվի, իսկ արժեքները կարող ես լրացնել պատմության մեջ։"))
+                            .font(.footnote).foregroundStyle(Color.secondaryText)
+                    }
                     if plan.keptRecords > 0 {
                         LabeledContent(language.text("Different here, kept as they are", "Այստեղ տարբերվող, անփոփոխ մնացած"), value: "\(plan.keptRecords)")
                     }

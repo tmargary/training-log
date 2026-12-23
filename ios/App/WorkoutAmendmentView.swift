@@ -89,7 +89,7 @@ struct WorkoutAmendmentView: View {
                     }
                 }.buttonStyle(.plain)
                 .rowActions(language, edit: { setForm = SetForm(exercise: exercise, index: index + 1, mode: .edit(set)) },
-                            duplicate: set.isLogged ? { perform { try amendment.duplicateSet(set.id, in: exercise.id) } } : nil,
+                            duplicate: set.isLogged && !set.needsReview ? { perform { try amendment.duplicateSet(set.id, in: exercise.id) } } : nil,
                             delete: { perform { try amendment.removeSet(set.id, from: exercise.id) } })
             }
             Button(language.text("Add set", "Ավելացնել մոտեցում"), systemImage: "plus") { addSet(to: exercise, isDrop: false) }
