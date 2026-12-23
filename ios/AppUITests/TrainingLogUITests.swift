@@ -308,6 +308,49 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertFalse(set.label.contains("Needs review"))
     }
 
+    func testDailyBackupIsSavedAndRestored() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.tabBars.buttons["Settings"].tap()
+        app.buttons["Data & backups"].tap()
+        app.buttons["daily-backups"].tap()
+        let backup = app.buttons["daily-backup"].firstMatch
+        if !backup.waitForExistence(timeout: 6) { app.navigationBars.buttons.firstMatch.tap(); app.buttons["daily-backups"].tap() }
+        XCTAssertTrue(backup.waitForExistence(timeout: 5), "Today's backup was saved by itself")
+        capture("en-daily-backups")
+        backup.tap()
+        let confirm = app.buttons.matching(identifier: "restore-confirm").firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Restored from'")).firstMatch.waitForExistence(timeout: 5))
+    }
+
+    func testClosingTheAppMidWorkoutLosesNothing() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        let start = app.buttons["start-workout"]
+        XCTAssertTrue(start.waitForExistence(timeout: 20))
+        start.tap()
+        XCTAssertTrue(app.buttons["120 s"].waitForExistence(timeout: 5))
+        app.buttons["120 s"].tap()
+        app.buttons["add-set"].firstMatch.tap()
+        let amount = app.textFields["set-amount"].firstMatch
+        XCTAssertTrue(amount.waitForExistence(timeout: 5))
+        amount.tap()
+        amount.typeText("1")
+        let typed = amount.value as? String
+        app.terminate()
+
+        app.launch()
+        XCTAssertTrue(start.waitForExistence(timeout: 20))
+        start.tap()
+        XCTAssertTrue(amount.waitForExistence(timeout: 5))
+        XCTAssertEqual(amount.value as? String, typed, "The typed value is still there")
+        XCTAssertTrue(app.buttons["+30 s"].waitForExistence(timeout: 5) || app.buttons["show-rest-timer"].exists, "The rest is still running")
+        capture("en-reopened")
+    }
+
     func testWaistToHeightRatio() throws {
         app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
         app.launch()

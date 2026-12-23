@@ -142,6 +142,13 @@ Not ported: the waist-to-height ratio. Cloud synchronization is a separate miles
 - Imported sets that were done but have unreadable values are kept with their original text and marked `needsReview`. They count as sets, but not towards volume or suggestions, until the values are filled in.
 - `WaistToHeight` uses the latest waist measurement and the height in settings.
 
+## Milestone 14: daily backups and restarts
+
+- `DailyBackups` writes one standard backup file per day to `Documents/Backups`, visible in Files, and keeps the last 14. `DailyBackupSaver` saves a few seconds after a change and at once when the app goes to the background. An empty store is never saved over a backup.
+- Restoring uses `BackupService.replacement`, an import plan that replaces everything, so Undo last import also reverts a restore. An imported file that conflicts with the phone's records can be applied the same way.
+- iOS deletes these files together with the app. They do not replace a copy kept elsewhere.
+- Values typed for sets that are not logged yet are stored in `UserDefaults`, like the rest timer, so closing the app, restarting the phone and updating keep them. Opening the store is tried again when the app becomes active, because storage can be locked right after a restart.
+
 ## Design references
 
 Reviewed on 2026-12-22 as inspiration, not copied code:

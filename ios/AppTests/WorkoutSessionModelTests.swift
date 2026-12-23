@@ -7,11 +7,13 @@ import TrainingCore
 struct WorkoutSessionModelTests {
     private let store: WorkoutStore
     private let model: WorkoutSessionModel
+    private let defaults: UserDefaults
 
     init() throws {
         store = try WorkoutStore(repository: LocalWorkoutRepository(inMemory: true), catalog: WorkoutStore.bundledCatalog())
         let defaults = try #require(UserDefaults(suiteName: "WorkoutSessionModelTests-\(UUID().uuidString)"))
-        model = WorkoutSessionModel(store: store, timer: RestTimerController(defaults: defaults, asksForAlerts: false))
+        self.defaults = defaults
+        model = WorkoutSessionModel(store: store, timer: RestTimerController(defaults: defaults, asksForAlerts: false), defaults: defaults)
     }
 
     private func startWorkout(sets: Int) throws {
@@ -54,6 +56,24 @@ struct WorkoutSessionModelTests {
         #expect(store.active?.loggedSets == 1)
         #expect(model.snapshot?.state.loggedSets == 1)
         #expect(model.snapshot?.state.setID == model.nextSet?.set.id.uuidString)
+    }
+
+    @Test func `typed values and the rest survive a restart`() throws {
+        try startWorkout(sets: 2)
+        let first = try #require(model.nextSet)
+        model.keepDraft(SetDraft(weight: "40", amount: "8"), for: first.set.id)
+        try model.logNextSet()
+        let second = try #require(model.nextSet)
+        model.keepDraft(SetDraft(weight: "42.5", amount: "6"), for: second.set.id)
+
+        let reopened = WorkoutSessionModel(store: store, timer: RestTimerController(defaults: defaults, asksForAlerts: false), defaults: defaults)
+        #expect(reopened.nextSet?.weight == 42.5)
+        #expect(reopened.nextSet?.amount == 6)
+        #expect(reopened.draft(for: first.set.id) == nil)
+        let deadline = try #require(reopened.timer.deadline), original = try #require(model.timer.deadline)
+        #expect(abs(deadline.timeIntervalSince(original)) < 1)
+        reopened.timer.attach(to: store.active)
+        #expect(reopened.timer.deadline != nil)
     }
 
     @Test func `reports when everything is logged`() throws {

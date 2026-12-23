@@ -85,6 +85,8 @@ public struct ImportPlan: Identifiable, Sendable {
     public var differingWorkouts = 0
     /// New sets that are kept as written because their values are unclear.
     public var setsNeedingReview = 0
+    /// Replacement only: workouts on this device that the file's contents take the place of.
+    public var replacedWorkouts: Int?
 }
 
 public struct ImportCheckpoint: Codable, Sendable {

@@ -39,6 +39,7 @@ struct StartupView: View {
         .task { model.open() }
         .onOpenURL { if $0 == WorkoutLink.workout { model.request = .show } }
         .modifier(LiveActivitySync(model: model, language: language))
+        .modifier(DailyBackupSaver(store: model.store))
         .environment(\.locale, language.locale)
         .tint(.brand)
     }
@@ -106,7 +107,7 @@ struct RootView: View {
                         }
                         Section(language.text("Storage", "Պահոց")) {
                             NavigationLink(language.text("Data & backups", "Տվյալներ և պահուստներ")) { BackupView(store: store, language: language) }
-                            Label(language.text("On this iPhone", "Այս iPhone-ում"), systemImage: "iphone")
+                            Label(language.text("On this iPhone, backed up daily", "Այս iPhone-ում՝ ամենօրյա պահուստով"), systemImage: "iphone")
                             Text(language.text("Cloud sync is not enabled.", "Ամպային համաժամացումը միացված չէ։"))
                                 .font(.footnote).foregroundStyle(Color.secondaryText)
                         }

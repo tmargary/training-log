@@ -69,6 +69,13 @@ public struct BackupService: Sendable {
                           keptRecords: kept, differingWorkouts: recovery?.differingWorkouts ?? 0, setsNeedingReview: unclear)
     }
 
+    /// A plan that replaces everything on this device with the file's contents.
+    public func replacement(_ bytes: Data, existing: TrainingData, catalog: [ExerciseDefinition]) throws -> ImportPlan {
+        let fresh = try preview(bytes, existing: TrainingData(), catalog: catalog)
+        return ImportPlan(before: existing, after: fresh.after, addedWorkouts: fresh.addedWorkouts, skippedWorkouts: 0, addedRecords: fresh.addedRecords,
+                          differingWorkouts: fresh.differingWorkouts, setsNeedingReview: fresh.setsNeedingReview, replacedWorkouts: existing.workouts.count)
+    }
+
     private func decodeWeb(_ root: JSONValue, bytes: Data, catalog: [ExerciseDefinition]) throws -> TrainingData {
         guard let fields = root.object else { throw DataError.invalid("root") }
         for name in ["settings", "weights", "body", "inbody", "exercises"] {

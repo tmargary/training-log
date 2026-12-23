@@ -12,7 +12,11 @@ struct LiveActivitySync: ViewModifier {
         content
             .onChange(of: model.snapshot, initial: true) { sync() }
             .onChange(of: isEnabled) { sync() }
-            .onChange(of: phase) { sync() }
+            .onChange(of: phase) {
+                // Storage can be locked right after a restart, so opening it is tried again.
+                if phase == .active { model.open() }
+                sync()
+            }
             .onChange(of: language, initial: true) {
                 RestNotifications.shared.register(language: language)
                 sync()

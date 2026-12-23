@@ -126,6 +126,7 @@ final class WorkoutStore {
 
     func delete(_ id: UUID) { _ = updateData { $0.workouts.removeAll { $0.id == id } } }
     func previewImport(_ bytes: Data) throws -> ImportPlan { try BackupService().preview(bytes, existing: data, catalog: catalog) }
+    func previewReplacement(_ bytes: Data) throws -> ImportPlan { try BackupService().replacement(bytes, existing: data, catalog: catalog) }
     func importData(_ plan: ImportPlan) -> Bool {
         do {
             try repository.commit(plan.after, replacing: plan.before, isImport: true)

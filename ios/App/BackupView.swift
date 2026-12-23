@@ -20,9 +20,15 @@ struct BackupView: View {
     @State private var plan: ImportPlan?
     @State private var confirmUndo = false
     @State private var status: String?
+    /// A file whose records differ from this device, waiting for the choice to replace everything.
+    @State private var conflicting: Data?
 
     var body: some View {
         Form {
+            Section {
+                NavigationLink(language.text("Daily backups", "Ամենօրյա պահուստներ")) { DailyBackupsView(store: store, language: language) }
+                    .accessibilityIdentifier("daily-backups")
+            }
             Section {
                 Button(language.text("Import JSON backup", "Ներմուծել JSON պահուստը")) { picking = true }
                     .accessibilityIdentifier("import-backup")
@@ -39,6 +45,9 @@ struct BackupView: View {
             }
             if let plan {
                 Section(language.text("Import preview", "Ներմուծման նախադիտում")) {
+                    if let replaced = plan.replacedWorkouts {
+                        LabeledContent(language.text("Workouts to be replaced", "Փոխարինվող մարզումներ"), value: "\(replaced)").foregroundStyle(Color.caution)
+                    }
                     LabeledContent(language.text("New workouts", "Նոր մարզումներ"), value: "\(plan.addedWorkouts)")
                     LabeledContent(language.text("Already imported", "Արդեն ներմուծված"), value: "\(plan.skippedWorkouts)")
                     LabeledContent(language.text("Other new records", "Այլ նոր գրառումներ"), value: "\(plan.addedRecords)")
@@ -83,11 +92,23 @@ struct BackupView: View {
                 defer { if access { url.stopAccessingSecurityScopedResource() } }
                 let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
                 guard size <= 50_000_000 else { throw DataError.invalid("file size (maximum 50 MB)") }
-                plan = try store.previewImport(Data(contentsOf: url)); status = nil
+                let bytes = try Data(contentsOf: url)
+                status = nil
+                do { plan = try store.previewImport(bytes) }
+                catch DataError.conflict { conflicting = bytes }
             } catch { store.errorMessage = error.userMessage }
         }
         .fileExporter(isPresented: $exporting, document: document, contentType: .json, defaultFilename: "training-log-backup") { result in
             if case .failure(let error) = result { store.errorMessage = error.userMessage }
+        }
+        .confirmationDialog(language.text("This file differs from the data on your iPhone", "Այս ֆայլը տարբերվում է iPhone-ի տվյալներից"),
+                            isPresented: Binding(get: { conflicting != nil }, set: { if !$0 { conflicting = nil } }), titleVisibility: .visible, presenting: conflicting) { bytes in
+            Button(language.text("Replace everything", "Փոխարինել ամբողջը"), role: .destructive) {
+                do { plan = try store.previewReplacement(bytes) } catch { store.errorMessage = error.userMessage }
+            }
+        } message: { _ in
+            Text(language.text("Replacing removes all current data and uses the file instead. You will see a preview first.",
+                               "Փոխարինելիս ընթացիկ բոլոր տվյալները կհեռացվեն, և կօգտագործվի ֆայլը։ Նախ կտեսնես նախադիտումը։"))
         }
         .confirmationDialog(language.text("Undo the last import?", "Հետարկե՞լ վերջին ներմուծումը"), isPresented: $confirmUndo, titleVisibility: .visible) {
             Button(language.text("Undo import", "Հետարկել ներմուծումը"), role: .destructive) { store.undoImport(); plan = nil }

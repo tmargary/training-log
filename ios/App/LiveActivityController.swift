@@ -56,9 +56,9 @@ final class LiveActivityController {
         }
     }
 
-    /// Returns false when no activity shows this workout.
+    /// Returns false when no activity shows this workout, for example after the phone restarted.
     private nonisolated static func update(_ workoutID: String, with content: ActivityContent<WorkoutActivityAttributes.ContentState>) async -> Bool {
-        for activity in Activity<WorkoutActivityAttributes>.activities where activity.attributes.workoutID == workoutID && activity.activityState != .dismissed {
+        for activity in Activity<WorkoutActivityAttributes>.activities where activity.attributes.workoutID == workoutID && [.active, .stale].contains(activity.activityState) {
             await activity.update(content)
             return true
         }

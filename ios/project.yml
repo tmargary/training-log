@@ -19,10 +19,19 @@ targets:
   TrainingLog:
     type: application
     platform: iOS
-    sources: [App, Shared]
+    sources:
+      - App
+      - path: Shared
+        excludes: ["*.plist"]
     dependencies:
       - package: TrainingCore
       - target: TrainingLogWidgets
+    info:
+      path: Shared/App-Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIFileSharingEnabled: true
     settings:
       base:
         SWIFT_VERSION: "6.0"
@@ -31,11 +40,15 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Training Log
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
+        INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
         TARGETED_DEVICE_FAMILY: "1"
   TrainingLogWidgets:
     type: app-extension
     platform: iOS
-    sources: [Widgets, Shared]
+    sources:
+      - Widgets
+      - path: Shared
+        excludes: ["*.plist"]
     info:
       path: Widgets/Info.plist
       properties:

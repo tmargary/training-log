@@ -2,7 +2,7 @@ import Foundation
 import TrainingCore
 
 /// Values typed for a set that is not logged yet.
-struct SetDraft: Equatable {
+struct SetDraft: Codable, Equatable {
     var weight: String?
     var amount: String?
     var rir: Int?
@@ -60,11 +60,17 @@ final class WorkoutSessionModel {
     enum Request { case show, startOrResume }
     var request: Request?
     /// Not observed, so typing does not redraw the whole workout.
-    @ObservationIgnored private var drafts: [UUID: SetDraft] = [:]
+    @ObservationIgnored private var drafts: [UUID: SetDraft] {
+        didSet { defaults.set(try? JSONEncoder().encode(drafts), forKey: Self.draftsKey) }
+    }
+    private static let draftsKey = "training.workout.drafts"
+    private let defaults: UserDefaults
     private let logging = WorkoutLogging()
     private let activity = LiveActivityController()
 
-    init(store: WorkoutStore? = nil, timer: RestTimerController = RestTimerController()) {
+    init(store: WorkoutStore? = nil, timer: RestTimerController = RestTimerController(), defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        drafts = defaults.data(forKey: Self.draftsKey).flatMap { try? JSONDecoder().decode([UUID: SetDraft].self, from: $0) } ?? [:]
         self.store = store
         self.timer = timer
         timer.nextSet = { [weak self] in
@@ -103,7 +109,13 @@ final class WorkoutSessionModel {
 
     /// Remembers typed values, so logging from the Lock Screen stores what the app shows.
     func draft(for setID: UUID) -> SetDraft? { drafts[setID] }
-    func keepDraft(_ draft: SetDraft, for setID: UUID) { drafts[setID] = draft }
+    /// They are stored, so they also survive closing the app.
+    func keepDraft(_ draft: SetDraft, for setID: UUID) {
+        let current = Set(store?.active?.exercises.flatMap(\.sets).filter { !$0.isLogged }.map(\.id) ?? [])
+        var kept = drafts.filter { current.contains($0.key) }
+        kept[setID] = draft
+        drafts = kept
+    }
 
     @discardableResult
     func log(_ setID: UUID, in exerciseID: UUID, weight: Double?, amount: Double, rir: Int?) -> Bool {
