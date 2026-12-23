@@ -11,7 +11,7 @@ struct StartWorkoutCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if let plan = model.plan, !plan.items.isEmpty {
+            if let plan = model.startablePlan {
                 suggestion(plan)
                 Button { start { store.start(plan) } } label: {
                     WideButtonLabel(title: language.text("Start workout", "Սկսել մարզումը"), systemImage: "play.fill")

@@ -102,6 +102,15 @@ final class TrainingLogUITests: XCTestCase {
         let first = app.buttons["planned-exercise"].firstMatch
         for _ in 0..<4 where !(first.exists && first.isHittable) { app.swipeUp() }
         capture("en-plan-exercises")
+        let raised = begin.frame
+        app.swipeUp()
+        XCTAssertTrue(waitUntil { begin.isHittable && begin.frame.minY > raised.minY + 20 && begin.frame.width < raised.width }, "Start moves beside the small tab bar")
+        capture("en-plan-start-lowered")
+        // The system restores the full tab bar at the top of the page.
+        app.swipeDown()
+        app.swipeDown()
+        XCTAssertTrue(waitUntil { begin.isHittable && abs(begin.frame.minY - raised.minY) < 2 }, "Start returns above the full tab bar")
+        capture("en-plan-start-raised")
         let removed = first.label
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remove '")).firstMatch.tap()
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in first.exists && first.label != removed }, object: nil)

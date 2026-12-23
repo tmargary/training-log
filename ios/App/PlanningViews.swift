@@ -31,6 +31,8 @@ final class PlanningViewModel {
 
     /// The suggestion without the exercises that were left out.
     var plan: WorkoutPlan? { suggestion?.removing(removed) }
+    /// The plan when it has something to train.
+    var startablePlan: WorkoutPlan? { plan.flatMap { $0.items.isEmpty ? nil : $0 } }
 
     /// Keeps the previous plan while calculating. A cancelled refresh leaves the state to the one that replaced it.
     func refresh(data: TrainingData) async {
@@ -75,7 +77,12 @@ struct PlanningView: View {
             .motion(Motion.enter, value: model.isUpdating)
         }
         .background(Color.screen)
-        .safeAreaBar(edge: .bottom) { if let plan = model.plan, !plan.items.isEmpty { startButton(plan) } }
+        .startsPlan(model, language: language) { plan in
+            guard store.start(plan) else { return }
+            // Minimizing the workout later returns to Today instead of the used plan.
+            dismiss()
+            started()
+        }
         .navigationTitle(language.text("Today’s workout", "Այսօրվա մարզումը"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -84,20 +91,6 @@ struct PlanningView: View {
             }
         }
         .refreshesPlan(model, store: store)
-    }
-
-    private func startButton(_ plan: WorkoutPlan) -> some View {
-        Button {
-            guard store.start(plan) else { return }
-            // Minimizing the workout later returns to Today instead of the used plan.
-            dismiss()
-            started()
-        } label: {
-            WideButtonLabel(title: language.text("Start · ", "Սկսել · ") + language.minutes(plan.minutes), systemImage: "play.fill")
-        }
-        .buttonStyle(.glassProminent).tint(.prominentFill)
-        .disabled(model.isUpdating || store.active != nil).accessibilityIdentifier("start-suggested-workout")
-        .padding(.horizontal, 16).padding(.bottom, 8)
     }
 
     private func hero(_ plan: WorkoutPlan) -> some View {

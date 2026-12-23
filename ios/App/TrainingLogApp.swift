@@ -53,6 +53,7 @@ struct RootView: View {
     @Binding var languageCode: String
     @State private var tab = 0
     @State private var showWorkout = false
+    @State private var offer = PlanOffer()
     /// The workout grows out of the Today card only when it was opened there.
     @State private var opensFromCard = false
     @Namespace private var zoom
@@ -83,7 +84,8 @@ struct RootView: View {
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
-        .currentWorkoutBar(store.active, model: model, language: language) { openWorkout() }
+        .workoutBar(store.active, offer: offer, model: model, language: language) { openWorkout() }
+        .environment(offer)
         .onChange(of: model.request, initial: true) { _, request in
             guard let request else { return }
             model.request = nil

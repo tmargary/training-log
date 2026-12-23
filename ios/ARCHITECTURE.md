@@ -169,6 +169,7 @@ Not ported: the waist-to-height ratio. Cloud synchronization is a separate miles
 - `WorkoutStore.work(on:in:)` lists the exercises behind a muscle. Rows of a list cannot present screens, so the map sets a `TrainingDestination` that its screen opens with `opensTraining`.
 - `TrainingPreferences` in `TrainingCore` offers choices but stores the free text the web app reads. Tests run every choice through the shared planner. Words the user typed elsewhere are kept.
 - Progress lists the newest value of each measurement and one row with a sparkline per exercise, instead of a full chart for each.
+- `workoutBar` is the one bar above the tab bar. It shows the running workout, or the Start button of the plan on screen (`PlanOffer`), and the system moves it beside the tab bar when that shrinks while scrolling.
 - UI tests open every page in English, in Armenian with dark mode, and with large text.
 
 ## Design references
