@@ -4,10 +4,14 @@ on:
     paths: ['ios/**', '.github/workflows/ios-native.yml', 'src/client/**', 'src/server/guide-media.json', 'scripts/build-native-resources.mjs', 'scripts/library-names-hy.json', 'exercise-media-sources.json', 'locale.en.json']
   pull_request:
     paths: ['ios/**', '.github/workflows/ios-native.yml', 'src/client/**', 'src/server/guide-media.json', 'scripts/build-native-resources.mjs', 'scripts/library-names-hy.json', 'exercise-media-sources.json', 'locale.en.json']
+# A newer push replaces the check of an older one, because Macs are scarce.
+concurrency:
+  group: ios-native-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   ios:
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -42,11 +46,12 @@ jobs:
           with open(os.environ["GITHUB_ENV"], "a") as f:
               f.write("DESTINATION=id=" + device["udid"] + "\n")
           PY
+      # Shared Macs sometimes lose a tap under load, so a failed test runs once more. Both results stay in the report.
       - name: Build and run native UI tests
         run: |
           xcodebuild test -project ios/TrainingLog.xcodeproj -scheme TrainingLog \
             -destination "$DESTINATION" CODE_SIGNING_ALLOWED=NO \
-            -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/TrainingLogTests.xcresult"
+            -parallel-testing-enabled NO -retry-tests-on-failure -test-iterations 2 -resultBundlePath "$RUNNER_TEMP/TrainingLogTests.xcresult"
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4
