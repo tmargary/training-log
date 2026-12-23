@@ -171,7 +171,15 @@ struct TodayView: View {
                     }.buttonStyle(.plain)
                 }
             }
-            if !value.unmapped.isEmpty { Text(language.text("Unclassified exercises", "Չդասակարգված վարժություններ") + ": \(value.unmapped.count)").font(.caption).foregroundStyle(Color.secondaryText) }
+            if !value.unmapped.isEmpty {
+                Button { destination = .unclassified } label: {
+                    HStack {
+                        Text(language.text("Exercises without muscles", "Վարժություններ առանց մկանների") + ": \(value.unmapped.count)")
+                        Spacer()
+                        DisclosureChevron()
+                    }.font(.subheadline).frame(minHeight: 44).contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityIdentifier("unclassified-exercises")
+            }
         }
     }
 

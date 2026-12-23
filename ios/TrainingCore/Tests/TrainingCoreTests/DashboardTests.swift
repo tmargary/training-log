@@ -25,6 +25,32 @@ final class DashboardTests: XCTestCase {
         XCTAssertGreaterThan(result.nextChange, now.timeIntervalSince1970 * 1000)
     }
 
+    func testMusclesOfOwnExercisesCount() throws {
+        let source = #"{"app":"w26","version":1,"sessions":{"a":{"id":"a","status":"done","date":"2026-12-21","startedAt":1797843600000,"finishedAt":1797847200000,"exercises":[{"ex":"custom-stone","sets":[{"done":true,"w":60,"r":5,"at":1797844800000}]}]}},"exercises":{"custom-stone":{"name":"Atlas Stone"}}}"#
+        var data = try BackupService().preview(Data(source.utf8), existing: TrainingData(), catalog: []).after
+        let before = try service.dashboard(data: data, now: now)
+        XCTAssertEqual(before.unmapped.count, 1)
+        XCTAssertTrue(data.ownProfiles.isEmpty)
+
+        let muscles = ["glutes": 1, "lowerBack": 1, "forearms": 0.5]
+        let library = ExerciseLibraryService(), old = data.records("exercises")["custom-stone"] ?? .null
+        data.setRecord(try library.record(name: "Atlas Stone", armenian: "", unit: .reps, note: "", media: "", muscles: muscles, original: old), id: "custom-stone", collection: "exercises")
+        XCTAssertEqual(data.chosenMuscles(of: "custom-stone"), muscles)
+        XCTAssertEqual(data.ownProfiles["custom-stone"]?.roles, muscles)
+        let result = try service.dashboard(data: data, now: now)
+        XCTAssertTrue(result.unmapped.isEmpty)
+        XCTAssertEqual(result.credits["glutes"], 1)
+        XCTAssertEqual(result.credits["forearms"], 0.5)
+        XCTAssertEqual(try service.completion(data: data, workout: data.workouts[0], now: now).roles, muscles)
+
+        // The app's own exercises keep their muscles, whatever a record says.
+        var bench = try self.data(profile: false)
+        bench.setRecord(.object(["name": .string("Bench"), "muscles": .object(["calves": .number(1)])]), id: "bench", collection: "exercises")
+        let known = try service.dashboard(data: bench, now: now)
+        XCTAssertEqual(known.credits["chest"], 1)
+        XCTAssertEqual(known.credits["calves"] ?? 0, 0)
+    }
+
     func testDashboardReportsProgramCoverageAndRecentWeights() throws {
         var data = try data(profile: true)
         for (date, kg) in [("2026-12-01", 90.0), ("2026-12-15", 80.0), ("2026-12-21", 82.0), ("2026-12-30", 10.0)] {

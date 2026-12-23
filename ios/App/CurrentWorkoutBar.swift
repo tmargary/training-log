@@ -25,10 +25,16 @@ private struct CurrentWorkoutBar: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .fitsBar()
         .accessibilityElement(children: .combine)
         .accessibilityHint(language.text("Returns to the workout", "Վերադառնում է մարզմանը"))
         .accessibilityIdentifier("current-workout")
     }
+}
+
+private extension View {
+    /// The system gives the bar one fixed height. Its text stops growing before it is cut off, and holding the bar shows it large, like tab bar items.
+    func fitsBar() -> some View { dynamicTypeSize(...DynamicTypeSize.xLarge).accessibilityShowsLargeContentViewer() }
 }
 
 /// The plan on screen, which the bar above the tab bar offers to start.
@@ -56,6 +62,7 @@ private struct StartPlanBar: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .fitsBar()
         .disabled(offer.model?.isUpdating ?? true)
         .accessibilityIdentifier("start-suggested-workout")
     }

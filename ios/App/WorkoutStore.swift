@@ -15,7 +15,9 @@ final class WorkoutStore {
     /// The rest of the exercise library, listed only while searching or filtering.
     private(set) var library: [ExerciseDefinition] = []
     var errorMessage: String?
-    let profiles: [String: ExerciseProfile]
+    /// Muscles, technique and pictures of every known exercise, with the muscles the user chose for their own.
+    private(set) var profiles: [String: ExerciseProfile]
+    private let bundledProfiles: [String: ExerciseProfile]
     let aliases: [String: String]
     private var exercisesByID: [String: ExerciseDefinition] = [:]
     private let repository: any TrainingDataRepository
@@ -31,8 +33,9 @@ final class WorkoutStore {
         let libraryExercises = try Self.resource("ExerciseLibrary", as: [LibraryExercise].self)
         self.libraryExercises = libraryExercises
         libraryIDs = Set(libraryExercises.map(\.id))
-        profiles = try Self.resource("ExerciseProfiles", as: [String: ExerciseProfile].self)
+        bundledProfiles = try Self.resource("ExerciseProfiles", as: [String: ExerciseProfile].self)
             .merging(libraryExercises.map { ($0.id, $0.profile) }) { bundled, _ in bundled }
+        profiles = bundledProfiles
         aliases = try Self.resource("ExerciseAliases", as: [String: String].self)
         data = try repository.loadData()
         try data.validate()
@@ -43,6 +46,7 @@ final class WorkoutStore {
     }
 
     private func rebuildCatalog() {
+        profiles = bundledProfiles.merging(data.ownProfiles) { bundled, _ in bundled }
         exercisesByID = Dictionary((bundledExercises + libraryExercises.map(\.definition)).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         for (id, record) in data.records("exercises") {
             guard let name = record["name"].string, !name.isEmpty else { continue }
@@ -66,6 +70,11 @@ final class WorkoutStore {
     var matchCandidates: [ExerciseDefinition] {
         let builtIn = builtInExercises
         return builtIn + data.ownExercises(except: Set(builtIn.map(\.id))).map(\.exercise)
+    }
+
+    /// The user's exercises without muscles, with the number of workouts they appear in.
+    var unclassifiedExercises: [(exercise: ExerciseDefinition, workouts: Int)] {
+        data.ownExercises(except: Set(bundledExercises.map(\.id)).union(libraryIDs)).filter { profile(for: $0.exercise.id) == nil }
     }
 
     /// Whether the user added or imported the exercise.
@@ -234,6 +243,11 @@ final class WorkoutStore {
             throw WorkoutError.duplicateRecord
         }
         return entries
+    }
+
+    /// Armenian names of the exercise library by identifier.
+    static func libraryNames() throws -> [String: String] {
+        Dictionary(uniqueKeysWithValues: try resource("ExerciseLibrary", as: [LibraryExercise].self).map { ($0.id, $0.hy) })
     }
 
     private static func resource<T: Decodable>(_ name: String, as type: T.Type) throws -> T {

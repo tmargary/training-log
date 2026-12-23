@@ -20,9 +20,12 @@ final class LocalWorkoutRepository: TrainingDataRepository {
     /// Mirrors storage. This repository is the only writer, and the value changes only after a successful save.
     private var cached: TrainingData?
     private let saveContext: (ModelContext) throws -> Void
+    /// Armenian names for workouts that were stored before the library had them.
+    private let armenianNames: [String: String]
 
-    init(inMemory: Bool = false, storageURL: URL? = nil, saveContext: @escaping (ModelContext) throws -> Void = { try $0.save() }) throws {
+    init(inMemory: Bool = false, storageURL: URL? = nil, armenianNames: [String: String] = [:], saveContext: @escaping (ModelContext) throws -> Void = { try $0.save() }) throws {
         self.saveContext = saveContext
+        self.armenianNames = armenianNames
         var name = "TrainingLog"
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
@@ -51,7 +54,8 @@ final class LocalWorkoutRepository: TrainingDataRepository {
         let metadata = try context.fetch(FetchDescriptor<StoredLibrary>()).first
         var data = try metadata.map { try JSONDecoder().decode(TrainingData.self, from: $0.payload) } ?? TrainingData()
         data.workouts = try context.fetch(FetchDescriptor<StoredWorkout>()).map { record in
-            let workout = try JSONDecoder().decode(WorkoutSession.self, from: record.payload)
+            var workout = try JSONDecoder().decode(WorkoutSession.self, from: record.payload)
+            workout.addArmenianNames(armenianNames)
             guard workout.id == record.id else { throw WorkoutError.duplicateRecord }
             return workout
         }.sorted(by: Self.order)

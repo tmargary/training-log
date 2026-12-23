@@ -1,7 +1,48 @@
 import SwiftUI
 import TrainingCore
 
-/// The workout's exercises as pictures with their progress. Tapping one opens it, holding and dragging moves it.
+/// Reports a touch that is held and then moved. Scrolling and taps keep working, because a quicker movement or release fails it.
+private struct HoldAndDrag: UIGestureRecognizerRepresentable {
+    enum Phase { case began, moved, ended, cancelled }
+
+    /// The pictures are buttons, which would otherwise keep the touch. Scrolling stays exclusive.
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            !(other is UIPanGestureRecognizer)
+        }
+    }
+
+    let space: NamedCoordinateSpace
+    let action: (Phase, CGPoint) -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let recognizer = UILongPressGestureRecognizer()
+        recognizer.minimumPressDuration = 0.3
+        recognizer.delegate = context.coordinator
+        return recognizer
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
+        let point = context.converter.location(in: space)
+        switch recognizer.state {
+        case .began: action(.began, point)
+        case .changed: action(.moved, point)
+        case .ended: action(.ended, point)
+        default: action(.cancelled, point)
+        }
+    }
+}
+
+/// Shrinks a little under the finger. The plain style would fade a held picture.
+private struct PictureButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.scaleEffect(configuration.isPressed ? 0.96 : 1).motion(Motion.enter, value: configuration.isPressed)
+    }
+}
+
+/// The workout's exercises as pictures with their progress. Tapping one opens it. A held picture follows the finger and the others make room.
 struct ExerciseStrip: View {
     let exercises: [WorkoutExercise]
     let profiles: [String: ExerciseProfile]
@@ -12,40 +53,146 @@ struct ExerciseStrip: View {
     let arrange: () -> Void
     /// Moves the first exercise to the place of the second.
     let move: (UUID, UUID) -> Void
-    @State private var target: UUID?
+
+    private struct Lift: Equatable {
+        let id: UUID
+        /// Where the picture was grabbed, within the content.
+        let start: CGFloat
+        /// The finger within the visible part.
+        var finger: CGFloat
+    }
+
+    private struct Viewport: Equatable {
+        var offset: CGFloat = 0
+        var width: CGFloat = 0
+        var end: CGFloat = 0
+    }
+
+    @State private var lift: Lift?
+    /// Set from the hold until shortly after it, because its release also reaches the button.
+    @State private var isHolding = false
+    @State private var frames: [UUID: CGRect] = [:]
+    @State private var viewport = Viewport()
+    @State private var position = ScrollPosition()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let destination = destination
         ScrollViewReader { scroll in
             ScrollView(.horizontal) {
-                HStack(alignment: .top, spacing: 12) {
-                    ForEach(exercises) { exercise in
-                        Button { select(exercise.id) } label: { item(exercise) }
-                            .buttonStyle(.plain).id(exercise.id)
-                            .draggable(exercise.id.uuidString) {
-                                ExerciseThumbnail(name: profiles[exercise.definition.id]?.frames.first, side: Self.side)
-                            }
-                            .dropDestination(for: String.self) { dropped, _ in
-                                guard let id = dropped.first.flatMap(UUID.init(uuidString:)), id != exercise.id, exercises.contains(where: { $0.id == id }) else { return false }
-                                move(id, exercise.id)
-                                return true
-                            } isTargeted: { isOver in target = isOver ? exercise.id : target == exercise.id ? nil : target }
-                            .accessibilityLabel(exercise.definition.name(language))
-                            .accessibilityValue("\(logged(exercise))/\(exercise.sets.count) " + language.text("sets", "մոտեցում"))
-                            .accessibilityAddTraits(exercise.id == selected ? .isSelected : [])
-                            .accessibilityIdentifier("workout-exercise")
-                    }
+                HStack(alignment: .top, spacing: Self.spacing) {
+                    ForEach(exercises) { picture($0, destination: destination) }
                     tile("plus", language.text("Add exercise", "Ավելացնել վարժություն"), action: add).accessibilityIdentifier("add-exercise")
                     if exercises.count > 1 {
                         tile("arrow.up.arrow.down", language.text("Reorder exercises", "Դասավորել վարժությունները"), action: arrange).accessibilityIdentifier("arrange-strip")
                     }
                 }
                 .padding(.horizontal, 20).padding(.vertical, 6)
+                .coordinateSpace(.named(Self.content))
+                .gesture(HoldAndDrag(space: .named(Self.visible), action: drag))
             }
+            .coordinateSpace(.named(Self.visible))
+            .scrollPosition($position)
             .scrollIndicators(.hidden)
-            .motion(Motion.enter, value: exercises.map(\.id))
-            .sensoryFeedback(.impact, trigger: exercises.map(\.id))
+            // A lifted picture grows beyond the strip.
+            .scrollClipDisabled(lift != nil)
+            .onScrollGeometryChange(for: Viewport.self) {
+                Viewport(offset: $0.contentOffset.x, width: $0.containerSize.width, end: max(0, $0.contentSize.width - $0.containerSize.width))
+            } action: { _, new in viewport = new }
+            .motion(Motion.value, value: exercises.map(\.id))
+            .sensoryFeedback(.selection, trigger: destination) { old, new in old != nil && new != nil }
+            .sensoryFeedback(.impact, trigger: lift?.id)
+            .task(id: lift?.id) { await scrollAtEdges() }
             .onChange(of: selected, initial: true) { _, id in withAnimation(Motion.enter) { scroll.scrollTo(id, anchor: .center) } }
         }
+    }
+
+    // MARK: Moving a picture
+
+    private nonisolated static let content = "exercise-strip-content"
+    private nonisolated static let visible = "exercise-strip"
+    private static let spacing: CGFloat = 12
+
+    /// How far the lifted picture is from its place. It stays between the first and the last exercise.
+    private var liftOffset: CGFloat {
+        guard let lift, let frame = frames[lift.id], let first = exercises.first.flatMap({ frames[$0.id] }), let last = exercises.last.flatMap({ frames[$0.id] }) else { return 0 }
+        return min(max(lift.finger + viewport.offset - lift.start, first.minX - frame.minX), last.maxX - frame.maxX)
+    }
+
+    /// The place the lifted picture would take: past every neighbour whose middle its edge has crossed.
+    private var destination: Int? {
+        guard let lift, let origin = exercises.firstIndex(where: { $0.id == lift.id }), let frame = frames[lift.id]?.offsetBy(dx: liftOffset, dy: 0) else { return nil }
+        let after = exercises[(origin + 1)...].count { frames[$0.id].map { frame.maxX > $0.midX } ?? false }
+        let before = exercises[..<origin].count { frames[$0.id].map { frame.minX < $0.midX } ?? false }
+        return origin + after - before
+    }
+
+    /// Neighbours between the old and the new place move over by the width of the lifted picture.
+    private func offset(of exercise: WorkoutExercise, destination: Int?) -> CGFloat {
+        guard let lift, let destination, let origin = exercises.firstIndex(where: { $0.id == lift.id }),
+              let index = exercises.firstIndex(where: { $0.id == exercise.id }) else { return 0 }
+        if index == origin { return liftOffset }
+        let step = (frames[lift.id]?.width ?? 0) + Self.spacing
+        if (origin...max(origin, destination)).contains(index) { return -step }
+        if (min(origin, destination)...origin).contains(index) { return step }
+        return 0
+    }
+
+    private func drag(_ phase: HoldAndDrag.Phase, _ point: CGPoint) {
+        switch phase {
+        case .began:
+            let grabbed = point.x + viewport.offset
+            guard exercises.count > 1, let exercise = exercises.first(where: { frames[$0.id].map { ($0.minX...$0.maxX).contains(grabbed) } ?? false }) else { return }
+            isHolding = true
+            lift = Lift(id: exercise.id, start: grabbed, finger: point.x)
+        case .moved: lift?.finger = point.x
+        case .ended, .cancelled:
+            Task { try? await Task.sleep(for: .milliseconds(250)); isHolding = lift != nil }
+            guard let lift else { return }
+            let target = phase == .ended ? destination.map { exercises[$0].id } : nil
+            // The new order and the offsets change together, so nothing jumps.
+            withAnimation(reduceMotion ? nil : Motion.value) {
+                self.lift = nil
+                if let target, target != lift.id { move(lift.id, target) }
+            }
+        }
+    }
+
+    /// Scrolls while the lifted picture is held near an edge, faster the closer it is.
+    private func scrollAtEdges() async {
+        let margin: CGFloat = 48
+        while let lift, (try? await Task.sleep(for: .milliseconds(16))) != nil {
+            let pull = max(0, lift.finger - (viewport.width - margin)) - max(0, margin - lift.finger)
+            let offset = min(max(0, viewport.offset + min(max(pull / 5, -9), 9)), viewport.end)
+            if offset != viewport.offset { position.scrollTo(x: offset) }
+        }
+    }
+
+    // MARK: Pictures
+
+    private func picture(_ exercise: WorkoutExercise, destination: Int?) -> some View {
+        let isLifted = lift?.id == exercise.id
+        return Button { if !isHolding { select(exercise.id) } } label: { item(exercise) }
+            .buttonStyle(PictureButtonStyle())
+            .scaleEffect(isLifted ? 1.15 : 1)
+            .shadow(color: .black.opacity(isLifted ? 0.25 : 0), radius: 8, y: 4)
+            .motion(Motion.enter, value: isLifted)
+            .offset(x: offset(of: exercise, destination: destination))
+            // The lifted picture follows the finger without delay.
+            .motion(Motion.value, value: isLifted ? nil : destination)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.content)) } action: { frames[exercise.id] = $0 }
+            .zIndex(isLifted ? 1 : 0)
+            .id(exercise.id)
+            .accessibilityLabel(exercise.definition.name(language))
+            .accessibilityValue("\(logged(exercise))/\(exercise.sets.count) " + language.text("sets", "մոտեցում"))
+            .accessibilityAddTraits(exercise.id == selected ? .isSelected : [])
+            .accessibilityActions {
+                if let index = exercises.firstIndex(where: { $0.id == exercise.id }) {
+                    if index > 0 { Button(language.text("Move earlier", "Տեղափոխել առաջ")) { move(exercise.id, exercises[index - 1].id) } }
+                    if index + 1 < exercises.count { Button(language.text("Move later", "Տեղափոխել հետ")) { move(exercise.id, exercises[index + 1].id) } }
+                }
+            }
+            .accessibilityIdentifier("workout-exercise")
     }
 
     private static let side: CGFloat = 48
@@ -66,9 +213,10 @@ struct ExerciseStrip: View {
         return VStack(spacing: 4) {
             ExerciseThumbnail(name: profiles[exercise.definition.id]?.frames.first, side: Self.side)
                 .overlay { RoundedRectangle(cornerRadius: Self.side / 4, style: .continuous).strokeBorder(Color.brand, lineWidth: isSelected ? 3 : 0) }
-                .scaleEffect(exercise.id == target ? 1.15 : 1).motion(Motion.enter, value: target)
             if exercise.isComplete {
                 Image(systemName: "checkmark.circle.fill").font(.footnote).imageScale(.large).foregroundStyle(Color.success)
+                    // The symbol would mark the picture as selected.
+                    .accessibilityHidden(true)
             } else {
                 Text("\(logged(exercise))/\(exercise.sets.count)").monospacedDigit().foregroundStyle(isSelected ? Color.brand : .secondaryText)
             }

@@ -48,6 +48,11 @@ const extras = vm.runInContext(`(() => {
       noEstimate:!!entry.noE1,frames:exerciseFrames(id),search:searchWords(id),twin:ours.get(entry.slug) ?? (Object.hasOwn(EX,named) ? named : null)};
   });
 })()`, context);
+const libraryNames = JSON.parse(read('scripts/library-names-hy.json'));
+for (const entry of extras) {
+  entry.hy = libraryNames[entry.id];
+  if (!entry.hy) throw new Error('No Armenian name in scripts/library-names-hy.json for '+entry.id);
+}
 const media = JSON.parse(read('src/server/guide-media.json'));
 const resourceDir = path.join(root,'ios/App/Resources');
 const mediaDir = path.join(resourceDir,'ExerciseMedia');
@@ -100,6 +105,13 @@ const rules = [
     const names = String(S.settings.nativeProfile?.liked || '').toLowerCase().split(/[,;\\n]/).map(name=>name.trim()).filter(Boolean);
     return id => [EXERCISE_NAMES[id]?.en,EXERCISE_NAMES[id]?.hy].some(name => name && names.includes(name.toLowerCase()));
   }`,
+  // The iPhone app lets the user choose the muscles of their own exercises.
+  `const webMuscleRoles = muscleRoles;
+  muscleRoles = id => {
+    const known = webMuscleRoles(id), own = S.exercises?.[id]?.muscles;
+    if (Object.keys(known).length || !own || typeof own !== 'object') return known;
+    return Object.fromEntries(Object.entries(own).filter(([muscle,role]) => Object.hasOwn(MUSCLE_LABELS,muscle) && (role === 1 || role === 0.5)));
+  };`,
   // Sets can be wide, narrow or one-sided in the iPhone app. Loads, records and trends compare one style: the one of the latest
   // session, or its most frequent one. Muscle work and volume count every set.
   `const SET_STYLES = ['standard','wide','narrow','single'];

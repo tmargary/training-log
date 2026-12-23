@@ -1694,6 +1694,12 @@ const webRxFor = rxFor;
     const names = String(S.settings.nativeProfile?.liked || '').toLowerCase().split(/[,;\n]/).map(name=>name.trim()).filter(Boolean);
     return id => [EXERCISE_NAMES[id]?.en,EXERCISE_NAMES[id]?.hy].some(name => name && names.includes(name.toLowerCase()));
   }
+const webMuscleRoles = muscleRoles;
+  muscleRoles = id => {
+    const known = webMuscleRoles(id), own = S.exercises?.[id]?.muscles;
+    if (Object.keys(known).length || !own || typeof own !== 'object') return known;
+    return Object.fromEntries(Object.entries(own).filter(([muscle,role]) => Object.hasOwn(MUSCLE_LABELS,muscle) && (role === 1 || role === 0.5)));
+  };
 const SET_STYLES = ['standard','wide','narrow','single'];
   const styleOf = set => SET_STYLES.includes(set?.style) ? set.style : 'standard';
   const styleKey = id => sharedExerciseId(id) ?? id;

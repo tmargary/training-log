@@ -89,7 +89,7 @@ final class WorkoutSessionModel {
     func open() {
         guard store == nil else { return }
         do {
-            let opened = try WorkoutStore(repository: LocalWorkoutRepository(), catalog: WorkoutStore.bundledCatalog())
+            let opened = try WorkoutStore(repository: LocalWorkoutRepository(armenianNames: WorkoutStore.libraryNames()), catalog: WorkoutStore.bundledCatalog())
             #if DEBUG
             try UITestSupport.seed(opened)
             #endif

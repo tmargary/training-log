@@ -27,6 +27,21 @@ final class PersistenceTests: XCTestCase {
         XCTAssertEqual(try repository.loadData().workouts, [workout])
     }
 
+    func testLibraryExercisesHaveArmenianNamesAlsoInOldWorkouts() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".store")
+        defer { try? FileManager.default.removeItem(at: url) }
+        var workout = WorkoutSession()
+        try workout.addExercise(ExerciseDefinition(id: "repdb-hang-clean", en: "Hang Clean", hy: "Hang Clean", unit: .reps))
+        let old = try LocalWorkoutRepository(storageURL: url)
+        try old.commit(TrainingData(workouts: [workout]), replacing: old.loadData(), isImport: false)
+
+        let store = try WorkoutStore(repository: LocalWorkoutRepository(storageURL: url, armenianNames: WorkoutStore.libraryNames()), catalog: WorkoutStore.bundledCatalog())
+        XCTAssertEqual(store.workouts.first?.exercises.first?.definition, store.exercise("repdb-hang-clean"))
+        XCTAssertNotEqual(store.exercise("repdb-hang-clean")?.hy, "Hang Clean")
+        XCTAssertTrue(store.builtInExercises.allSatisfy { $0.en != $0.hy })
+        XCTAssertFalse(store.exercises(matching: ExerciseFilter(query: "կախում պտտաձողից"), .hy).isEmpty, "Armenian words find library exercises")
+    }
+
     func testMatchedNamesAreMergedAndCanBeUndone() async throws {
         let file = Data("""
         {"app":"w26","version":1,"sessions":{"a":{"id":"a","status":"done","startedAt":1796112000000,"finishedAt":1796115600000,"exercises":[

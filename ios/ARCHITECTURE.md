@@ -199,7 +199,10 @@ Not ported: the waist-to-height ratio. Cloud synchronization is a separate miles
 
 - An exercise is always chosen by search or by tapping a muscle (`CatalogView`). When it replaces another one, the list opens on that exercise's main muscle. Free text only creates an exercise whose name is unknown: `ExerciseEditor` lists similar known ones and refuses a taken name. The app's own exercises cannot be renamed.
 - `WorkoutSession.changeExercise` corrects which exercise was done and moves its sets, in the running workout and in history. For an own exercise in several workouts, history also offers the change everywhere, which is a merge.
-- In a running workout, holding and dragging a picture in `ExerciseStrip` moves the exercise. The button beside it opens the full list with handles.
+- An own exercise can have muscles (`MuscleRolePicker`), stored in its record as `muscles` with 1 for primary and 0.5 for assisting. `WorkoutStore.profiles` and the generated rules read them, so body maps, weekly goals and the muscle filter count the exercise. The web app ignores the field.
+- Armenian names of the library are in `scripts/library-names-hy.json`; the resource builder fails when one is missing. `LocalWorkoutRepository` adds them to workouts stored before they existed.
+- `UnclassifiedExercisesView` lists own exercises without muscles (Today, and Library › More). The editor offers the muscles of the most similar known exercise.
+- In a running workout, a held picture in `ExerciseStrip` follows the finger, the others make room, and the order is saved once on release. The button beside it opens the full list with handles.
 
 ## Design references
 

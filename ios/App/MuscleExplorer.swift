@@ -24,7 +24,7 @@ extension WorkoutStore {
 
 /// A page opened from inside a list row. The screen that shows the list presents it, because rows cannot.
 enum TrainingDestination: Hashable {
-    case exercise(ExerciseDefinition), muscle(String)
+    case exercise(ExerciseDefinition), muscle(String), unclassified
 }
 
 private struct OpensTraining: ViewModifier {
@@ -37,6 +37,7 @@ private struct OpensTraining: ViewModifier {
             switch destination {
             case .exercise(let exercise): ExerciseDetailView(store: store, exercise: exercise, language: language)
             case .muscle(let muscle): MuscleExercisesView(store: store, muscle: muscle, language: language)
+            case .unclassified: UnclassifiedExercisesView(store: store, language: language)
             }
         }
     }
@@ -163,8 +164,48 @@ struct MuscleExercisesView: View {
     }
 }
 
+/// The user's exercises that count for no muscle yet, most trained first. Tapping one opens its editor.
+struct UnclassifiedExercisesView: View {
+    let store: WorkoutStore
+    let language: TrainingLanguage
+    @State private var editing: ExerciseDefinition?
+
+    var body: some View {
+        let exercises = store.unclassifiedExercises
+        List {
+            Section {
+                ForEach(exercises, id: \.exercise.id) { item in
+                    Button { editing = item.exercise } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.exercise.name(language)).font(.headline)
+                                Text(language.workouts(item.workouts)).font(.caption).foregroundStyle(Color.secondaryText)
+                            }
+                            Spacer()
+                            DisclosureChevron()
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityIdentifier("unclassified-exercise")
+                }
+            } footer: {
+                if !exercises.isEmpty {
+                    Text(language.text("Choose the muscles these train, so they count on the body map and in your weekly goals.",
+                                       "Ընտրիր, թե որ մկաններն են դրանք մարզում, որ հաշվվեն մարմնի քարտեզում և շաբաթական նպատակներում։"))
+                }
+            }
+        }
+        .overlay {
+            if exercises.isEmpty {
+                ContentUnavailableView(language.text("Every exercise has muscles", "Բոլոր վարժություններն ունեն մկաններ"), systemImage: "checkmark.circle")
+            }
+        }
+        .motion(Motion.enter, value: exercises.count)
+        .navigationTitle(language.text("Exercises without muscles", "Վարժություններ առանց մկանների")).navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $editing) { ExerciseEditor(store: store, exercise: $0, language: language) }
+    }
+}
+
 /// A muscle's name with its colour on the body map.
-private struct MuscleChip: View {
+struct MuscleChip: View {
     let name: String
     let role: String
     let colour: Color
@@ -183,6 +224,46 @@ private struct MuscleChip: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(name).accessibilityValue(role).accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// Marks the muscles of an exercise on the body: a tap makes a muscle primary, the next one assisting, the third clears it.
+struct MuscleRolePicker: View {
+    /// 1 for primary muscles, 0.5 for assisting ones.
+    @Binding var muscles: [String: Double]
+    let language: TrainingLanguage
+
+    var body: some View {
+        VStack(spacing: 10) {
+            MuscleFigures(values: muscles, target: 1, language: language, select: advance).frame(maxWidth: .infinity, maxHeight: 230)
+            FlowLayout(spacing: 6) {
+                ForEach(MuscleNames.order.filter { muscles[$0] != nil }, id: \.self) { muscle in
+                    let isPrimary = muscles[muscle] == 1
+                    MuscleChip(name: MuscleNames.name(muscle, language), role: MuscleRole.name(isPrimary, language), colour: isPrimary ? .mint : .orange,
+                               isSelected: false) { advance(muscle) }
+                        .accessibilityIdentifier("muscle-" + muscle)
+                }
+            }
+            Menu {
+                ForEach(MuscleNames.order, id: \.self) { muscle in
+                    Picker(MuscleNames.name(muscle, language), selection: role(of: muscle)) {
+                        Text(language.text("Not trained", "Չի մարզվում")).tag(0.0)
+                        Text(MuscleRole.name(true, language)).tag(1.0)
+                        Text(MuscleRole.name(false, language)).tag(0.5)
+                    }.pickerStyle(.menu)
+                }
+            } label: { Label(language.text("Choose by name", "Ընտրել անունով"), systemImage: "list.bullet").font(.subheadline.weight(.semibold)).frame(minHeight: 44) }
+                .accessibilityIdentifier("muscles-by-name")
+        }
+        .padding(.vertical, 4)
+        .motion(Motion.enter, value: muscles)
+        .sensoryFeedback(.selection, trigger: muscles)
+    }
+
+    private func advance(_ muscle: String) { muscles[muscle] = switch muscles[muscle] { case nil: 1; case 1: 0.5; default: nil } }
+
+    private func role(of muscle: String) -> Binding<Double> {
+        Binding(get: { muscles[muscle] ?? 0 }, set: { muscles[muscle] = $0 == 0 ? nil : $0 })
     }
 }
 

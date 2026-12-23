@@ -343,8 +343,13 @@ final class TrainingLogUITests: XCTestCase {
         for _ in 0..<3 where alert.exists { log.tap(); _ = alert.waitForNonExistence(timeout: 4) }
         capture("en-island-after-alert")
 
-        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.2)
-        XCTAssertTrue(text("7/8 sets").waitForExistence(timeout: 10), "The alert logged a set and started the next rest")
+        // The island ignores a hold while it is still changing.
+        let progress = text("7/8 sets")
+        for _ in 0..<3 where !progress.exists {
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.2)
+            _ = progress.waitForExistence(timeout: 4)
+        }
+        XCTAssertTrue(progress.exists, "The alert logged a set and started the next rest")
         capture("en-island-expanded")
         log.tap()
         XCTAssertTrue(text("8/8 sets").waitForExistence(timeout: 10), "The Live Activity logged the last set")
@@ -540,13 +545,21 @@ final class TrainingLogUITests: XCTestCase {
         app.buttons["Switch now, keep finished sets"].tap()
         XCTAssertTrue(waitUntil { exercises.count == 3 })
         XCTAssertTrue(exercises.element(boundBy: 1).isSelected, "The new exercise is open")
+        XCTAssertFalse(exercises.element(boundBy: 0).isSelected, "Only the open exercise is selected")
         capture("en-session-library-exercise")
 
         // Holding a picture and dragging it moves the exercise.
         let last = exercises.element(boundBy: 2).label
         exercises.element(boundBy: 2).press(forDuration: 1, thenDragTo: exercises.element(boundBy: 0), withVelocity: .slow, thenHoldForDuration: 0.6)
         XCTAssertTrue(waitUntil { exercises.element(boundBy: 0).label == last }, "Dragging the picture changes the order")
+        XCTAssertFalse(exercises.element(boundBy: 0).isSelected, "Moving a picture does not open it")
         capture("en-session-dragged")
+        // It can also move back by one place, and a tap still opens an exercise.
+        let first = exercises.element(boundBy: 0).label
+        exercises.element(boundBy: 0).press(forDuration: 0.6, thenDragTo: exercises.element(boundBy: 1), withVelocity: .slow, thenHoldForDuration: 0.2)
+        XCTAssertTrue(waitUntil { exercises.element(boundBy: 1).label == first }, "The picture moved one place later")
+        exercises.element(boundBy: 2).tap()
+        XCTAssertTrue(waitUntil { exercises.element(boundBy: 2).isSelected })
 
         app.buttons["arrange-strip"].tap()
         XCTAssertTrue(app.buttons["save-order"].waitForExistence(timeout: 5))
@@ -587,6 +600,65 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(waitUntil { !self.app.buttons["save-exercise"].isEnabled })
         capture("en-known-name")
         app.buttons["Cancel"].tap()
+
+        // An unknown one can, with its muscles.
+        app.buttons["Add exercise"].tap()
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Atlas Stone\n")
+        let body = app.descendants(matching: .any)["body-front"].firstMatch, quads = app.buttons["muscle-quads"]
+        scroll(to: body)
+        body.coordinate(withNormalizedOffset: CGVector(dx: 0.42, dy: 0.58)).tap()
+        XCTAssertTrue(quads.waitForExistence(timeout: 5))
+        XCTAssertEqual(quads.value as? String, "Primary")
+        quads.tap()
+        XCTAssertTrue(waitUntil { quads.value as? String == "Assisting" })
+        capture("en-own-muscles")
+        XCTAssertTrue(waitUntil { self.app.buttons["save-exercise"].isEnabled })
+        app.buttons["save-exercise"].tap()
+        XCTAssertTrue(app.navigationBars["Atlas Stone"].waitForExistence(timeout: 10), "The new exercise opens")
+        XCTAssertTrue(app.staticTexts["Quads"].firstMatch.exists)
+        capture("en-own-exercise")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        // Exercises that count for no muscle are listed. A similar known one offers its muscles.
+        app.navigationBars.buttons["More"].firstMatch.tap()
+        app.buttons["Exercises without muscles"].tap()
+        XCTAssertTrue(app.navigationBars["Exercises without muscles"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier == 'unclassified-exercise' AND label CONTAINS 'Atlas Stone'")).firstMatch.exists)
+        capture("en-unclassified")
+    }
+
+    func testOwnMusclesInArmenianWithLargeText() throws {
+        app.launchArguments = ["-ui-test-store-id", storeID, "-training.language", "hy", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.buttons["start-workout"].tap()
+        XCTAssertTrue(app.buttons["minimize-workout"].waitForExistence(timeout: 10))
+        app.buttons["minimize-workout"].tap()
+        XCTAssertTrue(app.buttons["current-workout"].waitForExistence(timeout: 5))
+        openTab(2)
+        capture("hy-workout-bar")
+
+        // A similar known exercise offers its muscles.
+        app.buttons["Ավելացնել վարժություն"].tap()
+        let name = app.textFields["exercise-name"], copy = app.buttons["copy-muscles"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Single-Leg Seated Leg Curl\n")
+        XCTAssertTrue(app.buttons["known-exercise"].firstMatch.waitForExistence(timeout: 10))
+        centre(copy)
+        capture("hy-copy-muscles")
+        copy.tap()
+        let hamstrings = app.buttons["muscle-hamstrings"]
+        XCTAssertTrue(hamstrings.waitForExistence(timeout: 5))
+        XCTAssertFalse(copy.exists)
+        centre(hamstrings)
+        capture("hy-own-muscles")
+        app.buttons["save-exercise"].tap()
+        XCTAssertTrue(waitUntil { !name.exists })
+        capture("hy-own-exercise")
     }
 
     func testChoosingByMuscleInArmenianWithLargeText() throws {

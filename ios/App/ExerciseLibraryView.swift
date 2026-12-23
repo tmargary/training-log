@@ -9,6 +9,7 @@ struct ExerciseLibraryView<Header: View>: View {
     @State private var filter = ExerciseFilter()
     @State private var adding = false
     @State private var findingDuplicates = false
+    @State private var classifying = false
     @State private var destination: TrainingDestination?
     @Namespace private var zoom
     var body: some View {
@@ -41,10 +42,14 @@ struct ExerciseLibraryView<Header: View>: View {
                 Button(language.text("Duplicate exercises", "Կրկնվող վարժություններ"), systemImage: "arrow.triangle.merge") { findingDuplicates = true }
             }
             ToolbarItem(placement: .secondaryAction) {
+                Button(language.text("Exercises without muscles", "Վարժություններ առանց մկանների"), systemImage: "figure.arms.open") { classifying = true }
+            }
+            ToolbarItem(placement: .secondaryAction) {
                 ExportLink(title: language.text("Export exercise list", "Արտահանել վարժությունների ցանկը"), file: .exerciseList(store))
             }
         }
         .navigationDestination(isPresented: $findingDuplicates) { DuplicateExercisesView(store: store, language: language) }
+        .navigationDestination(isPresented: $classifying) { UnclassifiedExercisesView(store: store, language: language) }
         .opensTraining($destination, store: store, language: language)
         .sheet(isPresented: $adding) { ExerciseEditor(store: store, exercise: nil, language: language) { destination = .exercise($0) } }
     }
@@ -70,6 +75,10 @@ struct ExerciseDetailView: View {
                 }
                 if current.unit != .reps { LabeledContent(language.text("Counted in", "Չափվում է"), value: current.unit.label(language)) }
                 if let profile = store.profile(for: exercise.id) { muscles(TrainingFocus([(profile, 1)]).roles) }
+                else if store.isOwn(exercise.id) {
+                    Button(language.text("Choose the muscles it trains", "Ընտրել մարզվող մկանները"), systemImage: "figure.arms.open") { editing = true }
+                        .accessibilityIdentifier("choose-muscles")
+                }
             }
             ExerciseTrendSection(store: store, exercise: current, language: language)
             ExerciseHistorySection(store: store, exercise: current, language: language)
@@ -140,6 +149,7 @@ struct ExerciseEditor: View {
     @State private var unit = ExerciseUnit.reps
     @State private var note = ""
     @State private var media = ""
+    @State private var muscles: [String: Double] = [:]
     @State private var similar: [ExerciseMatcher.Match] = []
     @State private var error: String?
     @Environment(\.dismiss) private var dismiss
@@ -165,6 +175,17 @@ struct ExerciseEditor: View {
                         TextField(language.text("Armenian name", "Հայերեն անուն"), text: $armenian)
                     }
                     if !similar.isEmpty { knownExercises }
+                    Section {
+                        if muscles.isEmpty, let model = similar.first(where: { store.profiles[$0.id]?.roles.isEmpty == false })?.link.target {
+                            Button(language.text("Same as “\(model.name(language))”", "Ինչպես «\(model.name(language))»-ը"), systemImage: "wand.and.stars") {
+                                muscles = store.profiles[model.id]?.roles ?? [:]
+                            }.accessibilityIdentifier("copy-muscles")
+                        }
+                        MuscleRolePicker(muscles: $muscles, language: language)
+                    } header: { Text(language.text("Muscles", "Մկաններ")) } footer: {
+                        Text(language.text("Tap a muscle once for primary, twice for assisting. They count on the body map and in your weekly goals.",
+                                           "Հպիր մկանին մեկ անգամ՝ հիմնական, երկու անգամ՝ օժանդակ։ Դրանք հաշվվում են մարմնի քարտեզում և շաբաթական նպատակներում։"))
+                    }
                 } else if let exercise { LabeledContent(language.text("Name", "Անուն"), value: exercise.name(language)) }
                 Section {
                     if canRename {
@@ -191,6 +212,7 @@ struct ExerciseEditor: View {
                 let record = store.data.records("exercises")[exercise.id]
                 name = exercise.en; armenian = exercise.hy; unit = exercise.unit
                 note = record?["note"].string ?? ""; media = record?["media"].string ?? ""
+                muscles = store.data.chosenMuscles(of: exercise.id)
             }
             .task(id: name) { await findSimilar() }
         }
@@ -226,7 +248,7 @@ struct ExerciseEditor: View {
     private func save() {
         do {
             let id = exercise?.id ?? "custom-" + UUID().uuidString.lowercased()
-            let record = try ExerciseLibraryService().record(name: name, armenian: armenian, unit: unit, note: note, media: media, original: store.data.records("exercises")[id] ?? .null)
+            let record = try ExerciseLibraryService().record(name: name, armenian: armenian, unit: unit, note: note, media: media, muscles: muscles, original: store.data.records("exercises")[id] ?? .null)
             guard store.updateData({ $0.setRecord(record, id: id, collection: "exercises") }) else { error = store.errorMessage; return }
             dismiss()
             if let saved = store.exercise(id) { chosen?(saved) }
