@@ -79,6 +79,16 @@ Validation: 32 core tests, 100 web regression tests, four persistence tests and 
 - Rescheduling moves every timestamp by the same amount and drops the superseded source timestamps, so web exports carry the new date while unknown fields are kept.
 - The live workout and the history editor share the set form, exercise picker, reorder menu and error alert in `SharedComponents.swift`.
 
+## Milestone 7: accessibility and web parity
+
+- `AccessibilityAuditTests` runs Apple's audit for spoken names, touch targets, traits and undetected text on the five tabs and the workout, completion, details and editing screens. `ThemeTests` measures the WCAG contrast of the colours in `Theme.swift`. Rows that would clip use `AdaptiveRow`, and charts are read as a summary.
+- Workouts carry body weight and sleep in the web app's `bw` and `sleep` fields. Finishing records the body weight as that day's weigh-in.
+- `ExercisePreferences` stores the weight step and "suggest less often" in the web settings fields, so the shared planner uses them.
+- A workout without activity for six hours offers to finish at its last logged set. The next InBody date can be planned and appears on the timeline.
+- Number and date formats follow the device region in both languages.
+
+Not ported from the web app: bar weight and plate display, the exercise muscle filter, weight outlier flags, measurement trend charts and manual deload weeks. VoiceOver navigation and the largest text sizes still need a manual check on a device.
+
 ## Design references
 
 Reviewed on 2026-12-22 as inspiration, not copied code:

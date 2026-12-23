@@ -12,7 +12,7 @@ struct ExerciseLibraryView: View {
             NavigationLink { ExerciseDetailView(store: store, exercise: exercise, language: language) } label: {
                 VStack(alignment: .leading) {
                     Text(exercise.name(language))
-                    Text(exercise.unit.label(language)).font(.caption).foregroundStyle(.secondary)
+                    Text(exercise.unit.label(language)).font(.caption).foregroundStyle(Color.secondaryText)
                 }
             }.accessibilityIdentifier("exercise-" + exercise.id)
         }
@@ -36,6 +36,7 @@ struct ExerciseDetailView: View {
         let custom = store.data.records("exercises")[exercise.id] ?? .null
         List {
             Section { Text(current.unit.label(language)) }
+            ExercisePreferencesSection(store: store, exercise: current, language: language)
             if let profile = store.profiles[exercise.id] {
                 ForEach(profile.frames, id: \.self) { frame in
                     if let image = bundledImage(frame) { Image(uiImage: image).resizable().scaledToFit().accessibilityLabel(current.name(language)) }

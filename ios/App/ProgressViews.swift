@@ -16,7 +16,7 @@ struct ProgressDashboard: View {
                 }
             }
             if let insights { InsightCharts(insights: insights, catalog: store.catalog, language: language) }
-            if let error { Text(error).foregroundStyle(.secondary) }
+            if let error { Text(error).foregroundStyle(Color.secondaryText) }
         }.navigationTitle(language.text("Progress", "Առաջընթաց"))
         .task(id: store.data) {
             let data = store.data
@@ -40,6 +40,7 @@ struct MeasurementsView: View {
         List {
             let records = store.data.records(kind.rawValue)
             let keys = records.keys.sorted(by: >)
+            if kind == .inbody { NextScanSection(store: store, language: language) }
             if keys.isEmpty { Text(language.text("No entries yet", "Դեռ գրառումներ չկան")) }
             ForEach(keys, id: \.self) { key in
                 Button { editor = MeasurementSelection(id: key, record: records[key] ?? .null) } label: {
@@ -62,6 +63,30 @@ struct MeasurementsView: View {
                 if let id = deleteID { store.updateData { $0.setRecord(nil, id: id, collection: kind.rawValue) } }; deleteID = nil
             }
         }
+    }
+}
+
+/// Optional date of the next InBody scan, shown on the program timeline.
+@MainActor
+private struct NextScanSection: View {
+    @ObservedObject var store: WorkoutStore
+    let language: TrainingLanguage
+    private static let key = "nextInbodyDate"
+
+    var body: some View {
+        let scheduled = store.data.records("settings")[Self.key]?.string.flatMap(MetricService.date)
+        Section {
+            Toggle(language.text("Plan next scan", "Պլանավորել հաջորդ չափումը"), isOn: Binding(
+                get: { scheduled != nil }, set: { set($0 ? Date() : nil) }
+            ))
+            if let scheduled {
+                DatePicker(language.text("Next scan", "Հաջորդ չափումը"), selection: Binding(get: { scheduled }, set: { set($0) }), displayedComponents: .date)
+            }
+        }
+    }
+
+    private func set(_ date: Date?) {
+        store.updateData { $0.setRecord(date.map { .string(MetricService.day($0)) } ?? .null, id: Self.key, collection: "settings") }
     }
 }
 
@@ -111,7 +136,7 @@ struct NumericFields: View {
     var body: some View {
         ForEach(fields) { field in
             VStack(alignment: .leading) {
-                Text(field.label(language)).font(.caption).foregroundStyle(.secondary)
+                Text(field.label(language)).font(.caption).foregroundStyle(Color.secondaryText)
                 TextField("—", text: Binding(get: { values[field.id, default: ""] }, set: { values[field.id] = $0 }))
                     .keyboardType(.decimalPad).accessibilityLabel(field.label(language))
             }

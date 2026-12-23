@@ -34,6 +34,9 @@ struct WorkoutAmendmentView: View {
                 Section {
                     DatePicker(language.text("Started", "Սկիզբ"), selection: startDate, in: ...Date())
                         .accessibilityIdentifier("amend-date")
+                    WorkoutVitalsRow(workout: amendment.draft, language: language) { weight, sleep in
+                        errorMessage { try amendment.updateVitals(bodyWeightKg: weight, sleepHours: sleep) }
+                    }
                 }
                 ForEach(amendment.draft.exercises) { exercise in exerciseSection(exercise) }
                 Button(language.text("Add exercise", "Ավելացնել վարժություն"), systemImage: "plus.circle") { picking = true }
@@ -82,7 +85,7 @@ struct WorkoutAmendmentView: View {
                     if set.isLogged {
                         LoggedSetRow(set: set, unit: exercise.definition.unit, language: language, index: index + 1)
                     } else {
-                        Text(language.text("Set \(index + 1) · not logged", "Մոտեցում \(index + 1) · գրանցված չէ")).foregroundStyle(.secondary)
+                        Text(language.text("Set \(index + 1) · not logged", "Մոտեցում \(index + 1) · գրանցված չէ")).foregroundStyle(Color.secondaryText)
                     }
                 }.buttonStyle(.plain)
             }
@@ -105,8 +108,7 @@ struct WorkoutAmendmentView: View {
                     } remove: {
                         perform { try amendment.removeExercise(exercise.id) }
                     }
-                } label: { Image(systemName: "ellipsis.circle").font(.title3) }
-                    .accessibilityLabel(language.text("Options for ", "Ընտրանքներ՝ ") + exercise.definition.name(language))
+                } label: { ExerciseMenuLabel(name: exercise.definition.name(language), language: language) }
             }
         }
     }

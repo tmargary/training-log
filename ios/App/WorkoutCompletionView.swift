@@ -17,17 +17,17 @@ struct WorkoutCompletionView: View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 12) {
-                    Label(language.text("Workout saved", "Մարզումը պահպանված է"), systemImage: "checkmark.seal.fill").foregroundStyle(.mint).font(.headline)
+                    Label(language.text("Workout saved", "Մարզումը պահպանված է"), systemImage: "checkmark.seal.fill").foregroundStyle(Color.brand).font(.headline)
                     if let record = result?.records.first {
                         Text(language.text("New personal record", "Նոր անձնական ռեկորդ")).font(.headline)
                         Text(kilograms(record.now, digits: 1)).font(.system(.largeTitle, design: .rounded).bold())
-                        Text("\(name(record.ex)) · e1RM \(percent(record.pct))").foregroundStyle(.secondary)
+                        Text("\(name(record.ex)) · e1RM \(percent(record.pct))").foregroundStyle(Color.secondaryText)
                     } else {
                         Text(kilograms(volume, digits: 0))
                             .font(.system(.largeTitle, design: .rounded).bold())
-                        Text(language.text("Total volume", "Ընդհանուր ծավալ")).foregroundStyle(.secondary)
+                        Text(language.text("Total volume", "Ընդհանուր ծավալ")).foregroundStyle(Color.secondaryText)
                     }
-                    HStack {
+                    AdaptiveRow {
                         Label("\(workout.loggedSets) " + language.text("sets", "մոտեցում"), systemImage: "checkmark.circle")
                         Spacer()
                         Label("\(minutes) " + language.text("min", "րոպե"), systemImage: "clock")
@@ -41,12 +41,12 @@ struct WorkoutCompletionView: View {
                         LabeledContent(language.text("Weekly workouts", "Շաբաթական մարզումներ"), value: "\(completed)/\(target)")
                     }
                     if let streak = result.streak { LabeledContent(language.text("Weekly streak", "Հաջորդական շաբաթներ"), value: String(streak)) }
-                    if result.records.isEmpty { Text(language.text("Workout recorded successfully.", "Մարզումը հաջողությամբ գրանցված է։")).font(.caption).foregroundStyle(.secondary) }
+                    if result.records.isEmpty { Text(language.text("Workout recorded successfully.", "Մարզումը հաջողությամբ գրանցված է։")).font(.caption).foregroundStyle(Color.secondaryText) }
                     ForEach(Array(result.records.enumerated()), id: \.offset) { _, record in
                         VStack(alignment: .leading, spacing: 4) {
                             Text(name(record.ex)).font(.headline)
                             Text(improvement(record))
-                                .foregroundStyle(.mint).font(.subheadline)
+                                .foregroundStyle(Color.brand).font(.subheadline)
                         }
                     }
                 }
@@ -62,7 +62,7 @@ struct WorkoutCompletionView: View {
                         exporting = true
                     } catch { self.error = error.localizedDescription }
                 }.accessibilityIdentifier("export-workout")
-                if let error { Text(error).font(.caption).foregroundStyle(.secondary) }
+                if let error { Text(error).font(.caption).foregroundStyle(Color.secondaryText) }
             }
         }
         .navigationTitle(language.text("Workout complete", "Մարզումն ավարտված է"))

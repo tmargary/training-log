@@ -49,6 +49,10 @@ public struct WorkoutAmendment: Equatable, Sendable {
         try draft.moveExercise(id, by: offset, at: at)
     }
 
+    public mutating func updateVitals(bodyWeightKg: Double?, sleepHours: Double?, at: Date = Date()) throws {
+        try draft.updateVitals(bodyWeightKg: bodyWeightKg, sleepHours: sleepHours, at: at)
+    }
+
     /// Moves the whole workout, keeping its duration and the spacing between sets.
     public mutating func reschedule(to start: Date, now: Date = Date()) throws {
         let offset = start.timeIntervalSince(draft.startedAt)

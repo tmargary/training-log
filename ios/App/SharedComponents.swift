@@ -1,6 +1,26 @@
 import SwiftUI
 import TrainingCore
 
+extension TrainingLanguage {
+    /// The app language with the device's region, so numbers and dates match everywhere.
+    var locale: Locale {
+        var components = Locale.Components(locale: .current)
+        components.languageComponents = Locale.Language.Components(identifier: rawValue)
+        return Locale(components: components)
+    }
+}
+
+/// Lays items out in a row, or in a column at accessibility text sizes where a row would clip.
+struct AdaptiveRow<Content: View>: View {
+    @ViewBuilder let content: Content
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+        layout { content }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 extension View {
     /// Presents a message and clears it when dismissed.
     func errorAlert(_ title: String, message: Binding<String?>) -> some View {
@@ -68,5 +88,17 @@ struct ExerciseOrderMenuItems: View {
         Button(language.text("Move up", "Տեղափոխել վերև")) { move(-1) }.disabled(exercises.first?.id == exerciseID)
         Button(language.text("Move down", "Տեղափոխել ներքև")) { move(1) }.disabled(exercises.last?.id == exerciseID)
         Button(language.text("Remove exercise", "Հեռացնել վարժությունը"), role: .destructive, action: remove)
+    }
+}
+
+/// Icon-only menu button with a full-size touch target and a spoken name.
+struct ExerciseMenuLabel: View {
+    let name: String
+    let language: TrainingLanguage
+
+    var body: some View {
+        Image(systemName: "ellipsis.circle").font(.title3)
+            .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+            .accessibilityLabel(language.text("Options for ", "Ընտրանքներ՝ ") + name)
     }
 }

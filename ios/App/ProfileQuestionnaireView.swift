@@ -31,7 +31,7 @@ struct ProfileQuestionnaireView: View {
                             }
                         } else {
                             VStack(alignment: .leading) {
-                                Text(language.text(field.en, field.hy)).font(.caption).foregroundStyle(.secondary)
+                                Text(language.text(field.en, field.hy)).font(.caption).foregroundStyle(Color.secondaryText)
                                 TextField(field.kind == "date" ? "YYYY-MM-DD" : "—", text: binding, axis: .vertical)
                                     .accessibilityLabel(language.text(field.en, field.hy))
                             }
@@ -40,7 +40,7 @@ struct ProfileQuestionnaireView: View {
                 }
             }
             if let error { Text(error).foregroundStyle(.red) }
-            if saved { Text(language.text("Saved", "Պահպանված է")).foregroundStyle(.green) }
+            if saved { Text(language.text("Saved", "Պահպանված է")).foregroundStyle(Color.success) }
         }
         .navigationTitle(language.text("Your profile", "Քո պրոֆիլը"))
         .toolbar {

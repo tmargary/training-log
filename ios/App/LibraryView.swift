@@ -45,7 +45,7 @@ struct RoutineLibraryView: View {
                     TrainingPreferencesView(store: store, language: language)
                 }
                 Text(language.text("Routines use straight sets. Set up your training preferences to personalize them.", "Ծրագրերն օգտագործում են առանձին մոտեցումներ։ Անհատականացնելու համար լրացրու մարզման նախընտրությունները։"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Color.secondaryText)
             }
             ForEach(model.routines) { routine in
                 DisclosureGroup {
@@ -54,7 +54,7 @@ struct RoutineLibraryView: View {
                             Text(store.catalog.first { $0.id == item.id }?.name(language) ?? item.id).font(.headline)
                             Text("\(item.sets) × \(item.low.formatted())–\(item.high.formatted()) " + (store.catalog.first { $0.id == item.id }?.unit.label(language) ?? ""))
                             Text(language.text("Rest", "Հանգիստ") + ": \(item.rest) s" + (item.rir.map { " · RIR \($0)" } ?? ""))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.caption).foregroundStyle(Color.secondaryText)
                         }
                     }
                     Button(store.active == nil ? language.text("Start workout", "Սկսել մարզումը") : language.text("Resume workout", "Շարունակել մարզումը")) {
@@ -66,7 +66,7 @@ struct RoutineLibraryView: View {
                 } label: {
                     VStack(alignment: .leading) {
                         Text(routine.name(language))
-                        Text("≈ \(routine.plan.minutes) min").font(.caption).foregroundStyle(.secondary)
+                        Text("≈ \(routine.plan.minutes) min").font(.caption).foregroundStyle(Color.secondaryText)
                     }
                 }
             }

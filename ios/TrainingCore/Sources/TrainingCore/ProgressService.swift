@@ -35,17 +35,27 @@ public struct MetricService: Sendable {
         var record = original.object ?? [:]
         var count = 0
         for field in kind.fields {
-            let text = values[field.id, default: ""].trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: ".")
+            let text = values[field.id, default: ""].trimmingCharacters(in: .whitespacesAndNewlines)
             if text.isEmpty { record.removeValue(forKey: field.id); continue }
-            guard let n = Double(text), n.isFinite, n > 0, n <= field.maximum else { throw DataError.invalid(field.en) }
+            guard let n = Double(userInput: text), n > 0, n <= field.maximum else { throw DataError.invalid(field.en) }
             record[field.id] = .numeric(n); count += 1
         }
         guard count > 0 else { throw DataError.invalid("measurement (enter at least one value)") }
         record["date"] = .string(date)
         return .object(record)
     }
-    public static func day(_ date: Date) -> String {
-        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
-        return f.string(from: date)
+    public static func day(_ date: Date) -> String { dayFormatter().string(from: date) }
+    /// Parses a strict `yyyy-MM-dd` calendar day in the current time zone.
+    public static func date(_ day: String) -> Date? {
+        let formatter = dayFormatter()
+        guard let date = formatter.date(from: day), formatter.string(from: date) == day else { return nil }
+        return date
+    }
+    private static func dayFormatter() -> DateFormatter {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        formatter.isLenient = false
+        return formatter
     }
 }

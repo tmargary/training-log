@@ -88,8 +88,11 @@ struct RestTimerView: View {
                     }
                 }
             }
-            Button(language.text("Enable rest alerts", "Միացնել հանգստի ծանուցումները"), action: timer.enableAlerts).font(.caption)
-            if let error = timer.notificationError { Text(error).font(.caption).foregroundStyle(.secondary) }
+            Button(action: timer.enableAlerts) {
+                Text(language.text("Enable rest alerts", "Միացնել հանգստի ծանուցումները")).font(.subheadline)
+                    .frame(minHeight: 44).contentShape(Rectangle())
+            }
+            if let error = timer.notificationError { Text(error).font(.caption).foregroundStyle(Color.secondaryText) }
         }
     }
 }

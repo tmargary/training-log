@@ -81,6 +81,24 @@ final class WorkoutStore: ObservableObject {
         }
     }
 
+    /// Runs a store operation and returns its error instead of leaving it for the global alert.
+    func capturingError(_ operation: () -> Bool) -> String? {
+        if operation() { return nil }
+        defer { errorMessage = nil }
+        return errorMessage
+    }
+
+    /// Weight step used for suggestions: the user's choice, then the catalog's, then 2.5 kg.
+    func weightStep(for exerciseID: String) -> Double {
+        data.exercisePreferences(for: exerciseID).increment ?? profiles[exerciseID]?.increment ?? 2.5
+    }
+
+    /// Finishes the active workout and returns its identifier.
+    func finishActiveWorkout(at date: Date = Date()) -> UUID? {
+        var id: UUID?
+        return updateData { id = try $0.finishActiveWorkout(at: date) } ? id : nil
+    }
+
     /// Stores an edited finished workout, unless the record changed after editing began.
     @discardableResult
     func apply(_ amendment: WorkoutAmendment) -> Bool {

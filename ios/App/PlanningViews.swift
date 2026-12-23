@@ -64,7 +64,7 @@ struct PlanningView: View {
                             Text(store.catalog.first(where: { $0.id == item.id })?.name(language) ?? item.id).font(.headline)
                             Text("\(item.sets) × \(item.low.formatted())–\(item.high.formatted()) · " + (store.catalog.first(where: { $0.id == item.id })?.unit.label(language) ?? ""))
                             if let load = item.load { Text(language.text("Suggested weight", "Առաջարկվող քաշ") + ": \(load.formatted()) kg").font(.caption) }
-                            Text(language.text("Rest", "Հանգիստ") + ": \(item.rest) s" + (item.rir.map { " · RIR \($0)" } ?? "")).font(.caption).foregroundStyle(.secondary)
+                            Text(language.text("Rest", "Հանգիստ") + ": \(item.rest) s" + (item.rir.map { " · RIR \($0)" } ?? "")).font(.caption).foregroundStyle(Color.secondaryText)
                         }
                     }
                     Button(language.text("Start suggested workout", "Սկսել առաջարկվող մարզումը")) {
@@ -80,7 +80,7 @@ struct PlanningView: View {
                             Text(language.text(row.1, row.2))
                             Spacer()
                             Text((plan.credits[row.0] ?? 0).formatted() + " / 2")
-                                .foregroundStyle((plan.credits[row.0] ?? 0) >= 2 ? .green : .secondary)
+                                .foregroundStyle((plan.credits[row.0] ?? 0) >= 2 ? Color.success : .secondaryText)
                         }
                     }
                     Text(language.text("Primary work earns 1 exposure per workout; assisting work earns 0.5. Warm-ups are excluded.", "Հիմնական աշխատանքը մեկ մարզման համար տալիս է 1 միավոր, օժանդակ աշխատանքը՝ 0.5։ Տաքացման մոտեցումները չեն հաշվվում։")).font(.caption)
@@ -143,15 +143,14 @@ struct TrainingPreferencesView: View {
                 settings["nativeProfile"] = .object(profile)
                 saved = store.updateData { $0.collections["settings"] = .object(settings) }
             }
-            if saved { Text(language.text("Saved", "Պահպանված է")).foregroundStyle(.green) }
+            if saved { Text(language.text("Saved", "Պահպանված է")).foregroundStyle(Color.success) }
         }
         .navigationTitle(language.text("Training preferences", "Մարզման նախընտրություններ"))
         .onAppear {
             let p = store.data.collections["settings"]?["nativeProfile"] ?? .null
             equipment = p["equipment"].string ?? "gym"; days = p["days"].string ?? "3"
             priorities = p["priorities"].string ?? ""; excluded = p["disliked"].string ?? ""
-            let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
-            start = p["start"].string.flatMap(f.date(from:)) ?? Date()
+            start = p["start"].string.flatMap(MetricService.date) ?? Date()
         }
     }
 }

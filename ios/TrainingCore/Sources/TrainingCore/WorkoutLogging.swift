@@ -18,9 +18,7 @@ public struct WorkoutLogging: Sendable {
     public init() {}
 
     public func volume(_ session: WorkoutSession) -> Double {
-        session.exercises.filter { [.reps, .side].contains($0.definition.unit) }.reduce(0) { total, exercise in
-            total + exercise.sets.filter { $0.isLogged && !$0.isWarmup }.reduce(0) { $0 + ($1.weightKg ?? 0) * ($1.amount ?? 0) }
-        }
+        session.exercises.filter(\.isRepetitionBased).flatMap(\.sets).map(\.volume).reduce(0, +)
     }
 
     public func previousSets(for exercise: WorkoutExercise, in session: WorkoutSession, history: [WorkoutSession], aliases: [String: String] = [:]) -> [WorkoutSet] {

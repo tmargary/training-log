@@ -42,16 +42,8 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(start.label.contains("Resume"))
         start.tap()
         XCTAssertTrue(app.descendants(matching: .any)["logged-set"].firstMatch.waitForExistence(timeout: 5))
-        let finish = app.buttons["finish-workout"]
-        if !finish.isHittable { app.swipeUp() }
-        finish.tap()
-        // SwiftUI confirmation dialogs can expose nested accessibility buttons for one action.
-        let confirmation = app.sheets["Finish this workout?"].buttons.matching(identifier: "finish-confirm").firstMatch
-        XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
-        confirmation.tap()
-        let summaryDone = app.buttons["completion-done"]
-        XCTAssertTrue(summaryDone.waitForExistence(timeout: 5))
-        summaryDone.tap()
+        finishWorkout()
+        app.buttons["completion-done"].tap()
         app.tabBars.buttons["History"].tap()
         let history = app.descendants(matching: .any)["history-session"].firstMatch
         XCTAssertTrue(history.waitForExistence(timeout: 5))
@@ -114,7 +106,7 @@ final class TrainingLogUITests: XCTestCase {
     func testDashboardAndCompletionWithHistoryInArmenian() throws { try walkSeededScreens(language: "hy") }
 
     func testEditingHistoryIsDiscardedOrSavedAsAWhole() throws {
-        app.launchEnvironment["UI_TEST_SEED"] = try sampleBackup()
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
         app.launch()
         XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
         app.tabBars.buttons["History"].tap()
@@ -135,6 +127,24 @@ final class TrainingLogUITests: XCTestCase {
         app.buttons["amend-save"].tap()
         XCTAssertTrue(app.buttons["amend-save"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(loggedSet(containing: "12").waitForExistence(timeout: 5))
+    }
+
+    func testVitalsAreSavedWithTheWorkout() {
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.buttons["start-workout"].tap()
+        let vitals = app.buttons["workout-vitals"]
+        XCTAssertTrue(vitals.waitForExistence(timeout: 5))
+        vitals.tap()
+        let weight = app.textFields["vitals-weight"]
+        XCTAssertTrue(weight.waitForExistence(timeout: 5))
+        weight.tap()
+        weight.typeText("81")
+        app.textFields["vitals-sleep"].tap()
+        app.textFields["vitals-sleep"].typeText("7")
+        app.buttons["vitals-save"].tap()
+        XCTAssertTrue(weight.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(vitals.label.contains("81 kg") && vitals.label.contains("7 h"))
     }
 
     private func addSetToFirstExercise(amount: String) {
@@ -160,7 +170,7 @@ final class TrainingLogUITests: XCTestCase {
 
     private func walkSeededScreens(language: String) throws {
         app.launchArguments = ["-ui-test-store-id", storeID, "-training.language", language]
-        app.launchEnvironment["UI_TEST_SEED"] = try sampleBackup()
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
         app.launch()
         let resume = app.buttons["start-workout"]
         XCTAssertTrue(resume.waitForExistence(timeout: 20))
@@ -169,13 +179,7 @@ final class TrainingLogUITests: XCTestCase {
         for page in 1...4 { capture("\(language)-today-\(page)"); app.swipeUp() }
         for _ in 0..<8 where !resume.isHittable { app.swipeDown() }
         resume.tap()
-        let finish = app.buttons["finish-workout"]
-        for _ in 0..<8 where !(finish.exists && finish.isHittable) { app.swipeUp() }
-        finish.tap()
-        let confirm = app.buttons.matching(identifier: "finish-confirm").firstMatch
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
-        confirm.tap()
-        XCTAssertTrue(app.buttons["completion-done"].waitForExistence(timeout: 5))
+        finishWorkout()
         let record = language == "en" ? "New personal record" : "Նոր անձնական ռեկորդ"
         XCTAssertTrue(app.staticTexts[record].waitForExistence(timeout: 10))
         let export = app.buttons["export-workout"]
@@ -186,9 +190,23 @@ final class TrainingLogUITests: XCTestCase {
         }
         export.tap()
         // The system file exporter follows the simulator language, not the app language.
-        let exporterOpened = app.buttons["Save"].waitForExistence(timeout: 15)
+        let exporterOpened = app.buttons["Save"].waitForExistence(timeout: 30)
         capture("\(language)-export")
         XCTAssertTrue(exporterOpened)
+    }
+
+    /// Finishes the open workout from the bottom of the list and waits for its summary.
+    private func finishWorkout() {
+        let finish = app.buttons["finish-workout"]
+        for _ in 0..<8 where !finish.exists { app.swipeUp() }
+        // The rest timer floats over the list, so a button at the edge can be covered yet reported as hittable.
+        app.swipeUp()
+        finish.tap()
+        // SwiftUI confirmation dialogs can expose nested accessibility buttons for one action.
+        let confirmation = app.buttons.matching(identifier: "finish-confirm").firstMatch
+        XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
+        confirmation.tap()
+        XCTAssertTrue(app.buttons["completion-done"].waitForExistence(timeout: 5))
     }
 
     private func capture(_ name: String) {
@@ -196,41 +214,5 @@ final class TrainingLogUITests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
-    }
-
-    /// Synthetic history relative to today: seven program weeks, weigh-ins and an active workout with a record.
-    private func sampleBackup() throws -> String {
-        let calendar = Calendar.current
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        func date(_ daysAgo: Int) -> Date { calendar.date(byAdding: .day, value: -daysAgo, to: Date())! }
-        func session(_ id: String, daysAgo: Int, routine: String, active: Bool = false, lifts: [(String, Double)]) -> [String: Any] {
-            let start = (active ? Date().addingTimeInterval(-2700) : date(daysAgo)).timeIntervalSince1970 * 1000
-            var value: [String: Any] = ["id": id, "day": routine, "date": formatter.string(from: date(daysAgo)), "status": active ? "active" : "done", "startedAt": start]
-            if !active { value["finishedAt"] = start + 2_700_000 }
-            value["exercises"] = lifts.map { lift in
-                ["ex": lift.0, "sets": (1...3).map { ["done": true, "w": lift.1, "r": 8, "rir": 2, "at": start + Double($0) * 180_000] as [String: Any] }] as [String: Any]
-            }
-            return value
-        }
-        var sessions: [String: Any] = [:]
-        for week in 1...6 {
-            let load = Double(6 - week) * 2.5
-            for (offset, routine, lifts) in [
-                (0, "A", [("bench", 40 + load), ("lat_pd", 45 + load)]),
-                (2, "B", [("squat", 60 + load), ("leg_curl", 30 + load)]),
-                (4, "C", [("db_ohp", 14 + load), ("cs_row", 40 + load)])
-            ] as [(Int, String, [(String, Double)])] {
-                let id = "seed-\(week)-\(routine)"
-                sessions[id] = session(id, daysAgo: week * 7 - offset, routine: routine, lifts: lifts)
-            }
-        }
-        sessions["seed-active"] = session("seed-active", daysAgo: 0, routine: "A", active: true, lifts: [("bench", 60), ("lat_pd", 62.5)])
-        var weights: [String: Any] = [:]
-        for day in stride(from: 1, through: 28, by: 3) { weights[formatter.string(from: date(day))] = ["date": formatter.string(from: date(day)), "kg": 80 + Double(day) / 10] }
-        let backup: [String: Any] = ["app": "w26", "version": 1, "sessions": sessions, "weights": weights,
-            "settings": ["nativeProfile": ["equipment": "gym", "days": "3", "start": formatter.string(from: date(44))]]]
-        return String(decoding: try JSONSerialization.data(withJSONObject: backup), as: UTF8.self)
     }
 }

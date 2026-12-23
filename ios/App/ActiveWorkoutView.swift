@@ -13,6 +13,7 @@ struct ActiveWorkoutView: View {
     @State private var discarding = false
     @State private var removing: UUID?
     @State private var completedWorkoutID: UUID?
+    @State private var keepsOpen = false
     @StateObject private var timer = RestTimerController()
     private let logging = WorkoutLogging()
 
@@ -29,13 +30,19 @@ struct ActiveWorkoutView: View {
             List {
                 if let session = store.active {
                     let next = logging.next(in: session)
-                    Section { WorkoutMetricsHeader(session: session, language: language) }
+                    if session.isStale() && !keepsOpen { staleSection(session) }
+                    Section {
+                        WorkoutMetricsHeader(session: session, language: language)
+                        WorkoutVitalsRow(workout: session, language: language) { weight, sleep in
+                            store.capturingError { store.change { try $0.updateVitals(bodyWeightKg: weight, sleepHours: sleep) } }
+                        }
+                    }
                     if let next, let exercise = session.exercises.first(where: { $0.id == next.exerciseID }) {
                         Button {
                             withAnimation { scroll.scrollTo(next.setID, anchor: .center) }
                         } label: {
                             Label(language.text("Next: ", "Հաջորդը՝ ") + exercise.definition.name(language), systemImage: "arrow.down.circle.fill")
-                        }.tint(.mint)
+                        }.tint(.brand)
                     }
                     ForEach(session.exercises) { exercise in
                         exerciseSection(exercise, session: session, next: next)
@@ -101,13 +108,28 @@ struct ActiveWorkoutView: View {
         }
         .errorAlert(language.text("Could not save", "Չհաջողվեց պահպանել"), message: $store.errorMessage)
         .confirmationDialog(language.text("Finish this workout?", "Ավարտե՞լ մարզումը"), isPresented: $confirming, titleVisibility: .visible) {
-            Button(language.text("Finish", "Ավարտել")) {
-                let id = store.active?.id
-                if store.change({ try $0.finish() }) { timer.cancel(); completedWorkoutID = id }
-            }.accessibilityIdentifier("finish-confirm")
+            Button(language.text("Finish", "Ավարտել")) { finish() }.accessibilityIdentifier("finish-confirm")
             Button(language.text("Cancel", "Չեղարկել"), role: .cancel) {}
         } message: {
             Text(language.text("Logged sets will be saved in history.", "Գրանցված մոտեցումները կպահպանվեն պատմության մեջ։"))
+        }
+    }
+
+    private func finish(at date: Date = Date()) {
+        if let id = store.finishActiveWorkout(at: date) { timer.cancel(); completedWorkoutID = id }
+    }
+
+    private func staleSection(_ session: WorkoutSession) -> some View {
+        Section {
+            VStack(alignment: .leading, spacing: 6) {
+                Label(language.text("This workout was left open", "Այս մարզումը բաց է մնացել"), systemImage: "clock.badge.exclamationmark").font(.headline)
+                Text(language.text("Last activity: ", "Վերջին գործողությունը՝ ") + session.lastActivity.formatted(date: .abbreviated, time: .shortened)).font(.subheadline)
+            }
+            if session.loggedSets > 0 {
+                Button(language.text("Finish at last activity", "Ավարտել վերջին գործողության պահով")) { finish(at: session.lastActivity) }
+                    .accessibilityIdentifier("finish-stale")
+            }
+            Button(language.text("Keep going", "Շարունակել")) { keepsOpen = true }
         }
     }
 
@@ -118,7 +140,7 @@ struct ActiveWorkoutView: View {
         return Section {
             if let prescription = exercise.prescription {
                 Text("\(prescription.sets) × \(prescription.low.formatted())–\(prescription.high.formatted())" + (prescription.load.map { " · \($0.formatted()) kg" } ?? "") + (prescription.rir.map { " · RIR \($0)" } ?? ""))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Color.secondaryText)
             }
             ForEach(Array(exercise.sets.enumerated()), id: \.element.id) { index, set in
                 if set.isLogged {
@@ -126,7 +148,7 @@ struct ActiveWorkoutView: View {
                         LoggedSetRow(set: set, unit: exercise.definition.unit, language: language, index: index + 1)
                     }.buttonStyle(.plain)
                 } else {
-                    let entry = logging.entry(for: exercise, index: index, previous: previous, bodyweight: profile?.bodyweight ?? false, increment: profile?.increment ?? 2.5)
+                    let entry = logging.entry(for: exercise, index: index, previous: previous, bodyweight: profile?.bodyweight ?? false, increment: store.weightStep(for: exercise.definition.id))
                     SetEditor(language: language, unit: exercise.definition.unit, index: index + 1, initial: set, suggestion: entry,
                               previous: previous.indices.contains(index) && !set.isDrop ? previous[index] : nil,
                               isNext: next?.setID == set.id, hold: exercise.definition.unit == .s ? { seconds in
@@ -159,14 +181,14 @@ struct ActiveWorkoutView: View {
                     NavigationLink { ExerciseDetailView(store: store, exercise: exercise.definition, language: language) } label: {
                         Text(exercise.definition.name(language)).font(.headline)
                     }.buttonStyle(.plain)
-                    if exercise.groupID != nil { Text(language.text("Superset", "Սուպերսեթ")).font(.caption).foregroundStyle(.mint) }
+                    if exercise.groupID != nil { Text(language.text("Superset", "Սուպերսեթ")).font(.caption).foregroundStyle(Color.brand) }
                 }
                 Spacer()
-                if complete { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
+                if complete { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.success).accessibilityLabel(language.text("Exercise complete", "Վարժությունն ավարտված է")) }
                 Menu {
                     Button(language.text("Replace exercise", "Փոխարինել վարժությունը")) { replacing = exercise.id; picking = true }
                         .disabled(exercise.sets.contains(where: \.isLogged))
-                    if exercise.supportsDropSets {
+                    if exercise.isRepetitionBased {
                         Button(language.text("Add drop set", "Ավելացնել drop-սեթ")) { store.change { try $0.addDropSet(to: exercise.id) } }
                     }
                     if exercise.groupID != nil {
@@ -177,7 +199,7 @@ struct ActiveWorkoutView: View {
                     ExerciseOrderMenuItems(exerciseID: exercise.id, exercises: session.exercises, language: language) { offset in
                         store.change { try $0.moveExercise(exercise.id, by: offset) }
                     } remove: { removing = exercise.id }
-                } label: { Image(systemName: "ellipsis.circle").font(.title3) }
+                } label: { ExerciseMenuLabel(name: exercise.definition.name(language), language: language) }
             }
         }
     }
@@ -188,9 +210,9 @@ struct WorkoutMetricsHeader: View {
     let language: TrainingLanguage
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top) {
+            AdaptiveRow {
                 VStack(alignment: .leading) {
-                    Text(language.text("Duration", "Տևողություն")).font(.caption).foregroundStyle(.secondary)
+                    Text(language.text("Duration", "Տևողություն")).font(.caption).foregroundStyle(Color.secondaryText)
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         let seconds = max(0, Int(context.date.timeIntervalSince(session.startedAt)))
                         Text(String(format: "%d:%02d", seconds / 60, seconds % 60)).font(.title2.bold()).monospacedDigit()
@@ -198,12 +220,12 @@ struct WorkoutMetricsHeader: View {
                 }
                 Spacer()
                 VStack(alignment: .leading) {
-                    Text(language.text("Volume · kg", "Ծավալ · կգ")).font(.caption).foregroundStyle(.secondary)
+                    Text(language.text("Volume · kg", "Ծավալ · կգ")).font(.caption).foregroundStyle(Color.secondaryText)
                     Text(WorkoutLogging().volume(session), format: .number.precision(.fractionLength(0))).font(.title2.bold()).monospacedDigit()
                 }
                 Spacer()
                 VStack(alignment: .leading) {
-                    Text(language.text("Sets", "Մոտեցումներ")).font(.caption).foregroundStyle(.secondary)
+                    Text(language.text("Sets", "Մոտեցումներ")).font(.caption).foregroundStyle(Color.secondaryText)
                     Text("\(session.loggedSets)/\(session.totalSets)").font(.title2.bold()).monospacedDigit()
                 }
             }

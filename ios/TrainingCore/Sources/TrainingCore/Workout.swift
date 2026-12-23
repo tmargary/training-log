@@ -84,6 +84,11 @@ public struct WorkoutSet: Codable, Equatable, Identifiable, Sendable {
         return set
     }
     public var isLogged: Bool { loggedAt != nil }
+    /// Weight times repetitions for logged working sets, zero otherwise.
+    var volume: Double {
+        guard isLogged, !isWarmup, let weightKg, let amount else { return 0 }
+        return weightKg * amount
+    }
     public var isDrop: Bool { webRecord?["drop"].bool == true }
     public var isWarmup: Bool {
         guard let record = webRecord else { return false }
@@ -133,8 +138,8 @@ public struct WorkoutExercise: Codable, Equatable, Identifiable, Sendable {
         self.prescription = prescription
     }
 
-    public var supportsDropSets: Bool { [.reps, .side].contains(definition.unit) }
-    public var canAddDropSet: Bool { supportsDropSets && sets.contains { !$0.isDrop } }
+    public var isRepetitionBased: Bool { [.reps, .side].contains(definition.unit) }
+    public var canAddDropSet: Bool { isRepetitionBased && sets.contains { !$0.isDrop } }
 
     /// Working sets stay ahead of drop sets, which always follow at the end.
     mutating func insert(_ set: WorkoutSet) {

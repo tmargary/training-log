@@ -36,11 +36,11 @@ struct SetEditor: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(initial?.isDrop == true ? language.text("Drop set", "Drop-սեթ") : language.text("Set", "Մոտեցում") + " \(index)").font(.caption.bold())
-                    .foregroundStyle(isNext ? Color.mint : .secondary)
+                    .foregroundStyle(isNext ? Color.brand : .secondaryText)
                 Spacer()
                 if let previous, let value = previous.amount {
                     Text(language.text("Previous", "Նախորդը") + ": " + (previous.weightKg.map { $0.formatted() + " × " } ?? "") + value.formatted())
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(Color.secondaryText)
                 }
             }
             HStack(alignment: .bottom, spacing: 8) {
@@ -69,16 +69,16 @@ struct SetEditor: View {
                     }
                 }
                 Button {
-                    if save(unit.needsWeight ? number(weight.wrappedValue) : nil, number(amount.wrappedValue) ?? 0, rir) { focused = nil }
+                    if save(unit.needsWeight ? Double(userInput: weight.wrappedValue) : nil, Double(userInput: amount.wrappedValue) ?? 0, rir) { focused = nil }
                 } label: {
                     Image(systemName: "checkmark").font(.headline).frame(minWidth: 32, minHeight: 30)
-                }.buttonStyle(.glassProminent).tint(.mint)
+                }.buttonStyle(.glassProminent).tint(.prominentFill)
                     .accessibilityLabel(language.text("Log set", "Գրանցել մոտեցումը")).accessibilityIdentifier("log-set")
                     .disabled(!validEntry)
             }
             if let hold {
                 Button {
-                    if let seconds = number(amount.wrappedValue), seconds >= 1, seconds <= 86400 { focused = nil; hold(Int(seconds)) }
+                    if let seconds = Double(userInput: amount.wrappedValue), seconds >= 1, seconds <= 86400 { focused = nil; hold(Int(seconds)) }
                 } label: { Label(language.text("Start hold timer", "Սկսել պահման ժամանակաչափը"), systemImage: "timer") }
                     .buttonStyle(.borderless).disabled(!validEntry)
             }
@@ -86,17 +86,13 @@ struct SetEditor: View {
     }
 
     private var validEntry: Bool {
-        guard let secondsOrReps = number(amount.wrappedValue), secondsOrReps > 0, secondsOrReps <= 86400,
+        guard let secondsOrReps = Double(userInput: amount.wrappedValue), secondsOrReps > 0, secondsOrReps <= 86400,
               !unit.wholeNumber || secondsOrReps.rounded() == secondsOrReps else { return false }
-        if unit.needsWeight { guard let kg = number(weight.wrappedValue), kg >= 0, kg <= 10000 else { return false } }
+        if unit.needsWeight { guard let kg = Double(userInput: weight.wrappedValue), kg >= 0, kg <= 10000 else { return false } }
         return true
     }
     private func text(_ value: Double?) -> String {
         value.map { $0.formatted(.number.grouping(.never).precision(.fractionLength(0...6)).locale(Locale(identifier: "en_US_POSIX"))) } ?? ""
-    }
-    private func number(_ text: String) -> Double? {
-        guard let value = Double(text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: ".")), value.isFinite else { return nil }
-        return value
     }
 }
 
@@ -107,16 +103,16 @@ struct LoggedSetRow: View {
     let index: Int
 
     var body: some View {
-        HStack {
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-            Text(set.isDrop ? "↓" : "\(index)").foregroundStyle(.secondary)
+        AdaptiveRow {
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.success).accessibilityHidden(true)
+            Text(set.isDrop ? "↓" : "\(index)").foregroundStyle(Color.secondaryText)
             Spacer()
             if let weight = set.weightKg {
                 Text(weight, format: .number) + Text(" " + language.text("kg", "կգ") + " · ")
             }
             Text(set.amount ?? 0, format: .number)
-            Text(unit.label(language)).foregroundStyle(.secondary).font(.caption)
-            if let rir = set.rir { Text("RIR \(rir)").font(.caption).foregroundStyle(.secondary) }
+            Text(unit.label(language)).foregroundStyle(Color.secondaryText).font(.caption)
+            if let rir = set.rir { Text("RIR \(rir)").font(.caption).foregroundStyle(Color.secondaryText) }
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("logged-set")
@@ -148,7 +144,7 @@ struct CatalogView: View {
     private func row(_ exercise: ExerciseDefinition) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(exercise.name(language)).foregroundStyle(.primary)
-            Text(exercise.unit.label(language)).font(.caption).foregroundStyle(.secondary)
+            Text(exercise.unit.label(language)).font(.caption).foregroundStyle(Color.secondaryText)
         }
     }
 }
@@ -166,7 +162,7 @@ struct HistoryView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(workout.startedAt, format: .dateTime.weekday().day().month())
                         .font(.headline)
-                    Text("\(workout.loggedSets) " + language.text("sets", "մոտեցում")).foregroundStyle(.secondary)
+                    Text("\(workout.loggedSets) " + language.text("sets", "մոտեցում")).foregroundStyle(Color.secondaryText)
                 }
             }.accessibilityIdentifier("history-session")
         }
@@ -195,11 +191,11 @@ struct SetEditingView: View {
     var body: some View {
         SetFormSheet(title: language.text("Edit set", "Խմբագրել մոտեցումը"), unit: selection.exercise.definition.unit,
                      index: selection.index, initial: selection.set, language: language) { weight, amount, rir in
-            let saved = store.edit(selection.workoutID) {
-                try $0.editSet(exerciseID: selection.exercise.id, setID: selection.set.id, weightKg: weight, amount: amount, rir: rir)
+            store.capturingError {
+                store.edit(selection.workoutID) {
+                    try $0.editSet(exerciseID: selection.exercise.id, setID: selection.set.id, weightKg: weight, amount: amount, rir: rir)
+                }
             }
-            defer { store.errorMessage = nil }
-            return saved ? nil : store.errorMessage
         }
     }
 }
@@ -223,7 +219,7 @@ struct WorkoutDetailView: View {
                 }
                 ForEach(workout.exercises) { exercise in
                     Section(exercise.definition.name(language)) {
-                        if let note = exercise.note, !note.isEmpty { Text(note).font(.callout).foregroundStyle(.secondary) }
+                        if let note = exercise.note, !note.isEmpty { Text(note).font(.callout).foregroundStyle(Color.secondaryText) }
                         NavigationLink(language.text("Exercise notes", "Վարժության նշումներ")) { WorkoutNoteEditor(store: store, workoutID: workout.id, exerciseID: exercise.id, language: language) }
                         ForEach(Array(exercise.sets.enumerated()), id: \.element.id) { index, set in
                             if set.isLogged {
@@ -262,7 +258,7 @@ struct WorkoutNoteEditor: View {
     var body: some View {
         Form {
             TextField(language.text("Notes", "Նշումներ"), text: $note, axis: .vertical).lineLimit(5...15)
-            Text("\(note.count) / 4000").font(.caption).foregroundStyle(.secondary)
+            Text("\(note.count) / 4000").font(.caption).foregroundStyle(Color.secondaryText)
         }
         .navigationTitle(language.text("Notes", "Նշումներ"))
         .toolbar { Button(language.text("Save", "Պահպանել")) {

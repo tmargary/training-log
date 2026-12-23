@@ -32,7 +32,7 @@ struct StartupView: View {
             }
         }
         .task { if store == nil { openStore() } }
-        .environment(\.locale, Locale(identifier: language.rawValue))
+        .environment(\.locale, language.locale)
     }
 
     private func openStore() {
@@ -108,7 +108,7 @@ struct RootView: View {
                             NavigationLink(language.text("Data & backups", "Տվյալներ և պահուստներ")) { BackupView(store: store, language: language) }
                             Label(language.text("On this iPhone", "Այս iPhone-ում"), systemImage: "iphone")
                             Text(language.text("Cloud sync is not enabled.", "Ամպային համաժամացումը միացված չէ։"))
-                                .font(.footnote).foregroundStyle(.secondary)
+                                .font(.footnote).foregroundStyle(Color.secondaryText)
                         }
                         Section {
                             NavigationLink(language.text("Training preferences", "Մարզման նախընտրություններ")) { TrainingPreferencesView(store: store, language: language) }

@@ -157,10 +157,6 @@ public struct BackupService: Sendable {
         throw DataError.invalid(path)
     }
     private func dateOnly(_ value: String?) -> Date? {
-        guard let value else { return nil }
-        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = .current
-        f.dateFormat = "yyyy-MM-dd"; f.isLenient = false
-        guard let date = f.date(from: value), f.string(from: date) == value else { return nil }
-        return date
+        value.flatMap(MetricService.date)
     }
 }
