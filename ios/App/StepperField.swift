@@ -7,6 +7,8 @@ struct StepperField: View {
     let title: String
     let name: String
     @Binding var text: String
+    /// Shown in grey while the field is empty. A number also stands for its value.
+    let placeholder: String
     let step: Double
     let keyboard: UIKeyboardType
     let identifier: String
@@ -17,7 +19,7 @@ struct StepperField: View {
         VStack(spacing: 2) {
             HStack(spacing: 0) {
                 button("minus", by: -step, label: language.text("Decrease ", "Նվազեցնել՝ ") + name)
-                TextField("—", text: $text)
+                TextField(placeholder, text: $text)
                     .font(.title.bold()).monospacedDigit().multilineTextAlignment(.center).minimumScaleFactor(0.6)
                     .keyboardType(keyboard).focused($isFocused)
                     .accessibilityIdentifier(identifier).accessibilityLabel(name)
@@ -39,7 +41,7 @@ struct StepperField: View {
     }
 
     private func button(_ symbol: String, by change: Double, label: String) -> some View {
-        Button { text = max(0, (Double(userInput: text) ?? 0) + change).inputText } label: {
+        Button { text = max(0, (Double(userInput: text) ?? Double(userInput: placeholder) ?? 0) + change).inputText } label: {
             Image(systemName: symbol).font(.headline).frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .buttonStyle(.borderless).buttonRepeatBehavior(.enabled).accessibilityLabel(label)

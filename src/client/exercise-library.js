@@ -2,6 +2,7 @@ const EXERCISE_GUIDES = {
   machine_shrug:{formKey:'exercise.shrugForm',mistakesKey:'exercise.shrugMistakes'},
   db_shrug:{formKey:'exercise.shrugForm',mistakesKey:'exercise.shrugMistakes'},
   barbell_shrug:{formKey:'exercise.shrugForm',mistakesKey:'exercise.shrugMistakes'},
+  kettlebell_upright_row:{formKey:'exercise.kettlebellUprightRowForm',mistakesKey:'exercise.kettlebellUprightRowMistakes'},
   bulgarian_hack_squat:{
     formKey:'exercise.bulgarianHackForm', mistakesKey:'exercise.bulgarianHackMistakes',
     reel:'https://www.instagram.com/reel/Dffqg6ZyUoY/', photo:'/guide-media/bulgarian-hack-squat-reel.webp'
@@ -376,6 +377,8 @@ const REPDB_FRAMES = {
   incline_db_fly:["/guide-media/repdb-240f8021-incline_db_fly-0.webp","/guide-media/repdb-240f8021-incline_db_fly-1.webp"],
   ez_skullcrusher:["/guide-media/repdb-240f8021-ez_skullcrusher-0.webp","/guide-media/repdb-240f8021-ez_skullcrusher-1.webp"],
   kettlebell_swing:["/guide-media/repdb-240f8021-kettlebell_swing-0.webp","/guide-media/repdb-240f8021-kettlebell_swing-1.webp"],
+  // RepDB has no kettlebell version, so its dumbbell upright row shows the same movement.
+  kettlebell_upright_row:["/guide-media/repdb-240f8021-kettlebell_upright_row-0.webp","/guide-media/repdb-240f8021-kettlebell_upright_row-1.webp"],
   lat_pd:["/guide-media/repdb-240f8021-lat_pd-0.webp","/guide-media/repdb-240f8021-lat_pd-1.webp"]
 };
 
@@ -401,6 +404,7 @@ for (const [name, id] of [
 
 // Explicit equivalents share history, including entries created as custom cards.
 const EXERCISE_EQUIVALENTS = {
+  kettlebell_upright_row:['Upright Row (Kettlebell)','KB Upright Row','Kettlebell Upright Rows','Kettlebell Upright Roll'],
   single_arm_pushdown:['Triceps Pushdown (single arm)','Tricep Pushdown (single arm)','Single Arm Tricep Pushdown','Single Arm Cable Pushdown','Single Arm Triceps Pressdown'],
   'repdb-single-leg-extension':[
     'Single-Leg Extensions','Single-Leg Extension (Machine)','Machine Single-Leg Extension',

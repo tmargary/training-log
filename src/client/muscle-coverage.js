@@ -23,7 +23,7 @@ function muscleName(id){
 const MUSCLE_EXERCISES = [
   ['chest', 'incline_db flat_db db_floor_press incline_machine machine_press bench iso_lateral_press incline_barbell smith_incline smith_flat decline_bench push_up wall_push dip cable_fly pec_deck incline_db_fly'],
   ['shoulders', 'db_ohp machine_ohp lat_raise db_lat_raise lateral_raise_machine'],
-  ['shoulders upperBack', 'face_pull rev_pec prone_w'],
+  ['shoulders upperBack', 'face_pull rev_pec prone_w kettlebell_upright_row'],
   ['upperTraps', 'db_shrug barbell_shrug machine_shrug shrug shrugs'],
   ['upperBack lats', 'cs_row sa_row seated_row machine_row plate_tbar bent_barbell_row'],
   ['chest lats', 'db_pullover'],
@@ -71,7 +71,7 @@ const SECONDARY_MUSCLES = [
   ['triceps','db_ohp machine_ohp'],
   ['biceps forearms','cs_row sa_row seated_row machine_row plate_tbar bent_barbell_row lat_pd neutral_pd pull_up'],
   ['biceps','chin_up'], ['shoulders','dip'], ['adductors','squat goblet bss smith_squat lunge reverse_lunge'],
-  ['biceps','db_reverse_curl'], ['glutes','heel_dig_bridge bulgarian_hack_squat'],
+  ['biceps','db_reverse_curl kettlebell_upright_row'], ['glutes','heel_dig_bridge bulgarian_hack_squat'],
   ['forearms','rdl db_rdl conv_dl trap_dl'],
 ];
 const SECONDARY_BY_EXERCISE = new Map(SECONDARY_MUSCLES.flatMap(([groups,ids]) =>

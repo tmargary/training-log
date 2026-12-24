@@ -184,8 +184,9 @@ struct WebFeatureTests {
         }
         #expect(search("").count == catalog.count)
         #expect(search("kettlebell").contains { $0.id.hasPrefix("repdb-") })
-        // An exercise added to the library by hand is found and has its muscles.
-        #expect(search("kettlebell upright row").map(\.id) == ["repdb-kettlebell-upright-row"])
+        // The app's own exercise is found once. The one that was added to the library stays known for workouts logged with it.
+        #expect(search("kettlebell upright row").map(\.id) == ["kettlebell_upright_row"])
+        #expect(library.first { $0.id == "repdb-kettlebell-upright-row" }?.twin == "kettlebell_upright_row")
         #expect(profiles["repdb-kettlebell-upright-row"]?.roles == ["shoulders": 1, "upperBack": 1, "biceps": 0.5])
         #expect(profiles["repdb-kettlebell-upright-row"]?.frames.count == 2)
         #expect(search("db bench").contains { $0.id == "flat_db" })
