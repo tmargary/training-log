@@ -2852,5 +2852,35 @@
     "mistakesHy": "Շարժումը նստվածքի վերածելը և գիրան ձեռքերով բարձրացնելը։",
     "mistakesEn": "Turning it into a squat and lifting the kettlebell with the arms.",
     "video": ""
+  },
+  "kettlebell_upright_row": {
+    "roles": {
+      "biceps": 0.5,
+      "shoulders": 1,
+      "upperBack": 1
+    },
+    "pattern": "",
+    "area": "",
+    "demand": 1,
+    "bodyweight": false,
+    "dumbbell": false,
+    "increment": 4,
+    "bar": null,
+    "noEstimate": false,
+    "frames": [
+      "repdb-240f8021-kettlebell_upright_row-0.webp",
+      "repdb-240f8021-kettlebell_upright_row-1.webp"
+    ],
+    "range": [
+      8,
+      12
+    ],
+    "search": "kettlebell kb upright row pull shoulders side delts traps Upright Row (Kettlebell) KB Upright Row Kettlebell Upright Rows Kettlebell Upright Roll Shoulders Ուսեր Upper back Մեջքի վերին մաս",
+    "bothSides": false,
+    "formHy": "Կանգնիր ուղիղ և երկու ձեռքով բռնակը պահիր ազդրերի առջև։ Շարժումն սկսիր արմունկներով և գիրան մարմնին մոտ վեր քաշիր, մինչև արմունկները հասնեն ուսերի բարձրությանը։ Դանդաղ իջեցրու։",
+    "formEn": "Stand tall and hold the handle with both hands in front of your thighs. Lead with your elbows and pull the kettlebell up close to your body until your elbows reach shoulder height. Lower it slowly.",
+    "mistakesHy": "Արմունկներն ուսերից վեր բարձրացնելը, իրանը ճոճելով սկսելը կամ գիրան մարմնից հեռացնելը։ Եթե ուսերում տհաճ զգացողություն կա, ավելի ցածր կանգ առ։",
+    "mistakesEn": "Raising your elbows above your shoulders, swinging your body to start the lift, or letting the kettlebell drift forward. Stop lower if your shoulders pinch.",
+    "video": ""
   }
 }

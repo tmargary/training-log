@@ -330,6 +330,12 @@
     "unit": "reps"
   },
   {
+    "id": "kettlebell_upright_row",
+    "en": "Kettlebell Upright Row",
+    "hy": "Ուղղահայաց ձգում գիրայով",
+    "unit": "reps"
+  },
+  {
     "id": "knee_raise",
     "en": "Hanging Knee Raise",
     "hy": "Կախված՝ ծնկների բարձրացում",

@@ -47,6 +47,48 @@ struct WorkoutSessionModelTests {
         #expect(model.timer.deadline != nil)
     }
 
+    @Test func `a missing weight counts as zero`() throws {
+        try startWorkout(sets: 2)
+        let first = try #require(model.nextSet)
+        model.keepDraft(SetDraft(amount: "8"), for: first.set.id)
+        #expect(model.nextSet?.canLog == true)
+        try model.logNextSet()
+        #expect(store.active?.exercises[0].sets[0].weightKg == 0)
+        // A cleared field stands for the suggestion, and unreadable text for nothing.
+        let second = try #require(model.nextSet)
+        model.keepDraft(SetDraft(weight: "", amount: ""), for: second.set.id)
+        #expect(model.nextSet?.amount == 8)
+        model.keepDraft(SetDraft(weight: "abc"), for: second.set.id)
+        #expect(model.nextSet?.canLog == false)
+    }
+
+    @Test func `undoing a set opens it again and ends its rest`() throws {
+        try startWorkout(sets: 2)
+        let first = try #require(model.nextSet)
+        #expect(model.log(first.set.id, in: first.exercise.id, weight: 40, amount: 8, rir: 1, style: .wide))
+        #expect(model.isRepeatedTap())
+        #expect(!model.isRepeatedTap(at: Date().addingTimeInterval(1)))
+        #expect(model.timer.deadline != nil)
+        let logged = try #require(store.active?.exercises[0].sets[0])
+        #expect(model.undo(logged, in: first.exercise.id))
+        #expect(store.active?.loggedSets == 0)
+        #expect(model.timer.deadline == nil)
+        #expect(!model.isRepeatedTap())
+        let next = try #require(model.nextSet)
+        #expect(next.set.id == first.set.id)
+        #expect(next.weight == 40 && next.amount == 8 && next.rir == 1 && next.style == .wide)
+    }
+
+    @Test func `the kettlebell upright row has muscles, pictures and technique`() throws {
+        let row = try #require(store.exercise("kettlebell_upright_row")), profile = try #require(store.profile(for: row.id))
+        #expect(store.catalog.contains(row))
+        #expect(profile.roles["shoulders"] == 1 && profile.roles["upperBack"] == 1)
+        #expect(profile.frames.count == 2 && !profile.formEn.isEmpty && !profile.formHy.isEmpty)
+        let own = ExerciseDefinition(id: "custom-1", en: "Kettlebell upright roll", hy: "Kettlebell upright roll", unit: .reps)
+        let match = ExerciseMatcher(candidates: store.builtInExercises, aliases: store.aliases).matches(for: own).first
+        #expect(match?.link.target == row && match?.isLikely == true)
+    }
+
     @Test func `a repeated tap logs only one set`() throws {
         try startWorkout(sets: 3)
         let first = try #require(model.nextSet)

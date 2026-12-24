@@ -119,7 +119,7 @@ Not ported: the waist-to-height ratio. Cloud synchronization is a separate miles
 - Routines, suggestions, analytics and the dashboard run through `inBackground`. The previous plan stays visible, dimmed, while a new one is calculated.
 - The app target uses Swift 6 mode. Stores and models are `@Observable`, and the catalog is rebuilt only when exercises change.
 - `Formatting.swift` is the only place that turns numbers, units and stored days into text. `BilingualError` gives app errors text in both languages; system errors keep the system language.
-- Zoom transitions connect the Today card to the workout and an exercise picture to its details. Reaching the weekly goal plays one pulse and haptic per week, after the workout sheet has closed.
+- A zoom transition connects an exercise picture to its details. Reaching the weekly goal plays one pulse and haptic per week, after the workout sheet has closed.
 - Logging sets, charts, lists and tabs deliberately get no extra motion.
 
 ## Milestone 12: controls that make room
@@ -203,6 +203,15 @@ Not ported: the waist-to-height ratio. Cloud synchronization is a separate miles
 - Armenian names of the library are in `scripts/library-names-hy.json`; the resource builder fails when one is missing. `LocalWorkoutRepository` adds them to workouts stored before they existed.
 - `UnclassifiedExercisesView` lists own exercises without muscles (Today, and Library › More). The editor offers the muscles of the most similar known exercise.
 - In a running workout, a held picture in `ExerciseStrip` follows the finger, the others make room, and the order is saved once on release. The button beside it opens the full list with handles.
+
+## Milestone 22: a steadier workout screen
+
+- Only the button at the top puts the running workout away. It is presented without a zoom transition, because that brings its own gesture for closing.
+- The name above the sets opens the exercise in a sheet, which closes by swiping down and leaves the workout as it was.
+- `WorkoutSession.undoSet` turns a logged set back into a waiting one with its values. The green check mark calls it, while the rest of the row still opens the editor. The rest that the set started ends.
+- The log button is never disabled. An empty field stands for the value shown in grey, and a missing weight for zero, also on the Lock Screen. Without repetitions a tap leads to that field instead of storing anything.
+- The open set shows its number, "Set 2 of 3" and a tinted row, and its button names the set. A second tap within 0.7 seconds of logging is ignored (`isRepeatedTap`), because the next set takes the same place on screen.
+- `kettlebell_upright_row` is one of the app's own exercises, with muscles and technique. No picture source has it, so it shows RepDB's dumbbell upright row, listed under `standIns` in `exercise-media-sources.json`. The dumbbell exercise itself stays in the library. An own exercise of that name is offered under Library › More › Duplicate exercises.
 
 ## Design references
 

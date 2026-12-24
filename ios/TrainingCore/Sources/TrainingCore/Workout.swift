@@ -110,6 +110,15 @@ public struct WorkoutSet: Codable, Equatable, Identifiable, Sendable {
         self.style = style
         self.loggedAt = at
     }
+
+    /// Waits again. The values stay, so logging it again starts from them, but the old time must not return with a backup.
+    mutating func undoLog() {
+        loggedAt = nil
+        guard var record = webRecord?.object else { return }
+        record["at"] = nil
+        record["done"] = nil
+        webRecord = record.isEmpty ? nil : .object(record)
+    }
 }
 
 public struct WorkoutExercise: Codable, Equatable, Identifiable, Sendable {
@@ -287,6 +296,15 @@ public struct WorkoutSession: Codable, Equatable, Identifiable, Sendable {
         guard let setIndex = exercises[index].sets.firstIndex(where: { $0.id == setID }) else { throw WorkoutError.missingSet }
         let unit = exercises[index].definition.unit
         try exercises[index].sets[setIndex].log(weightKg: weightKg, amount: amount, rir: rir, style: style, unit: unit, at: at)
+        change(at: at)
+    }
+
+    /// Turns a logged set of the running workout back into a waiting one with the same values.
+    public mutating func undoSet(exerciseID: UUID, setID: UUID, at: Date = Date()) throws {
+        guard status == .active else { throw WorkoutError.finished }
+        let index = try exerciseIndex(exerciseID)
+        guard let setIndex = exercises[index].sets.firstIndex(where: { $0.id == setID }), exercises[index].sets[setIndex].isLogged else { throw WorkoutError.missingSet }
+        exercises[index].sets[setIndex].undoLog()
         change(at: at)
     }
 

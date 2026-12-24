@@ -35,6 +35,27 @@ final class WorkoutTests: XCTestCase {
         XCTAssertThrowsError(try session.finish()) { XCTAssertEqual($0 as? WorkoutError, .emptyWorkout) }
     }
 
+    func testUndoingASetKeepsItsValuesAndForgetsItsTime() throws {
+        var session = WorkoutSession(startedAt: now)
+        try session.addExercise(press, at: now)
+        let exercise = session.exercises[0], set = exercise.sets[0]
+        XCTAssertThrowsError(try session.undoSet(exerciseID: exercise.id, setID: set.id)) { XCTAssertEqual($0 as? WorkoutError, .missingSet) }
+        try session.logSet(exerciseID: exercise.id, setID: set.id, weightKg: 25, amount: 10, rir: 2, style: .wide, at: now)
+        session.exercises[0].sets[0].webRecord = .object(["at": .number(1), "done": .bool(true), "style": .string("wide")])
+        try session.undoSet(exerciseID: exercise.id, setID: set.id, at: now)
+        let undone = session.exercises[0].sets[0]
+        XCTAssertEqual(undone.id, set.id)
+        XCTAssertFalse(undone.isLogged)
+        XCTAssertEqual(session.loggedSets, 0)
+        XCTAssertEqual([undone.weightKg, undone.amount], [25, 10])
+        XCTAssertEqual(undone.webRecord, .object(["style": .string("wide")]))
+        XCTAssertEqual(WorkoutLogging().next(in: session)?.setID, set.id)
+
+        try session.logSet(exerciseID: exercise.id, setID: set.id, weightKg: 25, amount: 9, rir: nil, at: now)
+        try session.finish(at: now)
+        XCTAssertThrowsError(try session.undoSet(exerciseID: exercise.id, setID: set.id)) { XCTAssertEqual($0 as? WorkoutError, .finished) }
+    }
+
     func testTimedExercisesDoNotRequireWeight() throws {
         var session = WorkoutSession(startedAt: now)
         try session.addExercise(plank)

@@ -5,6 +5,8 @@ struct SetEditor: View {
     let language: TrainingLanguage
     let unit: ExerciseUnit
     let index: Int
+    /// How many sets the exercise has. Given only in a running workout, where the set's position is shown large.
+    let total: Int?
     let initial: WorkoutSet?
     /// The style the set most likely has.
     let style: SetStyle
@@ -24,14 +26,16 @@ struct SetEditor: View {
     @State private var editedWeight: String?
     @State private var editedAmount: String?
     @State private var rir: Int?
+    /// Counts taps on the log button that could not be stored.
+    @State private var rejections = 0
     @FocusState private var focused: Field?
     private enum Field { case weight, amount }
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    init(language: TrainingLanguage, unit: ExerciseUnit, index: Int, initial: WorkoutSet? = nil,
+    init(language: TrainingLanguage, unit: ExerciseUnit, index: Int, total: Int? = nil, initial: WorkoutSet? = nil,
          style: SetStyle = .standard, suggest: ((SetStyle) -> (entry: WorkoutLogging.Entry, previous: WorkoutSet?))? = nil, isNext: Bool = false, bar: Double? = nil, step: Double = 2.5,
          hold: ((Int) -> Void)? = nil, round: Round? = nil, draft: SetDraft? = nil, draftChanged: ((SetDraft) -> Void)? = nil, save: @escaping (Double?, Double, Int?, SetStyle) -> Bool) {
-        self.language = language; self.unit = unit; self.index = index; self.initial = initial
+        self.language = language; self.unit = unit; self.index = index; self.total = total; self.initial = initial
         self.style = style; self.suggest = suggest; self.isNext = isNext; self.bar = bar; self.step = step; self.hold = hold; self.round = round; self.draftChanged = draftChanged; self.save = save
         _editedWeight = State(initialValue: draft?.weight)
         _editedAmount = State(initialValue: draft?.amount)
@@ -42,19 +46,29 @@ struct SetEditor: View {
     private var currentStyle: SetStyle { chosenStyle ?? style }
     private var suggestion: WorkoutLogging.Entry? { suggest?(currentStyle).entry }
 
+    private var suggestedWeight: Double? { initial?.weightKg ?? suggestion?.weight }
+    private var suggestedAmount: Double? { initial?.amount ?? suggestion?.amount }
+    /// What logging stores. Without any weight, that is zero.
+    private var weightValue: Double? { unit.needsWeight ? SetDraft.value(editedWeight, otherwise: suggestedWeight ?? 0) : nil }
+    private var amountValue: Double? { SetDraft.value(editedAmount, otherwise: suggestedAmount) }
+
     private var weight: Binding<String> {
-        Binding(get: { editedWeight ?? text(initial?.weightKg ?? suggestion?.weight) }, set: { editedWeight = $0 })
+        Binding(get: { editedWeight ?? text(suggestedWeight) }, set: { editedWeight = $0 })
     }
     private var amount: Binding<String> {
-        Binding(get: { editedAmount ?? text(initial?.amount ?? suggestion?.amount) }, set: { editedAmount = $0 })
+        Binding(get: { editedAmount ?? text(suggestedAmount) }, set: { editedAmount = $0 })
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             AdaptiveRow {
+                if total != nil {
+                    Text("\(index)").font(.title2.bold()).monospacedDigit().foregroundStyle(.white)
+                        .padding(8).frame(minWidth: 44, minHeight: 44).background(Color.prominentFill, in: Circle()).accessibilityHidden(true)
+                }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(initial?.isDrop == true ? language.text("Drop set", "Drop-սեթ") : language.text("Set", "Մոտեցում") + " \(index)")
-                        .font(.headline).foregroundStyle(isNext ? Color.brand : .primary)
+                    Text(title).font(total == nil ? .headline : .title2.bold()).foregroundStyle(isNext ? Color.brand : .primary)
+                        .accessibilityIdentifier("current-set")
                     if let previous = suggest?(currentStyle).previous, let load = unit.load(weight: previous.weightKg, amount: previous.amount, language) {
                         Text(language.text("Last time ", "Նախորդը՝ ") + load).font(.subheadline).foregroundStyle(Color.secondaryText)
                     }
@@ -63,13 +77,13 @@ struct SetEditor: View {
             }
             fieldLayout {
                 if unit.needsWeight {
-                    StepperField(title: language.text("kg", "կգ"), name: language.text("Weight in kilograms", "Քաշը կիլոգրամներով"), text: weight, step: step,
+                    StepperField(title: language.text("kg", "կգ"), name: language.text("Weight in kilograms", "Քաշը կիլոգրամներով"), text: weight, placeholder: text(suggestedWeight ?? 0), step: step,
                                  keyboard: .decimalPad, identifier: "set-weight", language: language).focused($focused, equals: .weight)
                 }
-                StepperField(title: unit.label(language), name: unit.label(language), text: amount, step: unit == .s ? 5 : 1,
+                StepperField(title: unit.label(language), name: unit.label(language), text: amount, placeholder: suggestedAmount.map(\.inputText) ?? "—", step: unit == .s ? 5 : 1,
                              keyboard: unit.wholeNumber ? .numberPad : .decimalPad, identifier: "set-amount", language: language).focused($focused, equals: .amount)
             }
-            if isNext, let bar, let total = Double(userInput: weight.wrappedValue), let loading = PlateLoading(total: total, bar: bar) {
+            if isNext, let bar, let load = weightValue, let loading = PlateLoading(total: load, bar: bar) {
                 PlateLoadingRow(loading: loading, language: language)
             }
             if unit != .s || initial?.rir != nil {
@@ -85,16 +99,18 @@ struct SetEditor: View {
             }
             if let hold {
                 Button {
-                    if let seconds = Double(userInput: amount.wrappedValue), seconds >= 1, seconds <= 86400 { focused = nil; hold(Int(seconds)) }
+                    if let seconds = amountValue, seconds >= 1, seconds <= 86400 { focused = nil; hold(Int(seconds)) }
                 } label: { Label(language.text("Start hold timer", "Սկսել պահման ժամանակաչափը"), systemImage: "timer") }
                     .buttonStyle(.borderless).disabled(!validEntry)
             }
-            Button {
-                if save(unit.needsWeight ? Double(userInput: weight.wrappedValue) : nil, Double(userInput: amount.wrappedValue) ?? 0, rir, currentStyle) { focused = nil }
-            } label: {
-                WideButtonLabel(title: language.text("Log set", "Գրանցել մոտեցումը"), systemImage: "checkmark")
+            // Always available. When something is missing, a tap leads to that field.
+            Button(action: log) { WideButtonLabel(title: logTitle, systemImage: "checkmark") }
+                .buttonStyle(.glassProminent).tint(.prominentFill).accessibilityIdentifier("log-set")
+                .sensoryFeedback(.error, trigger: rejections)
+            if rejections > 0, !validEntry {
+                Text(language.text("Enter a valid value: ", "Մուտքագրիր ճիշտ արժեք՝ ") + (hasValidWeight ? unit.label(language) : language.kilogramUnit))
+                    .font(.subheadline).foregroundStyle(Color.caution).accessibilityIdentifier("missing-value")
             }
-            .buttonStyle(.glassProminent).tint(.prominentFill).accessibilityIdentifier("log-set").disabled(!validEntry)
             if let round {
                 Button { focused = nil; round.log() } label: {
                     Label(language.text("Log the round · \(round.count) sets", "Գրանցել շրջանը · \(round.count) մոտեցում"), systemImage: "checkmark.circle")
@@ -128,9 +144,30 @@ struct SetEditor: View {
         typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
     }
 
-    private var validEntry: Bool {
-        unit.accepts(weight: Double(userInput: weight.wrappedValue), amount: Double(userInput: amount.wrappedValue))
+    private var title: String {
+        if initial?.isDrop == true { return language.text("Drop set", "Drop-սեթ") }
+        return total.map { language.text("Set \(index) of \($0)", "Մոտեցում \(index)/\($0)") } ?? language.text("Set", "Մոտեցում") + " \(index)"
     }
+
+    /// Names the set, so it is clear which one a tap stores.
+    private var logTitle: String {
+        guard total != nil else { return language.text("Log set", "Գրանցել մոտեցումը") }
+        if initial?.isDrop == true { return language.text("Log drop set", "Գրանցել drop-սեթը") }
+        return language.text("Log set \(index)", "Գրանցել \(language.ordinal(index)) մոտեցումը")
+    }
+
+    private func log() {
+        guard validEntry, let amountValue else {
+            rejections += 1
+            focused = hasValidWeight ? .amount : .weight
+            return
+        }
+        if save(weightValue, amountValue, rir, currentStyle) { focused = nil }
+    }
+
+    /// An amount of one is always fine, so this checks the weight alone.
+    private var hasValidWeight: Bool { unit.accepts(weight: weightValue, amount: 1) }
+    private var validEntry: Bool { unit.accepts(weight: weightValue, amount: amountValue) }
     private func text(_ value: Double?) -> String {
         value.map(\.inputText) ?? ""
     }
@@ -160,11 +197,15 @@ struct LoggedSetRow: View {
     let unit: ExerciseUnit
     let language: TrainingLanguage
     let index: Int
+    /// Left out where the mark is a button of its own.
+    var showsMark = true
 
     var body: some View {
         AdaptiveRow {
-            Image(systemName: set.needsReview ? "questionmark.circle.fill" : "checkmark.circle.fill")
-                .foregroundStyle(set.needsReview ? Color.caution : .success).accessibilityHidden(true)
+            if showsMark {
+                Image(systemName: set.needsReview ? "questionmark.circle.fill" : "checkmark.circle.fill")
+                    .foregroundStyle(set.needsReview ? Color.caution : .success).accessibilityHidden(true)
+            }
             Text(set.isDrop ? "↓" : "\(index)").foregroundStyle(Color.secondaryText)
             if let style = set.style.label(language) { Text(style).font(.subheadline).foregroundStyle(Color.brand) }
             Spacer()

@@ -45,7 +45,7 @@ persistent SwiftData stores. Real training records are never used in tests.
   Save commits before publishing new state. CloudKit is explicitly disabled.
 - **Presentation:** SwiftUI system navigation, Liquid Glass controls, native forms
   and sheets. The language preference is persisted independently of training data.
-- **Catalog:** 98 exercises generated from the web app's stable exercise IDs.
+- **Catalog:** 100 exercises generated from the web app's stable exercise IDs.
   Regenerate with `python3 ios/generate_catalog.py` from repository root.
 
 The native app now includes:

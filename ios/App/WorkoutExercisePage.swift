@@ -19,6 +19,7 @@ struct WorkoutExercisePage<Banner: View>: View {
     @State private var editing: SetSelection?
     @State private var removing = false
     @State private var editingRest = false
+    @State private var showingInfo = false
     private let logging = WorkoutLogging()
 
     /// The set open for logging.
@@ -68,6 +69,7 @@ struct WorkoutExercisePage<Banner: View>: View {
             }
         }
         .sheet(item: $editing) { SetEditingView(store: store, selection: $0, language: language) }
+        .sheet(isPresented: $showingInfo) { ExerciseInfoSheet(store: store, exercise: exercise.definition, language: language) }
         .sheet(isPresented: $editingRest) {
             RestLengthSheet(seconds: logging.restLength(of: exercise), isShared: exercise.groupID != nil, language: language) { seconds in
                 store.change { try $0.setRest(seconds, for: exercise.id) }
@@ -82,18 +84,38 @@ struct WorkoutExercisePage<Banner: View>: View {
     private func row(_ set: WorkoutSet, index: Int) -> some View {
         if set.isLogged {
             let selection = SetSelection(workoutID: session.id, exercise: exercise, set: set, index: index + 1)
-            Button { editing = selection } label: {
-                LoggedSetRow(set: set, unit: exercise.definition.unit, language: language, index: index + 1)
+            HStack(spacing: 0) {
+                // An imported set without readable values is completed first, so its mark opens it like the rest of the row.
+                if !set.needsReview { undoButton(set, index: index) }
+                Button { editing = selection } label: {
+                    LoggedSetRow(set: set, unit: exercise.definition.unit, language: language, index: index + 1, showsMark: set.needsReview)
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
             .rowActions(language, edit: { editing = selection }, duplicate: set.needsReview ? nil : { duplicate(set) }, delete: { remove(set) })
         } else if set.id == current {
-            editor(set, index: index).rowActions(language, delete: { remove(set) })
+            editor(set, index: index)
+                .listRowBackground(Color.cardSurface.overlay(Color.brand.opacity(0.1)))
+                .rowActions(language, delete: { remove(set) })
         } else if let planned = model.planned(index, of: exercise) {
             Button { chosen = set.id } label: { WaitingSetRow(planned: planned, language: language) }
                 .buttonStyle(.plain).accessibilityIdentifier("waiting-set")
                 .rowActions(language, delete: { remove(set) })
         }
+    }
+
+    private func undoButton(_ set: WorkoutSet, index: Int) -> some View {
+        Button {
+            if model.undo(set, in: exercise.id) { chosen = set.id }
+        } label: {
+            Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(Color.success)
+                .frame(width: 44, height: 44, alignment: .leading).contentShape(Rectangle())
+                // The touch target is larger than the row needs, which keeps logged sets as compact as waiting ones.
+                .padding(.vertical, -8).padding(.trailing, -8)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(language.text("Undo set \(index + 1)", "Հետարկել \(language.ordinal(index + 1)) մոտեցումը"))
+        .accessibilityIdentifier("undo-set")
     }
 
     private func editor(_ set: WorkoutSet, index: Int) -> some View {
@@ -102,12 +124,13 @@ struct WorkoutExercisePage<Banner: View>: View {
             model.timer.startHold(set.id, seconds: seconds, bothSides: store.profile(for: id)?.bothSides == true)
         } : nil
         let round = model.openRound(from: set.id)
-        let logRound = round.isEmpty ? nil : SetEditor.Round(count: round.count) { model.logRound(from: set.id) }
-        return SetEditor(language: language, unit: exercise.definition.unit, index: index + 1, initial: set,
+        let logRound = round.isEmpty ? nil : SetEditor.Round(count: round.count) { if !model.isRepeatedTap() { model.logRound(from: set.id) } }
+        return SetEditor(language: language, unit: exercise.definition.unit, index: index + 1, total: exercise.sets.count, initial: set,
                          style: model.planned(index, of: exercise)?.style ?? .standard, suggest: { model.suggestion(index, of: exercise, style: $0) }, isNext: true,
                          bar: store.barWeight(for: id), step: store.weightStep(for: id), hold: hold, round: logRound,
                          draft: model.draft(for: set.id), draftChanged: { model.keepDraft($0, for: set.id) }) { weight, amount, rir, style in
-            model.log(set.id, in: exercise.id, weight: weight, amount: amount, rir: rir, style: style)
+            guard !model.isRepeatedTap() else { return false }
+            return model.log(set.id, in: exercise.id, weight: weight, amount: amount, rir: rir, style: style)
         }
     }
 
@@ -130,16 +153,16 @@ struct WorkoutExercisePage<Banner: View>: View {
 
     private var header: some View {
         HStack {
-            NavigationLink { ExerciseDetailView(store: store, exercise: exercise.definition, language: language) } label: {
+            Button { showingInfo = true } label: {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(exercise.definition.name(language)) \(Text(Image(systemName: "info.circle")).font(.body).foregroundStyle(Color.brand))")
                         .font(.title3.bold()).foregroundStyle(Color.primary).lineLimit(2)
                     if let target { Text(target).font(.subheadline).foregroundStyle(Color.secondaryText) }
                     if exercise.groupID != nil { Text(language.text("Superset", "Սուպերսեթ")).font(.subheadline.weight(.semibold)).foregroundStyle(Color.brand) }
-                }.multilineTextAlignment(.leading)
+                }.multilineTextAlignment(.leading).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityHint(language.text("Shows technique", "Ցուցադրում է տեխնիկան"))
+            .accessibilityHint(language.text("Shows technique", "Ցուցադրում է տեխնիկան")).accessibilityIdentifier("exercise-info")
             Spacer()
             ChangeExerciseButton(exercise: exercise.definition, language: language, action: replace)
             menu
@@ -194,4 +217,22 @@ struct WorkoutExercisePage<Banner: View>: View {
     }
 
     private func remove(_ set: WorkoutSet) { store.change { try $0.removeSet(exerciseID: exercise.id, setID: set.id) } }
+}
+
+/// Technique, muscles and history of an exercise above the running workout. Swiping it down returns to the workout.
+private struct ExerciseInfoSheet: View {
+    let store: WorkoutStore
+    let exercise: ExerciseDefinition
+    let language: TrainingLanguage
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ExerciseDetailView(store: store, exercise: exercise, language: language)
+                .toolbar { ToolbarItem(placement: .cancellationAction) {
+                    Button(language.text("Close", "Փակել")) { dismiss() }.accessibilityIdentifier("close-exercise-info")
+                } }
+        }
+        .presentationDragIndicator(.visible)
+    }
 }
