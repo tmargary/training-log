@@ -93,6 +93,9 @@
       "side_lying_adduction": "side-lying-hip-adduction",
       "decline_bench": "decline-bench-press-barbell",
       "lateral_raise_machine": "plate-loaded-lateral-raise"
+    },
+    "standIns": {
+      "kettlebell_upright_row": "dumbbell-upright-row"
     }
   },
   "openExerciseIllustrations": {

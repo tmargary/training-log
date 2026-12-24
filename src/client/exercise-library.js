@@ -377,6 +377,8 @@ const REPDB_FRAMES = {
   incline_db_fly:["/guide-media/repdb-240f8021-incline_db_fly-0.webp","/guide-media/repdb-240f8021-incline_db_fly-1.webp"],
   ez_skullcrusher:["/guide-media/repdb-240f8021-ez_skullcrusher-0.webp","/guide-media/repdb-240f8021-ez_skullcrusher-1.webp"],
   kettlebell_swing:["/guide-media/repdb-240f8021-kettlebell_swing-0.webp","/guide-media/repdb-240f8021-kettlebell_swing-1.webp"],
+  // RepDB has no kettlebell version, so its dumbbell upright row shows the same movement.
+  kettlebell_upright_row:["/guide-media/repdb-240f8021-kettlebell_upright_row-0.webp","/guide-media/repdb-240f8021-kettlebell_upright_row-1.webp"],
   lat_pd:["/guide-media/repdb-240f8021-lat_pd-0.webp","/guide-media/repdb-240f8021-lat_pd-1.webp"]
 };
 
@@ -456,7 +458,7 @@ function sharedExerciseId(id){
 }
 
 const DIAGRAM_FRAMES = Object.fromEntries(
-  ['prone_w','chair_squat','heel_dig_bridge','prone_back_extension','kettlebell_upright_row'].map(id =>
+  ['prone_w','chair_squat','heel_dig_bridge','prone_back_extension'].map(id =>
     [id,[0,1].map(frame => '/guide-media/diagram-' + id + '-' + frame + '.webp')])
 );
 

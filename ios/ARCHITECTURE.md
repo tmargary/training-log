@@ -211,7 +211,7 @@ Not ported: the waist-to-height ratio. Cloud synchronization is a separate miles
 - `WorkoutSession.undoSet` turns a logged set back into a waiting one with its values. The green check mark calls it, while the rest of the row still opens the editor. The rest that the set started ends.
 - The log button is never disabled. An empty field stands for the value shown in grey, and a missing weight for zero, also on the Lock Screen. Without repetitions a tap leads to that field instead of storing anything.
 - The open set shows its number, "Set 2 of 3" and a tinted row, and its button names the set. A second tap within 0.7 seconds of logging is ignored (`isRepeatedTap`), because the next set takes the same place on screen.
-- `kettlebell_upright_row` is one of the app's own exercises, with muscles, technique and diagrams from `draw-exercise-diagrams.py`. RepDB has no picture of it, and its license does not allow redrawing similar ones. An own exercise of that name is offered under Library › More › Duplicate exercises.
+- `kettlebell_upright_row` is one of the app's own exercises, with muscles and technique. No picture source has it, so it shows RepDB's dumbbell upright row, listed under `standIns` in `exercise-media-sources.json`. The dumbbell exercise itself stays in the library. An own exercise of that name is offered under Library › More › Duplicate exercises.
 
 ## Design references
 
