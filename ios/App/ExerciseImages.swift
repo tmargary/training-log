@@ -19,7 +19,16 @@ enum ExerciseImages {
         if let file = url(for: name) { return UIImage(contentsOfFile: file.path) }
         guard let source = URL(string: name), source.scheme == "https", source.host() == "raw.githubusercontent.com",
               let (data, response) = try? await session.data(from: source), (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-        return UIImage(data: data)
+        guard let image = UIImage(data: data) else { return nil }
+        return crop(in: source).flatMap { image.cgImage?.cropping(to: $0) }.map { UIImage(cgImage: $0) } ?? image
+    }
+
+    /// The part of a picture that an address asks for in pixels, as in `picture.webp#xywh=10,20,300,300`.
+    static func crop(in address: URL) -> CGRect? {
+        guard let fragment = address.fragment(), fragment.hasPrefix("xywh=") else { return nil }
+        let values = fragment.dropFirst(5).split(separator: ",", omittingEmptySubsequences: false).compactMap { Int($0) }
+        guard values.count == 4, values[0] >= 0, values[1] >= 0, values[2] > 0, values[3] > 0 else { return nil }
+        return CGRect(x: values[0], y: values[1], width: values[2], height: values[3])
     }
 
     static func cachedThumbnail(_ name: String) -> UIImage? { cache.object(forKey: name as NSString) }

@@ -727,6 +727,26 @@ final class TrainingLogUITests: XCTestCase {
         capture("en-share-file")
     }
 
+    func testAnAddedLibraryExerciseHasItsAnimation() {
+        app.launch()
+        openTab(2)
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 15))
+        search.tap()
+        search.typeText("kettlebell upright")
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Kettlebell Upright Row'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Kettlebell Upright Row"].waitForExistence(timeout: 5))
+        // The button appears once both pictures are loaded and the movement plays.
+        let pause = app.buttons["Pause movement"]
+        XCTAssertTrue(pause.waitForExistence(timeout: 30))
+        capture("en-added-exercise-start")
+        pause.tap()
+        XCTAssertTrue(app.buttons["Play movement"].waitForExistence(timeout: 5))
+        capture("en-added-exercise")
+    }
+
     private func openExerciseMenu() {
         let menu = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Options for '")).firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout: 5))

@@ -1,3 +1,4 @@
 {
-  "repdb-kettlebell-upright-row": {"slug":"kettlebell-upright-row","en":"Kettlebell Upright Row","category":"strength","equipment":"kettlebell","primary":["shoulders","upperBack"],"secondary":["biceps"],"frames":[],"inc":2.5}
+  "repdb-kettlebell-upright-row": {"slug":"kettlebell-upright-row","en":"Kettlebell Upright Row","category":"strength","equipment":"kettlebell","primary":["shoulders","upperBack"],"secondary":["biceps"],"frames":[],"inc":2.5,
+    "pictures":["kettlebell-curl-start#xywh=97,14,306,306","kettlebell-sumo-high-pull-peak#xywh=116,3,280,280"]}
 }

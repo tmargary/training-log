@@ -8,9 +8,17 @@ const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 const locale = JSON.parse(read('locale.en.json'));
 const exercises = JSON.parse(read('src/client/exercises.json'));
 const repdb = JSON.parse(read('src/client/repdb-catalog.json'));
-// Exercises that RepDB doesn't have, in its format and without pictures. The id is the one RepDB would get, so workouts keep it if RepDB adds the exercise.
-for (const [id, entry] of Object.entries(JSON.parse(read('scripts/library-additions.json')))) {
+// Exercises that RepDB doesn't have, in its format. Their pictures are RepDB's of other exercises that show the same movement and
+// equipment, cropped with #xywh=x,y,width,height in pixels where needed. The id is the one RepDB would get, so workouts keep it if RepDB adds the exercise.
+const addedPictures = {};
+for (const [id, {pictures, ...entry}] of Object.entries(JSON.parse(read('scripts/library-additions.json')))) {
   if (Object.hasOwn(repdb.exercises, id)) throw new Error('RepDB has '+id+' now. Remove it from scripts/library-additions.json');
+  // A start and an end picture make the animation. A hold has one.
+  if (!(pictures?.length >= (entry.unit === 's' ? 1 : 2))) throw new Error('No animation in scripts/library-additions.json for '+id);
+  addedPictures[id] = pictures.map(picture => {
+    const [name, crop] = picture.split('#');
+    return `https://raw.githubusercontent.com/RepDB/exercise-dataset/${repdb.revision}/images/flat/${name}.webp${crop ? '#'+crop : ''}`;
+  });
   repdb.exercises[id] = entry;
 }
 const context = vm.createContext({ALTS:{}, EX:exercises, EXERCISE_NAMES:locale.exerciseNames, REPDB_CATALOG:repdb, REPDB_EXERCISES:repdb.exercises});
@@ -56,6 +64,7 @@ const extras = vm.runInContext(`(() => {
 const libraryNames = JSON.parse(read('scripts/library-names-hy.json'));
 for (const entry of extras) {
   entry.hy = libraryNames[entry.id];
+  entry.frames = addedPictures[entry.id] ?? entry.frames;
   if (!entry.hy) throw new Error('No Armenian name in scripts/library-names-hy.json for '+entry.id);
 }
 const media = JSON.parse(read('src/server/guide-media.json'));
