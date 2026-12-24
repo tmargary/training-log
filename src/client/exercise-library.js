@@ -2,6 +2,7 @@ const EXERCISE_GUIDES = {
   machine_shrug:{formKey:'exercise.shrugForm',mistakesKey:'exercise.shrugMistakes'},
   db_shrug:{formKey:'exercise.shrugForm',mistakesKey:'exercise.shrugMistakes'},
   barbell_shrug:{formKey:'exercise.shrugForm',mistakesKey:'exercise.shrugMistakes'},
+  kettlebell_upright_row:{formKey:'exercise.kettlebellUprightRowForm',mistakesKey:'exercise.kettlebellUprightRowMistakes'},
   bulgarian_hack_squat:{
     formKey:'exercise.bulgarianHackForm', mistakesKey:'exercise.bulgarianHackMistakes',
     reel:'https://www.instagram.com/reel/Dffqg6ZyUoY/', photo:'/guide-media/bulgarian-hack-squat-reel.webp'
@@ -401,6 +402,7 @@ for (const [name, id] of [
 
 // Explicit equivalents share history, including entries created as custom cards.
 const EXERCISE_EQUIVALENTS = {
+  kettlebell_upright_row:['Upright Row (Kettlebell)','KB Upright Row','Kettlebell Upright Rows','Kettlebell Upright Roll'],
   single_arm_pushdown:['Triceps Pushdown (single arm)','Tricep Pushdown (single arm)','Single Arm Tricep Pushdown','Single Arm Cable Pushdown','Single Arm Triceps Pressdown'],
   'repdb-single-leg-extension':[
     'Single-Leg Extensions','Single-Leg Extension (Machine)','Machine Single-Leg Extension',
@@ -454,7 +456,7 @@ function sharedExerciseId(id){
 }
 
 const DIAGRAM_FRAMES = Object.fromEntries(
-  ['prone_w','chair_squat','heel_dig_bridge','prone_back_extension'].map(id =>
+  ['prone_w','chair_squat','heel_dig_bridge','prone_back_extension','kettlebell_upright_row'].map(id =>
     [id,[0,1].map(frame => '/guide-media/diagram-' + id + '-' + frame + '.webp')])
 );
 

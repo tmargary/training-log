@@ -870,6 +870,62 @@ final class TrainingLogUITests: XCTestCase {
         capture("en-exercise-history")
     }
 
+    func testTheWorkoutStaysOpenAndASetCanBeUndone() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.buttons["start-workout"].tap()
+        XCTAssertTrue(totals("6/6").waitForExistence(timeout: 5))
+        for _ in 0..<3 { app.swipeDown(velocity: .fast) }
+        XCTAssertTrue(app.buttons["minimize-workout"].isHittable, "Swiping down does not close the workout")
+
+        app.buttons["exercise-info"].tap()
+        let close = app.buttons["close-exercise-info"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        capture("en-session-info")
+        let top = app.navigationBars.containing(.button, identifier: "close-exercise-info").firstMatch
+        top.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5), "Swiping down closes the exercise")
+        XCTAssertTrue(totals("6/6").exists, "The workout is still open below it")
+
+        app.buttons["undo-set"].firstMatch.tap()
+        XCTAssertTrue(totals("5/6").waitForExistence(timeout: 5), "The check mark undoes the set")
+        let log = app.buttons["log-set"], title = app.staticTexts["current-set"]
+        XCTAssertTrue(title.label.hasPrefix("Set 1 of "))
+        XCTAssertTrue(log.label.contains("Log set 1"))
+        capture("en-session-undone")
+        log.tap()
+        XCTAssertTrue(totals("6/6").waitForExistence(timeout: 5), "The set kept its values")
+    }
+
+    func testLoggingWithoutAWeight() {
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 15))
+        app.buttons["start-workout"].tap()
+        app.buttons["add-exercise"].tap()
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("kettlebell upright")
+        let exercise = app.buttons["exercise-kettlebell_upright_row"]
+        XCTAssertTrue(exercise.waitForExistence(timeout: 5))
+        exercise.tap()
+        let log = app.buttons["log-set"]
+        XCTAssertTrue(log.waitForExistence(timeout: 5))
+        XCTAssertTrue(log.isEnabled)
+        log.tap()
+        XCTAssertTrue(app.staticTexts["missing-value"].waitForExistence(timeout: 5), "Repetitions are asked for")
+        app.textFields["set-amount"].typeText("8")
+        if !log.isHittable { app.swipeUp() }
+        log.tap()
+        XCTAssertTrue(loggedSetNamed("0 kg × 8").waitForExistence(timeout: 5))
+    }
+
+    private func loggedSetNamed(_ load: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'logged-set' AND label CONTAINS %@", load)).firstMatch
+    }
+
     func testWaistToHeightRatio() throws {
         app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
         app.launch()

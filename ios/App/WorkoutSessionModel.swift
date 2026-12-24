@@ -7,6 +7,12 @@ struct SetDraft: Codable, Equatable {
     var amount: String?
     var rir: Int?
     var style: SetStyle?
+
+    /// The number in a field. An empty one stands for the value shown in grey, and unreadable text for none.
+    static func value(_ text: String?, otherwise suggested: Double?) -> Double? {
+        guard let text, !text.trimmingCharacters(in: .whitespaces).isEmpty else { return suggested }
+        return Double(userInput: text)
+    }
 }
 
 /// The next set to perform, with the values that logging it would store.
@@ -66,6 +72,7 @@ final class WorkoutSessionModel {
     }
     private static let draftsKey = "training.workout.drafts"
     private let defaults: UserDefaults
+    @ObservationIgnored private var lastLog: Date?
     private let logging = WorkoutLogging()
     private let activity = LiveActivityController()
 
@@ -119,8 +126,8 @@ final class WorkoutSessionModel {
         let style = draft?.style ?? logging.style(for: exercise, index: index, previous: earlier.first?.sets ?? [])
         let entry = suggestion(index, of: exercise, style: style, earlier: earlier, store: store).entry
         return NextSet(exercise: exercise, set: exercise.sets[index], number: index + 1,
-                       weight: draft?.weight.map { Double(userInput: $0) } ?? entry.weight,
-                       amount: draft?.amount.map { Double(userInput: $0) } ?? entry.amount, rir: draft?.rir ?? exercise.sets[index].rir, style: style)
+                       weight: exercise.definition.unit.needsWeight ? SetDraft.value(draft?.weight, otherwise: entry.weight ?? 0) : nil,
+                       amount: SetDraft.value(draft?.amount, otherwise: entry.amount), rir: draft?.rir ?? exercise.sets[index].rir, style: style)
     }
 
     /// What a set of this style begins with, and the same set of the last session in that style.
@@ -152,7 +159,23 @@ final class WorkoutSessionModel {
     func log(_ setID: UUID, in exerciseID: UUID, weight: Double?, amount: Double, rir: Int?, style: SetStyle = .standard) -> Bool {
         guard let store, store.change({ try $0.logSet(exerciseID: exerciseID, setID: setID, weightKg: weight, amount: amount, rir: rir, style: style) }) else { return false }
         drafts[setID] = nil
+        lastLog = Date()
         startRest(after: setID)
+        return true
+    }
+
+    /// Whether a tap on a log button comes right after a set was logged. It was meant for that set, not for the one that took its place.
+    func isRepeatedTap(at now: Date = Date()) -> Bool { lastLog.map { (0..<0.7).contains(now.timeIntervalSince($0)) } ?? false }
+
+    /// Opens a logged set again with its values. The rest that it started ends.
+    @discardableResult
+    func undo(_ set: WorkoutSet, in exerciseID: UUID) -> Bool {
+        guard let store, let session = store.active else { return false }
+        let latest = session.exercises.flatMap(\.sets).compactMap(\.loggedAt).max()
+        guard store.change({ try $0.undoSet(exerciseID: exerciseID, setID: set.id) }) else { return false }
+        keepDraft(SetDraft(rir: set.rir, style: set.style), for: set.id)
+        lastLog = nil
+        if set.loggedAt == latest, timer.holdSetID == nil { timer.cancel() }
         return true
     }
 
@@ -177,6 +200,7 @@ final class WorkoutSessionModel {
             }
         }) else { return }
         for next in round { drafts[next.set.id] = nil }
+        lastLog = now
         startRest(after: last.set.id)
     }
 

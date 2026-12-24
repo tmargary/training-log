@@ -26,6 +26,8 @@ extension TrainingLanguage {
     func sets(_ count: Int) -> String { "\(count) \(text(count == 1 ? "set" : "sets", "մոտեցում"))" }
     func exercises(_ count: Int) -> String { "\(count) \(text(count == 1 ? "exercise" : "exercises", "վարժություն"))" }
     func workouts(_ count: Int) -> String { "\(count) \(text(count == 1 ? "workout" : "workouts", "մարզում"))" }
+    /// A position in Armenian text, such as `1-ին` or `2-րդ`.
+    func ordinal(_ value: Int) -> String { value == 1 ? "1-ին" : "\(value)-րդ" }
     /// Sets and target range, such as `3 × 8–12`.
     func target(sets: Int, low: Double, high: Double) -> String { "\(sets) × \(number(low))–\(number(high))" }
 

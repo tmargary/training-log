@@ -97,5 +97,6 @@
   "lateral_raise_machine": {"ru":"","inc":5,"search":"machine lateral raise side delts shoulders"},
   "incline_db_fly": {"ru":"","inc":2,"search":"incline bench dumbbell db chest fly"},
   "ez_skullcrusher": {"ru":"","inc":2.5,"search":"skull crusher skullcrusher lying ez french press triceps"},
-  "kettlebell_swing": {"ru":"","inc":4,"search":"kettlebell hip hinge swing glutes kettlebell swings"}
+  "kettlebell_swing": {"ru":"","inc":4,"search":"kettlebell hip hinge swing glutes kettlebell swings"},
+  "kettlebell_upright_row": {"ru":"","inc":4,"search":"kettlebell kb upright row pull shoulders side delts traps"}
 }

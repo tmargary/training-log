@@ -63,6 +63,8 @@ struct ActiveWorkoutView: View {
             }
         }
         .motion(Motion.enter, value: selected)
+        // Only the button puts the workout away. Scrolling back to the top often ended in a swipe that closed it.
+        .interactiveDismissDisabled()
         .safeAreaInset(edge: .bottom) { RestTimerBar(timer: timer, language: language, isCollapsed: $isTimerCollapsed) }
         .navigationTitle(language.text("Workout", "Մարզում"))
         .navigationBarTitleDisplayMode(.inline)

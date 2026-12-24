@@ -7,8 +7,6 @@ struct TodayView: View {
     let language: TrainingLanguage
     /// True while the workout sheet hides this screen, so a celebration can wait until it is seen.
     let isCovered: Bool
-    let cardID: String
-    let zoom: Namespace.ID
     let start: () -> Void
     /// The last week whose goal was celebrated, so it happens once.
     @AppStorage("training.celebratedWeek") private var celebratedWeek = ""
@@ -29,7 +27,6 @@ struct TodayView: View {
                     else { StartWorkoutCard(store: store, model: planning, language: language, open: start) }
                 }
                 .card(highlighted: true)
-                .zoomSource(cardID, in: zoom)
                 if let dashboard {
                     if let program = dashboard.program { programCard(program) }
                     else {

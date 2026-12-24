@@ -1402,6 +1402,8 @@
     "exercise.singleArmPushdownMistakes": {"en":"Swinging your torso or letting your elbow drift forward as the handle rises.","hy":"Իրանով ճոճվելը կամ բռնակը բարձրանալիս արմունկն առաջ տանելը։"},
     "exercise.shrugForm": {"en":"Stand tall with the weight hanging from straight arms. Lift your shoulders toward your ears, pause briefly, then lower them under control.","hy":"Կանգնիր ուղիղ և ծանրությունը պահիր պարզած ձեռքերով։ Ուսերը բարձրացրու դեպի ականջները, մի պահ պահիր, ապա սահուն իջեցրու։"},
     "exercise.shrugMistakes": {"en":"Rolling your shoulders, bending your elbows to lift the weight, or bouncing through the reps.","hy":"Ուսերը պտտելը, ծանրությունը բարձրացնելու համար արմունկները ծալելը կամ թափով շարժվելը։"},
+    "exercise.kettlebellUprightRowForm": {"en":"Stand tall and hold the handle with both hands in front of your thighs. Lead with your elbows and pull the kettlebell up close to your body until your elbows reach shoulder height. Lower it slowly.","hy":"Կանգնիր ուղիղ և երկու ձեռքով բռնակը պահիր ազդրերի առջև։ Շարժումն սկսիր արմունկներով և գիրան մարմնին մոտ վեր քաշիր, մինչև արմունկները հասնեն ուսերի բարձրությանը։ Դանդաղ իջեցրու։"},
+    "exercise.kettlebellUprightRowMistakes": {"en":"Raising your elbows above your shoulders, swinging your body to start the lift, or letting the kettlebell drift forward. Stop lower if your shoulders pinch.","hy":"Արմունկներն ուսերից վեր բարձրացնելը, իրանը ճոճելով սկսելը կամ գիրան մարմնից հեռացնելը։ Եթե ուսերում տհաճ զգացողություն կա, ավելի ցածր կանգ առ։"},
     "coverage.frequency": {"en":"Muscle training frequency","hy":"Մկանային խմբերի մարզումների հաճախականություն"},
     "coverage.byMuscle": {"en":"Training days by muscle","hy":"Մարզման օրերն ըստ մկանախմբի"},
     "today.workoutHeading": {"en":"Today’s workout","hy":"Այսօրվա մարզումը"},
@@ -1749,6 +1751,7 @@
     "lateral_raise_machine": {"en":"Lateral Raise Machine","hy":"Ձեռքերի կողային բարձրացում մեքենայով"},
     "incline_db_fly": {"en":"Incline Dumbbell Fly","hy":"Թեք նստարանին ձեռքերի մոտեցում հանտելներով"},
     "ez_skullcrusher": {"en":"EZ-Bar Lying Triceps Extension","hy":"Պառկած՝ տրիցեպսի ուղղում EZ ձողով"},
-    "kettlebell_swing": {"en":"Kettlebell Swing","hy":"Գիրայի ճոճում"}
+    "kettlebell_swing": {"en":"Kettlebell Swing","hy":"Գիրայի ճոճում"},
+    "kettlebell_upright_row": {"en":"Kettlebell Upright Row","hy":"Ուղղահայաց ձգում գիրայով"}
   }
 }
