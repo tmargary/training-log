@@ -419,7 +419,7 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(app.buttons["history-session"].firstMatch.waitForExistence(timeout: 5))
     }
 
-    private func chooseBackupFolder() {
+    private func chooseBackupFolder(canReopen: Bool = true) {
         XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
         app.tabBars.buttons["Settings"].tap()
         app.buttons["Data & backups"].tap()
@@ -437,6 +437,7 @@ final class TrainingLogUITests: XCTestCase {
         if parent.waitForExistence(timeout: 2) { parent.tap() }
         let name = "Gym backups"
         let folder = app.cells.matching(NSPredicate(format: "label CONTAINS %@ OR identifier CONTAINS %@", name, name)).firstMatch
+        let title = bar.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
         if !folder.waitForExistence(timeout: 4) {
             bar.buttons["More"].tap()
             let create = app.buttons["New Folder"].firstMatch
@@ -446,18 +447,35 @@ final class TrainingLogUITests: XCTestCase {
             app.typeText(name + "\n")
             // The return key can arrive before the name is accepted.
             let done = app.keyboards.buttons["Done"].firstMatch
-            if !app.keyboards.firstMatch.waitForNonExistence(timeout: 3), done.exists { done.tap() }
+            if !app.keyboards.firstMatch.waitForNonExistence(timeout: 3), done.exists, done.isHittable { done.tap() }
+            // On a busy Mac the picker can take long to list a new folder, or list it only when the location is opened again.
+            if !eitherExists(folder, title, seconds: 15) {
+                if browse.exists, browse.isHittable { browse.tap() }
+                if phone.waitForExistence(timeout: 4) { phone.tap() }
+                if !eitherExists(folder, title, seconds: 10), canReopen {
+                    app.terminate()
+                    app.launch()
+                    return chooseBackupFolder(canReopen: false)
+                }
+            }
         }
         // A new folder can open by itself.
-        let title = bar.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
         if !title.waitForExistence(timeout: 3) { folder.tap() }
-        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
         let open = bar.buttons["Open"].firstMatch
         XCTAssertTrue(open.waitForExistence(timeout: 5))
         capture("en-folder-picker")
         // The picker ignores a tap while it is still opening the folder.
         for _ in 0..<3 where open.exists { open.tap(); _ = open.waitForNonExistence(timeout: 4) }
         XCTAssertTrue(app.buttons["folder-backup"].firstMatch.waitForExistence(timeout: 10), "The folder holds a backup")
+    }
+
+    private func eitherExists(_ first: XCUIElement, _ second: XCUIElement, seconds: TimeInterval) -> Bool {
+        let end = Date().addingTimeInterval(seconds)
+        repeat {
+            if first.exists || second.waitForExistence(timeout: 1) { return true }
+        } while Date() < end
+        return false
     }
 
     func testClosingTheAppMidWorkoutLosesNothing() throws {
