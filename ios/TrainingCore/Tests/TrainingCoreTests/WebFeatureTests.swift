@@ -184,6 +184,9 @@ struct WebFeatureTests {
         }
         #expect(search("").count == catalog.count)
         #expect(search("kettlebell").contains { $0.id.hasPrefix("repdb-") })
+        // An exercise added to the library by hand is found and has its muscles.
+        #expect(search("kettlebell upright row").map(\.id) == ["repdb-kettlebell-upright-row"])
+        #expect(profiles["repdb-kettlebell-upright-row"]?.roles == ["shoulders": 1, "upperBack": 1, "biceps": 0.5])
         #expect(search("db bench").contains { $0.id == "flat_db" })
         #expect(search("Կուրծք").contains { $0.id == "bench" })
         #expect(search("", muscle: "calves").allSatisfy { profiles[$0.id]?.roles["calves"] != nil })

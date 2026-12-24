@@ -1,9 +1,9 @@
 name: Native iOS
 on:
   push:
-    paths: ['ios/**', '.github/workflows/ios-native.yml', 'src/client/**', 'src/server/guide-media.json', 'scripts/build-native-resources.mjs', 'scripts/library-names-hy.json', 'exercise-media-sources.json', 'locale.en.json']
+    paths: ['ios/**', '.github/workflows/ios-native.yml', 'src/client/**', 'src/server/guide-media.json', 'scripts/build-native-resources.mjs', 'scripts/library-names-hy.json', 'scripts/library-additions.json', 'exercise-media-sources.json', 'locale.en.json']
   pull_request:
-    paths: ['ios/**', '.github/workflows/ios-native.yml', 'src/client/**', 'src/server/guide-media.json', 'scripts/build-native-resources.mjs', 'scripts/library-names-hy.json', 'exercise-media-sources.json', 'locale.en.json']
+    paths: ['ios/**', '.github/workflows/ios-native.yml', 'src/client/**', 'src/server/guide-media.json', 'scripts/build-native-resources.mjs', 'scripts/library-names-hy.json', 'scripts/library-additions.json', 'exercise-media-sources.json', 'locale.en.json']
 # A newer push replaces the check of an older one, because Macs are scarce.
 concurrency:
   group: ios-native-${{ github.ref }}

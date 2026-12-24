@@ -8,6 +8,11 @@ const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 const locale = JSON.parse(read('locale.en.json'));
 const exercises = JSON.parse(read('src/client/exercises.json'));
 const repdb = JSON.parse(read('src/client/repdb-catalog.json'));
+// Exercises that RepDB doesn't have, in its format and without pictures. The id is the one RepDB would get, so workouts keep it if RepDB adds the exercise.
+for (const [id, entry] of Object.entries(JSON.parse(read('scripts/library-additions.json')))) {
+  if (Object.hasOwn(repdb.exercises, id)) throw new Error('RepDB has '+id+' now. Remove it from scripts/library-additions.json');
+  repdb.exercises[id] = entry;
+}
 const context = vm.createContext({ALTS:{}, EX:exercises, EXERCISE_NAMES:locale.exerciseNames, REPDB_CATALOG:repdb, REPDB_EXERCISES:repdb.exercises});
 vm.runInContext(`function exerciseNameKey(v) { return String(v ?? '').trim().toLowerCase().replace(/[\\s_()‐‑–—-]+/g,' ').trim(); }
 function repDbExercise(id) { return REPDB_EXERCISES[id]; }`, context);
