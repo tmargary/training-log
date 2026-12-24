@@ -747,6 +747,43 @@ final class TrainingLogUITests: XCTestCase {
         capture("en-added-exercise")
     }
 
+    func testWorkoutOptionsOpenTheirPages() throws { try checkWorkoutOptions("en", discard: "Discard workout") }
+    func testWorkoutOptionsInArmenianWithLargeText() throws {
+        app.launchArguments = ["-ui-test-store-id", storeID, "-training.language", "hy", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        try checkWorkoutOptions("hy", discard: "Չեղարկել մարզումը")
+    }
+
+    private func checkWorkoutOptions(_ language: String, discard: String) throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        let start = app.buttons["start-workout"]
+        XCTAssertTrue(start.waitForExistence(timeout: 20))
+        start.tap()
+        func choose(_ id: String) {
+            let options = app.buttons["workout-options"], choice = app.buttons[id]
+            XCTAssertTrue(options.waitForExistence(timeout: 10))
+            options.tap()
+            XCTAssertTrue(choice.waitForExistence(timeout: 5))
+            if id == "workout-note" { capture(language + "-workout-options") }
+            XCTAssertTrue(choice.isHittable, "Every choice fits without scrolling")
+            choice.tap()
+        }
+        choose("workout-note")
+        XCTAssertTrue(app.staticTexts["0 / 4000"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        choose("arrange-exercises")
+        XCTAssertTrue(app.buttons["save-order"].waitForExistence(timeout: 5))
+        app.buttons["save-order"].tap()
+        choose("discard-workout")
+        // The question has the same words as the choice, which is gone by then.
+        let confirm = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != 'discard-workout'", discard)).firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        capture(language + "-discard")
+        confirm.tap()
+        XCTAssertTrue(app.buttons["workout-options"].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["start-suggested-workout"].firstMatch.waitForExistence(timeout: 10), "Nothing is running any more")
+    }
+
     private func openExerciseMenu() {
         let menu = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Options for '")).firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout: 5))

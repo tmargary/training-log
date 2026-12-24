@@ -134,24 +134,25 @@ struct ActiveWorkoutView: View {
             ToolbarItem(placement: .principal) { WorkoutTitle(session: session, language: language) }
             ToolbarSpacer(.fixed, placement: .topBarLeading)
             ToolbarItem(placement: .topBarLeading) {
-                Menu {
-                    Button { editingVitals = true } label: {
-                        Text(language.text("Body weight · sleep", "Մարմնի քաշ · քուն"))
-                        Text(session.vitalsSummary(language))
-                    }.accessibilityIdentifier("workout-vitals")
-                    Button(language.text("Workout notes", "Մարզման նշումներ"), systemImage: "note.text") { editingNote = true }
-                    Button(language.text("Reorder exercises", "Դասավորել վարժությունները"), systemImage: "arrow.up.arrow.down") { arranging = true }
-                        .disabled(session.exercises.count < 2).accessibilityIdentifier("arrange-exercises")
-                    Button(language.text("Discard workout", "Չեղարկել մարզումը"), systemImage: "trash", role: .destructive) { discarding = true }
-                } label: {
-                    Label(language.text("Workout options", "Մարզման ընտրանքներ"), systemImage: "ellipsis")
-                }.accessibilityIdentifier("workout-options")
+                OptionsPopover(title: language.text("Workout options", "Մարզման ընտրանքներ"), options: options(for: session))
+                    .accessibilityIdentifier("workout-options")
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button(language.text("Finish", "Ավարտել")) { confirming = true }
                     .disabled(session.loggedSets == 0).accessibilityIdentifier("finish-workout")
             }
         }
+    }
+
+    private func options(for session: WorkoutSession) -> [PopoverOption] {
+        [
+            PopoverOption(id: "workout-vitals", title: language.text("Body weight · sleep", "Մարմնի քաշ · քուն"), detail: session.vitalsSummary(language),
+                          symbol: "scalemass") { editingVitals = true },
+            PopoverOption(id: "workout-note", title: language.text("Workout notes", "Մարզման նշումներ"), symbol: "note.text") { editingNote = true },
+            PopoverOption(id: "arrange-exercises", title: language.text("Reorder exercises", "Դասավորել վարժությունները"), symbol: "arrow.up.arrow.down",
+                          isEnabled: session.exercises.count > 1) { arranging = true },
+            PopoverOption(id: "discard-workout", title: language.text("Discard workout", "Չեղարկել մարզումը"), symbol: "trash", role: .destructive) { discarding = true }
+        ]
     }
 
     private func emptyWorkout(_ session: WorkoutSession) -> some View {

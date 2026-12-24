@@ -204,6 +204,7 @@ Not ported: the waist-to-height ratio. Cloud synchronization is a separate miles
 - Armenian names of the library are in `scripts/library-names-hy.json`; the resource builder fails when one is missing. `LocalWorkoutRepository` adds them to workouts stored before they existed.
 - `UnclassifiedExercisesView` lists own exercises without muscles (Today, and Library › More). The editor offers the muscles of the most similar known exercise.
 - In a running workout, a held picture in `ExerciseStrip` follows the finger, the others make room, and the order is saved once on release. The button beside it opens the full list with handles.
+- The workout's ••• button is an `OptionsPopover`, not a `Menu`. The system's menu prepares itself on its first opening after each start, which took 0.4 to 4 seconds on this screen; the popover took about 0.25.
 
 ## Design references
 
