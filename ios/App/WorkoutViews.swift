@@ -295,7 +295,6 @@ struct CatalogView: View {
             }
         }
         .opensTraining($destination, store: store, language: language)
-        .toolbar { ToolbarItem(placement: .primaryAction) { MuscleFilterMenu(muscle: $filter.muscle, language: language) } }
         .searchable(text: $filter.query, placement: .navigationBarDrawer(displayMode: .always), prompt: language.text("Search exercises", "Որոնել վարժություններ"))
         .navigationTitle(replaced?.name(language) ?? language.text("Exercises", "Վարժություններ")).navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $creating) { ExerciseEditor(store: store, exercise: nil, name: query, language: language, chosen: choose) }
@@ -320,6 +319,7 @@ struct CatalogView: View {
         case .usualToday: language.text("Often in the same workout", "Հաճախ նույն մարզման մեջ է")
         case .bigWhileFresh: language.text("A big lift while you are fresh", "Ծանր վարժություն, քանի դեռ թարմ ես")
         case .lightFinisher: language.text("Light enough for the end", "Թեթև է՝ ավարտի համար")
+        case .target(let muscle): language.text("Priority: ", "Առաջնահերթ՝ ") + MuscleNames.name(muscle, language)
         case .muscleNeeds(let muscle, let sets):
             language.text("\(MuscleNames.name(muscle, language)): \(sets) of \(NextExerciseSuggester.weeklyTarget) sets in 7 days",
                           "\(MuscleNames.name(muscle, language))՝ \(sets)/\(NextExerciseSuggester.weeklyTarget) մոտեցում 7 օրում")

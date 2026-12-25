@@ -106,15 +106,22 @@ struct TrainingPreferencesView: View {
 
     private var priorities: some View {
         Section {
-            HStack(spacing: 8) {
-                ForEach(TrainingPreferences.Priority.allCases, id: \.self) { priority in
-                    ChoiceChip(title: priority.title(language), isSelected: draft.priorities.contains(priority), fills: true) { draft.toggle(priority) }
+            VStack(spacing: 8) {
+                MuscleFigures(values: Dictionary(draft.priorities.flatMap(\.muscles).map { ($0, 1.0) }) { first, _ in first }, target: 1, language: language) { muscle in
+                    if let priority = TrainingPreferences.Priority(tapped: muscle) { draft.toggle(priority) }
                 }
-            }.listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
+                .frame(maxWidth: .infinity, maxHeight: 230)
+                if !draft.priorities.isEmpty {
+                    Text(TrainingPreferences.Priority.allCases.filter(draft.priorities.contains).map { $0.title(language) }.joined(separator: ", "))
+                        .font(.subheadline.weight(.semibold)).accessibilityIdentifier("chosen-priorities")
+                }
+            }
+            .padding(.vertical, 4)
+            .sensoryFeedback(.selection, trigger: draft.priorities)
         } header: {
             Text(language.text("Priority muscles", "Առաջնահերթ մկաններ"))
         } footer: {
-            Text(language.text("Suggested workouts favour these.", "Առաջարկվող մարզումներում սրանք նախապատվություն ունեն։"))
+            Text(language.text("Tap the body. Suggested workouts put these first.", "Հպիր մարմնին։ Առաջարկվող մարզումներում սրանք առաջինն են։"))
         }
     }
 
@@ -208,11 +215,24 @@ private extension TrainingPreferences.Equipment {
     }
 }
 
-private extension TrainingPreferences.Priority {
+extension TrainingPreferences.Priority {
+    /// The group of a muscle on the body. The narrow ones count with their neighbours.
+    init?(tapped muscle: String) {
+        let neighbours = ["upperTraps": "upperBack", "lowerBack": "upperBack", "forearms": "biceps", "adductors": "quads"]
+        let name = neighbours[muscle] ?? muscle
+        guard let priority = Self.allCases.first(where: { $0.muscles.contains(name) }) else { return nil }
+        self = priority
+    }
+
     func title(_ language: TrainingLanguage) -> String {
         switch self {
         case .chest: language.text("Chest", "Կուրծք")
         case .back: language.text("Back", "Մեջք")
+        case .shoulders: language.text("Shoulders", "Ուսեր")
+        case .arms: language.text("Arms", "Ձեռքեր")
+        case .core: language.text("Core", "Կորիզ")
+        case .glutes: language.text("Glutes", "Հետույք")
+        case .legs: language.text("Legs", "Ոտքեր")
         case .calves: language.text("Calves", "Սրունք")
         }
     }

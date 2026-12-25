@@ -11,6 +11,8 @@ public struct NextExerciseSuggester: Sendable {
         case follows(ExerciseDefinition)
         /// Usually done in the same workout as today's exercises.
         case usualToday
+        /// A muscle the user gave priority.
+        case target(String)
         case bigWhileFresh
         case lightFinisher
         /// The muscle's sets over the last seven days, of the weekly target.
@@ -86,6 +88,9 @@ public struct NextExerciseSuggester: Sendable {
         let everDone = Set(sequences.flatMap { $0 })
         let preferences = data.trainingPreferences
 
+        // Priority muscles are wanted whatever the week already holds.
+        let targets = Set(preferences.priorities.flatMap(\.muscles))
+
         var seen = doneSet
         let scored: [Suggestion] = candidates.compactMap { exercise -> Suggestion? in
             let id = history.canonical(exercise.id)
@@ -103,17 +108,21 @@ public struct NextExerciseSuggester: Sendable {
                 let missing = max(0, target - week[muscle, default: 0] - today[muscle, default: 0])
                 lacking += share * missing / target
             }
-            let need = lacking / total
+            let targetMuscle = primary.first(where: targets.contains)
+            let need = targetMuscle == nil ? lacking / total : 1
             var score = 2.5 * need
-            score -= 2.5 * average { min(1, today[$0, default: 0] / 8) }
-            score -= 1.5 * average { min(1, lastTwoDays[$0, default: 0] / 8) }
+            // A priority muscle takes about twice the sets before it counts as tired.
+            let room = targetMuscle == nil ? 8.0 : 16.0
+            score -= 2.5 * average { min(1, today[$0, default: 0] / room) }
+            score -= 1.5 * average { min(1, lastTwoDays[$0, default: 0] / room) }
+            if targetMuscle != nil { score += 2.5 }
 
             // Heavy lifts belong to the start, small ones to the end.
             let demand = Self.demand(profile)
             score += 1.6 * Self.fit(demand: demand, stage)
             if stage == .end, ["trunk", "calves", "forearms"].contains(profile.pattern) { score += 0.4 }
 
-            if !profile.pattern.isEmpty { score -= 1.2 * Double(min(2, patterns.filter { $0 == profile.pattern }.count)) }
+            if !profile.pattern.isEmpty { score -= (targetMuscle == nil ? 1.2 : 0.5) * Double(min(2, patterns.filter { $0 == profile.pattern }.count)) }
             if !areas.isEmpty, profile.area != "core", !profile.area.isEmpty { score += areas.contains(profile.area) ? 0.6 : -0.8 }
             if hasHeavyHinge, demand >= 3, profile.roles["lowerBack", default: 0] > 0 || profile.pattern == "hinge" { score -= 1.2 }
             if Self.opposites[lastPattern]?.contains(profile.pattern) == true { score += 0.5 }
@@ -130,6 +139,7 @@ public struct NextExerciseSuggester: Sendable {
             let neediest = primary.min { week[$0, default: 0] + today[$0, default: 0] < week[$1, default: 0] + today[$1, default: 0] }
             let reason: Reason
             if after >= 0.4, let last = session.exercises.last?.definition { reason = .follows(last) }
+            else if let targetMuscle { reason = .target(targetMuscle) }
             else if stage == .end, demand == 1 { reason = .lightFinisher }
             else if stage == .start, demand >= 2 { reason = .bigWhileFresh }
             else if let neediest, week[neediest, default: 0] + today[neediest, default: 0] < target / 2 {
@@ -144,8 +154,10 @@ public struct NextExerciseSuggester: Sendable {
         for suggestion in scored.sorted(by: { ($1.score, $0.id) < ($0.score, $1.id) }) {
             guard picked.count < limit, let profile = profiles[suggestion.id] ?? profiles[history.canonical(suggestion.id)] else { continue }
             let primary = profile.roles.filter { $0.value >= 1 }.keys
-            if !profile.pattern.isEmpty, usedPatterns.contains(profile.pattern) { continue }
-            if primary.contains(where: { usedMuscles[$0, default: 0] >= 2 }) { continue }
+            // Priority muscles may take more of the five places.
+            let isTarget = primary.contains(where: targets.contains)
+            if !profile.pattern.isEmpty, usedPatterns.contains(profile.pattern), !isTarget { continue }
+            if primary.contains(where: { usedMuscles[$0, default: 0] >= (targets.contains($0) ? 3 : 2) }) { continue }
             usedPatterns.insert(profile.pattern)
             primary.forEach { usedMuscles[$0, default: 0] += 1 }
             picked.append(suggestion)

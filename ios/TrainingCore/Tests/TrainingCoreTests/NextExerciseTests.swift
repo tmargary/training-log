@@ -65,6 +65,15 @@ final class NextExerciseTests: XCTestCase {
         XCTAssertEqual(Set(found).count, found.count)
     }
 
+    func testAPriorityMuscleLeadsEvenAfterABusyWeek() throws {
+        var data = TrainingData()
+        data.setRecord(.object(["priorities": .string("chest")]), id: "nativeProfile", collection: "settings")
+        let past = try (1...6).map { try workout(["bench", "incline", "fly"], started: now.addingTimeInterval(Double(-$0) * 86_400)) }
+        let found = try suggest(try workout(["bench"], started: now, finished: false), past: past, data: data, minutes: 20)
+        XCTAssertTrue(["incline", "fly"].contains(found.first?.id))
+        XCTAssertEqual(found.prefix(2).filter { ["incline", "fly"].contains($0.id) }.count, 2)
+    }
+
     func testAHabitIsFollowed() throws {
         let past = try (2...4).map { try workout(["bench", "raise", "curl"], started: now.addingTimeInterval(Double(-$0) * 7 * 86_400)) }
         let found = try suggest(try workout(["bench"], started: now, finished: false), past: past, minutes: 25)

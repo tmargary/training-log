@@ -17,6 +17,9 @@ struct SettingsView: View {
                 NavigationLink { TrainingPreferencesView(store: store, language: language) } label: {
                     IconLabel(language.text("Training preferences", "Մարզման նախընտրություններ"), systemImage: "slider.horizontal.3")
                 }
+                NavigationLink { CoachingRulesView(store: store, language: language) } label: {
+                    IconLabel(language.text("AI coaching rules", "ԱԲ մարզչի կանոններ"), systemImage: "sparkles")
+                }
             }
             Section {
                 Toggle(isOn: $showsLiveActivity) { IconLabel(language.text("Show on Lock Screen", "Ցուցադրել կողպէկրանին"), systemImage: "lock.iphone") }

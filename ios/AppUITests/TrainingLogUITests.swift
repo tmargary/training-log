@@ -241,13 +241,60 @@ final class TrainingLogUITests: XCTestCase {
         app.buttons["minimize-workout"].tap()
 
         app.tabBars.buttons["Library"].tap()
-        XCTAssertTrue(app.buttons["muscle-filter"].waitForExistence(timeout: 5))
+        let front = app.descendants(matching: .any)["body-front"].firstMatch
+        XCTAssertTrue(front.waitForExistence(timeout: 5))
         capture("en-library")
-        app.buttons["muscle-filter"].tap()
-        app.buttons["Calves"].tap()
-        XCTAssertTrue(app.buttons["exercise-calf"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["exercise-bench"].exists)
+        tapChest(front)
+        XCTAssertTrue(app.buttons["chosen-muscle"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["exercise-bench"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["exercise-calf"].exists)
         capture("en-filter")
+    }
+
+    func testChoosingWhatToTrainAndWhoBuildsIt() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launchEnvironment["UI_TEST_AI"] = "1"
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.buttons["start-workout"].tap()
+        finishWorkout()
+        app.buttons["completion-done"].tap()
+        XCTAssertTrue(app.buttons["suggest-workout"].waitForExistence(timeout: 10))
+        app.buttons["suggest-workout"].tap()
+        let upper = app.buttons["focus-upper"]
+        XCTAssertTrue(upper.waitForExistence(timeout: 10))
+        scroll(to: upper)
+        upper.tap()
+        XCTAssertTrue(app.staticTexts["chosen-focus"].waitForExistence(timeout: 5))
+        capture("en-focus")
+        let ai = app.buttons["Apple AI"]
+        scroll(to: ai)
+        ai.tap()
+        let create = app.buttons["create-with-ai"]
+        scroll(to: create)
+        create.tap()
+        XCTAssertTrue(app.staticTexts["ai-reason"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["planned-exercise"].firstMatch.waitForExistence(timeout: 5))
+        capture("en-ai-plan")
+    }
+
+    func testAnImportedSessionCanBeStarted() throws {
+        app.launchEnvironment["UI_TEST_IMPORT"] = #"{"amoor":1,"title":"Imported","exercises":[{"name":"Barbell Bench Press","sets":2,"reps":8,"weightKg":40}]}"#
+        app.launch()
+        XCTAssertTrue(app.buttons["suggest-workout"].firstMatch.waitForExistence(timeout: 20))
+        app.buttons["suggest-workout"].firstMatch.tap()
+        let other = app.buttons["Other AI"]
+        XCTAssertTrue(other.waitForExistence(timeout: 10))
+        scroll(to: other)
+        other.tap()
+        let pick = app.buttons["paste-session"]
+        XCTAssertTrue(pick.waitForExistence(timeout: 10))
+        scroll(to: pick)
+        pick.tap()
+        XCTAssertTrue(waitUntil { self.app.buttons.matching(identifier: "planned-exercise").count == 1 }, "The imported workout is shown")
+        capture("en-imported")
+        app.buttons["start-suggested-workout"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["workout-exercise"].firstMatch.waitForExistence(timeout: 10), "The imported session is running")
     }
 
     func testChoosingAMuscleOnTheBodyFiltersTheLibrary() {
@@ -1514,7 +1561,7 @@ final class TrainingLogUITests: XCTestCase {
 
         app.tabBars.buttons["Library"].tap()
         let bench = app.buttons["recent-exercise-bench"]
-        XCTAssertTrue(app.buttons["muscle-filter"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Add exercise"].waitForExistence(timeout: 5))
         scroll(to: bench)
         bench.tap()
         let pause = app.buttons["Pause movement"]
