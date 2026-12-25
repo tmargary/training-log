@@ -82,7 +82,7 @@ final class TrainingLogUITests: XCTestCase {
         armenian.tap()
         XCTAssertTrue(armenianSettings.waitForExistence(timeout: 5))
         app.tabBars.buttons["Այսօր"].tap()
-        XCTAssertTrue(app.navigationBars["Մարզման օրագիր"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Ամուր"].waitForExistence(timeout: 5))
         app.terminate()
         app.launch()
         XCTAssertTrue(armenianSettings.waitForExistence(timeout: 10))
