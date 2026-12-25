@@ -37,12 +37,13 @@ struct ExercisePickerSheet: View {
     /// Also finds exercises that plans never use.
     var includesLibrary = true
     var replaced: ExerciseDefinition? = nil
+    var suggestsNext = false
     let choose: (ExerciseDefinition) -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            CatalogView(store: store, language: language, includesLibrary: includesLibrary, replaced: replaced, choose: choose)
+            CatalogView(store: store, language: language, includesLibrary: includesLibrary, replaced: replaced, suggestsNext: suggestsNext, choose: choose)
                 .toolbar { ToolbarItem(placement: .cancellationAction) {
                     Button(language.text("Cancel", "Չեղարկել")) { dismiss() }
                 } }

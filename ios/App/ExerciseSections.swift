@@ -31,6 +31,12 @@ extension ExerciseFilter {
 }
 
 extension WorkoutStore {
+    /// Five exercises for this moment of the workout, from the app's own, the user's and the ones trained before.
+    func nextSuggestions(for session: WorkoutSession) -> (stage: NextExerciseSuggester.Stage, list: [NextExerciseSuggester.Suggestion]) {
+        let suggester = NextExerciseSuggester(profiles: profiles, aliases: aliases)
+        return (suggester.stage(of: session, in: data), suggester.suggestions(from: catalog, session: session, data: data))
+    }
+
     /// The exercises among these that were trained in the last three months, latest first.
     func recent(among exercises: [ExerciseDefinition], now: Date = Date()) -> [ExerciseDefinition] {
         let listed = Dictionary(exercises.map { ($0.id, $0) }) { first, _ in first }

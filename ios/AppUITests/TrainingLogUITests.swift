@@ -1045,6 +1045,21 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(exercises.firstMatch.isSelected, "The exercise that is left is open")
     }
 
+    func testAddingAnExerciseStartsWithSuggestions() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.buttons["start-workout"].tap()
+        XCTAssertTrue(totals("6/6").waitForExistence(timeout: 5))
+        app.buttons["add-exercise"].firstMatch.tap()
+        let suggested = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'suggested-'"))
+        XCTAssertTrue(suggested.firstMatch.waitForExistence(timeout: 5))
+        capture("en-picker-suggested")
+        let name = suggested.firstMatch.identifier
+        suggested.firstMatch.tap()
+        XCTAssertTrue(waitUntil { app.buttons.matching(identifier: "workout-exercise").count == 3 }, "\(name) was added")
+    }
+
     func testTappingTheOpenPictureShowsTheExercise() throws {
         app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
         app.launch()
