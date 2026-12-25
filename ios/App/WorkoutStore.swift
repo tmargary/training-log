@@ -147,8 +147,17 @@ final class WorkoutStore {
 
     /// Weight step used for suggestions: the user's choice, then the catalog's, then 2.5 kg.
     func weightStep(for exerciseID: String) -> Double {
-        data.exercisePreferences(for: exerciseID).increment ?? profiles[exerciseID]?.increment ?? 2.5
+        data.exercisePreferences(for: exerciseID).increment ?? profiles[exerciseID]?.increment ?? Self.standardWeightStep
     }
+
+    /// Kilograms one tap adds or removes. Bodyweight exercises have a step of zero, so that no added weight is suggested,
+    /// but the buttons must still work for those who add some.
+    func weightButtonStep(for exerciseID: String) -> Double {
+        let step = weightStep(for: exerciseID)
+        return step > 0 ? step : Self.standardWeightStep
+    }
+
+    private static let standardWeightStep = 2.5
 
     /// Bar weight for barbell exercises: the user's choice, then the default. Nil for other equipment.
     func barWeight(for exerciseID: String) -> Double? {

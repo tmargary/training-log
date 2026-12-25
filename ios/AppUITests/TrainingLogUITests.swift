@@ -1131,6 +1131,24 @@ final class TrainingLogUITests: XCTestCase {
         capture("en-finish-summary")
     }
 
+    func testTheWeightOfABodyweightExerciseCanBeRaisedFromZero() {
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.buttons["start-workout"].tap()
+        app.buttons["add-exercise"].tap()
+        pickExercise("pull-up", id: "pull_up")
+        let weight = app.textFields["set-weight"], less = app.buttons["Decrease Weight in kilograms"], more = app.buttons["Increase Weight in kilograms"]
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        XCTAssertFalse(less.isEnabled, "Nothing is below zero")
+        more.tap()
+        XCTAssertTrue(waitUntil { weight.value as? String == "2.5" })
+        more.tap()
+        XCTAssertTrue(waitUntil { weight.value as? String == "5" })
+        less.tap()
+        less.tap()
+        XCTAssertTrue(waitUntil { weight.value as? String == "0" && !less.isEnabled })
+    }
+
     func testEditingANumberEndsWithATapOutside() throws {
         app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
         app.launch()

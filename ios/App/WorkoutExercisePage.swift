@@ -138,7 +138,7 @@ struct WorkoutExercisePage<Banner: View>: View {
         let logRound = round.isEmpty ? nil : SetEditor.Round(count: round.count) { if !model.isRepeatedTap() { model.logRound(from: set.id) } }
         return SetEditor(language: language, unit: exercise.definition.unit, index: index + 1, total: exercise.sets.count, initial: set,
                          style: model.planned(index, of: exercise)?.style ?? .standard, suggest: { model.suggestion(index, of: exercise, style: $0) }, isNext: true,
-                         bar: store.barWeight(for: id), step: store.weightStep(for: id), hold: hold, round: logRound, isFresh: { model.isRepeatedTap() },
+                         bar: store.barWeight(for: id), step: store.weightButtonStep(for: id), hold: hold, round: logRound, isFresh: { model.isRepeatedTap() },
                          draft: model.draft(for: set.id), draftChanged: { model.keepDraft($0, for: set.id) }) { weight, amount, rir, style in
             guard !model.isRepeatedTap() else { return false }
             return model.log(set.id, in: exercise.id, weight: weight, amount: amount, rir: rir, style: style)

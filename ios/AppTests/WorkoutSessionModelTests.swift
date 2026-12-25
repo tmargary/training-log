@@ -79,6 +79,13 @@ struct WorkoutSessionModelTests {
         #expect(model.lacksRIR(try #require(store.active?.exercises.first)) == asks)
     }
 
+    @Test func `the weight buttons change the weight of every exercise`() {
+        #expect(store.weightStep(for: "pull_up") == 0, "No added weight is suggested")
+        #expect(store.weightButtonStep(for: "pull_up") == 2.5)
+        #expect(store.weightButtonStep(for: "machine_press") == store.weightStep(for: "machine_press"))
+        #expect(store.profiles.keys.allSatisfy { store.weightButtonStep(for: $0) > 0 })
+    }
+
     @Test func `a missing weight counts as zero`() throws {
         try startWorkout(sets: 2)
         let first = try #require(model.nextSet)

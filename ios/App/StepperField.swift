@@ -51,10 +51,13 @@ struct StepperField: View {
     private var rolls: Bool { !isFocused && !text.isEmpty }
 
     private func button(_ symbol: String, by change: Double, label: String) -> some View {
-        Button { text = max(0, (Double(userInput: text) ?? Double(userInput: placeholder) ?? 0) + change).inputText } label: {
+        let value = Double(userInput: text) ?? Double(userInput: placeholder) ?? 0
+        return Button { text = max(0, value + change).inputText } label: {
             Image(systemName: symbol).font(.headline).frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .buttonStyle(.borderless).buttonRepeatBehavior(.enabled).accessibilityLabel(label)
+        // Nothing is below zero.
+        .disabled(change < 0 && value <= 0)
     }
 }
 
