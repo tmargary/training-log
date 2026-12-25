@@ -991,11 +991,14 @@ final class TrainingLogUITests: XCTestCase {
         amount.tap()
         amount.typeText("9")
         XCTAssertEqual(amount.value as? String, "9", "The keyboard stays for the other field")
+        XCTAssertFalse(app.buttons["60 s"].exists, "The rest bar does not cover the set while typing")
         capture("en-session-typing")
         app.staticTexts["current-set"].tap()
         XCTAssertTrue(keyboard.waitForNonExistence(timeout: 10), "A tap outside the fields closes the keyboard")
         XCTAssertEqual(weight.value as? String, "65")
         XCTAssertEqual(amount.value as? String, "9")
+
+        XCTAssertTrue(waitUntil { self.app.buttons["60 s"].exists || self.app.buttons["show-rest-timer"].exists }, "The rest bar returns")
 
         // The bar at the top is outside as well, and a button does its work with the same tap.
         amount.tap()

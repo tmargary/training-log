@@ -58,7 +58,8 @@ public struct WorkoutLogging: Sendable {
             return planned == style || (previous.isEmpty && planned.isComparable(to: style)) ? plan : nil
         }
         let plannedAmount = prescription?.amounts.flatMap { $0.indices.contains(regularIndex) ? $0[regularIndex] : nil } ?? prescription?.amount
-        var weight = prescription?.load ?? preceding?.weightKg ?? historical?.weightKg ?? (bodyweight ? 0 : nil)
+        // The weight lifted today counts more than the plan: whoever loaded another one keeps it for the next set.
+        var weight = preceding?.weightKg ?? prescription?.load ?? historical?.weightKg ?? (bodyweight ? 0 : nil)
         var amount = plannedAmount ?? preceding?.amount ?? historical?.amount
         if set.isDrop {
             weight = (preceding?.weightKg ?? weight).map { value in

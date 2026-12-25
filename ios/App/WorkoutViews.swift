@@ -388,7 +388,7 @@ struct WorkoutNoteEditor: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         Form {
-            TextField(language.text("Notes", "Նշումներ"), text: $note, axis: .vertical).lineLimit(5...15)
+            TextField(language.text("Notes", "Նշումներ"), text: $note, axis: .vertical).lineLimit(5...15).closesKeyboardOnTapOutside()
             Text("\(note.count) / 4000").font(.caption).foregroundStyle(Color.secondaryText)
         }
         .navigationTitle(language.text("Notes", "Նշումներ"))

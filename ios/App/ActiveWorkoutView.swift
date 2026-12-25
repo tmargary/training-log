@@ -122,7 +122,12 @@ struct ActiveWorkoutView: View {
             Button(language.text("Finish", "Ավարտել")) { finish() }.accessibilityIdentifier("finish-confirm")
             Button(language.text("Cancel", "Չեղարկել"), role: .cancel) {}
         } message: {
-            Text(language.text("Logged sets will be saved in history.", "Գրանցված մոտեցումները կպահպանվեն պատմության մեջ։"))
+            if let session = store.active, session.loggedSets < session.totalSets {
+                Text(language.text("\(session.loggedSets) of \(session.totalSets) sets are logged. The others will not count.",
+                                   "Գրանցված է \(session.loggedSets)/\(session.totalSets) մոտեցում։ Մյուսները չեն հաշվվի։"))
+            } else {
+                Text(language.text("Logged sets will be saved in history.", "Գրանցված մոտեցումները կպահպանվեն պատմության մեջ։"))
+            }
         }
     }
 

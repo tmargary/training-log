@@ -138,7 +138,11 @@ struct WorkoutExercisePage<Banner: View>: View {
     /// A record of today and the reason for the suggested weight. They scroll away, unlike the header.
     @ViewBuilder
     private var highlights: some View {
-        let record = model.record(of: exercise), advice = exercise.prescription?.advice(language)
+        let record = model.record(of: exercise)
+        let advice = model.lacksRIR(exercise)
+            ? language.text("You reached the top of the range. Add the RIR of your last set, so the app knows when to raise the weight.",
+                            "Հասել ես կրկնությունների վերին սահմանին։ Նշիր վերջին մոտեցման RIR-ը, որպեսզի հավելվածն իմանա, երբ ավելացնել քաշը։")
+            : exercise.prescription?.advice(language)
         if record != nil || advice != nil {
             Section {
                 VStack(alignment: .leading, spacing: 6) {

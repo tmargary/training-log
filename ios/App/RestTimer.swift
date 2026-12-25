@@ -189,10 +189,12 @@ struct RestTimerBar: View {
     let timer: RestTimerController
     let language: TrainingLanguage
     @Binding var isCollapsed: Bool
+    @State private var isTyping = false
 
     var body: some View {
         ZStack(alignment: .trailing) {
-            if isCollapsed {
+            // Without a countdown there is nothing to follow while typing, and the bar would cover the set.
+            if isTyping, timer.deadline == nil { EmptyView() } else if isCollapsed {
                 Button { isCollapsed = false } label: { RestTimerPill(timer: timer).padding(.horizontal, 14).frame(minWidth: 52, minHeight: 48).contentShape(Capsule()) }
                     .buttonStyle(.plain)
                     .glassEffect(.regular.interactive(), in: Capsule())
@@ -200,7 +202,7 @@ struct RestTimerBar: View {
                     .transition(.scale(scale: 0.95, anchor: .trailing).combined(with: .opacity))
             } else {
                 RestTimerView(timer: timer, language: language)
-                    .padding(.horizontal, 12).padding(.vertical, 6).frame(maxWidth: .infinity)
+                    .padding(.horizontal, 12).padding(.vertical, 4).frame(maxWidth: .infinity)
                     .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24))
                     .transition(.scale(scale: 0.95, anchor: .trailing).combined(with: .opacity))
             }
@@ -208,6 +210,7 @@ struct RestTimerBar: View {
         .frame(maxWidth: .infinity, alignment: .trailing)
         .padding(.horizontal).padding(.bottom, 4)
         .motion(Motion.enter, value: isCollapsed)
+        .onKeyboardChange { isTyping = $0 }
     }
 }
 
@@ -234,6 +237,9 @@ struct RestTimerPill: View {
 struct RestTimerView: View {
     let timer: RestTimerController
     let language: TrainingLanguage
+    /// With the space around it, a button is 44 points high. It is pressed in passing, with tired hands.
+    private static let labelHeight: CGFloat = 30
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let deadline = timer.deadline {
@@ -246,11 +252,14 @@ struct RestTimerView: View {
                         Spacer()
                         Text(String(format: "%d:%02d", seconds / 60, seconds % 60)).font(.title3.bold()).rollingNumber(Double(seconds))
                         if timer.holdSetID == nil {
-                            Button("+" + language.seconds(30)) { timer.extend() }.buttonStyle(.bordered)
+                            Button { timer.extend() } label: { Text("+" + language.seconds(30)).frame(minHeight: Self.labelHeight) }.buttonStyle(.bordered)
                         } else if timer.hold?.isSwitching == false {
-                            Button(language.text("Done", "Պատրաստ է"), action: timer.finishHold).buttonStyle(.bordered).accessibilityIdentifier("finish-hold")
+                            Button(action: timer.finishHold) { Text(language.text("Done", "Պատրաստ է")).frame(minHeight: Self.labelHeight) }.buttonStyle(.bordered).accessibilityIdentifier("finish-hold")
                         }
-                        Button(language.text("Stop", "Կանգնեցնել"), systemImage: "xmark.circle", action: timer.cancel).labelStyle(.iconOnly)
+                        Button(action: timer.cancel) {
+                            Label(language.text("Stop", "Կանգնեցնել"), systemImage: "xmark.circle").labelStyle(.iconOnly).font(.title3)
+                                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                        }
                     }
                     .sensoryFeedback(.success, trigger: seconds == 0) { _, finished in finished }
                     .sensoryFeedback(.impact, trigger: seconds) { _, left in timer.hold != nil && (1...3).contains(left) }
@@ -258,7 +267,7 @@ struct RestTimerView: View {
             } else {
                 HStack {
                     ForEach([60, 90, 120], id: \.self) { seconds in
-                        Button(language.seconds(seconds)) { timer.startRest(seconds: seconds) }.buttonStyle(.bordered)
+                        Button { timer.startRest(seconds: seconds) } label: { Text(language.seconds(seconds)).frame(minWidth: 40, minHeight: Self.labelHeight) }.buttonStyle(.bordered)
                     }
                     if !timer.alertsEnabled {
                         Spacer()

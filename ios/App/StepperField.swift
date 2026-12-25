@@ -30,7 +30,7 @@ struct StepperField: View {
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
         .background(Color.imageBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .background { TapOutside(isActive: isFocused) { isFocused = false } }
+        .closesKeyboardOnTapOutside($isFocused)
         // Typing replaces the suggested value instead of adding digits to it.
         .task(id: isFocused) {
             guard isFocused else { return }
@@ -46,61 +46,6 @@ struct StepperField: View {
             Image(systemName: symbol).font(.headline).frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .buttonStyle(.borderless).buttonRepeatBehavior(.enabled).accessibilityLabel(label)
-    }
-}
-
-/// Reports a tap anywhere in the window except in a text field. The number pads have no key that closes them.
-/// The touch still reaches what lies below it, so one tap can leave the field and press a button.
-private struct TapOutside: UIViewRepresentable {
-    let isActive: Bool
-    let action: () -> Void
-
-    func makeUIView(context: Context) -> Anchor { Anchor() }
-
-    func updateUIView(_ view: Anchor, context: Context) {
-        view.action = action
-        view.recognizer.isEnabled = isActive
-    }
-
-    static func dismantleUIView(_ view: Anchor, coordinator: ()) { view.recognizer.view?.removeGestureRecognizer(view.recognizer) }
-
-    /// Puts the recognizer on the window it is shown in, which also covers the bars around the page.
-    final class Anchor: UIView, UIGestureRecognizerDelegate {
-        var action: () -> Void = {}
-        let recognizer = UITapGestureRecognizer()
-
-        init() {
-            super.init(frame: .zero)
-            isUserInteractionEnabled = false
-            recognizer.isEnabled = false
-            recognizer.cancelsTouchesInView = false
-            recognizer.delaysTouchesEnded = false
-            recognizer.delegate = self
-            recognizer.addTarget(self, action: #selector(tapped))
-        }
-
-        @available(*, unavailable)
-        required init?(coder: NSCoder) { nil }
-
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            recognizer.view?.removeGestureRecognizer(recognizer)
-            window?.addGestureRecognizer(recognizer)
-        }
-
-        @objc private func tapped() { action() }
-
-        /// A tap in this field moves the cursor, and one in another field moves the keyboard there.
-        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-            var view = touch.view
-            while let current = view {
-                if current is any UITextInput { return false }
-                view = current.superview
-            }
-            return true
-        }
-
-        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
     }
 }
 

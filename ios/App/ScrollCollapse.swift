@@ -1,6 +1,5 @@
 import SwiftUI
 import TrainingCore
-import UIKit
 
 private struct CollapsesOnScroll<Target: Equatable>: ViewModifier {
     @Binding var isCollapsed: Bool
@@ -13,6 +12,8 @@ private struct CollapsesOnScroll<Target: Equatable>: ViewModifier {
         var position = 0.0
         var awaitsAutomaticMovement = false
         var ignoresMovementUntil = Date.distantPast
+        /// Set while the keyboard is open, with the state from before.
+        var beforeTyping: Bool?
     }
     private struct Position: Equatable { let current: Double; let maximum: Double }
 
@@ -26,6 +27,8 @@ private struct CollapsesOnScroll<Target: Equatable>: ViewModifier {
                          maximum: geometry.contentSize.height + geometry.contentInsets.top + geometry.contentInsets.bottom - geometry.containerSize.height)
             } action: { _, new in
                 tracker.position = new.current
+                // The keyboard resizes and moves the list, which is not scrolling.
+                if tracker.beforeTyping != nil { return }
                 if tracker.awaitsAutomaticMovement {
                     tracker.awaitsAutomaticMovement = false
                     tracker.ignoresMovementUntil = Date().addingTimeInterval(0.8)
@@ -35,7 +38,17 @@ private struct CollapsesOnScroll<Target: Equatable>: ViewModifier {
                 if isCollapsed != tracker.direction.isCollapsed { isCollapsed = tracker.direction.isCollapsed }
             }
             .onChange(of: isCollapsed) { tracker.direction.reset(isCollapsed: isCollapsed, at: tracker.position) }
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in isCollapsed = true }
+            .onKeyboardChange { isOpen in
+                if isOpen {
+                    // The keyboard is announced again when it changes, for example from one number pad to another.
+                    if tracker.beforeTyping == nil { tracker.beforeTyping = isCollapsed }
+                    isCollapsed = true
+                } else if let before = tracker.beforeTyping {
+                    tracker.beforeTyping = nil
+                    tracker.ignoresMovementUntil = Date().addingTimeInterval(0.8)
+                    isCollapsed = before
+                }
+            }
     }
 }
 

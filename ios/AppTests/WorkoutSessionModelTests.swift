@@ -47,6 +47,20 @@ struct WorkoutSessionModelTests {
         #expect(model.timer.deadline != nil)
     }
 
+    @Test(arguments: [nil, 3] as [Int?]) func `asks for the RIR that keeps a weight from going up`(rir: Int?) throws {
+        let press = try #require(store.exercise("machine_press"))
+        #expect(store.start())
+        #expect(store.change { try $0.addExercise(press) })
+        let set = try #require(model.nextSet)
+        #expect(model.log(set.set.id, in: set.exercise.id, weight: 60, amount: 20, rir: rir))
+        #expect(store.finishActiveWorkout() != nil)
+
+        let plan = try JSONDecoder().decode(PlannedExercise.self, from: Data(#"{"id":"machine_press","sets":1,"low":10,"high":12,"rir":3,"rest":90,"load":60,"amount":12,"reason":"steady"}"#.utf8))
+        #expect(store.start())
+        #expect(store.change { try $0.addExercise(press, prescription: plan) })
+        #expect(model.lacksRIR(try #require(store.active?.exercises.first)) == (rir == nil))
+    }
+
     @Test func `a missing weight counts as zero`() throws {
         try startWorkout(sets: 2)
         let first = try #require(model.nextSet)

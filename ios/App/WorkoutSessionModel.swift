@@ -204,6 +204,13 @@ final class WorkoutSessionModel {
         startRest(after: last.set.id)
     }
 
+    /// Whether the last workout reached the top of the range, but the plan keeps the weight because the last set has no RIR.
+    func lacksRIR(_ exercise: WorkoutExercise) -> Bool {
+        guard let store, let plan = exercise.prescription, plan.reason == "steady", let load = plan.load, let last = store.history(of: exercise.definition).first else { return false }
+        let sets = last.sets.filter { $0.weightKg == load }
+        return sets.count >= plan.sets && sets.last?.rir == nil && sets.allSatisfy { ($0.amount ?? 0) >= plan.high }
+    }
+
     /// The estimated maximum of an exercise when its sets today beat every earlier workout.
     func record(of exercise: WorkoutExercise) -> Double? {
         guard let store, store.profile(for: exercise.definition.id)?.noEstimate != true, exercise.sets.contains(where: \.isLogged) else { return nil }

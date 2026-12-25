@@ -67,6 +67,19 @@ struct SetStyleTests {
         #expect(logging.entry(for: today.exercises[0], index: 1, previous: [], style: .wide).weight == 120)
     }
 
+    @Test func theWeightOfTheLastSetIsKeptOverThePlan() throws {
+        let plan = try JSONDecoder().decode(PlannedExercise.self, from: Data(#"{"id":"leg_press","sets":3,"low":10,"high":12,"rir":3,"rest":90,"load":60,"amount":10,"amounts":[12,11,10],"reason":"steady"}"#.utf8))
+        var today = WorkoutSession(startedAt: now)
+        try today.addExercise(press, prescription: plan, at: now)
+        let id = today.exercises[0].id
+        while today.exercises[0].sets.count < 3 { try today.addSet(to: id, at: now) }
+        #expect(logging.entry(for: today.exercises[0], index: 1, previous: []).weight == 60)
+        try today.logSet(exerciseID: id, setID: today.exercises[0].sets[0].id, weightKg: 65, amount: 12, rir: nil, at: now)
+        let next = logging.entry(for: today.exercises[0], index: 1, previous: [])
+        #expect(next.weight == 65)
+        #expect(next.amount == 11)
+    }
+
     @Test func recordsCompareOneStyle() throws {
         let past = try workout(daysAgo: 7, [(.standard, 100, 10), (.single, 40, 10)])
         let today = try workout(daysAgo: 0, [(.single, 50, 10)])
