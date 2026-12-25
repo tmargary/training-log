@@ -43,6 +43,14 @@ struct ActiveWorkoutView: View {
         var id: String { if case .replace(let id) = self { id.uuidString } else { "add" } }
     }
 
+    /// Finishing an exercise out of order can leave the next one as it was, so both are watched.
+    private struct Turn: Equatable {
+        let next: UUID?
+        let done: Set<UUID>
+    }
+
+    private var turn: Turn { Turn(next: model.nextSet?.exercise.id, done: Set(store.active?.exercises.filter(\.isComplete).map(\.id) ?? [])) }
+
     private struct Change {
         let old: WorkoutExercise
         let new: ExerciseDefinition
@@ -108,10 +116,11 @@ struct ActiveWorkoutView: View {
         .onAppear { timer.attach(to: store.active); SoundEffect.prepare() }
         .onChange(of: store.active) { _, session in timer.attach(to: session) }
         // Follows the workout: opens on the next set, and moves on when an exercise is done here or from the Lock Screen.
-        .onChange(of: model.nextSet?.exercise.id, initial: true) { old, id in
-            guard let id else { return }
+        .onChange(of: turn, initial: true) { old, new in
+            let finished = new.done.subtracting(old.done).first
+            guard let id = new.next, old == new || old.next != id || finished != nil else { return }
             open(id)
-            showNext(id, after: old)
+            showNext(id, after: finished)
         }
         .overlay {
             if let upNext, let seconds = Self.nextExerciseSeconds {

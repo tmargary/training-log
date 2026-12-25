@@ -622,8 +622,9 @@ final class TrainingLogUITests: XCTestCase {
         let first = exercises.element(boundBy: 0).label
         exercises.element(boundBy: 0).press(forDuration: 0.45, thenDragTo: exercises.element(boundBy: 1), withVelocity: .slow, thenHoldForDuration: 0.2)
         XCTAssertTrue(waitUntil { exercises.element(boundBy: 1).label == first }, "The picture moved one place later")
-        exercises.element(boundBy: 2).tap()
-        XCTAssertTrue(waitUntil { exercises.element(boundBy: 2).isSelected })
+        XCTAssertFalse(exercises.element(boundBy: 0).isSelected)
+        exercises.element(boundBy: 0).tap()
+        XCTAssertTrue(waitUntil { exercises.element(boundBy: 0).isSelected })
 
         app.buttons["arrange-strip"].tap()
         XCTAssertTrue(app.buttons["save-order"].waitForExistence(timeout: 5))
@@ -1413,8 +1414,7 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertEqual(row.label, deleted, "Nothing is deleted before confirming")
         capture("en-swipe-confirm")
         confirm.tap()
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in row.exists && row.label != deleted }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 5), .completed, "The workout leaves history")
+        XCTAssertTrue(waitUntil { row.exists && row.label != deleted }, "The workout leaves history")
     }
 
     func testRestTimerTechniqueAndTrends() throws {
