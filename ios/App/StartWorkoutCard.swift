@@ -16,7 +16,7 @@ struct StartWorkoutCard: View {
                 Button { start { store.start(plan) } } label: {
                     WideButtonLabel(title: language.text("Start workout", "Սկսել մարզումը"), systemImage: "play.fill")
                 }
-                .buttonStyle(.glassProminent).tint(.prominentFill).disabled(model.isUpdating).accessibilityIdentifier("start-suggested-workout")
+                .buttonStyle(.punch).disabled(model.isUpdating).accessibilityIdentifier("start-suggested-workout")
             } else {
                 Text(language.text("Ready to train?", "Պատրա՞ստ ես մարզվել")).font(.largeTitle.bold())
                 NavigationLink { PlanningView(store: store, model: model, language: language, started: open) } label: {
