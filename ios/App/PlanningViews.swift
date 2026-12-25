@@ -138,6 +138,12 @@ struct PlanningView: View {
                 } else if model.creator == .ai { EmptyView() }
                 else if let error = model.error { Text(error).foregroundStyle(.red) }
                 else { ProgressView().frame(maxWidth: .infinity) }
+                OtherAICard(store: store, language: language)
+                OtherAICard(store: store, language: language) {
+                    model.reset()
+                    dismiss()
+                    started()
+                }
             }
             .padding(16)
             .motion(Motion.enter, value: model.plan?.items.map(\.id))
