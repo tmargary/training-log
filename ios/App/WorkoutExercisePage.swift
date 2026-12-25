@@ -179,21 +179,30 @@ struct WorkoutExercisePage<Banner: View>: View {
     private var target: String? { exercise.prescription?.target(language) }
 
     private var menu: some View {
-        Menu {
-            Button(language.text("Reorder exercises", "Դասավորել վարժությունները"), action: arrange).disabled(session.exercises.count < 2)
-            SuggestionPicker(store: store, exercise: exercise.definition, language: language)
-            if exercise.isRepetitionBased {
-                Button(language.text("Add drop set", "Ավելացնել drop-սեթ")) { store.change { try $0.addDropSet(to: exercise.id) } }
-            }
-            if exercise.groupID != nil {
-                Button(language.text("Ungroup superset", "Բաժանել սուպերսեթը")) { store.change { try $0.ungroup(exercise.id) } }
-            } else if let index = session.exercises.firstIndex(where: { $0.id == exercise.id }), session.exercises.indices.contains(index + 1), session.exercises[index + 1].groupID == nil {
-                Button(language.text("Superset with next", "Սուպերսեթ հաջորդի հետ")) { store.change { try $0.groupWithNext(exercise.id) } }
-            }
-            ExerciseOrderMenuItems(exerciseID: exercise.id, exercises: session.exercises, language: language) { offset in
-                store.change { try $0.moveExercise(exercise.id, by: offset) }
-            } remove: { removeExercise() }
-        } label: { ExerciseMenuLabel(name: exercise.definition.name(language), language: language) }
+        ExerciseOptionsButton(name: exercise.definition.name(language), language: language, options: menuOptions)
+    }
+
+    private var menuOptions: [PopoverOption] {
+        var options = [PopoverOption(id: "exercise-reorder", title: language.text("Reorder exercises", "Դասավորել վարժությունները"), symbol: "arrow.up.arrow.down",
+                                     isEnabled: session.exercises.count > 1, action: arrange)]
+        options += store.suggestionOptions(for: exercise.definition, language)
+        if exercise.isRepetitionBased {
+            options.append(PopoverOption(id: "exercise-drop-set", title: language.text("Add drop set", "Ավելացնել drop-սեթ"), symbol: "arrow.down.to.line") {
+                store.change { try $0.addDropSet(to: exercise.id) }
+            })
+        }
+        if exercise.groupID != nil {
+            options.append(PopoverOption(id: "exercise-ungroup", title: language.text("Ungroup superset", "Բաժանել սուպերսեթը"), symbol: "rectangle.split.2x1") {
+                store.change { try $0.ungroup(exercise.id) }
+            })
+        } else if let index = session.exercises.firstIndex(where: { $0.id == exercise.id }), session.exercises.indices.contains(index + 1), session.exercises[index + 1].groupID == nil {
+            options.append(PopoverOption(id: "exercise-superset", title: language.text("Superset with next", "Սուպերսեթ հաջորդի հետ"), symbol: "link") {
+                store.change { try $0.groupWithNext(exercise.id) }
+            })
+        }
+        return options + PopoverOption.order(of: exercise.id, in: session.exercises, language, move: { offset in
+            store.change { try $0.moveExercise(exercise.id, by: offset) }
+        }, remove: removeExercise)
     }
 
     private var nextButton: some View {

@@ -104,18 +104,20 @@ struct WorkoutAmendmentView: View {
                 ExerciseHeader(store: store, exercise: exercise.definition, language: language)
                 Spacer()
                 ChangeExerciseButton(exercise: exercise.definition, language: language) { changing = exercise; changed = exercise.id }
-                Menu {
-                    if exercise.canAddDropSet {
-                        Button(language.text("Add drop set", "Ավելացնել drop-սեթ")) { addSet(to: exercise, isDrop: true) }
-                    }
-                    ExerciseOrderMenuItems(exerciseID: exercise.id, exercises: amendment.draft.exercises, language: language) { offset in
-                        perform { try amendment.moveExercise(exercise.id, by: offset) }
-                    } remove: {
-                        perform { try amendment.removeExercise(exercise.id) }
-                    }
-                } label: { ExerciseMenuLabel(name: exercise.definition.name(language), language: language) }
+                ExerciseOptionsButton(name: exercise.definition.name(language), language: language, options: options(for: exercise))
             }
         }
+    }
+
+    private func options(for exercise: WorkoutExercise) -> [PopoverOption] {
+        let drop = PopoverOption(id: "exercise-drop-set", title: language.text("Add drop set", "Ավելացնել drop-սեթ"), symbol: "arrow.down.to.line") {
+            addSet(to: exercise, isDrop: true)
+        }
+        return (exercise.canAddDropSet ? [drop] : []) + PopoverOption.order(of: exercise.id, in: amendment.draft.exercises, language, move: { offset in
+            perform { try amendment.moveExercise(exercise.id, by: offset) }
+        }, remove: {
+            perform { try amendment.removeExercise(exercise.id) }
+        })
     }
 
     private func addSet(to exercise: WorkoutExercise, isDrop: Bool) {

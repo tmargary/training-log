@@ -1061,6 +1061,10 @@ final class TrainingLogUITests: XCTestCase {
         close.tap()
         XCTAssertTrue(close.waitForNonExistence(timeout: 5))
         XCTAssertTrue(second.isSelected)
+        openExerciseMenu()
+        XCTAssertTrue(app.buttons["exercise-move-earlier"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["suggest-normal"].isSelected)
+        capture("en-session-exercise-menu")
     }
 
     func testTheNextExerciseIsShownWhenOneIsDone() throws {
