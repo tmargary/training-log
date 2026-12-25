@@ -18,7 +18,7 @@ nonisolated struct DailyBackups: Sendable {
 
     init(directory: URL) { self.directory = directory }
 
-    /// `Files → On My iPhone → Training Log → Backups`.
+    /// `Files → On My iPhone → Amoor → Backups`.
     static func standard() -> DailyBackups { DailyBackups(directory: .documentsDirectory.appending(path: "Backups", directoryHint: .isDirectory)) }
 
     /// Newest first.

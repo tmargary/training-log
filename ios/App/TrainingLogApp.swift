@@ -19,6 +19,8 @@ struct StartupView: View {
     private let model = WorkoutSessionModel.shared
     @AppStorage("training.language") private var languageCode = "en"
     private var language: TrainingLanguage { TrainingLanguage(rawValue: languageCode) ?? .en }
+    /// Only for a fresh start of the app. UI tests go straight to the content.
+    @State private var isOpening = !UITestSupport.isActive
 
     var body: some View {
         Group {
@@ -34,6 +36,14 @@ struct StartupView: View {
                 }
             } else {
                 ProgressView(language.text("Loading", "Բեռնվում է"))
+            }
+        }
+        .overlay {
+            if isOpening {
+                OpeningAnimation(name: language.text("Amoor", "Ամուր")) {
+                    withAnimation(.easeInOut(duration: 0.3)) { isOpening = false }
+                }
+                .transition(.opacity)
             }
         }
         .task { model.open() }

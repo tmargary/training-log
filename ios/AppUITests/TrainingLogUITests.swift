@@ -90,7 +90,7 @@ final class TrainingLogUITests: XCTestCase {
         app.buttons["language-en"].tap()
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
         app.tabBars.buttons["Today"].tap()
-        XCTAssertTrue(app.navigationBars["Training Log"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Amoor"].waitForExistence(timeout: 5))
     }
 
     func testSuggestedWorkoutPersistsAndBackupControlsAreAvailable() {

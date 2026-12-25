@@ -51,7 +51,7 @@ struct TodayView: View {
             .motion(Motion.enter, value: dashboard == nil)
         }
         .background(Color.screen)
-        .navigationTitle(language.text("Training Log", "Մարզման օրագիր")).compactLargeTitle()
+        .navigationTitle(language.text("Amoor", "Ամուր")).compactLargeTitle()
         .task(id: store.data) { await refreshLoop() }
         .onChange(of: GoalState(week: reachedWeek, isCovered: isCovered), initial: true) { celebrateGoal() }
         .onChange(of: scenePhase) { if scenePhase == .active { Task { await refresh() } } }
