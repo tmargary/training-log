@@ -2,7 +2,7 @@ import AVFoundation
 
 /// Short, quiet sounds for moments when nobody looks at the screen. They play along with music and follow the silent switch.
 enum SoundEffect: String, CaseIterable, Sendable {
-    case countdownTick = "countdown-tick", setLogged = "set-logged", exerciseDone = "exercise-done", workoutDone = "workout-done", timerDone = "timer-done"
+    case countdownTick = "countdown-tick", setLogged = "set-logged", exerciseDone = "exercise-done", workoutDone = "workout-done", timerDone = "timer-done", workoutStarted = "workout-start"
 
     /// Loads the sounds before they are needed, because the first one would come late.
     static func prepare() { if isOn { Task { await SoundPlayer.shared.prepare() } } }

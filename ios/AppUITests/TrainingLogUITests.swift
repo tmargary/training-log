@@ -502,7 +502,6 @@ final class TrainingLogUITests: XCTestCase {
         app.launchEnvironment["UI_TEST_SEED"] = nil
         app.launch()
         chooseBackupFolder()
-        capture("en-folder-reinstalled")
         app.buttons["folder-backup"].firstMatch.tap()
         let confirm = app.buttons.matching(identifier: "restore-confirm").firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
