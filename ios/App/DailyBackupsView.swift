@@ -27,8 +27,8 @@ struct DailyBackupsView: View {
             } header: {
                 Text(language.text("In the app", "Հավելվածում"))
             } footer: {
-                Text(language.text("Saved automatically every day you use the app. The last \(DailyBackups.kept) are kept in Files → On My iPhone → Amur. These are deleted together with the app.",
-                                   "Ինքնաբերաբար պահվում է ամեն օր, երբ օգտագործում ես հավելվածը։ Վերջին \(DailyBackups.kept) պահուստները Files → On My iPhone → Amur պանակում են։ Դրանք կջնջվեն հավելվածի հետ։"))
+                Text(language.text("Saved automatically every day you use the app. The last \(DailyBackups.kept) are kept in Files → On My iPhone → Amoor. These are deleted together with the app.",
+                                   "Ինքնաբերաբար պահվում է ամեն օր, երբ օգտագործում ես հավելվածը։ Վերջին \(DailyBackups.kept) պահուստները Files → On My iPhone → Amoor պանակում են։ Դրանք կջնջվեն հավելվածի հետ։"))
             }
         }
         .navigationTitle(language.text("Daily backups", "Ամենօրյա պահուստներ"))

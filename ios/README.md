@@ -1,4 +1,4 @@
-# Amur (Training Log) — native iOS development
+# Amoor (Training Log) — native iOS development
 
 This is a separate SwiftUI application targeting iOS 26+, not a web view. The existing
 web application and its cloud data are independent of this development branch.
