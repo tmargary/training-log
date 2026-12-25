@@ -187,18 +187,30 @@ struct WideButtonLabel: View {
     }
 }
 
-/// Reorder and remove menu items shared by the live workout and the history editor.
-struct ExerciseOrderMenuItems: View {
-    let exerciseID: UUID
-    let exercises: [WorkoutExercise]
+extension PopoverOption {
+    /// Reorder and remove choices shared by the live workout and the history editor.
+    static func order(of exerciseID: UUID, in exercises: [WorkoutExercise], _ language: TrainingLanguage,
+                      move: @escaping (Int) -> Void, remove: @escaping () -> Void) -> [PopoverOption] {
+        [
+            PopoverOption(id: "exercise-move-earlier", title: language.text("Move earlier", "Տեղափոխել առաջ"), symbol: "arrow.left",
+                          isEnabled: exercises.first?.id != exerciseID) { move(-1) },
+            PopoverOption(id: "exercise-move-later", title: language.text("Move later", "Տեղափոխել հետ"), symbol: "arrow.right",
+                          isEnabled: exercises.last?.id != exerciseID) { move(1) },
+            PopoverOption(id: "exercise-remove", title: language.text("Remove exercise", "Հեռացնել վարժությունը"), symbol: "trash", role: .destructive, action: remove)
+        ]
+    }
+}
+
+/// The ••• button beside an exercise. A popover opens at once, unlike the system's menu.
+struct ExerciseOptionsButton: View {
+    let name: String
     let language: TrainingLanguage
-    let move: (Int) -> Void
-    let remove: () -> Void
+    let options: [PopoverOption]
+    @State private var isOpen = false
 
     var body: some View {
-        Button(language.text("Move earlier", "Տեղափոխել առաջ")) { move(-1) }.disabled(exercises.first?.id == exerciseID)
-        Button(language.text("Move later", "Տեղափոխել հետ")) { move(1) }.disabled(exercises.last?.id == exerciseID)
-        Button(language.text("Remove exercise", "Հեռացնել վարժությունը"), role: .destructive, action: remove)
+        Button { isOpen = true } label: { ExerciseMenuLabel(name: name, language: language) }
+            .buttonStyle(.borderless).options(options, isPresented: $isOpen)
     }
 }
 

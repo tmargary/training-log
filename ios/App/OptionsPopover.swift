@@ -8,6 +8,8 @@ struct PopoverOption: Identifiable {
     let symbol: String
     var role: ButtonRole?
     var isEnabled = true
+    /// Marks the current one of several choices.
+    var isSelected = false
     let action: () -> Void
 }
 
@@ -74,6 +76,7 @@ private struct OptionList: View {
                     if let detail = option.detail { Text(detail).font(.subheadline).foregroundStyle(Color.secondaryText) }
                 }
                 Spacer(minLength: 0)
+                if option.isSelected { Image(systemName: "checkmark").foregroundStyle(Color.brand).accessibilityHidden(true) }
             }
             .foregroundStyle(option.role == .destructive ? Color.red : .primary)
             .multilineTextAlignment(.leading)
@@ -84,6 +87,7 @@ private struct OptionList: View {
         .buttonStyle(RowStyle())
         .disabled(!option.isEnabled)
         .accessibilityIdentifier(option.id)
+        .accessibilityAddTraits(option.isSelected ? .isSelected : [])
     }
 
     private struct RowStyle: ButtonStyle {

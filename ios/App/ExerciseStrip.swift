@@ -64,11 +64,12 @@ struct ExerciseStrip: View {
         /// Where the picture was grabbed, within the content.
         let start: CGFloat
         /// The finger within the visible part.
-        var finger: CGFloat { didSet { hasMoved = hasMoved || abs(finger - origin) > 8 } }
+        var finger: CGFloat { didSet { hasMoved = hasMoved || distance > 16 } }
         /// Where the finger began, within the visible part.
         let origin: CGFloat
-        /// A finger is never perfectly still, so only a clear movement drags the picture.
+        /// A thumb rolls a little while it holds, so only a clear movement drags the picture.
         private(set) var hasMoved = false
+        var distance: CGFloat { abs(finger - origin) }
 
         init(id: UUID, start: CGFloat, finger: CGFloat) {
             self.id = id; self.start = start; self.finger = finger; origin = finger
@@ -136,7 +137,7 @@ struct ExerciseStrip: View {
             .motion(Motion.slide, value: selected)
             .task(id: lift?.id) { await scrollAtEdges() }
             .task(id: lift?.id) {
-                guard let id = lift?.id, (try? await Task.sleep(for: .milliseconds(500))) != nil, let lift, lift.id == id, !lift.hasMoved else { return }
+                guard let id = lift?.id, (try? await Task.sleep(for: .milliseconds(350))) != nil, let lift, lift.id == id, !lift.hasMoved else { return }
                 showOptions(of: id)
             }
             // The popover can end the touch without a word.
@@ -188,8 +189,9 @@ struct ExerciseStrip: View {
         case .ended, .cancelled:
             Task { try? await Task.sleep(for: .milliseconds(250)); isHolding = lift != nil }
             guard let lift else { return }
-            if phase == .ended, !lift.hasMoved { return showOptions(of: lift.id) }
             let target = phase == .ended ? destination.map { exercises[$0].id } : nil
+            // Released close to where it was held, the picture was not meant to move.
+            if phase == .ended, !lift.hasMoved || (lift.distance < 32 && target == lift.id) { return showOptions(of: lift.id) }
             // The new order and the offsets change together, so nothing jumps.
             withAnimation(reduceMotion ? nil : Motion.value) {
                 self.lift = nil

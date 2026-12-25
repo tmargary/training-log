@@ -69,7 +69,7 @@ struct ActiveWorkoutView: View {
             if let session = store.active {
                 if let exercise = session.exercises.first(where: { $0.id == selected }) ?? session.exercises.first {
                     WorkoutExercisePage(store: store, model: model, session: session, exercise: exercise, language: language, isTimerCollapsed: $isTimerCollapsed,
-                                        replace: { replacesAlways = false; picker = .replace(exercise.id) }, arrange: { arranging = true }, advance: advance) { staleSection(session) }
+                                        replace: { replacesAlways = false; picker = .replace(exercise.id) }, arrange: { arranging = true }, removeExercise: { remove(exercise.id) }, advance: advance) { staleSection(session) }
                         .id(exercise.id)
                         .transition(.asymmetric(insertion: .offset(x: movesForward ? 60 : -60).combined(with: .opacity), removal: .opacity))
                         .safeAreaBar(edge: .top) {
@@ -194,7 +194,7 @@ struct ActiveWorkoutView: View {
         ]
     }
 
-    /// For a held picture. Removing asks nothing, but says when finished sets go with it.
+    /// For a held picture. Removing asks nothing, here and in the menu beside the name, but says when finished sets go with it.
     private func pictureOptions(of exercise: WorkoutExercise, in session: WorkoutSession) -> [PopoverOption] {
         let logged = exercise.sets.count(where: \.isLogged)
         return [
