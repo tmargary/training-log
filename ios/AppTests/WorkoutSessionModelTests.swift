@@ -47,18 +47,36 @@ struct WorkoutSessionModelTests {
         #expect(model.timer.deadline != nil)
     }
 
-    @Test(arguments: [nil, 3] as [Int?]) func `asks for the RIR that keeps a weight from going up`(rir: Int?) throws {
+    @Test func `the sets after a typed weight follow it`() throws {
+        try startWorkout(sets: 3)
+        let sets = try #require(store.active?.exercises.first).sets.map(\.id)
+        func weights() throws -> [Double?] {
+            let exercise = try #require(store.active?.exercises.first)
+            return exercise.sets.indices.map { model.planned($0, of: exercise)?.weight }
+        }
+        model.keepDraft(SetDraft(weight: "40"), for: sets[2])
+        model.keepDraft(SetDraft(weight: "60"), for: sets[0])
+        #expect(try weights() == [60, 60, 60])
+        model.keepDraft(SetDraft(weight: "50"), for: sets[1])
+        #expect(try weights() == [60, 50, 50], "The sets before it stay")
+        model.keepDraft(SetDraft(weight: "50", amount: "8"), for: sets[1])
+        try #require(model.log(sets[0], in: try #require(store.active?.exercises.first).id, weight: 60, amount: 8, rir: 0))
+        #expect(try weights().suffix(2) == [50, 50])
+    }
+
+    @Test(arguments: [(nil, 20, true), (3, 20, false), (nil, 100, false)] as [(Int?, Double, Bool)])
+    func `asks for the RIR only before a big step`(rir: Int?, weight: Double, asks: Bool) throws {
         let press = try #require(store.exercise("machine_press"))
         #expect(store.start())
         #expect(store.change { try $0.addExercise(press) })
         let set = try #require(model.nextSet)
-        #expect(model.log(set.set.id, in: set.exercise.id, weight: 60, amount: 20, rir: rir))
+        #expect(model.log(set.set.id, in: set.exercise.id, weight: weight, amount: 20, rir: rir))
         #expect(store.finishActiveWorkout() != nil)
 
-        let plan = try JSONDecoder().decode(PlannedExercise.self, from: Data(#"{"id":"machine_press","sets":1,"low":10,"high":12,"rir":3,"rest":90,"load":60,"amount":12,"reason":"steady"}"#.utf8))
+        let plan = try JSONDecoder().decode(PlannedExercise.self, from: Data(#"{"id":"machine_press","sets":1,"low":10,"high":12,"rir":3,"rest":90,"load":\#(weight),"amount":12,"reason":"steady"}"#.utf8))
         #expect(store.start())
         #expect(store.change { try $0.addExercise(press, prescription: plan) })
-        #expect(model.lacksRIR(try #require(store.active?.exercises.first)) == (rir == nil))
+        #expect(model.lacksRIR(try #require(store.active?.exercises.first)) == asks)
     }
 
     @Test func `a missing weight counts as zero`() throws {

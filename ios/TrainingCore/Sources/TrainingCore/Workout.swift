@@ -95,6 +95,10 @@ public struct WorkoutSet: Codable, Equatable, Identifiable, Sendable {
         }
     }
 
+    mutating func followWeight(style: SetStyle) {
+        if !isLogged, !isWarmup, self.style == style { weightKg = nil }
+    }
+
     mutating func log(weightKg: Double?, amount: Double, rir: Int?, style: SetStyle, unit: ExerciseUnit, at: Date) throws {
         if unit.needsWeight {
             guard let weightKg, weightKg.isFinite, weightKg >= 0, weightKg <= 10_000 else {
@@ -295,8 +299,16 @@ public struct WorkoutSession: Codable, Equatable, Identifiable, Sendable {
         let index = try exerciseIndex(exerciseID)
         guard let setIndex = exercises[index].sets.firstIndex(where: { $0.id == setID }) else { throw WorkoutError.missingSet }
         let unit = exercises[index].definition.unit
+        let before = exercises[index].sets[setIndex].weightKg
         try exercises[index].sets[setIndex].log(weightKg: weightKg, amount: amount, rir: rir, style: style, unit: unit, at: at)
+        if before != weightKg { followWeight(of: setIndex, in: index) }
         change(at: at)
+    }
+
+    /// Waiting sets after one whose weight changed give up their own, so they take the new weight.
+    private mutating func followWeight(of set: Int, in exercise: Int) {
+        let style = exercises[exercise].sets[set].style
+        for later in exercises[exercise].sets.indices.dropFirst(set + 1) { exercises[exercise].sets[later].followWeight(style: style) }
     }
 
     /// Turns a logged set of the running workout back into a waiting one with the same values.
@@ -319,8 +331,9 @@ public struct WorkoutSession: Codable, Equatable, Identifiable, Sendable {
     public mutating func editSet(exerciseID: UUID, setID: UUID, weightKg: Double?, amount: Double, rir: Int?, style: SetStyle? = nil, at: Date = Date()) throws {
         let e = try exerciseIndex(exerciseID)
         guard let s = exercises[e].sets.firstIndex(where: { $0.id == setID }) else { throw WorkoutError.missingSet }
-        let loggedAt = exercises[e].sets[s].loggedAt ?? at
+        let loggedAt = exercises[e].sets[s].loggedAt ?? at, before = exercises[e].sets[s].weightKg
         try exercises[e].sets[s].log(weightKg: weightKg, amount: amount, rir: rir, style: style ?? exercises[e].sets[s].style, unit: exercises[e].definition.unit, at: loggedAt)
+        if status == .active, before != weightKg { followWeight(of: s, in: e) }
         change(at: at)
     }
 

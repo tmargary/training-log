@@ -361,6 +361,11 @@ function modeLoad(sets){
   const c = new Map(); for (const t of sets) c.set(t.w, (c.get(t.w)||0)+1);
   let best = null, bc = -1; for (const [w,n] of c) if (n > bc || (n === bc && w > best)) { best = w; bc = n; } return best;
 }
+// Weights go up by double progression, judged by finished workouts only: two in a row with every set at the top
+// of the range. Recorded RIR must meet the target. Lifters tend to underrate their reserve, so a missing RIR does
+// not hold the weight back, unless the step is above the 2-10% of ACSM's progression models. Then the reps have
+// to show the reserve by passing the top of the range by two.
+const COACHED_STEP = 0.1, COACHED_EXTRA_REPS = 2;
 function suggestCoachedLoad(rx,hist,load,increment,sets){
   const last = hist[0];
   const reps = Array(rx.sets).fill(rx.lo);
@@ -371,13 +376,15 @@ function suggestCoachedLoad(rx,hist,load,increment,sets){
   const qualifies = visit => {
     if (!visit || visit.deload || modeLoad(visit.sets) !== load) return false;
     const work = visit.sets.filter(set => set.w === load);
-    return work.length >= rx.sets && work.at(-1).rir != null && work.at(-1).rir >= rx.rlo
-      && work.every(set => set.r >= rx.hi && (set.rir == null || set.rir >= rx.rlo));
+    const top = work.at(-1)?.rir == null && increment > load * COACHED_STEP ? rx.hi + COACHED_EXTRA_REPS : rx.hi;
+    return work.length >= rx.sets && work.every(set => set.r >= top && (set.rir == null || set.rir >= rx.rlo));
   };
   if (increment > 0 && qualifies(last) && qualifies(hist[1])) {
     return {kind:'up',load:Math.round((load+increment)*100)/100,reps,last,inc:increment};
   }
-  const comfortable = sets.at(-1).rir != null && sets.at(-1).rir >= rx.rlo;
+  // Below the top of the range, a set without RIR also earns one more rep.
+  const effort = sets.at(-1).rir;
+  const comfortable = effort != null ? effort >= rx.rlo : sets.every(set => set.r >= rx.lo) && sets.some(set => set.r < rx.hi);
   return {kind:comfortable ? 'reps' : 'steady',load,last,reps:reps.map((fallback,index) => {
     const previous = sets[index];
     return previous ? Math.max(fallback,Math.min(rx.hi,previous.r + (comfortable && previous.rir !== rx.rlo ? 1 : 0))) : fallback;

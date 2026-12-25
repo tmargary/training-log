@@ -44,12 +44,16 @@ public struct WorkoutLogging: Sendable {
         return logged.last?.style ?? exercise.prescription?.style ?? .standard
     }
 
-    /// Values to begin with. `previous` holds the sets of the same style from the last session that had any.
-    public func entry(for exercise: WorkoutExercise, index: Int, previous: [WorkoutSet], style: SetStyle = .standard, bodyweight: Bool = false, increment: Double = 2.5) -> Entry {
+    /// Values to begin with. `previous` holds the sets of the same style from the last session that had any,
+    /// and `typed` the weights entered today for sets of this style that are not logged yet.
+    public func entry(for exercise: WorkoutExercise, index: Int, previous: [WorkoutSet], typed: [UUID: Double] = [:], style: SetStyle = .standard, bodyweight: Bool = false, increment: Double = 2.5) -> Entry {
         guard exercise.sets.indices.contains(index) else { return Entry(weight: nil, amount: nil) }
         let set = exercise.sets[index]
         let logged = exercise.sets[..<index].filter(\.isWorkingSet)
         let preceding = logged.last { $0.style == style } ?? (previous.isEmpty ? logged.last { $0.style.isComparable(to: style) } : nil)
+        // The nearest set before this one decides, so a typed weight counts only when no later set is logged.
+        let nearest = set.isLogged ? nil : exercise.sets[..<index].last { !$0.isDrop && !$0.isWarmup && ($0.isLogged ? $0.style == style : typed[$0.id] != nil) }
+        let typedWeight = nearest.flatMap { $0.isLogged ? nil : typed[$0.id] }
         // Waiting sets before this one count as the same style unless a logged one says otherwise.
         let regularIndex = exercise.sets[..<index].filter { !$0.isDrop && !$0.isWarmup && (!$0.isLogged || $0.style == style) }.count
         let historical = previous.isEmpty ? nil : previous[min(regularIndex, previous.count - 1)]
@@ -59,16 +63,16 @@ public struct WorkoutLogging: Sendable {
         }
         let plannedAmount = prescription?.amounts.flatMap { $0.indices.contains(regularIndex) ? $0[regularIndex] : nil } ?? prescription?.amount
         // The weight lifted today counts more than the plan: whoever loaded another one keeps it for the next set.
-        var weight = preceding?.weightKg ?? prescription?.load ?? historical?.weightKg ?? (bodyweight ? 0 : nil)
+        var weight = typedWeight ?? preceding?.weightKg ?? prescription?.load ?? historical?.weightKg ?? (bodyweight ? 0 : nil)
         var amount = plannedAmount ?? preceding?.amount ?? historical?.amount
         if set.isDrop {
-            weight = (preceding?.weightKg ?? weight).map { value in
+            weight = (typedWeight ?? preceding?.weightKg ?? weight).map { value in
                 let step = increment.isFinite && increment > 0 ? increment : 1
                 return max(0, (value * 0.75 / step).rounded() * step)
             }
             amount = max(6, (prescription?.low ?? preceding?.amount ?? amount ?? 8) - 2)
         }
-        return Entry(weight: exercise.definition.unit.needsWeight ? set.weightKg ?? weight : nil, amount: set.amount ?? amount)
+        return Entry(weight: exercise.definition.unit.needsWeight ? (typedWeight == nil ? set.weightKg : nil) ?? weight : nil, amount: set.amount ?? amount)
     }
 
     /// Groups are consecutive exercises; each round visits each member, followed by its final drop sets.

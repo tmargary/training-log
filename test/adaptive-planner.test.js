@@ -202,9 +202,20 @@ test('suggested load increases require two visits at the rep ceiling with reserv
   assert.equal(rx.rlo,3);
   const visit = rir => ({sets:[{w:50,r:12,rir:null},{w:50,r:12,rir}]});
   assert.equal(suggest('machine_press',rx,[visit(3)],{}).load,50);
-  assert.equal(suggest('machine_press',rx,[visit(null),visit(3)],{}).load,50);
   assert.ok(suggest('machine_press',rx,[visit(0),visit(3)],{}).load<50);
   assert.ok(suggest('machine_press',rx,[visit(3),visit(4)],{}).load>50);
+  const kind = (...visits) => suggest('machine_press',rx,visits,{inc:{machine_press:5}}).kind;
+  assert.equal(kind(visit(null),visit(null)),'up','two visits at the ceiling are enough without RIR');
+  assert.equal(kind(visit(null),visit(3)),'up');
+  assert.equal(kind(visit(null)),'steady');
+  assert.equal(kind(visit(null),visit(2)),'steady','a recorded effort above the target still counts');
+  const light = (r,rir=null) => ({sets:[{w:20,r,rir:null},{w:20,r,rir}]});
+  assert.equal(kind(light(12),light(12)),'steady','a step of 25% needs proof');
+  assert.equal(kind(light(14),light(14)),'up');
+  assert.equal(kind(light(12,3),light(12,3)),'up');
+  const next = suggest('machine_press',rx,[{sets:[{w:50,r:10,rir:null},{w:50,r:9,rir:null}]}],{});
+  assert.equal(next.kind,'reps');
+  assert.deepEqual([...next.reps],[11,10]);
   const settings = {startDate:domain.addDays(day,-20)};
   const weights = Object.fromEntries(Array.from({length:8},(_,i)=>[
     domain.addDays(day,(i-7)*3),{kg:69+i*0.18}
@@ -212,6 +223,14 @@ test('suggested load increases require two visits at the rep ceiling with reserv
   assert.equal(suggestedWeightPace(weights,settings,day,'Build muscle'),true);
   assert.equal(suggestedWeightPace(weights,settings,day,'Maintenance'),false);
   assert.equal(suggestedWeightPace({},settings,day,'Build muscle'),false);
+});
+
+test('the workout in progress never changes its own suggested load',()=>{
+  const {exerciseWorkoutHistory} = vm.runInContext('({exerciseWorkoutHistory})',context);
+  const past = session('past',48,{machine_press:[set(stamp(48),{w:50,r:12,rir:3})]});
+  const current = {...session('current',1,{machine_press:[set(stamp(1),{w:50,r:12,rir:0})]}),status:'active'};
+  const history = exerciseWorkoutHistory('machine_press',{past,current},{id:'preview',date:day,startedAt:now},true);
+  assert.deepEqual([...history].map(visit=>visit.id),['past']);
 });
 
 test('new library entries and legacy names contribute to the appropriate coverage groups',()=>{

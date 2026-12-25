@@ -80,6 +80,23 @@ struct SetStyleTests {
         #expect(next.amount == 11)
     }
 
+    @Test(arguments: [50, 70] as [Double]) func aChangedWeightReachesTheSetsAfterIt(weight: Double) throws {
+        var today = try workout(daysAgo: 0, [(.standard, 60, 10), (.standard, 60, 10)], waiting: 1)
+        let id = today.exercises[0].id, sets = today.exercises[0].sets.map(\.id)
+        // Typed, but not logged yet.
+        try today.undoSet(exerciseID: id, setID: sets[0], at: now)
+        try today.undoSet(exerciseID: id, setID: sets[1], at: now)
+        let typed = [sets[0]: weight]
+        #expect(logging.entry(for: today.exercises[0], index: 0, previous: [], typed: typed).weight == 60)
+        #expect((1...2).map { logging.entry(for: today.exercises[0], index: $0, previous: [], typed: typed).weight } == [weight, weight])
+        #expect(logging.entry(for: today.exercises[0], index: 1, previous: []).weight == 60, "A reopened set keeps its weight until one before it changes")
+        try today.logSet(exerciseID: id, setID: sets[0], weightKg: weight, amount: 10, rir: nil, at: now)
+        #expect((1...2).map { logging.entry(for: today.exercises[0], index: $0, previous: []).weight } == [weight, weight])
+        // A correction of a logged set counts as well.
+        try today.editSet(exerciseID: id, setID: sets[0], weightKg: 55, amount: 10, rir: nil, at: now)
+        #expect((1...2).map { logging.entry(for: today.exercises[0], index: $0, previous: []).weight } == [55, 55])
+    }
+
     @Test func recordsCompareOneStyle() throws {
         let past = try workout(daysAgo: 7, [(.standard, 100, 10), (.single, 40, 10)])
         let today = try workout(daysAgo: 0, [(.single, 50, 10)])

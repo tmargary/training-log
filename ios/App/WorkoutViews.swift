@@ -46,7 +46,7 @@ struct SetEditor: View {
     private var currentStyle: SetStyle { chosenStyle ?? style }
     private var suggestion: WorkoutLogging.Entry? { suggest?(currentStyle).entry }
 
-    private var suggestedWeight: Double? { initial?.weightKg ?? suggestion?.weight }
+    private var suggestedWeight: Double? { suggestion?.weight ?? initial?.weightKg }
     private var suggestedAmount: Double? { initial?.amount ?? suggestion?.amount }
     /// What logging stores. Without any weight, that is zero.
     private var weightValue: Double? { unit.needsWeight ? SetDraft.value(editedWeight, otherwise: suggestedWeight ?? 0) : nil }

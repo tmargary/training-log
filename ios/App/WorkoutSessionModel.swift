@@ -68,8 +68,15 @@ final class WorkoutSessionModel {
     var request: Request?
     /// Not observed, so typing does not redraw the whole workout.
     @ObservationIgnored private var drafts: [UUID: SetDraft] {
-        didSet { defaults.set(try? JSONEncoder().encode(drafts), forKey: Self.draftsKey) }
+        didSet {
+            defaults.set(try? JSONEncoder().encode(drafts), forKey: Self.draftsKey)
+            let weights = Self.weights(in: drafts)
+            if weights != typedWeights { typedWeights = weights }
+        }
     }
+    /// The weights among the drafts. Observed, because the waiting sets after a typed weight follow it.
+    private var typedWeights: [UUID: Double] = [:]
+    private static func weights(in drafts: [UUID: SetDraft]) -> [UUID: Double] { drafts.compactMapValues { SetDraft.value($0.weight, otherwise: nil) } }
     private static let draftsKey = "training.workout.drafts"
     private let defaults: UserDefaults
     @ObservationIgnored private var lastLog: Date?
@@ -81,6 +88,7 @@ final class WorkoutSessionModel {
         drafts = defaults.data(forKey: Self.draftsKey).flatMap { try? JSONDecoder().decode([UUID: SetDraft].self, from: $0) } ?? [:]
         self.store = store
         self.timer = timer
+        typedWeights = Self.weights(in: drafts)
         timer.nextSet = { [weak self] in
             guard let next = self?.nextSet else { return nil }
             let language = TrainingLanguage.current
@@ -139,7 +147,12 @@ final class WorkoutSessionModel {
 
     private func suggestion(_ index: Int, of exercise: WorkoutExercise, style: SetStyle, earlier: [ExerciseHistory.Session], store: WorkoutStore) -> (entry: WorkoutLogging.Entry, previous: WorkoutSet?) {
         let id = exercise.definition.id, previous = ExerciseHistory.sessions(earlier, of: style).first?.sets ?? []
-        let entry = logging.entry(for: exercise, index: index, previous: previous, style: style,
+        let typed = exercise.sets.indices.prefix(index).reduce(into: [UUID: Double]()) { result, position in
+            let id = exercise.sets[position].id
+            guard let weight = typedWeights[id] else { return }
+            if (drafts[id]?.style ?? logging.style(for: exercise, index: position, previous: earlier.first?.sets ?? [])) == style { result[id] = weight }
+        }
+        let entry = logging.entry(for: exercise, index: index, previous: previous, typed: typed, style: style,
                                   bodyweight: store.profiles[id]?.bodyweight ?? false, increment: store.weightStep(for: id))
         let position = exercise.sets[..<index].filter { !$0.isDrop && !$0.isWarmup && (!$0.isLogged || $0.style == style) }.count
         return (entry, exercise.sets[index].isDrop || !previous.indices.contains(position) ? nil : previous[position])
@@ -151,6 +164,11 @@ final class WorkoutSessionModel {
     func keepDraft(_ draft: SetDraft, for setID: UUID) {
         let current = Set(store?.active?.exercises.flatMap(\.sets).filter { !$0.isLogged }.map(\.id) ?? [])
         var kept = drafts.filter { current.contains($0.key) }
+        // A changed weight also counts for the sets after this one, whatever was typed there before.
+        if let weight = SetDraft.value(draft.weight, otherwise: nil), weight != SetDraft.value(kept[setID]?.weight, otherwise: nil),
+           let sets = store?.active?.exercises.first(where: { $0.sets.contains { $0.id == setID } })?.sets, let index = sets.firstIndex(where: { $0.id == setID }) {
+            for later in sets[(index + 1)...] { kept[later.id]?.weight = nil }
+        }
         kept[setID] = draft
         drafts = kept
     }
@@ -204,11 +222,12 @@ final class WorkoutSessionModel {
         startRest(after: last.set.id)
     }
 
-    /// Whether the last workout reached the top of the range, but the plan keeps the weight because the last set has no RIR.
+    /// Whether the last workout reached the top of the range without RIR, and the next weight is too big a step to take without it.
+    /// The limit is that of `suggestCoachedLoad` in the shared rules.
     func lacksRIR(_ exercise: WorkoutExercise) -> Bool {
         guard let store, let plan = exercise.prescription, plan.reason == "steady", let load = plan.load, let last = store.history(of: exercise.definition).first else { return false }
         let sets = last.sets.filter { $0.weightKg == load }
-        return sets.count >= plan.sets && sets.last?.rir == nil && sets.allSatisfy { ($0.amount ?? 0) >= plan.high }
+        return store.weightStep(for: exercise.definition.id) > load * 0.1 && sets.count >= plan.sets && sets.last?.rir == nil && sets.allSatisfy { ($0.amount ?? 0) >= plan.high }
     }
 
     /// The estimated maximum of an exercise when its sets today beat every earlier workout.

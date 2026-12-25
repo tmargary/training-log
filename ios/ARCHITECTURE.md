@@ -216,8 +216,8 @@ Not ported: the waist-to-height ratio. Cloud synchronization is a separate miles
 - `kettlebell_upright_row` is one of the app's own exercises, with muscles and technique. No picture source has it, so it shows RepDB's dumbbell upright row, listed under `standIns` in `exercise-media-sources.json`. The dumbbell exercise itself stays in the library. An own exercise of that name is offered under Library › More › Duplicate exercises. `repdb-kettlebell-upright-row` from `scripts/library-additions.json` is its twin: lists leave it out, and workouts logged with it keep working.
 - Editing a number ends with a tap anywhere outside the fields, or by scrolling, because the number pads have no key for it. `closesKeyboardOnTapOutside` listens on the window only while its field is focused, and the tap still reaches the button below it.
 - While the keyboard is open the rest bar steps aside, and only a running countdown stays as the small button. It returns as it was, because the list moving under the keyboard is not scrolling.
-- The weight of a logged set is offered for the next one, before the planned weight. The planned repetitions stay.
-- The plan raises a weight only when the last set has its RIR. When just that is missing, the page says so (`lacksRIR`).
+- A weight changed in the running workout counts for the waiting sets of that style after it, up or down, as soon as it is typed. It comes before the plan and before what those sets held. The planned repetitions stay.
+- The plan raises a weight after two finished workouts in a row with every set at the top of the range, and never from the running one. Recorded RIR has to meet the target, and a missing one does not hold the weight back. Only a step above 10% needs RIR or two extra repetitions, which the page says (`lacksRIR`). The rule is `suggestCoachedLoad` in `training-domain.js`.
 - `NextExerciseMoment` fills the page for about two seconds when an exercise is done and names the next one. A tap skips it. It is left out between the exercises of a superset, and VoiceOver announces the name instead. With Reduce Motion it only fades.
 
 ## Design references
