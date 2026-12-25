@@ -227,6 +227,7 @@ Not ported: the waist-to-height ratio. Cloud synchronization is a separate miles
 - Holding a picture in the strip lifts it. Moved, it is dragged to another place. Held still for half a second more, or released, it shows its options. Remove acts at once, without a question.
 - After a set is logged, its check mark and the number and title of the next set land with a short bounce (`lands`). It takes about half a second, nothing waits for it, and Reduce Motion leaves it out.
 - `NextExerciseMoment` fills the page for about two seconds when an exercise is done and names the next one. A tap skips it. It is left out between the exercises of a superset, and VoiceOver announces the name instead. With Reduce Motion it only fades.
+- The app icon stands for body, soul and spirit: a solid ring, a soft ring inside it and a point of light. `Assets.xcassets` holds it in light, dark and tinted versions. `OpeningAnimation` puts the same three together for about a second and a half when the app starts, on the colour of the launch screen. A tap skips it, Reduce Motion only fades it in, and UI tests leave it out.
 
 ## Milestone 23: muscles in the library and over the week
 
