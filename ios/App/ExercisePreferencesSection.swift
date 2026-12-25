@@ -15,8 +15,7 @@ struct SuggestionPicker: View {
     var body: some View {
         let frequency = store.data.suggestionFrequency(of: known)
         Picker(selection: Binding(get: { frequency }, set: { new in store.updateData { try $0.setSuggestionFrequency(new, of: known) } })) {
-            // Exercises are left out by the training preferences, which have to exist for that.
-            ForEach(SuggestionFrequency.allCases.filter { $0 != .never || store.data.hasTrainingPreferences }, id: \.self) { Text($0.title(language)).tag($0) }
+            ForEach(SuggestionFrequency.allCases, id: \.self) { Text($0.title(language)).tag($0) }
         } label: {
             Text(language.text("Suggest", "Առաջարկել"))
             if explains, let explanation = frequency.explanation(language) { Text(explanation) }
@@ -31,7 +30,7 @@ extension WorkoutStore {
         // The planner knows an exercise by its name in the catalog, which an imported workout can spell differently.
         let known = catalog.first { $0.id == exercise.id } ?? exercise
         let current = data.suggestionFrequency(of: known)
-        return SuggestionFrequency.allCases.filter { $0 != .never || data.hasTrainingPreferences }.map { frequency in
+        return SuggestionFrequency.allCases.map { frequency in
             PopoverOption(id: "suggest-\(frequency)", title: frequency.choice(language), symbol: frequency.symbol, isSelected: frequency == current) {
                 self.updateData { try $0.setSuggestionFrequency(frequency, of: known) }
             }

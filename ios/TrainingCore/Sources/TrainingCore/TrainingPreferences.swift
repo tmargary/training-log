@@ -128,6 +128,8 @@ public struct TrainingPreferences: Equatable, Sendable {
          "goal": goalText, "minutes": String(minutes), "duration": duration, "liked": favoriteText, "sex": sexText].merging(otherText) { answer, _ in answer }
     }
 
+    /// The answers that lists of exercises are kept in.
+    fileprivate static let listKeys: Set = ["liked", "disliked"]
     fileprivate static let otherKeys: Set = ["technique", "limits"]
     fileprivate static var keys: Set<String> { Set(TrainingPreferences().answers.keys) }
 
@@ -147,15 +149,25 @@ public struct TrainingPreferences: Equatable, Sendable {
 }
 
 public extension TrainingData {
-    /// False until the preferences are saved once. Weekly goals and routines need them.
-    var hasTrainingPreferences: Bool { records("settings")["nativeProfile"] != nil }
+    /// False until the preferences are saved once. Weekly goals and routines need them. Exercises can be left out before that.
+    var hasTrainingPreferences: Bool {
+        guard let profile = records("settings")["nativeProfile"] else { return false }
+        return profile.object?.keys.contains { !TrainingPreferences.listKeys.contains($0) } ?? true
+    }
 
     var trainingPreferences: TrainingPreferences { TrainingPreferences(answers: records("settings")["nativeProfile"] ?? .null) }
 
     /// Replaces these answers and keeps the rest of the profile.
-    mutating func setTrainingPreferences(_ preferences: TrainingPreferences) {
+    mutating func setTrainingPreferences(_ preferences: TrainingPreferences) { setAnswers(preferences.answers) }
+
+    /// Stores which exercises plans prefer and leave out, without setting up the other preferences.
+    internal mutating func setExerciseLists(of preferences: TrainingPreferences) {
+        setAnswers(preferences.answers.filter { TrainingPreferences.listKeys.contains($0.key) })
+    }
+
+    private mutating func setAnswers(_ answers: [String: String]) {
         var profile = records("settings")["nativeProfile"]?.object ?? [:]
-        for (key, value) in preferences.answers { profile[key] = .string(value) }
+        for (key, value) in answers { profile[key] = .string(value) }
         setRecord(.object(profile), id: "nativeProfile", collection: "settings")
     }
 

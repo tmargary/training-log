@@ -115,8 +115,13 @@ const rules = [
     const main = COMPOUND_PATTERNS.has(MOVEMENT_BY_ID.get(slot.id)?.pattern) && !ADAPTIVE_BODYWEIGHT.has(slot.id) && exInfo(slot.id).unit !== 's';
     return strength && main ? {...rx,lo:5,hi:8,rest:Math.max(rx.rest,180)} : rx;
   };
-  function nativeFavorites(){
-    const names = String(S.settings.nativeProfile?.liked || '').toLowerCase().split(/[,;\\n]/).map(name=>name.trim()).filter(Boolean);
+  // Exercises can be liked or left out before the preferences are saved. Those lists alone do not make a program.
+  function nativeAnswers(){
+    const profile = S.settings.nativeProfile;
+    return profile && Object.keys(profile).some(key => !['liked','disliked'].includes(key)) ? profile : null;
+  }
+  function nativeListed(answer){
+    const names = String(S.settings.nativeProfile?.[answer] || '').toLowerCase().split(/[,;\\n]/).map(name=>name.trim()).filter(Boolean);
     return id => [EXERCISE_NAMES[id]?.en,EXERCISE_NAMES[id]?.hy].some(name => name && names.includes(name.toLowerCase()));
   }`,
   // The iPhone app lets the user choose the muscles of their own exercises.
@@ -165,7 +170,7 @@ const rules = [
     const input = JSON.parse(inputJSON); nativeNow = input.now;
     const backup = input.backup;
     S = {settings:{...DEFAULTS,...backup.settings}, sessions:backup.sessions || {}, exercises:backup.exercises || {}};
-    const profile = S.settings.nativeProfile;
+    const profile = nativeAnswers();
     if (profile) applyProfile({complete:true,answers:profile,updatedAt:new Date(nativeNow).toISOString()});
     const s = personalPlan ? {...S.settings,startDate:personalPlan.start,grouping:false,decision:null} : S.settings;
     const c = {s,wk:weekOf(today(),s.startDate),t:today()};
@@ -174,8 +179,9 @@ const rules = [
     const recent = recentExerciseHistory(S.sessions,active,nativeNow);
     const policy = suggestedWorkoutPolicy(coverage.evidence,nativeNow);
     const checkIn = input.checkIn;
-    const catalog = adjustSuggestedCandidates(adaptiveCatalogue(c,coverage,!!checkIn.dumbbellsToday,S.sessions,policy),policy,nativeNow,recent.ids);
-    const favorite = nativeFavorites();
+    const excluded = personalPlan?.isExcluded ?? nativeListed('disliked');
+    const catalog = adjustSuggestedCandidates(adaptiveCatalogue(c,coverage,!!checkIn.dumbbellsToday,S.sessions,policy).filter(item => !excluded(item.id)),policy,nativeNow,recent.ids);
+    const favorite = nativeListed('liked');
     // Enough to win its movement pattern. Recovery, time and sore muscles still decide first.
     const sore = new Set(checkIn.sore);
     for (const item of catalog)
@@ -197,7 +203,7 @@ const rules = [
       && adaptiveSeconds(plan.items.map((current,i) => i === index ? other : current)) <= prefs.minutes*60)
       .sort((a,b) => Number(b.pattern === item.pattern)-Number(a.pattern === item.pattern) || Number(!!a.suggestLess)-Number(!!b.suggestLess)).map(other => other.id)]));
     const offersDumbbells = !!checkIn.dumbbellsToday || plan.deferred.some(({id,reason}) => reason === 'equipment' && coverage.credits[id] === 0
-      && [...ADAPTIVE_DUMBBELL].some(key => !BENCH_GEAR.has(key) && muscleRoles(key)[id] === 1 && !personalPlan?.isExcluded(key)));
+      && [...ADAPTIVE_DUMBBELL].some(key => !BENCH_GEAR.has(key) && muscleRoles(key)[id] === 1 && !excluded(key)));
     const goal = String(S.settings.nativeProfile?.goal || '').trim() || 'Build muscle';
     const gainsWeightFast = !!(personalPlan && suggestedWeightPace(backup.weights || {},s,today(),goal));
     const cur = {id:'native-preview',date:today(),startedAt:nativeNow};
@@ -215,8 +221,9 @@ const rules = [
     const input=JSON.parse(inputJSON); nativeNow=input.now;
     const backup=input.backup;
     S={settings:{...DEFAULTS,...backup.settings},sessions:backup.sessions||{},exercises:backup.exercises||{}};
-    if (!S.settings.nativeProfile) return '[]';
-    applyProfile({complete:true,answers:S.settings.nativeProfile,updatedAt:new Date(nativeNow).toISOString()});
+    const profile = nativeAnswers();
+    if (!profile) return '[]';
+    applyProfile({complete:true,answers:profile,updatedAt:new Date(nativeNow).toISOString()});
     const s={...S.settings,startDate:personalPlan.start,grouping:false,decision:null};
     const layout=layoutOf(s), week=Math.max(1,weekOf(today(),s.startDate));
     const translations=${JSON.stringify(locale)};
@@ -241,7 +248,7 @@ const rules = [
     const input=JSON.parse(inputJSON); nativeNow=input.now;
     const backup=input.backup;
     S={settings:{...DEFAULTS,...backup.settings},sessions:backup.sessions||{},exercises:backup.exercises||{}};
-    const profile=S.settings.nativeProfile;
+    const profile=nativeAnswers();
     if(profile) applyProfile({complete:true,answers:profile,updatedAt:new Date(nativeNow).toISOString()});
     const s=personalPlan?{...S.settings,startDate:personalPlan.start,grouping:false,decision:null}:S.settings;
     const t=today(), week=weekOf(t,s.startDate);
@@ -271,7 +278,8 @@ const rules = [
     const input=JSON.parse(inputJSON); nativeNow=input.now;
     const backup=input.backup;
     S={settings:{...DEFAULTS,...backup.settings},sessions:backup.sessions||{},exercises:backup.exercises||{}};
-    if(S.settings.nativeProfile)applyProfile({complete:true,answers:S.settings.nativeProfile,updatedAt:new Date(nativeNow).toISOString()});
+    const profile=nativeAnswers();
+    if(profile)applyProfile({complete:true,answers:profile,updatedAt:new Date(nativeNow).toISOString()});
     const s=personalPlan?{...S.settings,startDate:personalPlan.start,grouping:false,decision:null}:S.settings;
     const d=S.sessions[input.id];
     if(!d||d.status!=='done')throw Error('Missing completed workout');

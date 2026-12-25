@@ -27,16 +27,14 @@ public extension TrainingData {
         return exercisePreferences(for: exercise.id).suggestLess ? .less : .normal
     }
 
-    /// Only `never` needs training preferences, because they hold the excluded exercises.
     mutating func setSuggestionFrequency(_ frequency: SuggestionFrequency, of exercise: ExerciseDefinition) throws {
-        guard frequency != .never || hasTrainingPreferences else { throw DataError.invalid("training preferences") }
         var preferences = exercisePreferences(for: exercise.id)
         preferences.suggestLess = frequency == .less
         try setExercisePreferences(preferences, for: exercise.id)
-        guard hasTrainingPreferences, (frequency == .never) != (suggestionFrequency(of: exercise) == .never) else { return }
+        guard (frequency == .never) != (suggestionFrequency(of: exercise) == .never) else { return }
         var training = trainingPreferences
         if frequency == .never { training.exclude(exercise.en) } else { exclusions(of: exercise).forEach { training.include($0) } }
-        setTrainingPreferences(training)
+        setExerciseLists(of: training)
     }
 
     private func exclusions(of exercise: ExerciseDefinition) -> [String] {

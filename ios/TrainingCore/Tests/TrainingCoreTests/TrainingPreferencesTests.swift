@@ -78,12 +78,45 @@ struct TrainingPreferencesTests {
         try data.setSuggestionFrequency(.normal, of: press)
         #expect(data.suggestionFrequency(of: press) == .normal)
         #expect(data.trainingPreferences.excluded == ["Back Squat"])
+    }
 
-        // Without preferences there is no list to put it on, and nothing is created on the way.
-        var empty = TrainingData()
-        #expect(throws: DataError.self) { try empty.setSuggestionFrequency(.never, of: press) }
-        try empty.setSuggestionFrequency(.less, of: press)
-        #expect(!empty.hasTrainingPreferences)
+    @Test func anExerciseCanBeLeftOutBeforePreferencesAreSaved() throws {
+        var data = TrainingData()
+        let planner = SharedWorkoutPlanner(), checkIn = WorkoutCheckIn(minutes: 60)
+        let usual = try planner.plan(data: data, checkIn: checkIn, now: now).items
+        let first = try #require(usual.first)
+        let catalog = try JSONDecoder().decode([ExerciseDefinition].self, from: Data(contentsOf: URL(filePath: #filePath)
+            .deletingLastPathComponent().appending(path: "../../../App/Resources/ExerciseCatalog.json")))
+        let exercise = try #require(catalog.first { $0.id == first.id })
+        try data.setSuggestionFrequency(.never, of: exercise)
+        #expect(data.suggestionFrequency(of: exercise) == .never)
+        let plan = try planner.plan(data: data, checkIn: checkIn, now: now)
+        #expect(!plan.items.isEmpty)
+        #expect(!plan.items.contains { $0.id == first.id })
+        #expect(plan.alternatives?.values.contains { $0.contains(first.id) } != true, "Nor is it offered as an exchange")
+
+        // The list alone does not start a program.
+        #expect(!data.hasTrainingPreferences)
+        #expect(try SharedWorkoutRoutines().routines(data: data, now: now).isEmpty)
+        #expect(try SharedTrainingDashboard().dashboard(data: data, now: now).program == nil)
+
+        // Preferences saved later keep it.
+        data.setTrainingPreferences(data.trainingPreferences)
+        #expect(data.hasTrainingPreferences)
+        #expect(data.trainingPreferences.excluded == [exercise.en])
+        try data.setSuggestionFrequency(.normal, of: exercise)
+        #expect(data.trainingPreferences.excluded.isEmpty)
+    }
+
+    @Test func allowingAnExerciseAgainRestoresTheSuggestion() throws {
+        var data = TrainingData()
+        let planner = SharedWorkoutPlanner(), checkIn = WorkoutCheckIn(minutes: 60)
+        let press = ExerciseDefinition(id: "leg_press", en: "Leg Press", hy: "Ոտքերի մամլիչ", unit: .reps)
+        let usual = try planner.plan(data: data, checkIn: checkIn, now: now).items.map(\.id)
+        try data.setSuggestionFrequency(.never, of: press)
+        try data.setSuggestionFrequency(.normal, of: press)
+        #expect(data.suggestionFrequency(of: press) == .normal)
+        #expect(try planner.plan(data: data, checkIn: checkIn, now: now).items.map(\.id) == usual)
     }
 
     @Test func favoritesAndExclusionsNeverOverlap() {

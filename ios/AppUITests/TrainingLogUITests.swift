@@ -1065,6 +1065,12 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(app.buttons["exercise-move-earlier"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["suggest-normal"].isSelected)
         capture("en-session-exercise-menu")
+        let never = app.buttons["suggest-never"]
+        never.tap()
+        XCTAssertTrue(never.waitForNonExistence(timeout: 5))
+        openExerciseMenu()
+        XCTAssertTrue(waitUntil { never.isSelected }, "It can be chosen without training preferences")
+        capture("en-session-never-suggest")
     }
 
     func testTheNextExerciseIsShownWhenOneIsDone() throws {
