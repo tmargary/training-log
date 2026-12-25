@@ -25,6 +25,16 @@ final class DashboardTests: XCTestCase {
         XCTAssertGreaterThan(result.nextChange, now.timeIntervalSince1970 * 1000)
     }
 
+    func testOwnExercisesKeepTheirPictures() throws {
+        let library = ExerciseLibraryService(), picture = ExerciseLibraryService.picturePrefix + "AAAA"
+        var data = TrainingData()
+        data.setRecord(try library.record(name: "Stone", armenian: "", unit: .reps, note: "", media: "", pictures: [picture, picture]), id: "custom-stone", collection: "exercises")
+        XCTAssertEqual(data.ownProfiles["custom-stone"]?.frames, [picture, picture])
+        XCTAssertEqual(data.ownProfiles["custom-stone"]?.roles, [:])
+        XCTAssertThrowsError(try library.record(name: "Stone", armenian: "", unit: .reps, note: "", media: "", pictures: ["https://example.com/a.jpg"]))
+        XCTAssertThrowsError(try library.record(name: "Stone", armenian: "", unit: .reps, note: "", media: "", pictures: Array(repeating: picture, count: 7)))
+    }
+
     func testMusclesOfOwnExercisesCount() throws {
         let source = #"{"app":"w26","version":1,"sessions":{"a":{"id":"a","status":"done","date":"2026-12-21","startedAt":1797843600000,"finishedAt":1797847200000,"exercises":[{"ex":"custom-stone","sets":[{"done":true,"w":60,"r":5,"at":1797844800000}]}]}},"exercises":{"custom-stone":{"name":"Atlas Stone"}}}"#
         var data = try BackupService().preview(Data(source.utf8), existing: TrainingData(), catalog: []).after

@@ -267,16 +267,9 @@ struct MuscleRolePicker: View {
                         .accessibilityIdentifier("muscle-" + muscle)
                 }
             }
-            Menu {
-                ForEach(MuscleNames.order, id: \.self) { muscle in
-                    Picker(MuscleNames.name(muscle, language), selection: role(of: muscle)) {
-                        Text(language.text("Not trained", "Չի մարզվում")).tag(0.0)
-                        Text(MuscleRole.name(true, language)).tag(1.0)
-                        Text(MuscleRole.name(false, language)).tag(0.5)
-                    }.pickerStyle(.menu)
-                }
-            } label: { Label(language.text("Choose by name", "Ընտրել անունով"), systemImage: "list.bullet").font(.subheadline.weight(.semibold)).frame(minHeight: 44) }
-                .accessibilityIdentifier("muscles-by-name")
+            Text(language.text("Tap once for a main muscle, again for an assisting one, a third time to clear it.",
+                               "Մեկ հպում՝ հիմնական մկան, երկրորդ՝ օժանդակ, երրորդ՝ հեռացնել։"))
+                .font(.caption).foregroundStyle(Color.secondaryText).multilineTextAlignment(.center)
         }
         .padding(.vertical, 4)
         .motion(Motion.enter, value: muscles)
@@ -284,10 +277,6 @@ struct MuscleRolePicker: View {
     }
 
     private func advance(_ muscle: String) { muscles[muscle] = switch muscles[muscle] { case nil: 1; case 1: 0.5; default: nil } }
-
-    private func role(of muscle: String) -> Binding<Double> {
-        Binding(get: { muscles[muscle] ?? 0 }, set: { muscles[muscle] = $0 == 0 ? nil : $0 })
-    }
 }
 
 /// Places items in lines and starts a new line when the next one does not fit.
