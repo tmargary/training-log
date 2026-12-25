@@ -4,12 +4,33 @@ on:
     paths: ['ios/**', '.github/workflows/ios-native.yml', 'src/client/**', 'src/server/guide-media.json', 'scripts/build-native-resources.mjs', 'scripts/library-names-hy.json', 'scripts/library-additions.json', 'exercise-media-sources.json', 'locale.en.json']
   pull_request:
     paths: ['ios/**', '.github/workflows/ios-native.yml', 'src/client/**', 'src/server/guide-media.json', 'scripts/build-native-resources.mjs', 'scripts/library-names-hy.json', 'scripts/library-additions.json', 'exercise-media-sources.json', 'locale.en.json']
+  # Started by hand, it always runs everything.
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
 # A newer push replaces the check of an older one, because Macs are scarce.
 concurrency:
   group: ios-native-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  # Merging or opening a pull request often brings files that were already tested, which would take a Mac for an hour.
+  tested:
+    runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.compare.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: bash .github/scripts/ios-tested.sh >> "$GITHUB_OUTPUT"
   ios:
+    needs: tested
+    if: needs.tested.outputs.skip != 'true'
     runs-on: macos-26
     timeout-minutes: 90
     steps:

@@ -1,0 +1,19 @@
+name: Restart iOS without a Mac
+# GitHub uses this file from the default branch only.
+on:
+  workflow_run:
+    workflows: [Native iOS]
+    types: [completed]
+permissions:
+  actions: write
+  contents: read
+jobs:
+  restart:
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: bash .github/scripts/ios-restart.sh

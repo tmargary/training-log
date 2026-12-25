@@ -11,13 +11,13 @@ struct WorkoutExercisePage<Banner: View>: View {
     @Binding var isTimerCollapsed: Bool
     let replace: () -> Void
     let arrange: () -> Void
+    let removeExercise: () -> Void
     /// Opens the exercise to do after this one, or finishes when nothing is left.
     let advance: () -> Void
     @ViewBuilder let banner: Banner
     /// A waiting set chosen by the user instead of the first one.
     @State private var chosen: UUID?
     @State private var editing: SetSelection?
-    @State private var removing = false
     @State private var editingRest = false
     @State private var showingInfo = false
     private let logging = WorkoutLogging()
@@ -77,9 +77,6 @@ struct WorkoutExercisePage<Banner: View>: View {
             RestLengthSheet(seconds: logging.restLength(of: exercise), isShared: exercise.groupID != nil, language: language) { seconds in
                 store.change { try $0.setRest(seconds, for: exercise.id) }
             }
-        }
-        .confirmationDialog(language.text("Remove this exercise and its sets?", "Հեռացնե՞լ վարժությունն ու մոտեցումները"), isPresented: $removing, titleVisibility: .visible) {
-            Button(language.text("Remove exercise", "Հեռացնել վարժությունը"), role: .destructive) { store.change { try $0.removeExercise(exercise.id) } }
         }
     }
 
@@ -195,7 +192,7 @@ struct WorkoutExercisePage<Banner: View>: View {
             }
             ExerciseOrderMenuItems(exerciseID: exercise.id, exercises: session.exercises, language: language) { offset in
                 store.change { try $0.moveExercise(exercise.id, by: offset) }
-            } remove: { removing = true }
+            } remove: removeExercise
         } label: { ExerciseMenuLabel(name: exercise.definition.name(language), language: language) }
     }
 
