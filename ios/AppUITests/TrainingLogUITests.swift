@@ -974,6 +974,45 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(totals("6/6").waitForExistence(timeout: 5), "The set kept its values")
     }
 
+    func testEditingANumberEndsWithATapOutside() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.buttons["start-workout"].tap()
+        XCTAssertTrue(totals("6/6").waitForExistence(timeout: 5))
+        app.buttons["undo-set"].firstMatch.tap()
+        XCTAssertTrue(totals("5/6").waitForExistence(timeout: 5))
+        let weight = app.textFields["set-weight"], amount = app.textFields["set-amount"], keyboard = app.keyboards.firstMatch
+
+        weight.tap()
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
+        weight.typeText("65")
+        // Another field takes the keyboard over.
+        amount.tap()
+        amount.typeText("9")
+        XCTAssertEqual(amount.value as? String, "9", "The keyboard stays for the other field")
+        capture("en-session-typing")
+        app.staticTexts["current-set"].tap()
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 10), "A tap outside the fields closes the keyboard")
+        XCTAssertEqual(weight.value as? String, "65")
+        XCTAssertEqual(amount.value as? String, "9")
+
+        // The bar at the top is outside as well, and a button does its work with the same tap.
+        amount.tap()
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
+        app.buttons["exercise-info"].tap()
+        let close = app.buttons["close-exercise-info"]
+        XCTAssertTrue(close.waitForExistence(timeout: 10), "One tap leaves the field and presses the button")
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 10))
+        XCTAssertFalse(keyboard.exists)
+
+        amount.tap()
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
+        app.staticTexts["current-set"].swipeUp(velocity: .slow)
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 10), "Scrolling closes the keyboard")
+    }
+
     func testLoggingWithoutAWeight() {
         app.launch()
         XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 15))

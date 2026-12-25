@@ -159,7 +159,9 @@ struct SetEditor: View {
     private func log() {
         guard validEntry, let amountValue else {
             rejections += 1
-            focused = hasValidWeight ? .amount : .weight
+            let missing: Field = hasValidWeight ? .amount : .weight
+            // The same tap also leaves the field that was being edited, so the keyboard opens after it.
+            Task { try? await Task.sleep(for: .milliseconds(100)); focused = missing }
             return
         }
         if save(weightValue, amountValue, rir, currentStyle) { focused = nil }

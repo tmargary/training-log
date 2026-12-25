@@ -62,7 +62,8 @@ struct WorkoutExercisePage<Banner: View>: View {
             .safeAreaBar(edge: .top) { header }
             .motion(Motion.enter, value: exercise)
             .motion(Motion.enter, value: current)
-            .scrollDismissesKeyboard(.interactively)
+            // The keyboard covers the log button, so any scrolling puts it away.
+            .scrollDismissesKeyboard(.immediately)
             .collapsesOnScroll($isTimerCollapsed, automaticTarget: current)
             .onChange(of: current, initial: true) { _, id in
                 if let id { withAnimation(Motion.enter) { scroll.scrollTo(id, anchor: .center) } }
