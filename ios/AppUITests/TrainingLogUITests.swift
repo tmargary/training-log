@@ -455,7 +455,6 @@ final class TrainingLogUITests: XCTestCase {
         app.launchEnvironment["UI_TEST_SEED"] = nil
         app.launch()
         chooseBackupFolder()
-        capture("en-folder-reinstalled")
         app.buttons["folder-backup"].firstMatch.tap()
         let confirm = app.buttons.matching(identifier: "restore-confirm").firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
@@ -1042,6 +1041,21 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(totals("3/3").waitForExistence(timeout: 5), "It is removed without a question")
         XCTAssertTrue(waitUntil { exercises.count == 1 && exercises.firstMatch.label == kept })
         XCTAssertTrue(exercises.firstMatch.isSelected, "The exercise that is left is open")
+    }
+
+    func testAddingAnExerciseStartsWithSuggestions() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.buttons["start-workout"].tap()
+        XCTAssertTrue(totals("6/6").waitForExistence(timeout: 5))
+        app.buttons["add-exercise"].firstMatch.tap()
+        let suggested = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'suggested-'"))
+        XCTAssertTrue(suggested.firstMatch.waitForExistence(timeout: 5))
+        capture("en-picker-suggested")
+        let name = suggested.firstMatch.identifier
+        suggested.firstMatch.tap()
+        XCTAssertTrue(waitUntil { self.app.buttons.matching(identifier: "workout-exercise").count == 3 }, "\(name) was added")
     }
 
     func testTappingTheOpenPictureShowsTheExercise() throws {
