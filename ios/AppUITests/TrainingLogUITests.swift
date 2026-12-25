@@ -630,7 +630,8 @@ final class TrainingLogUITests: XCTestCase {
         capture("en-session-arrange")
         let handles = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Reorder' AND NOT label CONTAINS 'exercises'"))
         let moved = exercises.element(boundBy: 1).label
-        let top = handles.element(boundBy: 0).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: -0.4))
+        // Above the first row the list may put the exercise back.
+        let top = handles.element(boundBy: 0).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1))
         handles.element(boundBy: 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.6, thenDragTo: top, withVelocity: .slow, thenHoldForDuration: 0.5)
         app.buttons["save-order"].tap()
         XCTAssertTrue(waitUntil { exercises.element(boundBy: 0).label == moved }, "The order changed")
@@ -1203,6 +1204,8 @@ final class TrainingLogUITests: XCTestCase {
         app.segmentedControls.buttons.element(boundBy: 0).tap()
         // The order of the list depends on the language.
         let exercise = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'exercise-'")).element(boundBy: 2)
+        // The body takes most of the page at large text.
+        scroll(to: exercise)
         XCTAssertTrue(exercise.waitForExistence(timeout: 5))
         exercise.tap()
         XCTAssertTrue(app.navigationBars.buttons[english ? "Edit" : "Խմբագրել"].waitForExistence(timeout: 5))
@@ -1266,8 +1269,9 @@ final class TrainingLogUITests: XCTestCase {
     /// Touches the figure itself, not the muscle's name.
     private func tapChest(_ figure: XCUIElement) { figure.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.24)).tap() }
 
+    /// Reading the page once can take several seconds on GitHub's machines.
     private func waitUntil(_ condition: @escaping () -> Bool) -> Bool {
-        XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)], timeout: 5) == .completed
+        XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)], timeout: 20) == .completed
     }
 
     func testSwipeActionsOnHistoryAndSets() throws {
@@ -1324,6 +1328,7 @@ final class TrainingLogUITests: XCTestCase {
         app.tabBars.buttons["Library"].tap()
         let bench = app.buttons["exercise-bench"]
         XCTAssertTrue(bench.waitForExistence(timeout: 5))
+        scroll(to: bench)
         bench.tap()
         let pause = app.buttons["Pause movement"]
         XCTAssertTrue(pause.waitForExistence(timeout: 5), "The technique picture plays by itself")
@@ -1331,7 +1336,7 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Play movement"].waitForExistence(timeout: 5))
         capture("en-technique")
 
-        app.tabBars.buttons["Progress"].tap()
+        openTab(3)
         XCTAssertTrue(app.staticTexts["Weight trend"].waitForExistence(timeout: 10))
         capture("en-progress")
         app.buttons["metric-weights"].firstMatch.tap()
