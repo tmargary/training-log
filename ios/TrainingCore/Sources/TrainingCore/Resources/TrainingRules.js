@@ -1605,9 +1605,14 @@ function makePlan(answers, date){
   };
   const priorities = read('priorities').toLowerCase();
   const fav = read('liked').toLowerCase();
-  const excluded = (read('disliked')+' '+read('technique')+' '+read('limits')).toLowerCase();
-  const isExcluded = id => [EXERCISE_NAMES[id]?.en,EXERCISE_NAMES[id]?.hy,EX[id]?.ru]
-    .some(name => name && excluded.includes(name.toLowerCase()));
+  // A listed exercise means only itself: "Calf Press on Leg Press" must not leave out "Leg Press". Other words are searched for names.
+  const renamed = typeof S === 'undefined' ? {} : S.exercises || {};
+  const namesOf = id => [EXERCISE_NAMES[id]?.en,EXERCISE_NAMES[id]?.hy,EX[id]?.ru,renamed[id]?.name,renamed[id]?.hy]
+    .filter(name => typeof name === 'string' && name).map(name => name.toLowerCase());
+  const known = new Set(Object.keys(EX).flatMap(namesOf));
+  const listed = read('disliked').toLowerCase().split(/[,;\n]/).map(name => name.trim()).filter(Boolean);
+  const unlisted = [...listed.filter(name => !known.has(name)),read('technique'),read('limits')].join(' ').toLowerCase();
+  const isExcluded = id => namesOf(id).some(name => listed.includes(name) || unlisted.includes(name));
   const chosen = kind => {
     const options = catalog[kind].filter(id=>!isExcluded(id));
     return options.find(id=>fav.includes(EXERCISE_NAMES[id].en.toLowerCase())) || options[0];

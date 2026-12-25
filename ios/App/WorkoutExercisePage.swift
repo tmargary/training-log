@@ -181,14 +181,7 @@ struct WorkoutExercisePage<Banner: View>: View {
     private var menu: some View {
         Menu {
             Button(language.text("Reorder exercises", "Դասավորել վարժությունները"), action: arrange).disabled(session.exercises.count < 2)
-            Toggle(language.text("Suggest less often", "Առաջարկել ավելի հազվադեպ"), isOn: Binding(
-                get: { store.data.exercisePreferences(for: exercise.definition.id).suggestLess },
-                set: { value in store.updateData { data in
-                    var preferences = data.exercisePreferences(for: exercise.definition.id)
-                    preferences.suggestLess = value
-                    try data.setExercisePreferences(preferences, for: exercise.definition.id)
-                } }
-            ))
+            SuggestionPicker(store: store, exercise: exercise.definition, language: language)
             if exercise.isRepetitionBased {
                 Button(language.text("Add drop set", "Ավելացնել drop-սեթ")) { store.change { try $0.addDropSet(to: exercise.id) } }
             }

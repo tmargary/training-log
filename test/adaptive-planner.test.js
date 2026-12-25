@@ -785,6 +785,19 @@ test('saved free-text equipment reaches the preview and the actual week-two draf
   assert.equal(run('Yes','',['upperTraps']).shrugs.length,0);
 });
 
+test('a listed exercise is left out alone, and other words still match by name',()=>{
+  const actions = read('actions'), start = domain.addDays(day,-7);
+  const fixture = vm.createContext({...context,S:{exercises:{goblet:{name:'My goblet'}}}});
+  const excluded = vm.runInContext([read('training-domain'),actions.slice(actions.indexOf('function makePlan'),actions.indexOf('function applyProfile')),
+    `(answers,id)=>makePlan({equipment:'gym',days:'3',start:'${start}',...answers},'${start}').isExcluded(id)`].join('\n'),fixture);
+  assert.equal(excluded({disliked:'Single-Leg Press'},'leg_press'),false);
+  assert.equal(excluded({disliked:'Romanian Deadlift, leg press'},'leg_press'),true);
+  assert.equal(excluded({disliked:'please no leg press'},'leg_press'),true);
+  assert.equal(excluded({limits:'Leg Press hurts'},'leg_press'),true);
+  assert.equal(excluded({disliked:'My goblet'},'goblet'),true);
+  assert.equal(excluded({disliked:''},'leg_press'),false);
+});
+
 test('exercise JSON exports identify library entries and omit unlogged workout exercises',()=>{
   const fixture = vm.createContext({...context,S:{exercises:{'custom-fixture':{name:'Custom fixture'},'custom-pushdown':{name:'Triceps Pushdown (single arm)'}}}});
   const rows = vm.runInContext([
