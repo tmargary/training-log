@@ -287,7 +287,7 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(other.waitForExistence(timeout: 10))
         scroll(to: other)
         other.tap()
-        let pick = app.buttons["import-session"]
+        let pick = app.buttons["paste-session"]
         XCTAssertTrue(pick.waitForExistence(timeout: 10))
         scroll(to: pick)
         pick.tap()

@@ -1,20 +1,14 @@
 import SwiftUI
 import TrainingCore
-import UniformTypeIdentifiers
+import UIKit
 
 /// Who builds today's workout. All three start from the same choices above and fill the same workout below.
 struct WorkoutBuilderCard: View {
     let store: WorkoutStore
     @Bindable var model: PlanningViewModel
     let language: TrainingLanguage
-    @State private var briefing: String?
-    @State private var isPicking = false
-
-    private struct Request: Equatable {
-        let data: TrainingData
-        let checkIn: WorkoutCheckIn
-        let isNeeded: Bool
-    }
+    /// The choices the copied request was written for.
+    @State private var copied: WorkoutCheckIn?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -32,9 +26,7 @@ struct WorkoutBuilderCard: View {
             }
         }
         .card()
-        .task(id: Request(data: store.data, checkIn: model.checkIn, isNeeded: model.creator == .other)) {
-            if model.creator == .other { briefing = store.briefing(today: model.checkIn) }
-        }
+        .sensoryFeedback(.success, trigger: copied) { _, new in new != nil }
     }
 
     private var description: String {
@@ -60,33 +52,31 @@ struct WorkoutBuilderCard: View {
 
     @ViewBuilder
     private var other: some View {
-        step(1, language.text("Send your request", "Ուղարկիր խնդրանքդ"))
-        if let briefing {
-            ShareLink(item: briefing) { WideButtonLabel(title: language.text("Send to AI app", "Ուղարկել ԱԲ հավելվածին"), systemImage: "square.and.arrow.up") }
-                .buttonStyle(.borderedProminent).tint(.prominentFill).accessibilityIdentifier("send-briefing")
+        step(1, language.text("Copy your request and paste it in the AI app", "Պատճենիր խնդրանքը և տեղադրիր ԱԲ հավելվածում"))
+        Button {
+            UIPasteboard.general.string = store.briefing(today: model.checkIn)
+            copied = model.checkIn
+        } label: {
+            WideButtonLabel(title: copied == model.checkIn ? language.text("Copied", "Պատճենված է") : language.text("Copy request", "Պատճենել խնդրանքը"),
+                            systemImage: copied == model.checkIn ? "checkmark" : "doc.on.doc")
         }
+        .buttonStyle(.borderedProminent).tint(.prominentFill).accessibilityIdentifier("copy-briefing")
         Text(language.text("Includes the choices above, your goal, body weight and past 7 days.", "Ներառում է վերևի ընտրությունները, նպատակդ, քաշդ և վերջին 7 օրը։"))
             .font(.caption).foregroundStyle(Color.secondaryText)
-        step(2, language.text("Bring back the answer", "Բեր պատասխանը"))
-        HStack {
+        step(2, language.text("Copy the code block of its answer and paste it here", "Պատճենիր պատասխանի կոդի հատվածը և տեղադրիր այստեղ"))
+        // UI tests cannot put text on the pasteboard for the system's button.
+        if let data = UITestSupport.importFile {
+            Button(language.text("Paste", "Տեղադրել"), systemImage: "doc.on.clipboard") { model.receive(String(decoding: data, as: UTF8.self), catalog: store.catalog) }
+                .buttonStyle(.bordered).accessibilityIdentifier("paste-session")
+        } else {
             PasteButton(payloadType: String.self) { strings in
                 let text = strings.joined(separator: "\n")
                 Task { @MainActor in model.receive(text, catalog: store.catalog) }
             }.accessibilityIdentifier("paste-session")
-            Spacer()
-            Button {
-                // UI tests cannot drive the system's file picker.
-                if let data = UITestSupport.importFile { model.receive(String(decoding: data, as: UTF8.self), catalog: store.catalog) }
-                else { isPicking = true }
-            } label: { Label(language.text("From Files", "Ֆայլերից"), systemImage: "folder").frame(minHeight: 44) }
-                .buttonStyle(.bordered).accessibilityIdentifier("import-session")
-        }
-        .fileImporter(isPresented: $isPicking, allowedContentTypes: [.json, .text]) { result in
-            model.receive((try? result.get()).flatMap(Self.text) ?? "", catalog: store.catalog)
         }
         if model.importFailed {
-            caution(language.text("No workout found in that. Copy the AI's whole answer, or ask it to end with the JSON block.",
-                                  "Դրանում մարզում չգտնվեց։ Պատճենիր ԱԲ-ի ամբողջ պատասխանը կամ խնդրիր ավարտել JSON հատվածով։"))
+            caution(language.text("No workout found in that. Copy the code block of the answer, or ask the AI to end with one.",
+                                  "Դրանում մարզում չգտնվեց։ Պատճենիր պատասխանի կոդի հատվածը կամ խնդրիր ԱԲ-ին ավարտել դրանով։"))
         }
         if let unknown = model.imported?.unknown, !unknown.isEmpty {
             caution(language.text("Left out, not in your library: ", "Բաց թողնված՝ գրադարանում չկան՝ ") + unknown.joined(separator: ", "))
@@ -112,13 +102,6 @@ struct WorkoutBuilderCard: View {
         case .turnedOff: language.text("Turn on Apple Intelligence in Settings.", "Միացրու Apple Intelligence-ը Կարգավորումներում։")
         case .notReady: language.text("The model is still downloading. Try again later.", "Մոդելը դեռ ներբեռնվում է։ Փորձիր ավելի ուշ։")
         }
-    }
-
-    private static func text(_ url: URL) -> String? {
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= 200_000 else { return nil }
-        return try? String(contentsOf: url, encoding: .utf8)
     }
 }
 

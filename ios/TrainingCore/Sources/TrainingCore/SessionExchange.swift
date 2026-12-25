@@ -29,12 +29,18 @@ public enum SessionExchange {
         let exercises: [Entry]
     }
 
-    /// Reads the session from an answer, which may have words around it. Nil if there is none that can be used.
+    /// The form of an answer, as the briefing shows it.
+    static let example = #"{"amoor":1,"title":"Chest day","exercises":[{"name":"Barbell Bench Press","sets":3,"reps":8,"weightKg":60,"rir":2,"restSeconds":120}]}"#
+
+    /// Reads the session from an answer, which may have words around it: a code block, or a whole conversation,
+    /// whose last session counts. Nil if there is none that can be used.
     public static func parse(_ text: String) -> Session? {
         guard text.utf8.count <= 200_000 else { return nil }
+        // The example in the request is not a workout, so pasting the request back starts nothing.
+        let text = text.replacingOccurrences(of: example, with: "")
         // Every "{" may open the session; the first one that reads as one wins.
         let closings = text.indices.filter { text[$0] == "}" }.reversed()
-        for start in text.indices where text[start] == "{" {
+        for start in text.indices.reversed() where text[start] == "{" {
             guard text[start...].prefix(200).contains("\"amoor\"") else { continue }
             for end in closings where end > start {
                 guard let reply = try? JSONDecoder().decode(Reply.self, from: Data(text[start...end].utf8)) else { continue }
@@ -84,10 +90,10 @@ public enum SessionExchange {
             "# My training, for planning my next workout",
             "",
             "Plan one gym session for me, as described under Today. I may add wishes of my own.",
-            "When the session is settled, end your answer with one JSON block in exactly this form, so my app Amoor can import it:",
+            "When the session is settled, end your answer with one JSON code block in exactly this form, so I can copy it into my app Amoor:",
             "",
             "```json",
-            #"{"amoor":1,"title":"Chest day","exercises":[{"name":"Barbell Bench Press","sets":3,"reps":8,"weightKg":60,"rir":2,"restSeconds":120}]}"#,
+            example,
             "```",
             "",
             "Use exercise names exactly as listed below. Weights are in kilograms; leave weightKg out for bodyweight. For holds, reps is seconds. At most 20 exercises.",

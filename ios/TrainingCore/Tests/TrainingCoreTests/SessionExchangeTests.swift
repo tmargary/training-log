@@ -35,7 +35,8 @@ final class SessionExchangeTests: XCTestCase {
         XCTAssertTrue(text.contains("Time: 45 minutes") && text.contains("Train: only chest"))
         XCTAssertTrue(text.contains("\"amoor\":1"))
         XCTAssertTrue(text.contains("- Barbell Bench Press: chest"))
-        // The example in the briefing is itself readable.
-        XCTAssertEqual(SessionExchange.parse(text)?.title, "Chest day")
+        // Pasting the request back imports nothing; a conversation gives the answer in it.
+        XCTAssertNil(SessionExchange.parse(text))
+        XCTAssertEqual(SessionExchange.parse(text + "\n" + answer)?.title, "Chest")
     }
 }
