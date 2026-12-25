@@ -20,6 +20,8 @@ struct SetEditor: View {
     /// The rest of a superset round, which can be logged together with this set.
     struct Round { let count: Int; let log: () -> Void }
     let round: Round?
+    /// Whether this set takes its turn right after another was logged.
+    let isFresh: () -> Bool
     let draftChanged: ((SetDraft) -> Void)?
     let save: (Double?, Double, Int?, SetStyle) -> Bool
     @State private var chosenStyle: SetStyle?
@@ -34,9 +36,9 @@ struct SetEditor: View {
 
     init(language: TrainingLanguage, unit: ExerciseUnit, index: Int, total: Int? = nil, initial: WorkoutSet? = nil,
          style: SetStyle = .standard, suggest: ((SetStyle) -> (entry: WorkoutLogging.Entry, previous: WorkoutSet?))? = nil, isNext: Bool = false, bar: Double? = nil, step: Double = 2.5,
-         hold: ((Int) -> Void)? = nil, round: Round? = nil, draft: SetDraft? = nil, draftChanged: ((SetDraft) -> Void)? = nil, save: @escaping (Double?, Double, Int?, SetStyle) -> Bool) {
+         hold: ((Int) -> Void)? = nil, round: Round? = nil, isFresh: @escaping () -> Bool = { false }, draft: SetDraft? = nil, draftChanged: ((SetDraft) -> Void)? = nil, save: @escaping (Double?, Double, Int?, SetStyle) -> Bool) {
         self.language = language; self.unit = unit; self.index = index; self.total = total; self.initial = initial
-        self.style = style; self.suggest = suggest; self.isNext = isNext; self.bar = bar; self.step = step; self.hold = hold; self.round = round; self.draftChanged = draftChanged; self.save = save
+        self.style = style; self.suggest = suggest; self.isNext = isNext; self.bar = bar; self.step = step; self.hold = hold; self.round = round; self.isFresh = isFresh; self.draftChanged = draftChanged; self.save = save
         _editedWeight = State(initialValue: draft?.weight)
         _editedAmount = State(initialValue: draft?.amount)
         _rir = State(initialValue: draft?.rir ?? initial?.rir)
@@ -64,7 +66,7 @@ struct SetEditor: View {
             AdaptiveRow {
                 if total != nil {
                     Text("\(index)").font(.title2.bold()).monospacedDigit().foregroundStyle(.white)
-                        .padding(8).frame(minWidth: 44, minHeight: 44).background(Color.prominentFill, in: Circle()).accessibilityHidden(true)
+                        .padding(8).frame(minWidth: 44, minHeight: 44).background(Color.prominentFill, in: Circle()).lands(ring: true, when: isFresh).accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(total == nil ? .headline : .title2.bold()).foregroundStyle(isNext ? Color.brand : .primary)
@@ -72,7 +74,7 @@ struct SetEditor: View {
                     if let previous = suggest?(currentStyle).previous, let load = unit.load(weight: previous.weightKg, amount: previous.amount, language) {
                         Text(language.text("Last time ", "Նախորդը՝ ") + load).font(.subheadline).foregroundStyle(Color.secondaryText)
                     }
-                }.frame(maxWidth: .infinity, alignment: .leading)
+                }.lands(shift: 80, when: isFresh).frame(maxWidth: .infinity, alignment: .leading)
                 if !SetStyle.options(for: unit).isEmpty { styleMenu }
             }
             fieldLayout {

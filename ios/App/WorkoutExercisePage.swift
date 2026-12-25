@@ -110,6 +110,7 @@ struct WorkoutExercisePage<Banner: View>: View {
             if model.undo(set, in: exercise.id) { chosen = set.id }
         } label: {
             Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(Color.success)
+                .lands { set.loggedAt.map { Date().timeIntervalSince($0) < 0.7 } ?? false }
                 .frame(width: 44, height: 44, alignment: .leading).contentShape(Rectangle())
                 // The touch target is larger than the row needs, which keeps logged sets as compact as waiting ones.
                 .padding(.vertical, -8).padding(.trailing, -8)
@@ -128,7 +129,7 @@ struct WorkoutExercisePage<Banner: View>: View {
         let logRound = round.isEmpty ? nil : SetEditor.Round(count: round.count) { if !model.isRepeatedTap() { model.logRound(from: set.id) } }
         return SetEditor(language: language, unit: exercise.definition.unit, index: index + 1, total: exercise.sets.count, initial: set,
                          style: model.planned(index, of: exercise)?.style ?? .standard, suggest: { model.suggestion(index, of: exercise, style: $0) }, isNext: true,
-                         bar: store.barWeight(for: id), step: store.weightStep(for: id), hold: hold, round: logRound,
+                         bar: store.barWeight(for: id), step: store.weightStep(for: id), hold: hold, round: logRound, isFresh: { model.isRepeatedTap() },
                          draft: model.draft(for: set.id), draftChanged: { model.keepDraft($0, for: set.id) }) { weight, amount, rir, style in
             guard !model.isRepeatedTap() else { return false }
             return model.log(set.id, in: exercise.id, weight: weight, amount: amount, rir: rir, style: style)

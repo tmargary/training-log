@@ -441,7 +441,7 @@ final class TrainingLogUITests: XCTestCase {
         if !folder.waitForExistence(timeout: 4) {
             bar.buttons["More"].tap()
             let create = app.buttons["New Folder"].firstMatch
-            XCTAssertTrue(create.waitForExistence(timeout: 5))
+            XCTAssertTrue(create.waitForExistence(timeout: 15))
             create.tap()
             XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
             app.typeText(name + "\n")

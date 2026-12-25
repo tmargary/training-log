@@ -11,9 +11,11 @@ struct ExercisePreferencesSection: View {
     var body: some View {
         let preferences = store.data.exercisePreferences(for: exercise.id)
         Section(language.text("Suggestions", "Առաջարկներ")) {
-            Toggle(language.text("Suggest less often", "Առաջարկել ավելի հազվադեպ"), isOn: Binding(
-                get: { preferences.suggestLess }, set: { value in update { $0.suggestLess = value } }
-            )).accessibilityIdentifier("suggest-less")
+            Toggle(isOn: Binding(get: { preferences.suggestLess }, set: { value in update { $0.suggestLess = value } })) {
+                Text(language.text("Suggest less often", "Առաջարկել ավելի հազվադեպ"))
+                Text(language.text("Suggested workouts prefer similar exercises. Your routines stay the same.",
+                                   "Առաջարկվող մարզումները նախընտրում են նմանատիպ վարժություններ։ Քո ծրագրերը չեն փոխվում։"))
+            }.accessibilityIdentifier("suggest-less")
             if exercise.unit.needsWeight {
                 weightStepper(language.text("Weight step", "Քաշի քայլ"), value: store.weightStep(for: exercise.id),
                               range: ExercisePreferences.incrementRange, step: 0.25) { $0.increment = $1 }

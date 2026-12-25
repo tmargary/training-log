@@ -49,7 +49,56 @@ private struct GoalCelebration: ViewModifier {
     }
 }
 
+/// Something that takes its place after a set was logged: it grows and slides in, and settles with a small bounce.
+private struct Landing: ViewModifier {
+    let isFresh: () -> Bool
+    let shift: CGFloat
+    let ring: Bool
+    @State private var landings = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private struct Frame {
+        var scale = 1.0
+        var shift = 0.0
+        /// How far the ring has spread. It is gone at one.
+        var spread = 1.0
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .keyframeAnimator(initialValue: Frame(), trigger: landings) { [ring] view, frame in
+                view
+                    .scaleEffect(frame.scale)
+                    .offset(x: frame.shift)
+                    .background {
+                        if ring { Circle().stroke(Color.brand, lineWidth: 3).scaleEffect(1 + frame.spread * 0.6).opacity(1 - frame.spread) }
+                    }
+            } keyframes: { _ in
+                KeyframeTrack(\.scale) {
+                    MoveKeyframe(0.4)
+                    SpringKeyframe(1, duration: 0.45, spring: Spring(duration: 0.4, bounce: 0.4))
+                }
+                KeyframeTrack(\.shift) {
+                    MoveKeyframe(Double(shift))
+                    SpringKeyframe(0, duration: 0.45, spring: Spring(duration: 0.35, bounce: 0.15))
+                }
+                KeyframeTrack(\.spread) {
+                    MoveKeyframe(1)
+                    LinearKeyframe(1, duration: 0.15)
+                    MoveKeyframe(0)
+                    CubicKeyframe(1, duration: 0.45)
+                }
+            }
+            .onAppear { if !reduceMotion, isFresh() { landings += 1 } }
+    }
+}
+
 extension View {
+    /// Plays once when this appears while `isFresh`. Nothing waits for it, and Reduce Motion leaves it out.
+    func lands(shift: CGFloat = 0, ring: Bool = false, when isFresh: @escaping () -> Bool) -> some View {
+        modifier(Landing(isFresh: isFresh, shift: shift, ring: ring))
+    }
+
     /// One gentle pulse and a haptic each time `trigger` changes. Only the haptic remains with Reduce Motion.
     func celebratesGoal(trigger: Int) -> some View { modifier(GoalCelebration(trigger: trigger)) }
 
