@@ -16,6 +16,7 @@ struct TodayView: View {
     @State private var planning = PlanningViewModel()
     @State private var weightEditor: MeasurementSelection?
     @State private var destination: TrainingDestination?
+    @State private var showingFrequency = false
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -55,6 +56,9 @@ struct TodayView: View {
         .onChange(of: GoalState(week: reachedWeek, isCovered: isCovered), initial: true) { celebrateGoal() }
         .onChange(of: scenePhase) { if scenePhase == .active { Task { await refresh() } } }
         .opensTraining($destination, store: store, language: language)
+        .navigationDestination(isPresented: $showingFrequency) {
+            if let dashboard { TrainingFrequencyView(store: store, dashboard: dashboard, language: language) }
+        }
         .sheet(item: $weightEditor) { selection in MeasurementEditor(store: store, kind: .weights, selection: selection, language: language) }
     }
 
@@ -108,11 +112,14 @@ struct TodayView: View {
             .card()
     }
 
-    private func linkLabel(_ title: String) -> some View {
+    private func linkLabel(_ title: String, detail: String? = nil) -> some View {
         HStack {
-            Text(title)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                if let detail { Text(detail).font(.caption).foregroundStyle(Color.secondaryText) }
+            }
             Spacer()
-            Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(Color.secondaryText).accessibilityHidden(true)
+            DisclosureChevron()
         }.contentShape(Rectangle())
     }
 
@@ -153,21 +160,12 @@ struct TodayView: View {
     private func coverageCard(_ value: TrainingDashboard) -> some View {
         card {
             Text(language.text("Muscle coverage", "Մկանների ընդգրկում")).font(.headline)
-            Text(language.day(value.start) + " – " + language.day(value.end)).font(.caption).foregroundStyle(Color.secondaryText)
-            MuscleExplorer(store: store, values: value.credits, workouts: store.workouts.filter { (value.start...value.end).contains(MetricService.day($0.startedAt)) },
-                           style: .coverage, language: language, destination: $destination)
-            DisclosureGroup(language.text("Training frequency", "Մարզման հաճախականություն")) {
-                ForEach(MuscleNames.entries.sorted { value.credits[$0.0, default: 0] < value.credits[$1.0, default: 0] }, id: \.0) { row in
-                    Button { destination = .muscle(row.0) } label: {
-                        HStack {
-                            Text(language.text(row.1, row.2)).foregroundStyle(Color.primary)
-                            Spacer()
-                            Text(language.number(value.credits[row.0, default: 0]) + "/2").monospacedDigit().foregroundStyle(value.credits[row.0, default: 0] >= 2 ? Color.brand : .secondaryText)
-                            Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(Color.secondaryText).accessibilityHidden(true)
-                        }.font(.subheadline).frame(minHeight: 44).contentShape(Rectangle())
-                    }.buttonStyle(.plain)
-                }
-            }
+            Text(language.day(value.days.first ?? value.start) + " – " + language.day(value.end)).font(.caption).foregroundStyle(Color.secondaryText)
+            MuscleExplorer(store: store, values: value.credits, workouts: store.workouts(on: value.days),
+                           style: .coverage(value), language: language, destination: $destination)
+            Button { showingFrequency = true } label: {
+                linkLabel(language.text("Training frequency", "Մարզման հաճախականություն"), detail: language.text("7-day chart by muscle", "7 օրվա գծապատկեր ըստ մկանի"))
+            }.buttonStyle(.plain).accessibilityIdentifier("training-frequency")
             if !value.unmapped.isEmpty {
                 Button { destination = .unclassified } label: {
                     HStack {

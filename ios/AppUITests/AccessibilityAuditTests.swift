@@ -23,6 +23,14 @@ final class AccessibilityAuditTests: XCTestCase {
         }
     }
 
+    func testTrainingFrequency() throws {
+        let link = app.buttons["training-frequency"]
+        for _ in 0..<8 where !(link.exists && link.isHittable && link.frame.maxY < app.frame.maxY - 100) { app.swipeUp(velocity: .slow) }
+        link.tap()
+        XCTAssertTrue(app.buttons["frequency-chest"].waitForExistence(timeout: 5))
+        try audit("Training frequency")
+    }
+
     func testWorkoutScreens() throws {
         app.buttons["start-workout"].tap()
         XCTAssertTrue(app.buttons["add-set"].firstMatch.waitForExistence(timeout: 5))

@@ -224,6 +224,12 @@ Not ported: the waist-to-height ratio. Cloud synchronization is a separate miles
 - After a set is logged, its check mark and the number and title of the next set land with a short bounce (`lands`). It takes about half a second, nothing waits for it, and Reduce Motion leaves it out.
 - `NextExerciseMoment` fills the page for about two seconds when an exercise is done and names the next one. A tap skips it. It is left out between the exercises of a superset, and VoiceOver announces the name instead. With Reduce Motion it only fades.
 
+## Milestone 23: muscles in the library and over the week
+
+- `MusclePicker`, the body to tap for a muscle, is shared by the exercise library and the page for adding an exercise. In the library it gives way to the results of a search.
+- `TrainingFrequencyView` (Today › Training frequency) charts `TrainingDashboard.daily`: muscles in rows, days in columns. Choosing a muscle on Today's body map shows the same squares for that muscle (`MuscleWeek`).
+- `TrainingDashboard.days` has an eighth day when part of the same weekday of last week is still within the 168 hours, so the days always add up to the credits.
+
 ## Design references
 
 Reviewed on 2026-12-22 as inspiration, not copied code:

@@ -28,6 +28,17 @@ public struct TrainingDashboard: Decodable, Sendable {
     public let program: Program?
     public let weightAverage: Double?
     public let lastWorkout: String?
+
+    /// The seven days up to today, oldest first. The last 168 hours can also reach into the day before, which is
+    /// listed when something from it still counts, so the days always add up to the credits.
+    public var days: [String] {
+        guard let first = MetricService.date(start) else { return [] }
+        return (-1..<7).compactMap { offset in
+            guard let day = Calendar.current.date(byAdding: .day, value: offset, to: first).map(MetricService.day),
+                  offset >= 0 || daily[day] != nil else { return nil }
+            return day
+        }
+    }
 }
 
 public struct WorkoutCompletion: Decodable, Sendable {

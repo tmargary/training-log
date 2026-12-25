@@ -15,6 +15,8 @@ struct ExerciseLibraryView<Header: View>: View {
     var body: some View {
         List {
             header
+            // Results of a search take the place of the body.
+            if filter.query.isEmpty { Section { MusclePicker(muscle: $filter.muscle, language: language) } }
             Section {
                 let exercises = store.exercises(matching: filter, language)
                 if exercises.isEmpty { ContentUnavailableView.search(text: filter.query) }
@@ -25,7 +27,7 @@ struct ExerciseLibraryView<Header: View>: View {
                         ExerciseRow(exercise: exercise, profile: store.profiles[exercise.id], language: language, zoom: zoom)
                     }.accessibilityIdentifier("exercise-" + exercise.id)
                 }
-            } footer: {
+            } header: { if let muscle = filter.muscle { Text(MuscleNames.name(muscle, language)) } } footer: {
                 if !filter.isActive {
                     Text(language.text("Search or filter to find \(store.library.count) more exercises.", "Որոնիր կամ զտիր՝ ևս \(store.library.count) վարժություն գտնելու համար։"))
                 }
