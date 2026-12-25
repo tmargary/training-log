@@ -103,6 +103,8 @@ function plannerPriorities(){
   const text = personalPlan?.answers?.priorities || '';
   return [
     [/կրծ|կուրծ|chest/i,['chest']], [/մեջք|back|lats/i,['upperBack','lats']], [/սրունք|calf|calves/i,['calves']],
+    [/ուսեր|shoulder|delts/i,['shoulders']], [/ձեռք|arms|biceps|triceps/i,['biceps','triceps']], [/կորիզ|որովայն|core|abs/i,['core']],
+    [/հետույք|glute/i,['glutes']], [/ոտք|legs|quads|hamstring/i,['quads','hamstrings']],
   ].flatMap(([pattern,groups]) => pattern.test(text) ? groups : []);
 }
 

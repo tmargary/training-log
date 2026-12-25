@@ -142,7 +142,8 @@ function adaptiveSeconds(items){
     + (items.length-1)*PLANNER.transitionSeconds : 0;
 }
 
-function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], preferGym = false}){
+// `targets` are muscles the user wants to train whatever the week already holds. `fill` uses the whole time.
+function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], preferGym = false, targets = [], fill = false}){
   const prefs = checkInValues(checkIn);
   const recovery = workoutRecovery(coverage.evidence,now);
   const assessed = catalog.map(item => evaluatePlannerCandidate(item,recovery,prefs));
@@ -163,6 +164,29 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
     for (const [id,role] of Object.entries(item.roles)) projected[id] = Math.max(projected[id] || 0,role);
   };
   const fits = item => adaptiveSeconds([...selected,item]) <= prefs.minutes*60;
+  // Only soreness and a recovering back rule an exercise out here. A busy week does not.
+  const allowed = item => !item.sore.length && item.blocked !== 'sore' && !(item.backSensitive && item.blocked === 'recovery')
+    && !selected.some(other => other.id === item.id);
+  const count = key => item => selected.filter(other => other[key] === item[key]).length;
+  const samePattern = count('pattern');
+  const trains = (item,muscle) => item.roles[muscle] === 1;
+  // Among the allowed: what the user does, on real weights, before what a spare minute could hold.
+  const done = new Set(coverage.evidence.map(set => exerciseNameKey(set.id)));
+  const usual = item => done.has(exerciseNameKey(item.id));
+  const rank = (a,b) => Number(!!a.suggestLess) - Number(!!b.suggestLess) || samePattern(a) - samePattern(b)
+    || Number(!!b.preferred) - Number(!!a.preferred) || Number(usual(b)) - Number(usual(a))
+    || Number(ADAPTIVE_BODYWEIGHT.has(a.id)) - Number(ADAPTIVE_BODYWEIGHT.has(b.id))
+    || Number(b.compound) - Number(a.compound) || a.load - b.load || (a.id < b.id ? -1 : 1);
+  // Targets come first and take up to three quarters of the time, in turns when there are several.
+  for (let added = true; added && selected.length < PLANNER.maxExercises;) {
+    added = false;
+    for (const muscle of targets) {
+      const next = assessed.filter(item => trains(item,muscle) && allowed(item) && samePattern(item) < 2
+        && selected.filter(other => trains(other,muscle)).length < 4 && adaptiveSeconds([...selected,item]) <= prefs.minutes*45
+        && selected.length < PLANNER.maxExercises).sort(rank)[0];
+      if (next) { record(next); added = true; }
+    }
+  }
   while (selected.length < PLANNER.maxExercises) {
     const candidates = usable.filter(item => !patterns.has(item.pattern) && fits(item)).map(item => {
       const roles = Object.entries(item.roles);
@@ -217,6 +241,19 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
     const choice = lateral || directGap || balanced || gaps[0] || followUps[0];
     if (!choice) break;
     record(choice.item);
+  }
+  // Time left after the week's gaps still gets exercises: the freshest and least repeated ones.
+  const most = Math.max(PLANNER.maxExercises,Math.ceil(prefs.minutes/4));
+  while (fill && selected.length < most) {
+    const worked = item => Math.max(0,...Object.entries(item.roles).filter(([,credit]) => credit === 1)
+      .map(([id]) => (volume[id] || 0) + 4*selected.filter(other => trains(other,id)).length));
+    const next = assessed.filter(item => allowed(item) && fits(item) && samePattern(item) < 2)
+      .sort((a,b) => Number(!!a.suggestLess) - Number(!!b.suggestLess)
+        || Number(ADAPTIVE_BODYWEIGHT.has(a.id)) - Number(ADAPTIVE_BODYWEIGHT.has(b.id))
+        || samePattern(a) - samePattern(b) || Number(!!a.blocked) - Number(!!b.blocked)
+        || (a.blocked ? a.demand - b.demand : 0) || worked(a) - worked(b) || rank(a,b))[0];
+    if (!next) break;
+    record(next);
   }
   orderAdaptiveItems(selected);
   // When useful distinct work is exhausted, use spare time for a modest third set.

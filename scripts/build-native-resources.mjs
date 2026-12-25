@@ -186,7 +186,8 @@ const rules = [
     const sore = new Set(checkIn.sore);
     for (const item of catalog)
       if (favorite(item.id) && !Object.keys(item.roles).some(id => sore.has(id))) item.continuity = (item.continuity || 0) + 6;
-    const suggested = adaptiveWorkout({coverage,catalog,checkIn,now:nativeNow,priorities:plannerPriorities(),preferGym:Boolean(personalPlan?.gym)});
+    const suggested = adaptiveWorkout({coverage,catalog,checkIn,now:nativeNow,priorities:plannerPriorities(),preferGym:Boolean(personalPlan?.gym),
+      targets:plannerPriorities(),fill:true});
     // Chosen exchanges, by the same rules as the web preview: they must be usable, distinct and fit in the time.
     const prefs = checkInValues(checkIn), recovery = workoutRecovery(coverage.evidence,nativeNow);
     const assessed = catalog.map(item => evaluatePlannerCandidate(item,recovery,prefs));

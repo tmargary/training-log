@@ -197,8 +197,8 @@ struct PlanningView: View {
     private func explanation(_ plan: WorkoutPlan) -> some View {
         DisclosureGroup {
             VStack(alignment: .leading, spacing: 10) {
-                Text(language.text("The plan fills gaps from the past 7 days. Primary work earns 1 exposure per workout; assisting work earns 0.5. The goal is 2.",
-                                   "Պլանը լրացնում է վերջին 7 օրվա բացերը։ Հիմնական աշխատանքը մեկ մարզման համար տալիս է 1 միավոր, օժանդակ աշխատանքը՝ 0.5։ Նպատակը 2-ն է։"))
+                Text(language.text("Your priority muscles come first, whatever the week already holds. The rest fills gaps from the past 7 days: primary work earns 1 exposure per workout, assisting work 0.5, and the goal is 2. Time left over gets the muscles trained least.",
+                                   "Առաջնահերթ մկանները միշտ առաջինն են՝ անկախ շաբաթվա ծանրաբեռնվածությունից։ Մնացածը լրացնում է վերջին 7 օրվա բացերը․ հիմնական աշխատանքը մեկ մարզման համար տալիս է 1 միավոր, օժանդակը՝ 0.5, նպատակը 2-ն է։ Ավելացած ժամանակը տրվում է ամենաքիչ մարզված մկաններին։"))
                     .foregroundStyle(Color.secondaryText)
                 ForEach(MuscleNames.entries, id: \.0) { row in
                     let credit = plan.credits[row.0] ?? 0

@@ -106,7 +106,7 @@ struct TrainingPreferencesView: View {
 
     private var priorities: some View {
         Section {
-            HStack(spacing: 8) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
                 ForEach(TrainingPreferences.Priority.allCases, id: \.self) { priority in
                     ChoiceChip(title: priority.title(language), isSelected: draft.priorities.contains(priority), fills: true) { draft.toggle(priority) }
                 }
@@ -213,6 +213,11 @@ private extension TrainingPreferences.Priority {
         switch self {
         case .chest: language.text("Chest", "Կուրծք")
         case .back: language.text("Back", "Մեջք")
+        case .shoulders: language.text("Shoulders", "Ուսեր")
+        case .arms: language.text("Arms", "Ձեռքեր")
+        case .core: language.text("Core", "Կորիզ")
+        case .glutes: language.text("Glutes", "Հետույք")
+        case .legs: language.text("Legs", "Ոտքեր")
         case .calves: language.text("Calves", "Սրունք")
         }
     }
