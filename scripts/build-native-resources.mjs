@@ -180,14 +180,20 @@ const rules = [
     const policy = suggestedWorkoutPolicy(coverage.evidence,nativeNow);
     const checkIn = input.checkIn;
     const excluded = personalPlan?.isExcluded ?? nativeListed('disliked');
-    const catalog = adjustSuggestedCandidates(adaptiveCatalogue(c,coverage,!!checkIn.dumbbellsToday,S.sessions,policy).filter(item => !excluded(item.id)),policy,nativeNow,recent.ids);
+    const targets = checkIn.targets?.length ? checkIn.targets : plannerPriorities();
+    // What a typed request limits this workout to.
+    const asked = item => !(checkIn.skip || []).some(id => item.roles[id] === 1)
+      && (!checkIn.onlyTargets || targets.some(id => item.roles[id] === 1))
+      && (!checkIn.gear || ADAPTIVE_BODYWEIGHT.has(item.id) || (checkIn.gear === 'dumbbells' && ADAPTIVE_DUMBBELL.has(item.id)));
+    const catalog = adjustSuggestedCandidates(adaptiveCatalogue(c,coverage,!!checkIn.dumbbellsToday || checkIn.gear === 'dumbbells',S.sessions,policy)
+      .filter(item => !excluded(item.id) && asked(item)),policy,nativeNow,recent.ids);
     const favorite = nativeListed('liked');
     // Enough to win its movement pattern. Recovery, time and sore muscles still decide first.
     const sore = new Set(checkIn.sore);
     for (const item of catalog)
       if (favorite(item.id) && !Object.keys(item.roles).some(id => sore.has(id))) item.continuity = (item.continuity || 0) + 6;
-    const suggested = adaptiveWorkout({coverage,catalog,checkIn,now:nativeNow,priorities:plannerPriorities(),preferGym:Boolean(personalPlan?.gym),
-      targets:plannerPriorities(),fill:true});
+    const suggested = adaptiveWorkout({coverage,catalog,checkIn,now:nativeNow,priorities:targets,preferGym:Boolean(personalPlan?.gym),
+      targets,fill:true,focused:!!checkIn.onlyTargets});
     // Chosen exchanges, by the same rules as the web preview: they must be usable, distinct and fit in the time.
     const prefs = checkInValues(checkIn), recovery = workoutRecovery(coverage.evidence,nativeNow);
     const assessed = catalog.map(item => evaluatePlannerCandidate(item,recovery,prefs));

@@ -9,6 +9,13 @@ public struct WorkoutCheckIn: Codable, Equatable, Sendable {
     public var dumbbellsToday: Bool
     /// Suggested exercises exchanged for another one: the original's identifier and the chosen one.
     public var swaps: [String: String]
+    /// Muscles of a typed request: put first, instead of the saved priorities.
+    public var targets: [String]?
+    public var onlyTargets: Bool?
+    /// Muscles whose exercises are left out altogether.
+    public var skip: [String]?
+    /// "dumbbells" or "bodyweight" to limit this one workout.
+    public var gear: String?
     public init(minutes: Int = 60, energy: String = "normal", sore: [String] = [], dumbbellsToday: Bool = false, swaps: [String: String] = [:]) {
         self.minutes = minutes; self.energy = energy; self.sore = sore; self.dumbbellsToday = dumbbellsToday; self.swaps = swaps
     }

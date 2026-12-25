@@ -143,7 +143,7 @@ function adaptiveSeconds(items){
 }
 
 // `targets` are muscles the user wants to train whatever the week already holds. `fill` uses the whole time.
-function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], preferGym = false, targets = [], fill = false}){
+function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], preferGym = false, targets = [], fill = false, focused = false}){
   const prefs = checkInValues(checkIn);
   const recovery = workoutRecovery(coverage.evidence,now);
   const assessed = catalog.map(item => evaluatePlannerCandidate(item,recovery,prefs));
@@ -247,7 +247,7 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
   while (fill && selected.length < most) {
     const worked = item => Math.max(0,...Object.entries(item.roles).filter(([,credit]) => credit === 1)
       .map(([id]) => (volume[id] || 0) + 4*selected.filter(other => trains(other,id)).length));
-    const next = assessed.filter(item => allowed(item) && fits(item) && samePattern(item) < 2)
+    const next = assessed.filter(item => allowed(item) && fits(item) && samePattern(item) < (focused ? 4 : 2))
       .sort((a,b) => Number(!!a.suggestLess) - Number(!!b.suggestLess)
         || Number(ADAPTIVE_BODYWEIGHT.has(a.id)) - Number(ADAPTIVE_BODYWEIGHT.has(b.id))
         || samePattern(a) - samePattern(b) || Number(!!a.blocked) - Number(!!b.blocked)

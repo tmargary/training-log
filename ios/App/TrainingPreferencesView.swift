@@ -215,9 +215,9 @@ private extension TrainingPreferences.Equipment {
     }
 }
 
-private extension TrainingPreferences.Priority {
+extension TrainingPreferences.Priority {
     /// The group of a muscle on the body. The narrow ones count with their neighbours.
-    init?(tapped muscle: String) {
+    fileprivate init?(tapped muscle: String) {
         let neighbours = ["upperTraps": "upperBack", "lowerBack": "upperBack", "forearms": "biceps", "adductors": "quads"]
         let name = neighbours[muscle] ?? muscle
         guard let priority = Self.allCases.first(where: { $0.muscles.contains(name) }) else { return nil }

@@ -30,6 +30,9 @@ final class PlanningViewModel {
     }
     /// Exercises the user left out.
     var removed = Set<String>()
+    /// The typed request the plan follows, and the check-in from before it.
+    private(set) var request: WorkoutRequest?
+    private var beforeRequest: WorkoutCheckIn?
     private(set) var suggestion: WorkoutPlan?
     private(set) var error: String?
     private(set) var isUpdating = false
@@ -41,6 +44,22 @@ final class PlanningViewModel {
     var plan: WorkoutPlan? { suggestion?.removing(removed) }
     /// The plan when it has something to train.
     var startablePlan: WorkoutPlan? { plan.flatMap { $0.items.isEmpty ? nil : $0 } }
+
+    func apply(_ request: WorkoutRequest) {
+        let base = beforeRequest ?? checkIn
+        beforeRequest = base
+        self.request = request
+        removed = []
+        checkIn = request.checkIn(from: base)
+    }
+
+    func clearRequest() {
+        guard let beforeRequest else { return }
+        checkIn = beforeRequest
+        self.beforeRequest = nil
+        request = nil
+        removed = []
+    }
 
     func exchange(_ id: String, for other: String) {
         let original = suggestion?.originals?[id] ?? id
@@ -83,6 +102,7 @@ struct PlanningView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                WorkoutRequestCard(model: model, language: language)
                 if let plan = model.plan { hero(plan) }
                 checkIn
                 if let plan = model.plan {
@@ -98,6 +118,7 @@ struct PlanningView: View {
         .background(Color.screen)
         .startsPlan(model, language: language) { plan in
             guard store.start(plan) else { return }
+            model.clearRequest()
             // Minimizing the workout later returns to Today instead of the used plan.
             dismiss()
             started()
