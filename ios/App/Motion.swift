@@ -55,7 +55,7 @@ private struct GoalCelebration: ViewModifier {
 private struct Landing: ViewModifier {
     let isFresh: () -> Bool
     let shift: CGFloat
-    let ring: Bool
+    let ring: Color?
     @State private var landings = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -73,7 +73,7 @@ private struct Landing: ViewModifier {
                     .scaleEffect(frame.scale)
                     .offset(x: frame.shift)
                     .background {
-                        if ring { Circle().stroke(Color.brand, lineWidth: 3).scaleEffect(1 + frame.spread * 0.6).opacity(1 - frame.spread) }
+                        if let ring { Circle().stroke(ring, lineWidth: 3).scaleEffect(1 + frame.spread * 0.6).opacity(1 - frame.spread) }
                     }
             } keyframes: { _ in
                 KeyframeTrack(\.scale) {
@@ -97,7 +97,7 @@ private struct Landing: ViewModifier {
 
 extension View {
     /// Plays once when this appears while `isFresh`. Nothing waits for it, and Reduce Motion leaves it out.
-    func lands(shift: CGFloat = 0, ring: Bool = false, when isFresh: @escaping () -> Bool) -> some View {
+    func lands(shift: CGFloat = 0, ring: Color? = nil, when isFresh: @escaping () -> Bool) -> some View {
         modifier(Landing(isFresh: isFresh, shift: shift, ring: ring))
     }
 
@@ -114,5 +114,18 @@ extension View {
     @ViewBuilder
     func zoomDestination(_ id: some Hashable, in namespace: Namespace.ID?) -> some View {
         if let namespace { navigationTransition(.zoom(sourceID: id, in: namespace)) } else { self }
+    }
+}
+
+/// Counts the time that was seen. A frame that comes late, for example while something loads, must not skip a part.
+@MainActor
+final class FrameClock {
+    private var last: Date?
+    private var elapsed: TimeInterval = 0
+
+    func time(at date: Date) -> TimeInterval {
+        elapsed += min(max(date.timeIntervalSince(last ?? date), 0), 0.1)
+        last = date
+        return elapsed
     }
 }

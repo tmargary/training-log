@@ -20,6 +20,7 @@ struct WorkoutExercisePage<Banner: View>: View {
     @State private var editing: SetSelection?
     @State private var editingRest = false
     @State private var showingInfo = false
+    @State private var recordBeats = 0
     private let logging = WorkoutLogging()
 
     /// The set open for logging.
@@ -29,12 +30,13 @@ struct WorkoutExercisePage<Banner: View>: View {
     }
 
     var body: some View {
+        let record = model.record(of: exercise)
         ScrollViewReader { scroll in
             List {
                 banner
-                highlights
+                highlights(record)
                 Section {
-                    ForEach(Array(exercise.sets.enumerated()), id: \.element.id) { index, set in row(set, index: index) }
+                    ForEach(Array(exercise.sets.enumerated()), id: \.element.id) { index, set in row(set, index: index, isRecord: record?.setID == set.id) }
                     Button { store.change { try $0.addSet(to: exercise.id) } } label: {
                         Label(language.text("Add set", "Ավելացնել մոտեցում"), systemImage: "plus")
                     }.accessibilityIdentifier("add-set")
@@ -71,6 +73,13 @@ struct WorkoutExercisePage<Banner: View>: View {
                 if let id { withAnimation(old == id ? nil : Motion.enter) { scroll.scrollTo(id, anchor: .center) } }
             }
         }
+        // Follows the haptic of the logged set, as the trophy lands.
+        .task(id: record) {
+            guard let set = exercise.sets.first(where: { $0.id == record?.setID }), set.isJustLogged,
+                  (try? await Task.sleep(for: .milliseconds(300))) != nil else { return }
+            recordBeats += 1
+        }
+        .sensoryFeedback(.impact(weight: .heavy), trigger: recordBeats)
         .sheet(item: $editing) { SetEditingView(store: store, selection: $0, language: language) }
         .sheet(isPresented: $showingInfo) { ExerciseInfoSheet(store: store, exercise: exercise.definition, language: language) }
         .sheet(isPresented: $editingRest) {
@@ -81,17 +90,18 @@ struct WorkoutExercisePage<Banner: View>: View {
     }
 
     @ViewBuilder
-    private func row(_ set: WorkoutSet, index: Int) -> some View {
+    private func row(_ set: WorkoutSet, index: Int, isRecord: Bool) -> some View {
         if set.isLogged {
             let selection = SetSelection(workoutID: session.id, exercise: exercise, set: set, index: index + 1)
             HStack(spacing: 0) {
                 // An imported set without readable values is completed first, so its mark opens it like the rest of the row.
                 if !set.needsReview { undoButton(set, index: index) }
                 Button { editing = selection } label: {
-                    LoggedSetRow(set: set, unit: exercise.definition.unit, language: language, index: index + 1, showsMark: set.needsReview)
+                    LoggedSetRow(set: set, unit: exercise.definition.unit, language: language, index: index + 1, showsMark: set.needsReview, isRecord: isRecord)
                 }
                 .buttonStyle(.plain)
             }
+            .listRowBackground(isRecord ? RecordRowBackground { set.isJustLogged } : nil)
             .rowActions(language, edit: { editing = selection }, duplicate: set.needsReview ? nil : { duplicate(set) }, delete: { remove(set) })
         } else if set.id == current {
             editor(set, index: index)
@@ -109,7 +119,7 @@ struct WorkoutExercisePage<Banner: View>: View {
             if model.undo(set, in: exercise.id) { chosen = set.id }
         } label: {
             Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(Color.success)
-                .lands { set.loggedAt.map { Date().timeIntervalSince($0) < 0.7 } ?? false }
+                .lands { set.isJustLogged }
                 .frame(width: 44, height: 44, alignment: .leading).contentShape(Rectangle())
                 // The touch target is larger than the row needs, which keeps logged sets as compact as waiting ones.
                 .padding(.vertical, -8).padding(.trailing, -8)
@@ -138,8 +148,7 @@ struct WorkoutExercisePage<Banner: View>: View {
     /// A record of today and the reason for the suggested weight. They scroll away, unlike the header.
     /// The advice is about weights, so exercises held for time have none.
     @ViewBuilder
-    private var highlights: some View {
-        let record = model.record(of: exercise)
+    private func highlights(_ record: LiveRecord?) -> some View {
         let advice = model.lacksRIR(exercise)
             ? language.text("The next weight is a big step. Add the RIR of your last set, or do 2 reps more than the range, and the app raises it.",
                             "Հաջորդ քաշը մեծ քայլ է։ Նշիր վերջին մոտեցման RIR-ը կամ վերին սահմանից 2 կրկնություն ավելի արա, և հավելվածը կավելացնի այն։")
@@ -148,8 +157,8 @@ struct WorkoutExercisePage<Banner: View>: View {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
                     if let record {
-                        Label(language.text("New record · est. max ", "Նոր ռեկորդ · գնահատված առավելագույնը՝ ") + language.kilograms(record, digits: 1), systemImage: "trophy.fill")
-                            .font(.subheadline.weight(.semibold)).foregroundStyle(Color.caution).accessibilityIdentifier("live-record")
+                        LiveRecordLabel(record: record, isFresh: exercise.sets.first { $0.id == record.setID }?.isJustLogged == true, language: language)
+                            .accessibilityIdentifier("live-record")
                     }
                     if let advice { Text(advice).font(.subheadline).foregroundStyle(Color.secondaryText) }
                 }

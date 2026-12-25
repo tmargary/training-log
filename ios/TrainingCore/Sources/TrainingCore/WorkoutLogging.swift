@@ -141,12 +141,21 @@ public struct WorkoutLogging: Sendable {
     }
 
     /// The new estimated maximum when these sets beat every earlier session in the same style.
-    public func record(of exercise: WorkoutExercise, earlier: [ExerciseHistory.Session]) -> Double? {
+    public func record(of exercise: WorkoutExercise, earlier: [ExerciseHistory.Session]) -> LiveRecord? {
         guard exercise.isRepetitionBased else { return nil }
-        return SetStyle.allCases.compactMap { style -> Double? in
-            guard let now = estimatedMaximum(exercise.sets.filter { $0.style == style }),
+        return SetStyle.allCases.compactMap { style -> LiveRecord? in
+            let sets = exercise.sets.filter { $0.style == style }
+            guard let now = estimatedMaximum(sets), let set = sets.first(where: { estimatedMaximum([$0]) == now }),
                   let best = ExerciseHistory.sessions(earlier, of: style).compactMap({ estimatedMaximum($0.sets) }).max(), now > best + 0.05 else { return nil }
-            return now
-        }.max()
+            return LiveRecord(setID: set.id, now: now, previous: best)
+        }.max { $0.now < $1.now }
     }
+}
+
+/// An estimated maximum of the running workout that beats every earlier one.
+public struct LiveRecord: Equatable, Sendable {
+    /// The first set that reached it.
+    public let setID: UUID
+    public let now: Double
+    public let previous: Double
 }

@@ -119,7 +119,7 @@ struct SetStyleTests {
         let past = try workout(daysAgo: 7, [(.standard, 100, 10), (.single, 40, 10)])
         let today = try workout(daysAgo: 0, [(.single, 50, 10)])
         let earlier = ExerciseHistory().sessions(of: press, in: [past])
-        #expect(logging.record(of: today.exercises[0], earlier: earlier).map { abs($0 - 70) < 0.01 } == true)
+        #expect(logging.record(of: today.exercises[0], earlier: earlier).map { abs($0.now - 70) < 0.01 } == true)
         let first = try workout(daysAgo: 0, [(.wide, 150, 10)])
         #expect(logging.record(of: first.exercises[0], earlier: earlier) == nil, "The first wide sets have nothing to beat")
         let records = try SharedTrainingDashboard().completion(data: TrainingData(workouts: [past, today]), workout: today, now: now).records

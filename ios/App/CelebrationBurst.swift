@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A single short burst in plate colours for personal records. Draws nothing when Reduce Motion is on.
 struct CelebrationBurst: View {
-    @State private var start: Date?
+    @State private var clock = FrameClock()
     @State private var finished = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private static let duration = 1.6
@@ -20,20 +20,16 @@ struct CelebrationBurst: View {
         Group {
             if !reduceMotion && !finished {
                 TimelineView(.animation) { timeline in
+                    let time = clock.time(at: timeline.date)
                     Canvas { context, size in
-                        guard let start else { return }
-                        draw(at: timeline.date.timeIntervalSince(start), in: &context, size: size)
+                        draw(at: time, in: &context, size: size)
                     }
+                    .onChange(of: time >= Self.duration) { finished = true }
                 }
             }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .task {
-            start = Date()
-            try? await Task.sleep(for: .seconds(Self.duration))
-            finished = true
-        }
     }
 
     private func draw(at time: Double, in context: inout GraphicsContext, size: CGSize) {

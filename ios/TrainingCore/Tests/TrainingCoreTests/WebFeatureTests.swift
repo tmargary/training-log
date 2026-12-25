@@ -109,8 +109,11 @@ struct WebFeatureTests {
         try log(&current, 0, 0, kg: 60)
         #expect(logging.record(of: current.exercises[0], earlier: history) == nil)
         try log(&current, 0, 0, kg: 62.5)
-        #expect(logging.record(of: current.exercises[0], earlier: history).map { abs($0 - 62.5 * (1 + 10 / 30.0)) < 0.001 } == true)
+        #expect(logging.record(of: current.exercises[0], earlier: history).map { abs($0.now - 62.5 * (1 + 10 / 30.0)) < 0.001 } == true)
         #expect(logging.record(of: current.exercises[0], earlier: []) == nil)
+        let record = try #require(logging.record(of: current.exercises[0], earlier: history))
+        #expect(current.exercises[0].sets.first { $0.id == record.setID }?.weightKg == 62.5, "The set that reached it is known")
+        #expect(record.previous < record.now)
     }
 
     @Test func suggestedExercisesCanBeExchanged() throws {

@@ -13,6 +13,8 @@ struct WorkoutCompletionView: View {
     @State private var document: BackupDocument?
     @State private var exporting = false
     @State private var revealed = false
+    /// Set while the ring of the finished workout covers the summary.
+    @State private var momentSeconds = Self.finishSeconds
     @State private var destination: TrainingDestination?
     @ScaledMetric(relativeTo: .largeTitle) private var heroSize = 52.0
 
@@ -73,26 +75,44 @@ struct WorkoutCompletionView: View {
             }
         }
         .overlay { if revealed, result?.records.isEmpty == false { CelebrationBurst() } }
-        .sensoryFeedback(.success, trigger: revealed)
-        .onChange(of: revealed) { _, shown in if shown { SoundEffect.workoutDone.play() } }
+        .overlay {
+            if let momentSeconds {
+                FinishMoment(content: .init(sets: loggedExercises.map { $0.sets.count(where: \.isLogged) }, volume: volume, minutes: workout.durationMinutes ?? 0),
+                             seconds: momentSeconds, language: language) { self.momentSeconds = nil }
+            }
+        }
+        // The ring has its own haptic and sound. A record is celebrated after it.
+        .sensoryFeedback(.success, trigger: revealed) { _, _ in Self.finishSeconds == nil || result?.records.isEmpty == false }
+        .onChange(of: revealed) { if Self.finishSeconds == nil { SoundEffect.workoutDone.play() } }
         .opensTraining($destination, store: store, language: language)
         .navigationTitle(language.text("Workout complete", "Մարզումն ավարտված է"))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .confirmationAction) { Button(language.text("Done", "Պատրաստ է"), action: done).accessibilityIdentifier("completion-done") } }
+        .toolbar {
+            // An empty bar would take no space, and the summary would move when the ring leaves.
+            ToolbarItem(placement: .principal) {
+                Text(language.text("Workout complete", "Մարզումն ավարտված է")).font(.headline).opacity(momentSeconds == nil ? 1 : 0)
+            }
+            if momentSeconds == nil { ToolbarItem(placement: .confirmationAction) { Button(language.text("Done", "Պատրաստ է"), action: done).accessibilityIdentifier("completion-done") } }
+        }
         .task {
             let snapshot = store.data
-            do { result = try await inBackground { try SharedTrainingDashboard().completion(data: snapshot, workout: workout) }; await reveal() }
+            do { result = try await inBackground { try SharedTrainingDashboard().completion(data: snapshot, workout: workout) } }
             catch { self.error = error.userMessage }
+        }
+        .task(id: result != nil && momentSeconds == nil) {
+            // Lets the previous best appear first, so the number visibly climbs to the new record.
+            guard result != nil, momentSeconds == nil, (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
+            revealed = true
         }
         .fileExporter(isPresented: $exporting, document: document, contentType: .json, defaultFilename: "training-workout-" + MetricService.day(workout.startedAt)) { response in
             if case .failure(let error) = response { self.error = error.userMessage }
         }
     }
 
-    /// Lets the previous best appear first, so the number visibly climbs to the new record.
-    private func reveal() async {
-        try? await Task.sleep(for: .milliseconds(250))
-        revealed = true
+    /// Left out with Reduce Motion, for VoiceOver, which reads the summary at once, and in UI tests that do not ask for it.
+    private static var finishSeconds: Double? {
+        if UITestSupport.isActive { return UITestSupport.finishSeconds }
+        return UIAccessibility.isReduceMotionEnabled || UIAccessibility.isVoiceOverRunning ? nil : 1.2
     }
 
     private var volume: Double { result?.volume ?? WorkoutLogging().volume(workout) }

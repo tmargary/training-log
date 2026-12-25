@@ -21,10 +21,13 @@ enum UITestSupport {
 
     /// How long the next exercise is shown after one is done. Left out, it is not shown at all.
     static let nextExerciseSeconds = ProcessInfo.processInfo.environment["UI_TEST_NEXT_EXERCISE"].flatMap { Double($0) }
+    /// How long the closed ring of a finished workout stays. Left out, it is not shown at all.
+    static let finishSeconds = ProcessInfo.processInfo.environment["UI_TEST_FINISH"].flatMap { Double($0) }
     #else
     static let isActive = false
     static let importFile: Data? = nil
     static let nextExerciseSeconds: Double? = nil
+    static let finishSeconds: Double? = nil
     #endif
 
     /// Identifier of the isolated store, or nil outside UI tests.

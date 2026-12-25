@@ -66,7 +66,7 @@ struct SetEditor: View {
             AdaptiveRow {
                 if total != nil {
                     Text("\(index)").font(.title2.bold()).monospacedDigit().foregroundStyle(.white)
-                        .padding(8).frame(minWidth: 44, minHeight: 44).background(Color.prominentFill, in: Circle()).lands(ring: true, when: isFresh).accessibilityHidden(true)
+                        .padding(8).frame(minWidth: 44, minHeight: 44).background(Color.prominentFill, in: Circle()).lands(ring: .brand, when: isFresh).accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(total == nil ? .headline : .title2.bold()).foregroundStyle(isNext ? Color.brand : .primary)
@@ -205,6 +205,8 @@ struct LoggedSetRow: View {
     let index: Int
     /// Left out where the mark is a button of its own.
     var showsMark = true
+    /// Holds the record of the running workout.
+    var isRecord = false
 
     var body: some View {
         AdaptiveRow {
@@ -215,6 +217,11 @@ struct LoggedSetRow: View {
             Text(set.isDrop ? "↓" : "\(index)").foregroundStyle(Color.secondaryText)
             if let style = set.style.label(language) { Text(style).font(.subheadline).foregroundStyle(Color.brand) }
             Spacer()
+            if isRecord {
+                Image(systemName: "trophy.fill").font(.subheadline).foregroundStyle(Color.recordGold)
+                    .lands(ring: .recordGold) { set.isJustLogged }
+                    .accessibilityLabel(language.text("Personal record", "Անձնական ռեկորդ"))
+            }
             if set.needsReview {
                 VStack(alignment: .trailing, spacing: 2) {
                     if let entry = set.originalEntry { Text(entry) }
@@ -229,6 +236,11 @@ struct LoggedSetRow: View {
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("logged-set")
     }
+}
+
+extension WorkoutSet {
+    /// Whether something about this set may still answer the tap that logged it.
+    var isJustLogged: Bool { loggedAt.map { Date().timeIntervalSince($0) < 0.7 } ?? false }
 }
 
 /// Exercises to choose from, by name or by tapping a muscle. A new one can only be added when its name is unknown.

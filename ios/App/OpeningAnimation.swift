@@ -10,7 +10,7 @@ struct OpeningAnimation: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
-    @State private var clock = OpeningClock()
+    @State private var clock = FrameClock()
     @State private var isShown = false
 
     var body: some View {
@@ -36,19 +36,6 @@ struct OpeningAnimation: View {
             withAnimation(.easeOut(duration: 0.35)) { isShown = true }
             if (try? await Task.sleep(for: .seconds(1.2))) != nil { finished() }
         }
-    }
-}
-
-/// Counts the time that was seen. The app is still loading at first, and a frame that comes late must not skip a part.
-@MainActor
-private final class OpeningClock {
-    private var last: Date?
-    private var elapsed: TimeInterval = 0
-
-    func time(at date: Date) -> TimeInterval {
-        elapsed += min(max(date.timeIntervalSince(last ?? date), 0), 0.1)
-        last = date
-        return elapsed
     }
 }
 

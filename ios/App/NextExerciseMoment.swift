@@ -8,6 +8,8 @@ struct NextExerciseMoment: View {
     struct Content: Identifiable {
         let id = UUID()
         let finished: String
+        /// The new estimated maximum, when the finished exercise has a record.
+        let record: Double?
         let name: String
         let target: String
         let frames: [String]
@@ -26,9 +28,14 @@ struct NextExerciseMoment: View {
         GeometryReader { page in
             let side = min(page.size.width * 0.8, page.size.height * 0.5)
             VStack(spacing: 24) {
-                Label(content.finished, systemImage: "checkmark.circle.fill")
-                    .font(.headline).foregroundStyle(Color.success).lineLimit(2)
-                    .opacity(phase == .shown ? 1 : 0)
+                VStack(spacing: 6) {
+                    Label(content.finished, systemImage: "checkmark.circle.fill").font(.headline).foregroundStyle(Color.success).lineLimit(2)
+                    if let record = content.record {
+                        Label(language.text("New record · ", "Նոր ռեկորդ · ") + language.kilograms(record, digits: 1), systemImage: "trophy.fill")
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(Color.caution).lands { true }
+                    }
+                }
+                .opacity(phase == .shown ? 1 : 0)
                 MovingPicture(names: content.frames)
                     .frame(width: side, height: side)
                     .clipShape(RoundedRectangle(cornerRadius: side / 8, style: .continuous))

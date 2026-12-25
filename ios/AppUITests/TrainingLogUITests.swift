@@ -1097,6 +1097,40 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(waitUntil { exercises.element(boundBy: 1).isSelected }, "The next exercise is open")
     }
 
+    func testARecordIsMarkedAndTheRingClosesAtTheEnd() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launchEnvironment["UI_TEST_NEXT_EXERCISE"] = "2"
+        // Long enough for a slow machine. The test closes it with a tap.
+        app.launchEnvironment["UI_TEST_FINISH"] = "60"
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.buttons["start-workout"].tap()
+        let marked = app.buttons.matching(identifier: "logged-set").matching(NSPredicate(format: "label CONTAINS 'Personal record'"))
+        XCTAssertTrue(totals("6/6").waitForExistence(timeout: 5))
+        XCTAssertTrue(waitUntil { marked.count == 1 }, "Only the first of equal sets holds the record")
+        app.buttons["undo-set"].firstMatch.tap()
+        XCTAssertTrue(totals("5/6").waitForExistence(timeout: 5))
+        app.buttons["Increase Weight in kilograms"].tap()
+        let weight = try XCTUnwrap(app.textFields["set-weight"].value as? String)
+        XCTAssertNotEqual(weight, "60")
+        app.buttons["log-set"].tap()
+        XCTAssertTrue(totals("6/6").waitForExistence(timeout: 5))
+        XCTAssertTrue(waitUntil { marked.count == 1 && marked.firstMatch.label.contains(weight) }, "The heavier set takes over the record")
+        capture("en-session-record-set")
+
+        app.buttons["finish-workout"].tap()
+        let confirm = app.buttons.matching(identifier: "finish-confirm").firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        let moment = app.descendants(matching: .any)["finish-moment"].firstMatch
+        XCTAssertTrue(moment.waitForExistence(timeout: 10), "The finished workout is shown")
+        XCTAssertTrue(waitUntil { moment.label.contains("2,960 kg") }, "The total counts up")
+        capture("en-finish-moment")
+        moment.tap()
+        XCTAssertTrue(app.buttons["completion-done"].waitForExistence(timeout: 10), "A tap continues to the summary")
+        capture("en-finish-summary")
+    }
+
     func testEditingANumberEndsWithATapOutside() throws {
         app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
         app.launch()

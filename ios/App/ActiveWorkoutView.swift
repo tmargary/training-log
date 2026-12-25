@@ -298,7 +298,7 @@ struct ActiveWorkoutView: View {
         // VoiceOver hears the name, without a page that comes and goes under the finger.
         if voiceOver { return AccessibilityNotification.Announcement(language.text("Next: ", "Հաջորդը՝ ") + name).post() }
         let load = next.exercise.definition.unit.load(weight: next.weight, amount: next.amount, language)
-        upNext = NextExerciseMoment.Content(finished: finished.definition.name(language), name: name,
+        upNext = NextExerciseMoment.Content(finished: finished.definition.name(language), record: model.record(of: finished)?.now, name: name,
                                             target: next.exercise.prescription?.target(language) ?? [language.sets(next.exercise.sets.count), load].compactMap { $0 }.joined(separator: " · "),
                                             frames: store.profiles[next.exercise.definition.id]?.frames ?? [])
     }
@@ -308,7 +308,7 @@ struct ActiveWorkoutView: View {
     }
 
     private func finish(at date: Date = Date()) {
-        if let id = store.finishActiveWorkout(at: date) { timer.cancel(); completedWorkoutID = id }
+        if let id = store.finishActiveWorkout(at: date) { timer.cancel(); withAnimation(Motion.enter) { completedWorkoutID = id } }
     }
 }
 

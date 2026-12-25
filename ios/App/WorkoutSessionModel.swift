@@ -231,7 +231,7 @@ final class WorkoutSessionModel {
     }
 
     /// The estimated maximum of an exercise when its sets today beat every earlier workout.
-    func record(of exercise: WorkoutExercise) -> Double? {
+    func record(of exercise: WorkoutExercise) -> LiveRecord? {
         guard let store, store.profile(for: exercise.definition.id)?.noEstimate != true, exercise.sets.contains(where: \.isLogged) else { return nil }
         return logging.record(of: exercise, earlier: store.history(of: exercise.definition))
     }
