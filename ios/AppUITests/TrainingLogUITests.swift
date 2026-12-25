@@ -1033,6 +1033,12 @@ final class TrainingLogUITests: XCTestCase {
         exercises.element(boundBy: 1).press(forDuration: 1.2)
         XCTAssertTrue(remove.waitForExistence(timeout: 5))
         capture("en-session-picture-options")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
+        XCTAssertTrue(remove.waitForNonExistence(timeout: 5))
+        // A thumb that drifts while it holds still gets the options.
+        let middle = exercises.element(boundBy: 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        middle.press(forDuration: 0.4, thenDragTo: middle.withOffset(CGVector(dx: 20, dy: 6)), withVelocity: .slow, thenHoldForDuration: 0.1)
+        XCTAssertTrue(remove.waitForExistence(timeout: 5), "A small movement does not drag the picture")
         remove.tap()
         XCTAssertTrue(totals("3/3").waitForExistence(timeout: 5), "It is removed without a question")
         XCTAssertTrue(waitUntil { exercises.count == 1 && exercises.firstMatch.label == kept })

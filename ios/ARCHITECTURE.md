@@ -224,7 +224,7 @@ Not ported: the waist-to-height ratio. Cloud synchronization is a separate miles
 - Numbers that change on screen roll their digits: countdowns, the workout clock, set counts, weights and amounts. `StepperField` rolls a copy of its text while nobody types, because a text field cannot. The Live Activity uses `rollingDigits`, and the system decides how it animates a running countdown there.
 - Tapping a picture in the strip opens its sets, which slide in from its side. Tapping the open one shows the exercise's own page, which grows from the picture; it is also the first option of a held picture. The strip keeps its scroll position out of view state, so sliding it redraws nothing.
 - The pictures in the strip are slightly larger while a finger slides them, and return to their size when it lets go.
-- Holding a picture in the strip lifts it. Moved, it is dragged to another place. Held still for half a second more, or released, it shows its options. Remove acts at once, without a question.
+- Holding a picture in the strip lifts it. Moved, it is dragged to another place. Held for a third of a second more, or released near its place, it shows its options. A small drift of the thumb does not count as moving. Remove acts at once, without a question.
 - After a set is logged, its check mark and the number and title of the next set land with a short bounce (`lands`). It takes about half a second, nothing waits for it, and Reduce Motion leaves it out.
 - `NextExerciseMoment` fills the page for about two seconds when an exercise is done and names the next one. A tap skips it. It is left out between the exercises of a superset, and VoiceOver announces the name instead. With Reduce Motion it only fades.
 
