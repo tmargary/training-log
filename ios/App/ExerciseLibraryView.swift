@@ -76,7 +76,7 @@ struct ExerciseDetailView: View {
                         .listRowInsets(EdgeInsets())
                 }
                 if current.unit != .reps { LabeledContent(language.text("Counted in", "Չափվում է"), value: current.unit.label(language)) }
-                if let profile = store.profile(for: exercise.id) { muscles(TrainingFocus([(profile, 1)]).roles) }
+                if let profile = store.profile(for: exercise.id), !profile.roles.isEmpty { muscles(TrainingFocus([(profile, 1)]).roles) }
                 else if store.isOwn(exercise.id) {
                     Button(language.text("Choose the muscles it trains", "Ընտրել մարզվող մկանները"), systemImage: "figure.arms.open") { editing = true }
                         .accessibilityIdentifier("choose-muscles")
@@ -91,7 +91,7 @@ struct ExerciseDetailView: View {
                 if !mistakes.isEmpty { Section(language.text("Common mistakes", "Տարածված սխալներ")) { Text(mistakes) } }
                 ExercisePreferencesSection(store: store, exercise: current, language: language)
                 if let url = URL(string: profile.video), url.scheme == "https" { Link(language.text("Watch demonstration", "Դիտել կատարումը"), destination: url) }
-                if !profile.frames.isEmpty {
+                if !profile.frames.isEmpty, !store.isOwn(exercise.id) {
                     Section(language.text("Image credits", "Պատկերների աղբյուրներ")) {
                         Link("RepDB · source and license", destination: URL(string: "https://github.com/RepDB/exercise-dataset/tree/240f80216db18050f19d9cd8402ca126476d2b96")!)
                         Link("Open Exercise Illustrations · source and license", destination: URL(string: "https://github.com/hitmanrepo/open-exercise-illustrations/tree/2786aefa4b36a08faeca8114e0d1eb0af3ef6732")!)
@@ -152,6 +152,7 @@ struct ExerciseEditor: View {
     @State private var note = ""
     @State private var media = ""
     @State private var muscles: [String: Double] = [:]
+    @State private var pictures: [String] = []
     @State private var similar: [ExerciseMatcher.Match] = []
     @State private var error: String?
     @Environment(\.dismiss) private var dismiss
@@ -188,6 +189,7 @@ struct ExerciseEditor: View {
                         Text(language.text("Tap a muscle once for primary, twice for assisting. They count on the body map and in your weekly goals.",
                                            "Հպիր մկանին մեկ անգամ՝ հիմնական, երկու անգամ՝ օժանդակ։ Դրանք հաշվվում են մարմնի քարտեզում և շաբաթական նպատակներում։"))
                     }
+                    ExercisePicturesEditor(pictures: $pictures, language: language)
                 } else if let exercise { LabeledContent(language.text("Name", "Անուն"), value: exercise.name(language)) }
                 Section {
                     if canRename {
@@ -215,6 +217,7 @@ struct ExerciseEditor: View {
                 name = exercise.en; armenian = exercise.hy; unit = exercise.unit
                 note = record?["note"].string ?? ""; media = record?["media"].string ?? ""
                 muscles = store.data.chosenMuscles(of: exercise.id)
+                pictures = store.data.chosenPictures(of: exercise.id)
             }
             .task(id: name) { await findSimilar() }
         }
@@ -250,7 +253,7 @@ struct ExerciseEditor: View {
     private func save() {
         do {
             let id = exercise?.id ?? "custom-" + UUID().uuidString.lowercased()
-            let record = try ExerciseLibraryService().record(name: name, armenian: armenian, unit: unit, note: note, media: media, muscles: muscles, original: store.data.records("exercises")[id] ?? .null)
+            let record = try ExerciseLibraryService().record(name: name, armenian: armenian, unit: unit, note: note, media: media, muscles: muscles, pictures: pictures, original: store.data.records("exercises")[id] ?? .null)
             guard store.updateData({ $0.setRecord(record, id: id, collection: "exercises") }) else { error = store.errorMessage; return }
             dismiss()
             if let saved = store.exercise(id) { chosen?(saved) }

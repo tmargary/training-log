@@ -1,4 +1,5 @@
 import SwiftUI
+import TrainingCore
 import UIKit
 
 /// Loads exercise artwork: bundled files, and pictures of library exercises from their public source, which stay on the phone.
@@ -16,6 +17,10 @@ enum ExerciseImages {
     }()
 
     static func image(named name: String) async -> UIImage? {
+        // The user's own pictures are written into the exercise.
+        if name.hasPrefix(ExerciseLibraryService.picturePrefix) {
+            return Data(base64Encoded: String(name.dropFirst(ExerciseLibraryService.picturePrefix.count))).flatMap(UIImage.init(data:))
+        }
         if let file = url(for: name) { return UIImage(contentsOfFile: file.path) }
         guard let source = URL(string: name), source.scheme == "https", source.host() == "raw.githubusercontent.com",
               let (data, response) = try? await session.data(from: source), (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }

@@ -74,7 +74,7 @@ final class WorkoutStore {
 
     /// The user's exercises without muscles, with the number of workouts they appear in.
     var unclassifiedExercises: [(exercise: ExerciseDefinition, workouts: Int)] {
-        data.ownExercises(except: Set(bundledExercises.map(\.id)).union(libraryIDs)).filter { profile(for: $0.exercise.id) == nil }
+        data.ownExercises(except: Set(bundledExercises.map(\.id)).union(libraryIDs)).filter { profile(for: $0.exercise.id)?.roles.isEmpty != false }
     }
 
     /// Whether the user added or imported the exercise.

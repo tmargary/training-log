@@ -256,8 +256,26 @@ struct MuscleRolePicker: View {
     @Binding var muscles: [String: Double]
     let language: TrainingLanguage
 
+    /// Whole parts of the body, chosen with one tap.
+    private static let groups: [(id: String, en: String, hy: String, muscles: [String])] = [
+        ("chest", "Chest", "Կուրծք", ["chest"]),
+        ("back", "Back", "Մեջք", ["upperBack", "lats"]),
+        ("shoulders", "Shoulders", "Ուսեր", ["shoulders"]),
+        ("arms", "Arms", "Ձեռքեր", ["biceps", "triceps"]),
+        ("legs", "Legs", "Ոտքեր", ["quads", "hamstrings", "glutes"]),
+        ("core", "Core", "Կորիզ", ["core"])
+    ]
+
     var body: some View {
         VStack(spacing: 10) {
+            FlowLayout(spacing: 6) {
+                ForEach(Self.groups, id: \.id) { group in
+                    let isChosen = group.muscles.allSatisfy { muscles[$0] == 1 }
+                    ChoiceChip(title: language.text(group.en, group.hy), isSelected: isChosen) {
+                        for muscle in group.muscles { muscles[muscle] = isChosen ? nil : 1 }
+                    }.accessibilityIdentifier("group-" + group.id)
+                }
+            }
             MuscleFigures(values: muscles, target: 1, language: language, select: advance).frame(maxWidth: .infinity, maxHeight: 230)
             FlowLayout(spacing: 6) {
                 ForEach(MuscleNames.order.filter { muscles[$0] != nil }, id: \.self) { muscle in
