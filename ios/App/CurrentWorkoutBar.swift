@@ -61,7 +61,7 @@ private struct StartPlanBar: View {
                 .background(Color.prominentFill, in: Capsule())
                 .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PunchButtonStyle(isFilled: false))
         .fitsBar()
         .disabled(offer.model?.isUpdating ?? true)
         .accessibilityIdentifier("start-suggested-workout")
