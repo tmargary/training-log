@@ -121,7 +121,8 @@ struct OpeningPalette {
     let soft: Gradient
     let light: Gradient
 
-    static let body = Gradient(colors: [Color(red: 1, green: 0.88, blue: 0.64), Color(red: 1, green: 0.62, blue: 0.38), Color(red: 0.93, green: 0.37, blue: 0.24)])
+    /// Pomegranate.
+    static let body = Gradient(colors: [Color(red: 1, green: 0.604, blue: 0.561), Color(red: 0.851, green: 0.188, blue: 0.298), Color(red: 0.549, green: 0.063, blue: 0.2)])
 
     static let dark = OpeningPalette(background: Color(red: 0.071, green: 0.106, blue: 0.102), letters: .white,
                                      teal: Color(red: 0.18, green: 0.85, blue: 0.74), inside: 0.27, edge: Color(red: 0.36, green: 0.96, blue: 0.85),
