@@ -83,6 +83,8 @@ struct ExerciseStrip: View {
     @State private var optionsID: UUID?
     /// Set from the hold until shortly after it, because its release also reaches the button.
     @State private var isHolding = false
+    /// While a finger slides the strip.
+    @State private var isSliding = false
     @State private var frames: [UUID: CGRect] = [:]
     @State private var viewport = Viewport()
     @State private var position = ScrollPosition()
@@ -111,6 +113,8 @@ struct ExerciseStrip: View {
             .onScrollGeometryChange(for: Viewport.self) {
                 Viewport(offset: $0.contentOffset.x, width: $0.containerSize.width, end: max(0, $0.contentSize.width - $0.containerSize.width))
             } action: { _, new in viewport = new }
+            // Ends as the finger leaves, while the strip may still roll on.
+            .onScrollPhaseChange { _, phase in isSliding = phase == .interacting && !reduceMotion }
             .motion(Motion.value, value: exercises.map(\.id))
             .sensoryFeedback(.selection, trigger: destination) { old, new in old != nil && new != nil }
             .sensoryFeedback(.impact, trigger: lift?.id)
@@ -201,7 +205,8 @@ struct ExerciseStrip: View {
         return Button { if !isHolding { select(exercise.id) } } label: { item(exercise) }
             .buttonStyle(PictureButtonStyle())
             .options(options, isPresented: Binding(get: { optionsID == exercise.id }, set: { if !$0, optionsID == exercise.id { optionsID = nil } }))
-            .scaleEffect(isLifted ? 1.15 : 1)
+            .scaleEffect(isLifted ? 1.15 : slidingScale)
+            .motion(Motion.slide, value: isSliding)
             .shadow(color: .black.opacity(isLifted ? 0.25 : 0), radius: 8, y: 4)
             .motion(Motion.enter, value: isLifted)
             .offset(x: offset(of: exercise, destination: destination))
@@ -224,6 +229,8 @@ struct ExerciseStrip: View {
     }
 
     private static let side: CGFloat = 48
+    /// Fits the space around the pictures, so nothing is cut off or overlaps.
+    private var slidingScale: CGFloat { isSliding ? 1.12 : 1 }
 
     private func tile(_ symbol: String, _ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -231,7 +238,7 @@ struct ExerciseStrip: View {
                 .frame(width: Self.side, height: Self.side)
                 .background(Color.imageBackground, in: RoundedRectangle(cornerRadius: Self.side / 4, style: .continuous))
         }
-        .buttonStyle(.plain).accessibilityLabel(title)
+        .buttonStyle(.plain).scaleEffect(slidingScale).motion(Motion.slide, value: isSliding).accessibilityLabel(title)
     }
 
     private func logged(_ exercise: WorkoutExercise) -> Int { exercise.sets.filter(\.isLogged).count }

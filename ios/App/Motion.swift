@@ -4,6 +4,8 @@ import SwiftUI
 enum Motion {
     static let enter = Animation.easeOut(duration: 0.22)
     static let value = Animation.snappy(duration: 0.35)
+    /// Follows a finger that takes hold of something and lets it go.
+    static let slide = Animation.spring(duration: 0.35, bounce: 0.3)
     static let reveal = Animation.easeOut(duration: 0.8)
 }
 
