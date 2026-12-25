@@ -19,7 +19,7 @@ private struct HoldAndDrag: UIGestureRecognizerRepresentable {
 
     func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
         let recognizer = UILongPressGestureRecognizer()
-        recognizer.minimumPressDuration = 0.3
+        recognizer.minimumPressDuration = 0.35
         recognizer.delegate = context.coordinator
         return recognizer
     }
@@ -43,8 +43,8 @@ private struct PictureButtonStyle: ButtonStyle {
 }
 
 /// The workout's exercises as pictures with their progress. Tapping one opens its sets, tapping the open one shows
-/// its own page, and holding one still shows its options.
-/// A held picture that is moved follows the finger, and the others make room.
+/// its own page. Holding one only picks it up: it follows the finger, the others make room, and a trash can appears
+/// below the strip to drop it into.
 struct ExerciseStrip: View {
     let exercises: [WorkoutExercise]
     let profiles: [String: ExerciseProfile]
@@ -55,8 +55,10 @@ struct ExerciseStrip: View {
     let arrange: () -> Void
     /// Moves the first exercise to the place of the second.
     let move: (UUID, UUID) -> Void
+    let remove: (UUID) -> Void
     /// Where the exercise's own page grows from.
     let zoom: Namespace.ID
+    /// What VoiceOver offers for a picture.
     let options: (WorkoutExercise) -> [PopoverOption]
 
     private struct Lift: Equatable {
@@ -64,14 +66,14 @@ struct ExerciseStrip: View {
         /// Where the picture was grabbed, within the content.
         let start: CGFloat
         /// The finger within the visible part.
-        var finger: CGFloat { didSet { hasMoved = hasMoved || distance > 16 } }
+        var finger: CGPoint { didSet { hasMoved = hasMoved || distance > 16 } }
         /// Where the finger began, within the visible part.
-        let origin: CGFloat
+        let origin: CGPoint
         /// A thumb rolls a little while it holds, so only a clear movement drags the picture.
         private(set) var hasMoved = false
-        var distance: CGFloat { abs(finger - origin) }
+        var distance: CGFloat { hypot(finger.x - origin.x, finger.y - origin.y) }
 
-        init(id: UUID, start: CGFloat, finger: CGFloat) {
+        init(id: UUID, start: CGFloat, finger: CGPoint) {
             self.id = id; self.start = start; self.finger = finger; origin = finger
         }
     }
@@ -85,8 +87,7 @@ struct ExerciseStrip: View {
     private final class Latest { var viewport = Viewport() }
 
     @State private var lift: Lift?
-    /// The exercise whose options are open.
-    @State private var optionsID: UUID?
+    @State private var height: CGFloat = 0
     /// Set from the hold until shortly after it, because its release also reaches the button.
     @State private var isHolding = false
     /// While a finger slides the strip.
@@ -118,6 +119,8 @@ struct ExerciseStrip: View {
                 .gesture(HoldAndDrag(space: .named(Self.visible), action: drag))
             }
             .coordinateSpace(.named(Self.visible))
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+            .overlay(alignment: .bottom) { ZStack { trash }.motion(Motion.enter, value: lift?.id) }
             .scrollPosition($position)
             .scrollIndicators(.hidden)
             // A lifted picture grows beyond the strip.
@@ -133,15 +136,10 @@ struct ExerciseStrip: View {
             .motion(Motion.value, value: exercises.map(\.id))
             .sensoryFeedback(.selection, trigger: destination) { old, new in old != nil && new != nil }
             .sensoryFeedback(.impact, trigger: lift?.id)
+            .sensoryFeedback(.warning, trigger: isOverTrash) { _, over in over }
             .sensoryFeedback(.selection, trigger: taps)
             .motion(Motion.slide, value: selected)
             .task(id: lift?.id) { await scrollAtEdges() }
-            .task(id: lift?.id) {
-                guard let id = lift?.id, (try? await Task.sleep(for: .milliseconds(350))) != nil, let lift, lift.id == id, !lift.hasMoved else { return }
-                showOptions(of: id)
-            }
-            // The popover can end the touch without a word.
-            .onChange(of: optionsID) { _, id in if id == nil { isHolding = false } }
             .onChange(of: selected, initial: true) { _, id in withAnimation(reduceMotion ? nil : Motion.slide) { scroll.scrollTo(id, anchor: .center) } }
         }
     }
@@ -152,15 +150,26 @@ struct ExerciseStrip: View {
     private nonisolated static let visible = "exercise-strip"
     private static let spacing: CGFloat = 12
 
-    /// How far the lifted picture is from its place. It stays between the first and the last exercise.
+    /// Below the strip the picture is on its way to the trash can, and no longer changes places.
+    private var isBelow: Bool { lift.map { $0.hasMoved && $0.finger.y > height } ?? false }
+    private var isOverTrash: Bool { isBelow && lift.map { abs($0.finger.x - viewport.width / 2) < 72 } == true }
+
+    /// How far down the lifted picture is from its place.
+    private var liftDrop: CGFloat {
+        guard let lift, lift.hasMoved else { return 0 }
+        return max(0, lift.finger.y - lift.origin.y)
+    }
+
+    /// How far the lifted picture is from its place. Within the strip it stays between the first and the last exercise.
     private var liftOffset: CGFloat {
         guard let lift, let frame = frames[lift.id], let first = exercises.first.flatMap({ frames[$0.id] }), let last = exercises.last.flatMap({ frames[$0.id] }) else { return 0 }
-        return min(max(lift.finger + viewport.offset - lift.start, first.minX - frame.minX), last.maxX - frame.maxX)
+        let pulled = lift.finger.x + viewport.offset - lift.start
+        return isBelow ? pulled : min(max(pulled, first.minX - frame.minX), last.maxX - frame.maxX)
     }
 
     /// The place the lifted picture would take: past every neighbour whose middle its edge has crossed.
     private var destination: Int? {
-        guard let lift, let origin = exercises.firstIndex(where: { $0.id == lift.id }), let frame = frames[lift.id]?.offsetBy(dx: liftOffset, dy: 0) else { return nil }
+        guard !isBelow, let lift, let origin = exercises.firstIndex(where: { $0.id == lift.id }), let frame = frames[lift.id]?.offsetBy(dx: liftOffset, dy: 0) else { return nil }
         let after = exercises[(origin + 1)...].count { frames[$0.id].map { frame.maxX > $0.midX } ?? false }
         let before = exercises[..<origin].count { frames[$0.id].map { frame.minX < $0.midX } ?? false }
         return origin + after - before
@@ -168,9 +177,9 @@ struct ExerciseStrip: View {
 
     /// Neighbours between the old and the new place move over by the width of the lifted picture.
     private func offset(of exercise: WorkoutExercise, destination: Int?) -> CGFloat {
+        if exercise.id == lift?.id { return liftOffset }
         guard let lift, let destination, let origin = exercises.firstIndex(where: { $0.id == lift.id }),
               let index = exercises.firstIndex(where: { $0.id == exercise.id }) else { return 0 }
-        if index == origin { return liftOffset }
         let step = (frames[lift.id]?.width ?? 0) + Self.spacing
         if (origin...max(origin, destination)).contains(index) { return -step }
         if (min(origin, destination)...origin).contains(index) { return step }
@@ -184,36 +193,47 @@ struct ExerciseStrip: View {
             let grabbed = point.x + viewport.offset
             guard let exercise = exercises.first(where: { frames[$0.id].map { ($0.minX...$0.maxX).contains(grabbed) } ?? false }) else { return }
             isHolding = true
-            lift = Lift(id: exercise.id, start: grabbed, finger: point.x)
-        case .moved: lift?.finger = point.x
+            lift = Lift(id: exercise.id, start: grabbed, finger: point)
+        case .moved: lift?.finger = point
         case .ended, .cancelled:
             Task { try? await Task.sleep(for: .milliseconds(250)); isHolding = lift != nil }
             guard let lift else { return }
-            let target = phase == .ended ? destination.map { exercises[$0].id } : nil
-            // Released close to where it was held, the picture was not meant to move.
-            if phase == .ended, !lift.hasMoved || (lift.distance < 32 && target == lift.id) { return showOptions(of: lift.id) }
+            let isRemoved = phase == .ended && isOverTrash
+            let target = phase == .ended && lift.hasMoved ? destination.map { exercises[$0].id } : nil
             // The new order and the offsets change together, so nothing jumps.
             withAnimation(reduceMotion ? nil : Motion.value) {
                 self.lift = nil
-                if let target, target != lift.id { move(lift.id, target) }
+                if isRemoved { remove(lift.id) }
+                else if let target, target != lift.id { move(lift.id, target) }
             }
         }
-    }
-
-    /// Opens after holding still for a moment, or on an earlier release. The picture goes back to its place.
-    private func showOptions(of id: UUID) {
-        withAnimation(reduceMotion ? nil : Motion.value) { lift = nil }
-        optionsID = id
     }
 
     /// Scrolls while the lifted picture is held near an edge, faster the closer it is.
     private func scrollAtEdges() async {
         let margin: CGFloat = 48
         while let lift, (try? await Task.sleep(for: .milliseconds(16))) != nil {
-            guard lift.hasMoved else { continue }
-            let pull = max(0, lift.finger - (viewport.width - margin)) - max(0, margin - lift.finger)
+            guard lift.hasMoved, !isBelow else { continue }
+            let pull = max(0, lift.finger.x - (viewport.width - margin)) - max(0, margin - lift.finger.x)
             let offset = min(max(0, viewport.offset + min(max(pull / 5, -9), 9)), viewport.end)
             if offset != viewport.offset { position.scrollTo(x: offset) }
+        }
+    }
+
+    /// Shown while a picture is held. It grows and fills when the picture is over it.
+    @ViewBuilder private var trash: some View {
+        if lift != nil {
+            Image(systemName: "trash.fill").font(.title2)
+                .foregroundStyle(isOverTrash ? Color.white : .red)
+                .frame(width: 64, height: 64)
+                .background(isOverTrash ? AnyShapeStyle(.red) : AnyShapeStyle(.regularMaterial), in: Circle())
+                .shadow(color: .black.opacity(0.2), radius: 8, y: 4)
+                .scaleEffect(isOverTrash && !reduceMotion ? 1.25 : 1)
+                .motion(Motion.slide, value: isOverTrash)
+                // Its top is just under the strip.
+                .offset(y: 72)
+                .transition(.scale.combined(with: .opacity))
+                .accessibilityHidden(true)
         }
     }
 
@@ -223,12 +243,11 @@ struct ExerciseStrip: View {
         let isLifted = lift?.id == exercise.id, options = self.options(exercise)
         return Button { if !isHolding { taps += 1; select(exercise.id) } } label: { item(exercise) }
             .buttonStyle(PictureButtonStyle())
-            .options(options, isPresented: Binding(get: { optionsID == exercise.id }, set: { if !$0, optionsID == exercise.id { optionsID = nil } }))
             .scaleEffect(isLifted ? 1.15 : max(slidingScale, exercise.id == selected ? 1.06 : 1))
             .motion(Motion.slide, value: isSliding)
             .shadow(color: .black.opacity(isLifted ? 0.25 : 0), radius: 8, y: 4)
             .motion(Motion.enter, value: isLifted)
-            .offset(x: offset(of: exercise, destination: destination))
+            .offset(x: offset(of: exercise, destination: destination), y: isLifted ? liftDrop : 0)
             // The lifted picture follows the finger without delay.
             .motion(Motion.value, value: isLifted ? nil : destination)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.content)) } action: { frames[exercise.id] = $0 }
