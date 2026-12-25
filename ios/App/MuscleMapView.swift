@@ -118,6 +118,13 @@ struct MuscleFigures: View {
             .accessibilityLabel(language.text("Body map", "Մարմնի քարտեզ") + ", " + side)
             .accessibilityIdentifier(back ? "body-back" : "body-front")
             .accessibilityHidden(select == nil)
+            .accessibilityActions {
+                if let select {
+                    ForEach(MuscleNames.order.filter { muscle in regions.contains { $0.id == muscle } }, id: \.self) { muscle in
+                        Button(MuscleNames.name(muscle, language)) { select(muscle) }
+                    }
+                }
+            }
             if isLabelled { Text(side).font(.caption).foregroundStyle(Color.secondaryText) }
         }
     }

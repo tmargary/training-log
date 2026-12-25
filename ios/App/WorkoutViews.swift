@@ -294,7 +294,6 @@ struct CatalogView: View {
             }
         }
         .opensTraining($destination, store: store, language: language)
-        .toolbar { ToolbarItem(placement: .primaryAction) { MuscleFilterMenu(muscle: $filter.muscle, language: language) } }
         .searchable(text: $filter.query, placement: .navigationBarDrawer(displayMode: .always), prompt: language.text("Search exercises", "Որոնել վարժություններ"))
         .navigationTitle(replaced?.name(language) ?? language.text("Exercises", "Վարժություններ")).navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $creating) { ExerciseEditor(store: store, exercise: nil, name: query, language: language, chosen: choose) }

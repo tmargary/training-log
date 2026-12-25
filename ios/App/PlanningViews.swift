@@ -151,11 +151,10 @@ struct PlanningView: View {
                 }.pickerStyle(.segmented)
             }
             DisclosureGroup {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
-                    ForEach(MuscleNames.entries, id: \.0) { row in
-                        ChoiceChip(title: language.text(row.1, row.2), isSelected: model.checkIn.sore.contains(row.0), fills: true) { toggleSore(row.0) }
-                    }
-                }.padding(.top, 12)
+                // Sore muscles are orange on the body.
+                MuscleFigures(values: Dictionary(uniqueKeysWithValues: model.checkIn.sore.map { ($0, 0.5) }), target: 1, language: language, select: toggleSore)
+                    .frame(maxWidth: .infinity, maxHeight: 230).padding(.top, 12)
+                    .sensoryFeedback(.selection, trigger: model.checkIn.sore)
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(language.text("Anything sore?", "Ցավոտ մկաններ կա՞ն")).font(.headline).foregroundStyle(Color.primary)

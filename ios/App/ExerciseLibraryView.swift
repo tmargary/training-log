@@ -27,7 +27,6 @@ struct ExerciseLibraryView<Header: View>: View {
         .searchable(text: $filter.query, prompt: language.text("Search exercises", "Որոնել վարժություններ"))
         .navigationTitle(language.text("Exercises", "Վարժություններ")).compactLargeTitle()
         .toolbar {
-            ToolbarItem(placement: .primaryAction) { MuscleFilterMenu(muscle: $filter.muscle, language: language) }
             ToolbarItem(placement: .primaryAction) {
                 Button(language.text("Add exercise", "Ավելացնել վարժություն"), systemImage: "plus") { adding = true }
             }

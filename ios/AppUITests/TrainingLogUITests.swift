@@ -241,12 +241,13 @@ final class TrainingLogUITests: XCTestCase {
         app.buttons["minimize-workout"].tap()
 
         app.tabBars.buttons["Library"].tap()
-        XCTAssertTrue(app.buttons["muscle-filter"].waitForExistence(timeout: 5))
+        let front = app.descendants(matching: .any)["body-front"].firstMatch
+        XCTAssertTrue(front.waitForExistence(timeout: 5))
         capture("en-library")
-        app.buttons["muscle-filter"].tap()
-        app.buttons["Calves"].tap()
-        XCTAssertTrue(app.buttons["exercise-calf"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["exercise-bench"].exists)
+        tapChest(front)
+        XCTAssertTrue(app.buttons["chosen-muscle"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["exercise-bench"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["exercise-calf"].exists)
         capture("en-filter")
     }
 
@@ -1516,7 +1517,7 @@ final class TrainingLogUITests: XCTestCase {
 
         app.tabBars.buttons["Library"].tap()
         let bench = app.buttons["recent-exercise-bench"]
-        XCTAssertTrue(app.buttons["muscle-filter"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Add exercise"].waitForExistence(timeout: 5))
         scroll(to: bench)
         bench.tap()
         let pause = app.buttons["Pause movement"]
