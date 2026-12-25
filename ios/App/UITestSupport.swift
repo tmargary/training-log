@@ -23,13 +23,6 @@ enum UITestSupport {
     static let nextExerciseSeconds = ProcessInfo.processInfo.environment["UI_TEST_NEXT_EXERCISE"].flatMap { Double($0) }
     /// Stands in for the language model, which the simulator does not have.
     static let standsInForModel = isActive && ProcessInfo.processInfo.environment["UI_TEST_AI"] != nil
-    private static var incomingSession = ProcessInfo.processInfo.environment["UI_TEST_INCOMING"]
-    /// Stands in for a session shared to the app, once.
-    static func takeIncomingSession() -> String? {
-        guard isActive else { return nil }
-        defer { incomingSession = nil }
-        return incomingSession
-    }
     /// How long the closed ring of a finished workout stays. Left out, it is not shown at all.
     static let finishSeconds = ProcessInfo.processInfo.environment["UI_TEST_FINISH"].flatMap { Double($0) }
     #else
@@ -38,7 +31,6 @@ enum UITestSupport {
     static let nextExerciseSeconds: Double? = nil
     static let finishSeconds: Double? = nil
     static let standsInForModel = false
-    static func takeIncomingSession() -> String? { nil }
     #endif
 
     /// Identifier of the isolated store, or nil outside UI tests.
