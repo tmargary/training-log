@@ -18,9 +18,13 @@ enum UITestSupport {
 
     /// A file to import without the system's file picker.
     static let importFile = isActive ? ProcessInfo.processInfo.environment["UI_TEST_IMPORT"].map { Data($0.utf8) } : nil
+
+    /// How long the next exercise is shown after one is done. Left out, it is not shown at all.
+    static let nextExerciseSeconds = ProcessInfo.processInfo.environment["UI_TEST_NEXT_EXERCISE"].flatMap { Double($0) }
     #else
     static let isActive = false
     static let importFile: Data? = nil
+    static let nextExerciseSeconds: Double? = nil
     #endif
 
     /// Identifier of the isolated store, or nil outside UI tests.

@@ -1,3 +1,4 @@
+import Accessibility
 import SwiftUI
 import TrainingCore
 
@@ -24,6 +25,10 @@ struct ActiveWorkoutView: View {
     @State private var completedWorkoutID: UUID?
     @State private var keepsOpen = false
     @State private var isTimerCollapsed = false
+    /// The exercise that follows the one just finished, while it is being shown.
+    @State private var upNext: NextExerciseMoment.Content?
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @AppStorage(WorkoutPreference.keepsScreenOn) private var keepsScreenOn = true
     private var timer: RestTimerController { model.timer }
 
@@ -94,7 +99,16 @@ struct ActiveWorkoutView: View {
         .onAppear { timer.attach(to: store.active) }
         .onChange(of: store.active) { _, session in timer.attach(to: session) }
         // Follows the workout: opens on the next set, and moves on when an exercise is done here or from the Lock Screen.
-        .onChange(of: model.nextSet?.exercise.id, initial: true) { _, id in if let id { selected = id } }
+        .onChange(of: model.nextSet?.exercise.id, initial: true) { old, id in
+            guard let id else { return }
+            selected = id
+            showNext(id, after: old)
+        }
+        .overlay {
+            if let upNext, let seconds = Self.nextExerciseSeconds {
+                NextExerciseMoment(content: upNext, seconds: seconds, language: language) { self.upNext = nil }.id(upNext.id)
+            }
+        }
         .confirmationDialog(language.text("Discard this workout and its sets?", "Չեղարկե՞լ այս մարզումն ու մոտեցումները"), isPresented: $discarding, titleVisibility: .visible) {
             Button(language.text("Discard workout", "Չեղարկել մարզումը"), role: .destructive) {
                 if let id = store.active?.id { store.delete(id); if store.active == nil { timer.cancel(); close() } }
@@ -220,6 +234,23 @@ struct ActiveWorkoutView: View {
     private var alwaysToggle: some View {
         Toggle(language.text("Also in later routines", "Նաև հաջորդ պատրաստի մարզումներում"), isOn: $replacesAlways)
             .padding(.horizontal, 20).padding(.vertical, 12).background(.bar).accessibilityIdentifier("replace-always")
+    }
+
+    /// How long the next exercise is shown. UI tests leave it out unless they ask for it, because it covers the page.
+    private static let nextExerciseSeconds: Double? = UITestSupport.isActive ? UITestSupport.nextExerciseSeconds : 2.2
+
+    /// Only after a finished exercise, and not within a superset, where the exercises take turns.
+    private func showNext(_ id: UUID, after old: UUID?) {
+        guard let old, old != id, scenePhase == .active, let next = model.nextSet, let session = store.active,
+              let finished = session.exercises.first(where: { $0.id == old }), finished.isComplete,
+              finished.groupID == nil || finished.groupID != next.exercise.groupID else { return }
+        let name = next.exercise.definition.name(language)
+        // VoiceOver hears the name, without a page that comes and goes under the finger.
+        if voiceOver { return AccessibilityNotification.Announcement(language.text("Next: ", "Հաջորդը՝ ") + name).post() }
+        let load = next.exercise.definition.unit.load(weight: next.weight, amount: next.amount, language)
+        upNext = NextExerciseMoment.Content(finished: finished.definition.name(language), name: name,
+                                            target: next.exercise.prescription?.target(language) ?? [language.sets(next.exercise.sets.count), load].compactMap { $0 }.joined(separator: " · "),
+                                            frames: store.profiles[next.exercise.definition.id]?.frames ?? [])
     }
 
     private func advance() {

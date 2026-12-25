@@ -218,6 +218,7 @@ Not ported: the waist-to-height ratio. Cloud synchronization is a separate miles
 - While the keyboard is open the rest bar steps aside, and only a running countdown stays as the small button. It returns as it was, because the list moving under the keyboard is not scrolling.
 - The weight of a logged set is offered for the next one, before the planned weight. The planned repetitions stay.
 - The plan raises a weight only when the last set has its RIR. When just that is missing, the page says so (`lacksRIR`).
+- `NextExerciseMoment` fills the page for about two seconds when an exercise is done and names the next one. A tap skips it. It is left out between the exercises of a superset, and VoiceOver announces the name instead. With Reduce Motion it only fades.
 
 ## Design references
 

@@ -974,6 +974,36 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(totals("6/6").waitForExistence(timeout: 5), "The set kept its values")
     }
 
+    func testTheNextExerciseIsShownWhenOneIsDone() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        // Long enough for a slow machine. The test closes it with a tap.
+        app.launchEnvironment["UI_TEST_NEXT_EXERCISE"] = "60"
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.buttons["start-workout"].tap()
+        let exercises = app.buttons.matching(identifier: "workout-exercise"), undo = app.buttons["undo-set"].firstMatch
+        let moment = app.descendants(matching: .any)["next-exercise"].firstMatch
+        XCTAssertTrue(totals("6/6").waitForExistence(timeout: 5))
+        exercises.element(boundBy: 1).tap()
+        XCTAssertTrue(waitUntil { exercises.element(boundBy: 1).isSelected })
+        let next = exercises.element(boundBy: 1).label
+        undo.tap()
+        XCTAssertTrue(totals("5/6").waitForExistence(timeout: 5))
+        exercises.element(boundBy: 0).tap()
+        XCTAssertTrue(waitUntil { exercises.element(boundBy: 0).isSelected })
+        undo.tap()
+        XCTAssertTrue(totals("4/6").waitForExistence(timeout: 5))
+        XCTAssertFalse(moment.exists, "Nothing is shown while the exercise has sets left")
+
+        app.buttons["log-set"].tap()
+        XCTAssertTrue(moment.waitForExistence(timeout: 10), "The next exercise is shown")
+        XCTAssertTrue(moment.label.contains(next))
+        capture("en-session-next")
+        moment.tap()
+        XCTAssertTrue(moment.waitForNonExistence(timeout: 10), "A tap continues")
+        XCTAssertTrue(waitUntil { exercises.element(boundBy: 1).isSelected }, "The next exercise is open")
+    }
+
     func testEditingANumberEndsWithATapOutside() throws {
         app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
         app.launch()

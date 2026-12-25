@@ -75,6 +75,11 @@ extension Error {
 }
 
 extension PlannedExercise {
+    /// Sets, repetitions, weight and effort on one line.
+    func target(_ language: TrainingLanguage) -> String {
+        [language.target(sets: sets, low: low, high: high), load.map { language.kilograms($0) }, rir.map { "RIR \($0)" }].compactMap { $0 }.joined(separator: " · ")
+    }
+
     /// Why this weight and these repetitions were suggested. Nil when there is nothing to add.
     func advice(_ language: TrainingLanguage) -> String? {
         switch reason {

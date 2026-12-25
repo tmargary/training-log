@@ -175,12 +175,7 @@ struct WorkoutExercisePage<Banner: View>: View {
         .padding(.horizontal, 20)
     }
 
-    private var target: String? {
-        exercise.prescription.map { plan in
-            [language.target(sets: plan.sets, low: plan.low, high: plan.high), plan.load.map { language.kilograms($0) }, plan.rir.map { "RIR \($0)" }]
-                .compactMap { $0 }.joined(separator: " · ")
-        }
-    }
+    private var target: String? { exercise.prescription?.target(language) }
 
     private var menu: some View {
         Menu {
