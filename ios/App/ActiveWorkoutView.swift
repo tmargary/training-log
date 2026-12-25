@@ -44,6 +44,16 @@ struct ActiveWorkoutView: View {
     }
 
     /// Finishing an exercise out of order can leave the next one as it was, so both are watched.
+    /// Counts workouts that began as this page opened.
+    @State private var starts = 0
+
+    /// Every way of starting a workout opens this page, so the start is marked here.
+    private func celebrateStart() {
+        guard let session = store.active, session.loggedSets == 0, Date().timeIntervalSince(session.startedAt) < 2 else { return }
+        starts += 1
+        SoundEffect.workoutStarted.play()
+    }
+
     private struct Turn: Equatable {
         let next: UUID?
         let done: Set<UUID>
@@ -113,7 +123,12 @@ struct ActiveWorkoutView: View {
         }
         .modifier(WorkoutFeedback(session: store.active))
         .keepsScreenOn(keepsScreenOn)
-        .onAppear { timer.attach(to: store.active); SoundEffect.prepare() }
+        .onAppear {
+            timer.attach(to: store.active)
+            SoundEffect.prepare()
+            celebrateStart()
+        }
+        .sensoryFeedback(.impact(weight: .heavy), trigger: starts)
         .onChange(of: store.active) { _, session in timer.attach(to: session) }
         // Follows the workout: opens on the next set, and moves on when an exercise is done here or from the Lock Screen.
         .onChange(of: turn, initial: true) { old, new in

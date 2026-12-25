@@ -107,7 +107,8 @@ struct SetEditor: View {
             }
             // Always available. When something is missing, a tap leads to that field.
             Button(action: log) { WideButtonLabel(title: logTitle, systemImage: "checkmark") }
-                .buttonStyle(.glassProminent).tint(.prominentFill).accessibilityIdentifier("log-set")
+                .buttonStyle(.punch).accessibilityIdentifier("log-set")
+                .ripples(when: isFresh)
                 .sensoryFeedback(.error, trigger: rejections)
             if rejections > 0, !validEntry {
                 Text(language.text("Enter a valid value: ", "Մուտքագրիր ճիշտ արժեք՝ ") + (hasValidWeight ? unit.label(language) : language.kilogramUnit))
