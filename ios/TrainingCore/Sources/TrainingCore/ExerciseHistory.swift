@@ -34,6 +34,14 @@ public struct ExerciseHistory: Sendable {
         }
     }
 
+    /// Current identifiers of the exercises with logged sets in the last months, latest first.
+    public func recentExercises(in workouts: [WorkoutSession], months: Int = 3, now: Date = Date(), calendar: Calendar = .current) -> [String] {
+        guard let start = calendar.date(byAdding: .month, value: -months, to: calendar.startOfDay(for: now)) else { return [] }
+        var found = Set<String>()
+        return workouts.filter { $0.status == .completed && $0.startedAt >= start }.sorted { $0.startedAt > $1.startedAt }
+            .flatMap(\.trainedExercises).map { canonical($0.definition.id) }.filter { found.insert($0).inserted }
+    }
+
     /// The current identifier of an exercise that older records may name differently.
     public func canonical(_ id: String) -> String {
         if id.hasPrefix("custom-") { return id }

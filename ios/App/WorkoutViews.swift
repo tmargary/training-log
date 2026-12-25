@@ -20,6 +20,8 @@ struct SetEditor: View {
     /// The rest of a superset round, which can be logged together with this set.
     struct Round { let count: Int; let log: () -> Void }
     let round: Round?
+    /// Whether this set takes its turn right after another was logged.
+    let isFresh: () -> Bool
     let draftChanged: ((SetDraft) -> Void)?
     let save: (Double?, Double, Int?, SetStyle) -> Bool
     @State private var chosenStyle: SetStyle?
@@ -34,9 +36,9 @@ struct SetEditor: View {
 
     init(language: TrainingLanguage, unit: ExerciseUnit, index: Int, total: Int? = nil, initial: WorkoutSet? = nil,
          style: SetStyle = .standard, suggest: ((SetStyle) -> (entry: WorkoutLogging.Entry, previous: WorkoutSet?))? = nil, isNext: Bool = false, bar: Double? = nil, step: Double = 2.5,
-         hold: ((Int) -> Void)? = nil, round: Round? = nil, draft: SetDraft? = nil, draftChanged: ((SetDraft) -> Void)? = nil, save: @escaping (Double?, Double, Int?, SetStyle) -> Bool) {
+         hold: ((Int) -> Void)? = nil, round: Round? = nil, isFresh: @escaping () -> Bool = { false }, draft: SetDraft? = nil, draftChanged: ((SetDraft) -> Void)? = nil, save: @escaping (Double?, Double, Int?, SetStyle) -> Bool) {
         self.language = language; self.unit = unit; self.index = index; self.total = total; self.initial = initial
-        self.style = style; self.suggest = suggest; self.isNext = isNext; self.bar = bar; self.step = step; self.hold = hold; self.round = round; self.draftChanged = draftChanged; self.save = save
+        self.style = style; self.suggest = suggest; self.isNext = isNext; self.bar = bar; self.step = step; self.hold = hold; self.round = round; self.isFresh = isFresh; self.draftChanged = draftChanged; self.save = save
         _editedWeight = State(initialValue: draft?.weight)
         _editedAmount = State(initialValue: draft?.amount)
         _rir = State(initialValue: draft?.rir ?? initial?.rir)
@@ -46,7 +48,7 @@ struct SetEditor: View {
     private var currentStyle: SetStyle { chosenStyle ?? style }
     private var suggestion: WorkoutLogging.Entry? { suggest?(currentStyle).entry }
 
-    private var suggestedWeight: Double? { initial?.weightKg ?? suggestion?.weight }
+    private var suggestedWeight: Double? { suggestion?.weight ?? initial?.weightKg }
     private var suggestedAmount: Double? { initial?.amount ?? suggestion?.amount }
     /// What logging stores. Without any weight, that is zero.
     private var weightValue: Double? { unit.needsWeight ? SetDraft.value(editedWeight, otherwise: suggestedWeight ?? 0) : nil }
@@ -64,7 +66,7 @@ struct SetEditor: View {
             AdaptiveRow {
                 if total != nil {
                     Text("\(index)").font(.title2.bold()).monospacedDigit().foregroundStyle(.white)
-                        .padding(8).frame(minWidth: 44, minHeight: 44).background(Color.prominentFill, in: Circle()).accessibilityHidden(true)
+                        .padding(8).frame(minWidth: 44, minHeight: 44).background(Color.prominentFill, in: Circle()).lands(ring: true, when: isFresh).accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(total == nil ? .headline : .title2.bold()).foregroundStyle(isNext ? Color.brand : .primary)
@@ -72,7 +74,7 @@ struct SetEditor: View {
                     if let previous = suggest?(currentStyle).previous, let load = unit.load(weight: previous.weightKg, amount: previous.amount, language) {
                         Text(language.text("Last time ", "Նախորդը՝ ") + load).font(.subheadline).foregroundStyle(Color.secondaryText)
                     }
-                }.frame(maxWidth: .infinity, alignment: .leading)
+                }.lands(shift: 80, when: isFresh).frame(maxWidth: .infinity, alignment: .leading)
                 if !SetStyle.options(for: unit).isEmpty { styleMenu }
             }
             fieldLayout {
@@ -94,7 +96,7 @@ struct SetEditor: View {
                         Text("—").tag(Int?.none)
                         ForEach(0...4, id: \.self) { Text($0 == 4 ? "4+" : String($0)).tag(Optional($0)) }
                         if let rir, rir > 4 { Text(String(rir)).tag(Optional(rir)) }
-                    }.pickerStyle(.segmented).labelsHidden()
+                    }.pickerStyle(.segmented).labelsHidden().sensoryFeedback(.selection, trigger: rir)
                 }
             }
             if let hold {
@@ -159,7 +161,9 @@ struct SetEditor: View {
     private func log() {
         guard validEntry, let amountValue else {
             rejections += 1
-            focused = hasValidWeight ? .amount : .weight
+            let missing: Field = hasValidWeight ? .amount : .weight
+            // The same tap also leaves the field that was being edited, so the keyboard opens after it.
+            Task { try? await Task.sleep(for: .milliseconds(100)); focused = missing }
             return
         }
         if save(weightValue, amountValue, rir, currentStyle) { focused = nil }
@@ -185,6 +189,8 @@ struct WaitingSetRow: View {
             if let style = planned.style.label(language) { Text(style).font(.subheadline).foregroundStyle(Color.secondaryText) }
             Spacer()
             Text(planned.exercise.definition.unit.load(weight: planned.weight, amount: planned.amount, language) ?? "—").foregroundStyle(Color.secondaryText)
+                // Follows the weight when it changes, else the amount.
+                .rollingNumber((planned.weight ?? 0) * 100_000 + (planned.amount ?? 0))
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
@@ -255,9 +261,8 @@ struct CatalogView: View {
         let others = query.isEmpty || filter.muscle == nil ? [] : matching(ExerciseFilter(query: query)).filter { !exercises.contains($0) }
         List {
             if query.isEmpty { Section { MusclePicker(muscle: $filter.muscle, trained: roles, language: language) } }
-            if !exercises.isEmpty {
-                Section { rows(exercises) } header: { if let muscle = filter.muscle { Text(MuscleNames.name(muscle, language)) } }
-            }
+            RecentExercisesSection(exercises: store.recent(among: exercises + others), language: language) { row($0, prefix: "recent-exercise-") }
+            if !exercises.isEmpty { Section(filter.libraryTitle(language)) { rows(exercises) } }
             if !others.isEmpty { Section(language.text("Other muscles", "Այլ մկաններ")) { rows(others) } }
             if exercises.isEmpty, others.isEmpty { ContentUnavailableView.search(text: filter.query) }
             if includesLibrary, !query.isEmpty, !(exercises + others).contains(where: { $0.isNamed(query) }) {
@@ -281,17 +286,19 @@ struct CatalogView: View {
     }
 
     private func rows(_ exercises: [ExerciseDefinition]) -> some View {
-        ForEach(exercises) { exercise in
-            HStack(spacing: 4) {
-                Button { choose(exercise) } label: {
-                    ExerciseRow(exercise: exercise, profile: store.profiles[exercise.id], language: language)
-                        .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityIdentifier("exercise-" + exercise.id)
-                Button(language.text("About ", "Մանրամասն՝ ") + exercise.name(language), systemImage: "info.circle") { destination = .exercise(exercise) }
-                    .labelStyle(.iconOnly).font(.body).foregroundStyle(Color.brand)
-                    .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()).buttonStyle(.borderless)
-                    .accessibilityIdentifier("about-exercise")
-            }
+        ForEach(exercises) { row($0, prefix: "exercise-") }
+    }
+
+    private func row(_ exercise: ExerciseDefinition, prefix: String) -> some View {
+        HStack(spacing: 4) {
+            Button { choose(exercise) } label: {
+                ExerciseRow(exercise: exercise, profile: store.profiles[exercise.id], language: language)
+                    .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityIdentifier(prefix + exercise.id)
+            Button(language.text("About ", "Մանրամասն՝ ") + exercise.name(language), systemImage: "info.circle") { destination = .exercise(exercise) }
+                .labelStyle(.iconOnly).font(.body).foregroundStyle(Color.brand)
+                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()).buttonStyle(.borderless)
+                .accessibilityIdentifier("about-exercise")
         }
     }
 }
@@ -307,6 +314,7 @@ struct ExerciseRow: View {
 
     /// Set where opening the exercise should grow from its picture.
     var zoom: Namespace.ID? = nil
+    var zoomID: String? = nil
 
     /// Main muscles, plus the unit when it is not plain repetitions.
     private var detail: String {
@@ -317,7 +325,7 @@ struct ExerciseRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            ExerciseThumbnail(name: profile?.frames.first).zoomSource(exercise.id, in: zoom)
+            ExerciseThumbnail(name: profile?.frames.first).zoomSource(zoomID ?? exercise.id, in: zoom)
             VStack(alignment: .leading, spacing: 3) {
                 Text(exercise.name(language)).font(.body.weight(.medium)).foregroundStyle(Color.primary)
                 Text(detail).font(.caption).foregroundStyle(Color.secondaryText)
@@ -361,7 +369,7 @@ struct WorkoutNoteEditor: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         Form {
-            TextField(language.text("Notes", "Նշումներ"), text: $note, axis: .vertical).lineLimit(5...15)
+            TextField(language.text("Notes", "Նշումներ"), text: $note, axis: .vertical).lineLimit(5...15).closesKeyboardOnTapOutside()
             Text("\(note.count) / 4000").font(.caption).foregroundStyle(Color.secondaryText)
         }
         .navigationTitle(language.text("Notes", "Նշումներ"))

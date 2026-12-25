@@ -75,7 +75,7 @@ struct WorkoutVitalsForm: View {
     private func field(_ title: String, text: Binding<String>, identifier: String) -> some View {
         VStack(alignment: .leading) {
             Text(title).font(.caption).foregroundStyle(Color.secondaryText).accessibilityHidden(true)
-            TextField("—", text: text).keyboardType(.decimalPad).accessibilityLabel(title).accessibilityIdentifier(identifier)
+            TextField("—", text: text).keyboardType(.decimalPad).closesKeyboardOnTapOutside().accessibilityLabel(title).accessibilityIdentifier(identifier)
         }
     }
 }

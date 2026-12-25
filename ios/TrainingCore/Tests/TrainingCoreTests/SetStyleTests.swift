@@ -67,6 +67,54 @@ struct SetStyleTests {
         #expect(logging.entry(for: today.exercises[0], index: 1, previous: [], style: .wide).weight == 120)
     }
 
+    @Test func theWeightOfTheLastSetIsKeptOverThePlan() throws {
+        let plan = try JSONDecoder().decode(PlannedExercise.self, from: Data(#"{"id":"leg_press","sets":3,"low":10,"high":12,"rir":3,"rest":90,"load":60,"amount":10,"amounts":[12,11,10],"reason":"steady"}"#.utf8))
+        var today = WorkoutSession(startedAt: now)
+        try today.addExercise(press, prescription: plan, at: now)
+        let id = today.exercises[0].id
+        while today.exercises[0].sets.count < 3 { try today.addSet(to: id, at: now) }
+        #expect(logging.entry(for: today.exercises[0], index: 1, previous: []).weight == 60)
+        try today.logSet(exerciseID: id, setID: today.exercises[0].sets[0].id, weightKg: 65, amount: 12, rir: nil, at: now)
+        let next = logging.entry(for: today.exercises[0], index: 1, previous: [])
+        #expect(next.weight == 65)
+        #expect(next.amount == 11)
+    }
+
+    @Test(arguments: [50, 70] as [Double]) func aChangedWeightReachesTheSetsAfterIt(weight: Double) throws {
+        var today = try workout(daysAgo: 0, [(.standard, 60, 10), (.standard, 60, 10)], waiting: 1)
+        let id = today.exercises[0].id, sets = today.exercises[0].sets.map(\.id)
+        // Typed, but not logged yet.
+        try today.undoSet(exerciseID: id, setID: sets[0], at: now)
+        try today.undoSet(exerciseID: id, setID: sets[1], at: now)
+        let typed = [sets[0]: weight]
+        #expect(logging.entry(for: today.exercises[0], index: 0, previous: [], typed: typed).weight == 60)
+        #expect((1...2).map { logging.entry(for: today.exercises[0], index: $0, previous: [], typed: typed).weight } == [weight, weight])
+        #expect(logging.entry(for: today.exercises[0], index: 1, previous: []).weight == 60, "A reopened set keeps its weight until one before it changes")
+        try today.logSet(exerciseID: id, setID: sets[0], weightKg: weight, amount: 10, rir: nil, at: now)
+        #expect((1...2).map { logging.entry(for: today.exercises[0], index: $0, previous: []).weight } == [weight, weight])
+        // A correction of a logged set counts as well.
+        try today.editSet(exerciseID: id, setID: sets[0], weightKg: 55, amount: 10, rir: nil, at: now)
+        #expect((1...2).map { logging.entry(for: today.exercises[0], index: $0, previous: []).weight } == [55, 55])
+    }
+
+    @Test func recentExercisesAreThoseOfThreeMonths() throws {
+        func workout(_ daysAgo: Double, _ ids: [String], logged: Bool = true) throws -> WorkoutSession {
+            let start = now.addingTimeInterval(-daysAgo * 86_400)
+            var workout = WorkoutSession(startedAt: start)
+            for id in ids {
+                try workout.addExercise(ExerciseDefinition(id: id, en: id, hy: id, unit: .reps), at: start)
+                let exercise = try #require(workout.exercises.last)
+                try workout.logSet(exerciseID: exercise.id, setID: exercise.sets[0].id, weightKg: 20, amount: 10, rir: nil, at: start)
+            }
+            // Planned, but never done.
+            try workout.addExercise(press, at: start)
+            try workout.finish(at: start.addingTimeInterval(100))
+            return workout
+        }
+        let workouts = [try workout(120, ["old", "squat"]), try workout(60, ["squat", "row"]), try workout(5, ["flat bench", "row"])]
+        #expect(ExerciseHistory(aliases: ["flat bench": "bench"]).recentExercises(in: workouts, now: now) == ["bench", "row", "squat"])
+    }
+
     @Test func recordsCompareOneStyle() throws {
         let past = try workout(daysAgo: 7, [(.standard, 100, 10), (.single, 40, 10)])
         let today = try workout(daysAgo: 0, [(.single, 50, 10)])

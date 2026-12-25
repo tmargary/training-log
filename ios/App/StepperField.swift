@@ -21,8 +21,14 @@ struct StepperField: View {
                 button("minus", by: -step, label: language.text("Decrease ", "Նվազեցնել՝ ") + name)
                 TextField(placeholder, text: $text)
                     .font(.title.bold()).monospacedDigit().multilineTextAlignment(.center).minimumScaleFactor(0.6)
+                    .foregroundStyle(rolls ? Color.clear : .primary)
                     .keyboardType(keyboard).focused($isFocused)
                     .accessibilityIdentifier(identifier).accessibilityLabel(name)
+                    .overlay {
+                        // A text field cannot roll its digits, so a copy on top does while nobody types.
+                        Text(text).font(.title.bold()).lineLimit(1).minimumScaleFactor(0.6).rollingNumber(Double(userInput: text) ?? 0)
+                            .opacity(rolls ? 1 : 0).allowsHitTesting(false).accessibilityHidden(true)
+                    }
                 button("plus", by: step, label: language.text("Increase ", "Ավելացնել՝ ") + name)
             }
             Text(title).font(.caption).foregroundStyle(Color.secondaryText).accessibilityHidden(true)
@@ -30,6 +36,7 @@ struct StepperField: View {
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
         .background(Color.imageBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .closesKeyboardOnTapOutside($isFocused)
         // Typing replaces the suggested value instead of adding digits to it.
         .task(id: isFocused) {
             guard isFocused else { return }
@@ -39,6 +46,9 @@ struct StepperField: View {
         }
         .sensoryFeedback(.selection, trigger: text) { _, _ in !isFocused }
     }
+
+    /// The grey placeholder of an empty field belongs to the field itself.
+    private var rolls: Bool { !isFocused && !text.isEmpty }
 
     private func button(_ symbol: String, by change: Double, label: String) -> some View {
         Button { text = max(0, (Double(userInput: text) ?? Double(userInput: placeholder) ?? 0) + change).inputText } label: {

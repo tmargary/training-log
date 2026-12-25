@@ -1,3 +1,4 @@
+import Accessibility
 import SwiftUI
 import TrainingCore
 
@@ -9,6 +10,11 @@ struct ActiveWorkoutView: View {
     let language: TrainingLanguage
     let close: () -> Void
     @State private var selected: UUID?
+    /// Whether the exercise opened last comes after the one before it. Its sets slide in from that side.
+    @State private var movesForward = true
+    /// The exercise whose technique and history are open.
+    @State private var info: WorkoutExercise?
+    @Namespace private var zoom
     @State private var picker: Picker?
     /// Applied once the picker is gone, so that a question can follow.
     @State private var picked: (purpose: Picker, exercise: ExerciseDefinition)?
@@ -24,6 +30,10 @@ struct ActiveWorkoutView: View {
     @State private var completedWorkoutID: UUID?
     @State private var keepsOpen = false
     @State private var isTimerCollapsed = false
+    /// The exercise that follows the one just finished, while it is being shown.
+    @State private var upNext: NextExerciseMoment.Content?
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @AppStorage(WorkoutPreference.keepsScreenOn) private var keepsScreenOn = true
     private var timer: RestTimerController { model.timer }
 
@@ -32,6 +42,14 @@ struct ActiveWorkoutView: View {
         case add, replace(UUID)
         var id: String { if case .replace(let id) = self { id.uuidString } else { "add" } }
     }
+
+    /// Finishing an exercise out of order can leave the next one as it was, so both are watched.
+    private struct Turn: Equatable {
+        let next: UUID?
+        let done: Set<UUID>
+    }
+
+    private var turn: Turn { Turn(next: model.nextSet?.exercise.id, done: Set(store.active?.exercises.filter(\.isComplete).map(\.id) ?? [])) }
 
     private struct Change {
         let old: WorkoutExercise
@@ -52,12 +70,13 @@ struct ActiveWorkoutView: View {
                 if let exercise = session.exercises.first(where: { $0.id == selected }) ?? session.exercises.first {
                     WorkoutExercisePage(store: store, model: model, session: session, exercise: exercise, language: language, isTimerCollapsed: $isTimerCollapsed,
                                         replace: { replacesAlways = false; picker = .replace(exercise.id) }, arrange: { arranging = true }, advance: advance) { staleSection(session) }
-                        .id(exercise.id).transition(.opacity)
+                        .id(exercise.id)
+                        .transition(.asymmetric(insertion: .offset(x: movesForward ? 60 : -60).combined(with: .opacity), removal: .opacity))
                         .safeAreaBar(edge: .top) {
                             ExerciseStrip(exercises: session.exercises, profiles: store.profiles, selected: exercise.id, language: language,
-                                          select: { selected = $0 }, add: { picker = .add }, arrange: { arranging = true }) { id, target in
+                                          select: { if $0 == exercise.id { info = exercise } else { open($0) } }, add: { picker = .add }, arrange: { arranging = true }, move: { id, target in
                                 store.change { try $0.moveExercise(id, to: target) }
-                            }
+                            }, zoom: zoom) { pictureOptions(of: $0, in: session) }
                         }
                 } else { emptyWorkout(session) }
             }
@@ -79,6 +98,9 @@ struct ActiveWorkoutView: View {
             ExercisePickerSheet(store: store, language: language, replaced: exercise(of: purpose)?.definition) { picked = (purpose, $0); picker = nil }
                 .safeAreaInset(edge: .bottom) { if exercise(of: purpose).map(isPlanned) == true { alwaysToggle } }
         }
+        .sheet(item: $info) { exercise in
+            ExerciseInfoSheet(store: store, exercise: exercise.definition, language: language).zoomDestination(exercise.id, in: zoom)
+        }
         .sheet(isPresented: $arranging) {
             if let session = store.active { ArrangeExercisesSheet(store: store, exercises: session.exercises, language: language) }
         }
@@ -89,12 +111,22 @@ struct ActiveWorkoutView: View {
                 }
             }
         }
-        .sensoryFeedback(.success, trigger: store.active?.loggedSets ?? 0) { old, new in new > old }
+        .modifier(WorkoutFeedback(session: store.active))
         .keepsScreenOn(keepsScreenOn)
-        .onAppear { timer.attach(to: store.active) }
+        .onAppear { timer.attach(to: store.active); SoundEffect.prepare() }
         .onChange(of: store.active) { _, session in timer.attach(to: session) }
         // Follows the workout: opens on the next set, and moves on when an exercise is done here or from the Lock Screen.
-        .onChange(of: model.nextSet?.exercise.id, initial: true) { _, id in if let id { selected = id } }
+        .onChange(of: turn, initial: true) { old, new in
+            let finished = new.done.subtracting(old.done).first
+            guard let id = new.next, old == new || old.next != id || finished != nil else { return }
+            open(id)
+            showNext(id, after: finished)
+        }
+        .overlay {
+            if let upNext, let seconds = Self.nextExerciseSeconds {
+                NextExerciseMoment(content: upNext, seconds: seconds, language: language) { self.upNext = nil }.id(upNext.id)
+            }
+        }
         .confirmationDialog(language.text("Discard this workout and its sets?", "Չեղարկե՞լ այս մարզումն ու մոտեցումները"), isPresented: $discarding, titleVisibility: .visible) {
             Button(language.text("Discard workout", "Չեղարկել մարզումը"), role: .destructive) {
                 if let id = store.active?.id { store.delete(id); if store.active == nil { timer.cancel(); close() } }
@@ -122,7 +154,12 @@ struct ActiveWorkoutView: View {
             Button(language.text("Finish", "Ավարտել")) { finish() }.accessibilityIdentifier("finish-confirm")
             Button(language.text("Cancel", "Չեղարկել"), role: .cancel) {}
         } message: {
-            Text(language.text("Logged sets will be saved in history.", "Գրանցված մոտեցումները կպահպանվեն պատմության մեջ։"))
+            if let session = store.active, session.loggedSets < session.totalSets {
+                Text(language.text("\(session.loggedSets) of \(session.totalSets) sets are logged. The others will not count.",
+                                   "Գրանցված է \(session.loggedSets)/\(session.totalSets) մոտեցում։ Մյուսները չեն հաշվվի։"))
+            } else {
+                Text(language.text("Logged sets will be saved in history.", "Գրանցված մոտեցումները կպահպանվեն պատմության մեջ։"))
+            }
         }
     }
 
@@ -157,6 +194,38 @@ struct ActiveWorkoutView: View {
         ]
     }
 
+    /// For a held picture. Removing asks nothing, but says when finished sets go with it.
+    private func pictureOptions(of exercise: WorkoutExercise, in session: WorkoutSession) -> [PopoverOption] {
+        let logged = exercise.sets.count(where: \.isLogged)
+        return [
+            PopoverOption(id: "picture-info", title: language.text("Technique and history", "Տեխնիկա և պատմություն"), symbol: "info.circle") { info = exercise },
+            PopoverOption(id: "picture-change", title: language.text("Change exercise", "Փոխել վարժությունը"), symbol: "arrow.left.arrow.right") {
+                replacesAlways = false
+                picker = .replace(exercise.id)
+            },
+            PopoverOption(id: "picture-arrange", title: language.text("Reorder exercises", "Դասավորել վարժությունները"), symbol: "arrow.up.arrow.down",
+                          isEnabled: session.exercises.count > 1) { arranging = true },
+            PopoverOption(id: "picture-remove", title: language.text("Remove exercise", "Հեռացնել վարժությունը"),
+                          detail: logged == 0 ? nil : language.text("With \(language.sets(logged)) logged", "Գրանցված \(language.sets(logged)) նույնպես"),
+                          symbol: "trash", role: .destructive) { remove(exercise.id) }
+        ]
+    }
+
+    /// Shows the sets of an exercise.
+    private func open(_ id: UUID?) {
+        let order = store.active?.exercises.map(\.id) ?? []
+        if let old = order.firstIndex(where: { $0 == selected }), let new = order.firstIndex(where: { $0 == id }) { movesForward = new >= old }
+        selected = id
+    }
+
+    /// When the open exercise is removed, the next set opens, or else a neighbour.
+    private func remove(_ id: UUID) {
+        guard let exercises = store.active?.exercises, let index = exercises.firstIndex(where: { $0.id == id }) else { return }
+        let wasOpen = selected == id
+        guard store.change({ try $0.removeExercise(id) }), wasOpen, let left = store.active?.exercises, !left.isEmpty else { return }
+        open(model.nextSet?.exercise.id ?? left[min(index, left.count - 1)].id)
+    }
+
     private func emptyWorkout(_ session: WorkoutSession) -> some View {
         ContentUnavailableView {
             Label(language.text("What are you training?", "Ի՞նչ ես մարզելու"), systemImage: "dumbbell")
@@ -188,7 +257,7 @@ struct ActiveWorkoutView: View {
 
     private func choose(_ exercise: ExerciseDefinition, for purpose: Picker) {
         guard let old = self.exercise(of: purpose) else {
-            if store.change({ try $0.addExercise(exercise) }) { selected = store.active?.exercises.last?.id }
+            if store.change({ try $0.addExercise(exercise) }) { open(store.active?.exercises.last?.id) }
             return
         }
         if old.sets.contains(where: \.isLogged) { change = Change(old: old, new: exercise) } else { replace(old, with: exercise) }
@@ -200,7 +269,7 @@ struct ActiveWorkoutView: View {
         var added: UUID?
         guard store.change({ added = try $0.replaceExercise(old.id, with: exercise) }) else { return }
         if replacesAlways, isPlanned { store.updateData { $0.replaceAlways(old.definition.id, with: exercise.id) } }
-        selected = added
+        open(added)
     }
 
     /// The exercise the picker replaces, or nil when it adds one.
@@ -217,8 +286,25 @@ struct ActiveWorkoutView: View {
             .padding(.horizontal, 20).padding(.vertical, 12).background(.bar).accessibilityIdentifier("replace-always")
     }
 
+    /// How long the next exercise is shown. UI tests leave it out unless they ask for it, because it covers the page.
+    private static let nextExerciseSeconds: Double? = UITestSupport.isActive ? UITestSupport.nextExerciseSeconds : 2.2
+
+    /// Only after a finished exercise, and not within a superset, where the exercises take turns.
+    private func showNext(_ id: UUID, after old: UUID?) {
+        guard let old, old != id, scenePhase == .active, let next = model.nextSet, let session = store.active,
+              let finished = session.exercises.first(where: { $0.id == old }), finished.isComplete,
+              finished.groupID == nil || finished.groupID != next.exercise.groupID else { return }
+        let name = next.exercise.definition.name(language)
+        // VoiceOver hears the name, without a page that comes and goes under the finger.
+        if voiceOver { return AccessibilityNotification.Announcement(language.text("Next: ", "Հաջորդը՝ ") + name).post() }
+        let load = next.exercise.definition.unit.load(weight: next.weight, amount: next.amount, language)
+        upNext = NextExerciseMoment.Content(finished: finished.definition.name(language), name: name,
+                                            target: next.exercise.prescription?.target(language) ?? [language.sets(next.exercise.sets.count), load].compactMap { $0 }.joined(separator: " · "),
+                                            frames: store.profiles[next.exercise.definition.id]?.frames ?? [])
+    }
+
     private func advance() {
-        if let next = model.nextSet { selected = next.exercise.id } else { confirming = true }
+        if let next = model.nextSet { open(next.exercise.id) } else { confirming = true }
     }
 
     private func finish(at date: Date = Date()) {
@@ -241,5 +327,35 @@ private struct WorkoutTitle: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("workout-totals")
+    }
+}
+
+/// Answers changes of the running workout with a haptic and a short sound, also when a hold logs itself.
+private struct WorkoutFeedback: ViewModifier {
+    let session: WorkoutSession?
+    @Environment(\.scenePhase) private var scenePhase
+
+    private struct Progress: Equatable {
+        var workout: UUID?
+        var logged = 0, sets = 0, done = 0
+    }
+
+    private var progress: Progress {
+        guard let session else { return Progress() }
+        return Progress(workout: session.id, logged: session.loggedSets, sets: session.totalSets, done: session.exercises.count(where: \.isComplete))
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .sensoryFeedback(trigger: progress) { old, new in
+                guard old.workout == new.workout else { return nil }
+                if new.logged > old.logged { return .success }
+                // Undone or removed.
+                return new.logged < old.logged || new.sets < old.sets ? .impact(weight: .light) : nil
+            }
+            .onChange(of: progress) { old, new in
+                guard old.workout == new.workout, new.logged > old.logged, scenePhase == .active else { return }
+                (new.done > old.done ? SoundEffect.exerciseDone : .setLogged).play()
+            }
     }
 }

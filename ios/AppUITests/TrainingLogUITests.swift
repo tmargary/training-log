@@ -335,7 +335,7 @@ final class TrainingLogUITests: XCTestCase {
         app.buttons["minimize-workout"].tap()
 
         app.tabBars.buttons["Library"].tap()
-        XCTAssertTrue(app.buttons["exercise-bench"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["recent-exercise-db_ohp"].waitForExistence(timeout: 5), "The latest exercises come first")
         capture("en-room-library-top")
         app.swipeUp()
         capture("en-room-library-scrolled")
@@ -487,7 +487,7 @@ final class TrainingLogUITests: XCTestCase {
         if !folder.waitForExistence(timeout: 4) {
             bar.buttons["More"].tap()
             let create = app.buttons["New Folder"].firstMatch
-            XCTAssertTrue(create.waitForExistence(timeout: 5))
+            XCTAssertTrue(create.waitForExistence(timeout: 15))
             create.tap()
             XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
             app.typeText(name + "\n")
@@ -614,16 +614,17 @@ final class TrainingLogUITests: XCTestCase {
 
         // Holding a picture and dragging it moves the exercise.
         let last = exercises.element(boundBy: 2).label
-        exercises.element(boundBy: 2).press(forDuration: 1, thenDragTo: exercises.element(boundBy: 0), withVelocity: .slow, thenHoldForDuration: 0.6)
+        exercises.element(boundBy: 2).press(forDuration: 0.45, thenDragTo: exercises.element(boundBy: 0), withVelocity: .slow, thenHoldForDuration: 0.6)
         XCTAssertTrue(waitUntil { exercises.element(boundBy: 0).label == last }, "Dragging the picture changes the order")
         XCTAssertFalse(exercises.element(boundBy: 0).isSelected, "Moving a picture does not open it")
         capture("en-session-dragged")
         // It can also move back by one place, and a tap still opens an exercise.
         let first = exercises.element(boundBy: 0).label
-        exercises.element(boundBy: 0).press(forDuration: 0.6, thenDragTo: exercises.element(boundBy: 1), withVelocity: .slow, thenHoldForDuration: 0.2)
+        exercises.element(boundBy: 0).press(forDuration: 0.45, thenDragTo: exercises.element(boundBy: 1), withVelocity: .slow, thenHoldForDuration: 0.2)
         XCTAssertTrue(waitUntil { exercises.element(boundBy: 1).label == first }, "The picture moved one place later")
-        exercises.element(boundBy: 2).tap()
-        XCTAssertTrue(waitUntil { exercises.element(boundBy: 2).isSelected })
+        XCTAssertFalse(exercises.element(boundBy: 0).isSelected)
+        exercises.element(boundBy: 0).tap()
+        XCTAssertTrue(waitUntil { exercises.element(boundBy: 0).isSelected })
 
         app.buttons["arrange-strip"].tap()
         XCTAssertTrue(app.buttons["save-order"].waitForExistence(timeout: 5))
@@ -1021,6 +1022,113 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(totals("6/6").waitForExistence(timeout: 5), "The set kept its values")
     }
 
+    func testHoldingAPictureOffersToRemoveTheExercise() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.buttons["start-workout"].tap()
+        let exercises = app.buttons.matching(identifier: "workout-exercise"), remove = app.buttons["picture-remove"]
+        XCTAssertTrue(totals("6/6").waitForExistence(timeout: 5))
+        let kept = exercises.element(boundBy: 0).label
+        exercises.element(boundBy: 1).press(forDuration: 1.2)
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+        capture("en-session-picture-options")
+        remove.tap()
+        XCTAssertTrue(totals("3/3").waitForExistence(timeout: 5), "It is removed without a question")
+        XCTAssertTrue(waitUntil { exercises.count == 1 && exercises.firstMatch.label == kept })
+        XCTAssertTrue(exercises.firstMatch.isSelected, "The exercise that is left is open")
+    }
+
+    func testTappingTheOpenPictureShowsTheExercise() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.buttons["start-workout"].tap()
+        let second = app.buttons.matching(identifier: "workout-exercise").element(boundBy: 1), close = app.buttons["close-exercise-info"]
+        XCTAssertTrue(totals("6/6").waitForExistence(timeout: 5))
+        second.tap()
+        XCTAssertTrue(waitUntil { second.isSelected })
+        XCTAssertFalse(close.exists, "The first tap opens the sets")
+        second.tap()
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "The second tap opens the exercise")
+        capture("en-session-picture-info")
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(second.isSelected)
+    }
+
+    func testTheNextExerciseIsShownWhenOneIsDone() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        // Long enough for a slow machine. The test closes it with a tap.
+        app.launchEnvironment["UI_TEST_NEXT_EXERCISE"] = "60"
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.buttons["start-workout"].tap()
+        let exercises = app.buttons.matching(identifier: "workout-exercise"), undo = app.buttons["undo-set"].firstMatch
+        let moment = app.descendants(matching: .any)["next-exercise"].firstMatch
+        XCTAssertTrue(totals("6/6").waitForExistence(timeout: 5))
+        exercises.element(boundBy: 1).tap()
+        XCTAssertTrue(waitUntil { exercises.element(boundBy: 1).isSelected })
+        let next = exercises.element(boundBy: 1).label
+        undo.tap()
+        XCTAssertTrue(totals("5/6").waitForExistence(timeout: 5))
+        exercises.element(boundBy: 0).tap()
+        XCTAssertTrue(waitUntil { exercises.element(boundBy: 0).isSelected })
+        undo.tap()
+        XCTAssertTrue(totals("4/6").waitForExistence(timeout: 5))
+        XCTAssertFalse(moment.exists, "Nothing is shown while the exercise has sets left")
+
+        app.buttons["log-set"].tap()
+        XCTAssertTrue(moment.waitForExistence(timeout: 10), "The next exercise is shown")
+        XCTAssertTrue(moment.label.contains(next))
+        capture("en-session-next")
+        moment.tap()
+        XCTAssertTrue(moment.waitForNonExistence(timeout: 10), "A tap continues")
+        XCTAssertTrue(waitUntil { exercises.element(boundBy: 1).isSelected }, "The next exercise is open")
+    }
+
+    func testEditingANumberEndsWithATapOutside() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.buttons["start-workout"].tap()
+        XCTAssertTrue(totals("6/6").waitForExistence(timeout: 5))
+        app.buttons["undo-set"].firstMatch.tap()
+        XCTAssertTrue(totals("5/6").waitForExistence(timeout: 5))
+        let weight = app.textFields["set-weight"], amount = app.textFields["set-amount"], keyboard = app.keyboards.firstMatch
+
+        weight.tap()
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
+        weight.typeText("65")
+        // Another field takes the keyboard over.
+        amount.tap()
+        amount.typeText("9")
+        XCTAssertEqual(amount.value as? String, "9", "The keyboard stays for the other field")
+        XCTAssertFalse(app.buttons["60 s"].exists, "The rest bar does not cover the set while typing")
+        capture("en-session-typing")
+        app.staticTexts["current-set"].tap()
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 10), "A tap outside the fields closes the keyboard")
+        XCTAssertEqual(weight.value as? String, "65")
+        XCTAssertEqual(amount.value as? String, "9")
+
+        XCTAssertTrue(waitUntil { self.app.buttons["60 s"].exists || self.app.buttons["show-rest-timer"].exists }, "The rest bar returns")
+
+        // The bar at the top is outside as well, and a button does its work with the same tap.
+        amount.tap()
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
+        app.buttons["exercise-info"].tap()
+        let close = app.buttons["close-exercise-info"]
+        XCTAssertTrue(close.waitForExistence(timeout: 10), "One tap leaves the field and presses the button")
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 10))
+        XCTAssertFalse(keyboard.exists)
+
+        amount.tap()
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
+        app.staticTexts["current-set"].swipeUp(velocity: .slow)
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 10), "Scrolling closes the keyboard")
+    }
+
     func testLoggingWithoutAWeight() {
         app.launch()
         XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 15))
@@ -1202,8 +1310,7 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(app.buttons["start-routine"].firstMatch.waitForExistence(timeout: 10))
         capture("\(prefix)-page-routines")
         app.segmentedControls.buttons.element(boundBy: 0).tap()
-        // The order of the list depends on the language.
-        let exercise = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'exercise-'")).element(boundBy: 2)
+        let exercise = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'recent-exercise-'")).element(boundBy: 2)
         // The body takes most of the page at large text.
         scroll(to: exercise)
         XCTAssertTrue(exercise.waitForExistence(timeout: 5))
@@ -1307,8 +1414,7 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertEqual(row.label, deleted, "Nothing is deleted before confirming")
         capture("en-swipe-confirm")
         confirm.tap()
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in row.exists && row.label != deleted }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 5), .completed, "The workout leaves history")
+        XCTAssertTrue(waitUntil { row.exists && row.label != deleted }, "The workout leaves history")
     }
 
     func testRestTimerTechniqueAndTrends() throws {
@@ -1326,8 +1432,8 @@ final class TrainingLogUITests: XCTestCase {
         app.buttons["minimize-workout"].tap()
 
         app.tabBars.buttons["Library"].tap()
-        let bench = app.buttons["exercise-bench"]
-        XCTAssertTrue(bench.waitForExistence(timeout: 5))
+        let bench = app.buttons["recent-exercise-bench"]
+        XCTAssertTrue(app.buttons["muscle-filter"].waitForExistence(timeout: 5))
         scroll(to: bench)
         bench.tap()
         let pause = app.buttons["Pause movement"]

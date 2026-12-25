@@ -131,7 +131,7 @@ struct WorkoutClock: View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let seconds = max(0, Int(context.date.timeIntervalSince(start)))
             Text(seconds < 3600 ? String(format: "%d:%02d", seconds / 60, seconds % 60) : String(format: "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60))
-                .monospacedDigit()
+                .rollingNumber(Double(seconds))
         }
     }
 }

@@ -162,7 +162,7 @@ private struct WaistToHeightSection: View {
         Section {
             LabeledContent(language.text("Height, cm", "Հասակ, սմ")) {
                 TextField("—", text: Binding(get: { editedHeight ?? store.data.heightCm.map { language.number($0) } ?? "" }, set: { save($0) }))
-                    .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                    .keyboardType(.decimalPad).multilineTextAlignment(.trailing).closesKeyboardOnTapOutside()
                     .accessibilityLabel(language.text("Height in centimeters", "Հասակը սանտիմետրերով")).accessibilityIdentifier("height")
             }
             if let result = store.data.waistToHeight {
@@ -261,7 +261,7 @@ struct NumericFields: View {
             VStack(alignment: .leading) {
                 Text(field.label(language)).font(.caption).foregroundStyle(Color.secondaryText)
                 TextField("—", text: Binding(get: { values[field.id, default: ""] }, set: { values[field.id] = $0 }))
-                    .keyboardType(.decimalPad).accessibilityLabel(field.label(language))
+                    .keyboardType(.decimalPad).closesKeyboardOnTapOutside().accessibilityLabel(field.label(language))
             }
         }
     }

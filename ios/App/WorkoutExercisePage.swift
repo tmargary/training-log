@@ -43,7 +43,8 @@ struct WorkoutExercisePage<Banner: View>: View {
                 ExerciseHistorySection(store: store, exercise: exercise.definition, language: language)
                 Section {
                     Button { editingRest = true } label: {
-                        LabeledContent(language.text("Rest between sets", "Հանգիստ մոտեցումների միջև"), value: language.clock(logging.restLength(of: exercise)))
+                        let rest = logging.restLength(of: exercise)
+                        LabeledContent(language.text("Rest between sets", "Հանգիստ մոտեցումների միջև")) { Text(language.clock(rest)).rollingNumber(Double(rest)) }
                             .foregroundStyle(Color.primary)
                     }.accessibilityIdentifier("exercise-rest")
                     NavigationLink {
@@ -62,10 +63,12 @@ struct WorkoutExercisePage<Banner: View>: View {
             .safeAreaBar(edge: .top) { header }
             .motion(Motion.enter, value: exercise)
             .motion(Motion.enter, value: current)
-            .scrollDismissesKeyboard(.interactively)
+            // The keyboard covers the log button, so any scrolling puts it away.
+            .scrollDismissesKeyboard(.immediately)
             .collapsesOnScroll($isTimerCollapsed, automaticTarget: current)
-            .onChange(of: current, initial: true) { _, id in
-                if let id { withAnimation(Motion.enter) { scroll.scrollTo(id, anchor: .center) } }
+            .onChange(of: current, initial: true) { old, id in
+                // A page that just opened starts at its set. Moving there would disturb the way it comes in.
+                if let id { withAnimation(old == id ? nil : Motion.enter) { scroll.scrollTo(id, anchor: .center) } }
             }
         }
         .sheet(item: $editing) { SetEditingView(store: store, selection: $0, language: language) }
@@ -109,6 +112,7 @@ struct WorkoutExercisePage<Banner: View>: View {
             if model.undo(set, in: exercise.id) { chosen = set.id }
         } label: {
             Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(Color.success)
+                .lands { set.loggedAt.map { Date().timeIntervalSince($0) < 0.7 } ?? false }
                 .frame(width: 44, height: 44, alignment: .leading).contentShape(Rectangle())
                 // The touch target is larger than the row needs, which keeps logged sets as compact as waiting ones.
                 .padding(.vertical, -8).padding(.trailing, -8)
@@ -127,7 +131,7 @@ struct WorkoutExercisePage<Banner: View>: View {
         let logRound = round.isEmpty ? nil : SetEditor.Round(count: round.count) { if !model.isRepeatedTap() { model.logRound(from: set.id) } }
         return SetEditor(language: language, unit: exercise.definition.unit, index: index + 1, total: exercise.sets.count, initial: set,
                          style: model.planned(index, of: exercise)?.style ?? .standard, suggest: { model.suggestion(index, of: exercise, style: $0) }, isNext: true,
-                         bar: store.barWeight(for: id), step: store.weightStep(for: id), hold: hold, round: logRound,
+                         bar: store.barWeight(for: id), step: store.weightStep(for: id), hold: hold, round: logRound, isFresh: { model.isRepeatedTap() },
                          draft: model.draft(for: set.id), draftChanged: { model.keepDraft($0, for: set.id) }) { weight, amount, rir, style in
             guard !model.isRepeatedTap() else { return false }
             return model.log(set.id, in: exercise.id, weight: weight, amount: amount, rir: rir, style: style)
@@ -135,9 +139,14 @@ struct WorkoutExercisePage<Banner: View>: View {
     }
 
     /// A record of today and the reason for the suggested weight. They scroll away, unlike the header.
+    /// The advice is about weights, so exercises held for time have none.
     @ViewBuilder
     private var highlights: some View {
-        let record = model.record(of: exercise), advice = exercise.prescription?.advice(language)
+        let record = model.record(of: exercise)
+        let advice = model.lacksRIR(exercise)
+            ? language.text("The next weight is a big step. Add the RIR of your last set, or do 2 reps more than the range, and the app raises it.",
+                            "Հաջորդ քաշը մեծ քայլ է։ Նշիր վերջին մոտեցման RIR-ը կամ վերին սահմանից 2 կրկնություն ավելի արա, և հավելվածը կավելացնի այն։")
+            : exercise.definition.unit == .s ? nil : exercise.prescription?.advice(language)
         if record != nil || advice != nil {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
@@ -170,24 +179,12 @@ struct WorkoutExercisePage<Banner: View>: View {
         .padding(.horizontal, 20)
     }
 
-    private var target: String? {
-        exercise.prescription.map { plan in
-            [language.target(sets: plan.sets, low: plan.low, high: plan.high), plan.load.map { language.kilograms($0) }, plan.rir.map { "RIR \($0)" }]
-                .compactMap { $0 }.joined(separator: " · ")
-        }
-    }
+    private var target: String? { exercise.prescription?.target(language) }
 
     private var menu: some View {
         Menu {
             Button(language.text("Reorder exercises", "Դասավորել վարժությունները"), action: arrange).disabled(session.exercises.count < 2)
-            Toggle(language.text("Suggest less often", "Առաջարկել ավելի հազվադեպ"), isOn: Binding(
-                get: { store.data.exercisePreferences(for: exercise.definition.id).suggestLess },
-                set: { value in store.updateData { data in
-                    var preferences = data.exercisePreferences(for: exercise.definition.id)
-                    preferences.suggestLess = value
-                    try data.setExercisePreferences(preferences, for: exercise.definition.id)
-                } }
-            ))
+            SuggestionPicker(store: store, exercise: exercise.definition, language: language)
             if exercise.isRepetitionBased {
                 Button(language.text("Add drop set", "Ավելացնել drop-սեթ")) { store.change { try $0.addDropSet(to: exercise.id) } }
             }
@@ -220,7 +217,7 @@ struct WorkoutExercisePage<Banner: View>: View {
 }
 
 /// Technique, muscles and history of an exercise above the running workout. Swiping it down returns to the workout.
-private struct ExerciseInfoSheet: View {
+struct ExerciseInfoSheet: View {
     let store: WorkoutStore
     let exercise: ExerciseDefinition
     let language: TrainingLanguage

@@ -78,21 +78,28 @@ struct TrainedExercisesView: View {
 
     var body: some View {
         let counts = store.trainedExercises
+        let exercises = filter.apply(to: counts.map(\.exercise), profiles: store.profiles, language: language)
         List {
-            ForEach(filter.apply(to: counts.map(\.exercise), profiles: store.profiles, language: language)) { exercise in
-                NavigationLink { ExerciseDetailView(store: store, exercise: exercise, language: language) } label: {
-                    HStack(spacing: 14) {
-                        ExerciseThumbnail(name: store.profile(for: exercise.id)?.frames.first, side: 44)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(exercise.name(language)).font(.subheadline.weight(.semibold))
-                            Text(language.workouts(counts.first { $0.exercise == exercise }?.sessions ?? 0)).font(.caption).foregroundStyle(Color.secondaryText)
-                        }
-                    }
-                }.accessibilityIdentifier("trained-exercise")
+            RecentExercisesSection(exercises: store.recent(among: exercises), language: language) { row($0, counts: counts).accessibilityIdentifier("recent-trained-exercise") }
+            Section(language.text("All trained exercises", "Բոլոր մարզված վարժությունները")) {
+                if exercises.isEmpty, !filter.query.isEmpty { ContentUnavailableView.search(text: filter.query) }
+                ForEach(exercises) { row($0, counts: counts).accessibilityIdentifier("trained-exercise") }
             }
         }
         .searchable(text: $filter.query, placement: .navigationBarDrawer(displayMode: .always), prompt: language.text("Search exercises", "Որոնել վարժություններ"))
         .navigationTitle(language.text("Exercise history", "Վարժությունների պատմություն")).navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func row(_ exercise: ExerciseDefinition, counts: [(exercise: ExerciseDefinition, sessions: Int)]) -> some View {
+        NavigationLink { ExerciseDetailView(store: store, exercise: exercise, language: language) } label: {
+            HStack(spacing: 14) {
+                ExerciseThumbnail(name: store.profile(for: exercise.id)?.frames.first, side: 44)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(exercise.name(language)).font(.subheadline.weight(.semibold))
+                    Text(language.workouts(counts.first { $0.exercise == exercise }?.sessions ?? 0)).font(.caption).foregroundStyle(Color.secondaryText)
+                }
+            }
+        }
     }
 }
 

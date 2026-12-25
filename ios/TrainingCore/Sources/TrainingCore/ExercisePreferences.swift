@@ -15,7 +15,34 @@ public struct ExercisePreferences: Equatable, Sendable {
     }
 }
 
+/// How often plans choose an exercise.
+public enum SuggestionFrequency: CaseIterable, Sendable {
+    case normal, less, never
+}
+
 public extension TrainingData {
+    /// `never` comes from the excluded exercises of the training preferences, so both places show the same.
+    func suggestionFrequency(of exercise: ExerciseDefinition) -> SuggestionFrequency {
+        if !exclusions(of: exercise).isEmpty { return .never }
+        return exercisePreferences(for: exercise.id).suggestLess ? .less : .normal
+    }
+
+    /// Only `never` needs training preferences, because they hold the excluded exercises.
+    mutating func setSuggestionFrequency(_ frequency: SuggestionFrequency, of exercise: ExerciseDefinition) throws {
+        guard frequency != .never || hasTrainingPreferences else { throw DataError.invalid("training preferences") }
+        var preferences = exercisePreferences(for: exercise.id)
+        preferences.suggestLess = frequency == .less
+        try setExercisePreferences(preferences, for: exercise.id)
+        guard hasTrainingPreferences, (frequency == .never) != (suggestionFrequency(of: exercise) == .never) else { return }
+        var training = trainingPreferences
+        if frequency == .never { training.exclude(exercise.en) } else { exclusions(of: exercise).forEach { training.include($0) } }
+        setTrainingPreferences(training)
+    }
+
+    private func exclusions(of exercise: ExerciseDefinition) -> [String] {
+        trainingPreferences.excluded.filter { name in [exercise.en, exercise.hy].contains { $0.caseInsensitiveCompare(name) == .orderedSame } }
+    }
+
     func exercisePreferences(for id: String) -> ExercisePreferences {
         let settings = records("settings")
         return ExercisePreferences(increment: settings["inc"]?[id].number,

@@ -63,6 +63,29 @@ struct TrainingPreferencesTests {
         #expect(try !planner.plan(data: data, checkIn: checkIn, now: now).items.contains { $0.id == first.id })
     }
 
+    @Test func oneChoiceSetsHowOftenAnExerciseIsSuggested() throws {
+        let press = ExerciseDefinition(id: "leg_press", en: "Leg Press", hy: "Ոտքերի մամլիչ", unit: .reps)
+        var data = data(["liked": "Leg Press", "disliked": "Back Squat"])
+        #expect(data.suggestionFrequency(of: press) == .normal)
+        try data.setSuggestionFrequency(.less, of: press)
+        #expect(data.suggestionFrequency(of: press) == .less)
+        #expect(data.trainingPreferences.favorites == ["Leg Press"])
+        try data.setSuggestionFrequency(.never, of: press)
+        #expect(data.suggestionFrequency(of: press) == .never)
+        #expect(data.trainingPreferences.excluded == ["Back Squat", "Leg Press"])
+        #expect(data.trainingPreferences.favorites.isEmpty)
+        #expect(!data.exercisePreferences(for: "leg_press").suggestLess)
+        try data.setSuggestionFrequency(.normal, of: press)
+        #expect(data.suggestionFrequency(of: press) == .normal)
+        #expect(data.trainingPreferences.excluded == ["Back Squat"])
+
+        // Without preferences there is no list to put it on, and nothing is created on the way.
+        var empty = TrainingData()
+        #expect(throws: DataError.self) { try empty.setSuggestionFrequency(.never, of: press) }
+        try empty.setSuggestionFrequency(.less, of: press)
+        #expect(!empty.hasTrainingPreferences)
+    }
+
     @Test func favoritesAndExclusionsNeverOverlap() {
         var preferences = data(["liked": "Back Squat"]).trainingPreferences
         preferences.exclude("Back Squat")

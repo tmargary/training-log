@@ -75,6 +75,11 @@ extension Error {
 }
 
 extension PlannedExercise {
+    /// Sets, repetitions, weight and effort on one line.
+    func target(_ language: TrainingLanguage) -> String {
+        [language.target(sets: sets, low: low, high: high), load.map { language.kilograms($0) }, rir.map { "RIR \($0)" }].compactMap { $0 }.joined(separator: " · ")
+    }
+
     /// Why this weight and these repetitions were suggested. Nil when there is nothing to add.
     func advice(_ language: TrainingLanguage) -> String? {
         switch reason {
@@ -88,7 +93,7 @@ extension PlannedExercise {
         case "resume": language.text("After the deload: your earlier weight, from the bottom of the range.", "Թեթևացումից հետո՝ նախկին քաշը, կրկնությունների ստորին սահմանից։")
         case "harder": language.text("Lower for 3 seconds, or add weight.", "Իջեցրու 3 վայրկյանում կամ ավելացրու քաշը։")
         case "recover": language.text("Last sets were close to failure. Stay at the low end and reduce the weight if needed.", "Նախորդ մոտեցումները մոտ էին ուժասպառմանը։ Մնա ստորին սահմանին և անհրաժեշտության դեպքում նվազեցրու քաշը։")
-        case "steady": language.text("Keep this weight until you reach the top of the range twice.", "Պահիր այս քաշը, մինչև երկու անգամ հասնես վերին սահմանին։")
+        case "steady": language.text("Keep this weight until you reach the top of the range in two workouts in a row.", "Պահիր այս քաշը, մինչև երկու մարզում անընդմեջ հասնես վերին սահմանին։")
         default: nil
         }
     }

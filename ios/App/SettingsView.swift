@@ -21,7 +21,7 @@ struct SettingsView: View {
             Section {
                 Toggle(isOn: $showsLiveActivity) { IconLabel(language.text("Show on Lock Screen", "Ցուցադրել կողպէկրանին"), systemImage: "lock.iphone") }
                 Toggle(isOn: $keepsScreenOn) { IconLabel(language.text("Keep screen on", "Էկրանը միացված պահել"), systemImage: "sun.max.fill") }
-                Toggle(isOn: $playsSound) { IconLabel(language.text("Timer sound", "Ժամանակաչափի ձայն"), systemImage: "speaker.wave.2.fill") }
+                Toggle(isOn: $playsSound) { IconLabel(language.text("Sounds", "Ձայներ"), systemImage: "speaker.wave.2.fill") }
                 Button(language.text("Test the alert", "Փորձարկել ծանուցումը")) { Task { await timer.testAlert() } }.accessibilityIdentifier("test-alert")
                 if let error = timer.notificationError { Text(error).font(.footnote).foregroundStyle(Color.secondaryText) }
             } header: {
