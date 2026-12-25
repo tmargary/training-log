@@ -1038,6 +1038,24 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(exercises.firstMatch.isSelected, "The exercise that is left is open")
     }
 
+    func testTappingTheOpenPictureShowsTheExercise() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.buttons["start-workout"].tap()
+        let second = app.buttons.matching(identifier: "workout-exercise").element(boundBy: 1), close = app.buttons["close-exercise-info"]
+        XCTAssertTrue(totals("6/6").waitForExistence(timeout: 5))
+        second.tap()
+        XCTAssertTrue(waitUntil { second.isSelected })
+        XCTAssertFalse(close.exists, "The first tap opens the sets")
+        second.tap()
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "The second tap opens the exercise")
+        capture("en-session-picture-info")
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(second.isSelected)
+    }
+
     func testTheNextExerciseIsShownWhenOneIsDone() throws {
         app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
         // Long enough for a slow machine. The test closes it with a tap.
