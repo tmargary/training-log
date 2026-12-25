@@ -93,6 +93,7 @@ VoiceOver navigation and the largest text sizes still need a manual check on a d
 
 - `PlateLoading` splits a barbell load into plates per side for the next set. Default bar weights are generated from the web rules and can be changed per exercise.
 - `ExerciseFilter` filters the library and the exercise picker by name and muscle, with exercises that mainly train the muscle first.
+- Body weight charts show 3 months, 6 months, a year or everything (`ChartPeriod`), one remembered choice for both. Averages, trends and the list of entries use all weigh-ins.
 - Weigh-ins that differ strongly from their neighbours are flagged by the shared `weightFlags` rule. Body measurements and InBody values have trend charts, drawn by the same `TrendChart` as strength progress.
 - The current week can be marked as a deload in the web app's `manualDeloads` setting, which also changes routine prescriptions and the timeline.
 

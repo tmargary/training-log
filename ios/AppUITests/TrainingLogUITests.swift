@@ -1573,6 +1573,10 @@ final class TrainingLogUITests: XCTestCase {
         openTab(3)
         XCTAssertTrue(app.staticTexts["Weight trend"].waitForExistence(timeout: 10))
         capture("en-progress")
+        let allTime = app.buttons["All"].firstMatch
+        XCTAssertTrue(allTime.waitForExistence(timeout: 5), "The weight history has a period")
+        allTime.tap()
+        XCTAssertTrue(waitUntil { allTime.isSelected })
         app.buttons["metric-weights"].firstMatch.tap()
         let unusual = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Unusual'")).firstMatch
         XCTAssertTrue(app.navigationBars["Body weight"].waitForExistence(timeout: 5))

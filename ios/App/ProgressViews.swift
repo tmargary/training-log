@@ -38,6 +38,7 @@ struct MeasurementsView: View {
     @State private var editor: MeasurementSelection?
     @State private var deleteID: String?
     @State private var outliers: [String: Double] = [:]
+    @AppStorage(ChartPeriodPicker.key) private var period = ChartPeriod.threeMonths
     var body: some View {
         List {
             let records = store.data.records(kind.rawValue)
@@ -71,7 +72,15 @@ private extension MeasurementsView {
         ForEach(kind.fields) { field in
             let points = store.data.series(kind, field: field.id)
             if points.count > 1 {
-                Section(field.label(language)) { TrendChart(title: field.label(language), points: points, language: language) }
+                Section(field.label(language)) {
+                    if kind == .weights {
+                        let shown = points.filter { period.includes($0.day) }
+                        ChartPeriodPicker(period: $period, language: language)
+                        if shown.isEmpty {
+                            Text(language.text("No weigh-ins in this period.", "Այս ժամանակահատվածում կշռումներ չկան։")).foregroundStyle(Color.secondaryText)
+                        } else { TrendChart(title: field.label(language), points: shown, language: language) }
+                    } else { TrendChart(title: field.label(language), points: points, language: language) }
+                }
             }
         }
     }
