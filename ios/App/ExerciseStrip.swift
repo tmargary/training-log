@@ -42,7 +42,8 @@ private struct PictureButtonStyle: ButtonStyle {
     }
 }
 
-/// The workout's exercises as pictures with their progress. Tapping one opens it. A held picture follows the finger and the others make room.
+/// The workout's exercises as pictures with their progress. Tapping one opens it, and holding it still shows its options.
+/// A held picture that is moved follows the finger, and the others make room.
 struct ExerciseStrip: View {
     let exercises: [WorkoutExercise]
     let profiles: [String: ExerciseProfile]
@@ -53,13 +54,22 @@ struct ExerciseStrip: View {
     let arrange: () -> Void
     /// Moves the first exercise to the place of the second.
     let move: (UUID, UUID) -> Void
+    let options: (WorkoutExercise) -> [PopoverOption]
 
     private struct Lift: Equatable {
         let id: UUID
         /// Where the picture was grabbed, within the content.
         let start: CGFloat
         /// The finger within the visible part.
-        var finger: CGFloat
+        var finger: CGFloat { didSet { hasMoved = hasMoved || abs(finger - origin) > 8 } }
+        /// Where the finger began, within the visible part.
+        let origin: CGFloat
+        /// A finger is never perfectly still, so only a clear movement drags the picture.
+        private(set) var hasMoved = false
+
+        init(id: UUID, start: CGFloat, finger: CGFloat) {
+            self.id = id; self.start = start; self.finger = finger; origin = finger
+        }
     }
 
     private struct Viewport: Equatable {
@@ -69,6 +79,8 @@ struct ExerciseStrip: View {
     }
 
     @State private var lift: Lift?
+    /// The exercise whose options are open.
+    @State private var optionsID: UUID?
     /// Set from the hold until shortly after it, because its release also reaches the button.
     @State private var isHolding = false
     @State private var frames: [UUID: CGRect] = [:]
@@ -103,6 +115,12 @@ struct ExerciseStrip: View {
             .sensoryFeedback(.selection, trigger: destination) { old, new in old != nil && new != nil }
             .sensoryFeedback(.impact, trigger: lift?.id)
             .task(id: lift?.id) { await scrollAtEdges() }
+            .task(id: lift?.id) {
+                guard let id = lift?.id, (try? await Task.sleep(for: .milliseconds(500))) != nil, let lift, lift.id == id, !lift.hasMoved else { return }
+                showOptions(of: id)
+            }
+            // The popover can end the touch without a word.
+            .onChange(of: optionsID) { _, id in if id == nil { isHolding = false } }
             .onChange(of: selected, initial: true) { _, id in withAnimation(Motion.enter) { scroll.scrollTo(id, anchor: .center) } }
         }
     }
@@ -142,13 +160,14 @@ struct ExerciseStrip: View {
         switch phase {
         case .began:
             let grabbed = point.x + viewport.offset
-            guard exercises.count > 1, let exercise = exercises.first(where: { frames[$0.id].map { ($0.minX...$0.maxX).contains(grabbed) } ?? false }) else { return }
+            guard let exercise = exercises.first(where: { frames[$0.id].map { ($0.minX...$0.maxX).contains(grabbed) } ?? false }) else { return }
             isHolding = true
             lift = Lift(id: exercise.id, start: grabbed, finger: point.x)
         case .moved: lift?.finger = point.x
         case .ended, .cancelled:
             Task { try? await Task.sleep(for: .milliseconds(250)); isHolding = lift != nil }
             guard let lift else { return }
+            if phase == .ended, !lift.hasMoved { return showOptions(of: lift.id) }
             let target = phase == .ended ? destination.map { exercises[$0].id } : nil
             // The new order and the offsets change together, so nothing jumps.
             withAnimation(reduceMotion ? nil : Motion.value) {
@@ -158,10 +177,17 @@ struct ExerciseStrip: View {
         }
     }
 
+    /// Opens after holding still for a moment, or on an earlier release. The picture goes back to its place.
+    private func showOptions(of id: UUID) {
+        withAnimation(reduceMotion ? nil : Motion.value) { lift = nil }
+        optionsID = id
+    }
+
     /// Scrolls while the lifted picture is held near an edge, faster the closer it is.
     private func scrollAtEdges() async {
         let margin: CGFloat = 48
         while let lift, (try? await Task.sleep(for: .milliseconds(16))) != nil {
+            guard lift.hasMoved else { continue }
             let pull = max(0, lift.finger - (viewport.width - margin)) - max(0, margin - lift.finger)
             let offset = min(max(0, viewport.offset + min(max(pull / 5, -9), 9)), viewport.end)
             if offset != viewport.offset { position.scrollTo(x: offset) }
@@ -171,9 +197,10 @@ struct ExerciseStrip: View {
     // MARK: Pictures
 
     private func picture(_ exercise: WorkoutExercise, destination: Int?) -> some View {
-        let isLifted = lift?.id == exercise.id
+        let isLifted = lift?.id == exercise.id, options = self.options(exercise)
         return Button { if !isHolding { select(exercise.id) } } label: { item(exercise) }
             .buttonStyle(PictureButtonStyle())
+            .options(options, isPresented: Binding(get: { optionsID == exercise.id }, set: { if !$0, optionsID == exercise.id { optionsID = nil } }))
             .scaleEffect(isLifted ? 1.15 : 1)
             .shadow(color: .black.opacity(isLifted ? 0.25 : 0), radius: 8, y: 4)
             .motion(Motion.enter, value: isLifted)
@@ -187,6 +214,7 @@ struct ExerciseStrip: View {
             .accessibilityValue("\(logged(exercise))/\(exercise.sets.count) " + language.text("sets", "մոտեցում"))
             .accessibilityAddTraits(exercise.id == selected ? .isSelected : [])
             .accessibilityActions {
+                ForEach(options) { option in if option.isEnabled { Button(option.title, action: option.action) } }
                 if let index = exercises.firstIndex(where: { $0.id == exercise.id }) {
                     if index > 0 { Button(language.text("Move earlier", "Տեղափոխել առաջ")) { move(exercise.id, exercises[index - 1].id) } }
                     if index + 1 < exercises.count { Button(language.text("Move later", "Տեղափոխել հետ")) { move(exercise.id, exercises[index + 1].id) } }

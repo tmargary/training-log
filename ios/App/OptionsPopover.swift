@@ -19,20 +19,33 @@ struct OptionsPopover: View {
     let title: String
     let options: [PopoverOption]
     @State private var isOpen = false
+
+    var body: some View {
+        Button(title, systemImage: "ellipsis") { isOpen = true }.options(options, isPresented: $isOpen)
+    }
+}
+
+extension View {
+    /// Shows a short list of choices that points at this view.
+    func options(_ options: [PopoverOption], isPresented: Binding<Bool>) -> some View { modifier(OptionsPresentation(options: options, isPresented: isPresented)) }
+}
+
+private struct OptionsPresentation: ViewModifier {
+    let options: [PopoverOption]
+    @Binding var isPresented: Bool
     /// Runs when the popover is gone, because a sheet or question cannot open above it.
     @State private var chosen: PopoverOption?
 
-    var body: some View {
-        Button(title, systemImage: "ellipsis") { isOpen = true }
-            .popover(isPresented: $isOpen) {
-                OptionList(options: options) { chosen = $0; isOpen = false }
-                    .presentationCompactAdaptation(.popover)
-                    .onDisappear {
-                        let action = chosen?.action
-                        chosen = nil
-                        action?()
-                    }
-            }
+    func body(content: Content) -> some View {
+        content.popover(isPresented: $isPresented) {
+            OptionList(options: options) { chosen = $0; isPresented = false }
+                .presentationCompactAdaptation(.popover)
+                .onDisappear {
+                    let action = chosen?.action
+                    chosen = nil
+                    action?()
+                }
+        }
     }
 }
 

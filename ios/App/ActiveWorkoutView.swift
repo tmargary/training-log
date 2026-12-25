@@ -62,7 +62,7 @@ struct ActiveWorkoutView: View {
                             ExerciseStrip(exercises: session.exercises, profiles: store.profiles, selected: exercise.id, language: language,
                                           select: { selected = $0 }, add: { picker = .add }, arrange: { arranging = true }) { id, target in
                                 store.change { try $0.moveExercise(id, to: target) }
-                            }
+                            } options: { pictureOptions(of: $0, in: session) }
                         }
                 } else { emptyWorkout(session) }
             }
@@ -174,6 +174,30 @@ struct ActiveWorkoutView: View {
                           isEnabled: session.exercises.count > 1) { arranging = true },
             PopoverOption(id: "discard-workout", title: language.text("Discard workout", "Չեղարկել մարզումը"), symbol: "trash", role: .destructive) { discarding = true }
         ]
+    }
+
+    /// For a held picture. Removing asks nothing, but says when finished sets go with it.
+    private func pictureOptions(of exercise: WorkoutExercise, in session: WorkoutSession) -> [PopoverOption] {
+        let logged = exercise.sets.count(where: \.isLogged)
+        return [
+            PopoverOption(id: "picture-change", title: language.text("Change exercise", "Փոխել վարժությունը"), symbol: "arrow.left.arrow.right") {
+                replacesAlways = false
+                picker = .replace(exercise.id)
+            },
+            PopoverOption(id: "picture-arrange", title: language.text("Reorder exercises", "Դասավորել վարժությունները"), symbol: "arrow.up.arrow.down",
+                          isEnabled: session.exercises.count > 1) { arranging = true },
+            PopoverOption(id: "picture-remove", title: language.text("Remove exercise", "Հեռացնել վարժությունը"),
+                          detail: logged == 0 ? nil : language.text("With \(language.sets(logged)) logged", "Գրանցված \(language.sets(logged)) նույնպես"),
+                          symbol: "trash", role: .destructive) { remove(exercise.id) }
+        ]
+    }
+
+    /// When the open exercise is removed, the next set opens, or else a neighbour.
+    private func remove(_ id: UUID) {
+        guard let exercises = store.active?.exercises, let index = exercises.firstIndex(where: { $0.id == id }) else { return }
+        let wasOpen = selected == id
+        guard store.change({ try $0.removeExercise(id) }), wasOpen, let left = store.active?.exercises, !left.isEmpty else { return }
+        selected = model.nextSet?.exercise.id ?? left[min(index, left.count - 1)].id
     }
 
     private func emptyWorkout(_ session: WorkoutSession) -> some View {

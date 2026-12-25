@@ -568,13 +568,13 @@ final class TrainingLogUITests: XCTestCase {
 
         // Holding a picture and dragging it moves the exercise.
         let last = exercises.element(boundBy: 2).label
-        exercises.element(boundBy: 2).press(forDuration: 1, thenDragTo: exercises.element(boundBy: 0), withVelocity: .slow, thenHoldForDuration: 0.6)
+        exercises.element(boundBy: 2).press(forDuration: 0.45, thenDragTo: exercises.element(boundBy: 0), withVelocity: .slow, thenHoldForDuration: 0.6)
         XCTAssertTrue(waitUntil { exercises.element(boundBy: 0).label == last }, "Dragging the picture changes the order")
         XCTAssertFalse(exercises.element(boundBy: 0).isSelected, "Moving a picture does not open it")
         capture("en-session-dragged")
         // It can also move back by one place, and a tap still opens an exercise.
         let first = exercises.element(boundBy: 0).label
-        exercises.element(boundBy: 0).press(forDuration: 0.6, thenDragTo: exercises.element(boundBy: 1), withVelocity: .slow, thenHoldForDuration: 0.2)
+        exercises.element(boundBy: 0).press(forDuration: 0.45, thenDragTo: exercises.element(boundBy: 1), withVelocity: .slow, thenHoldForDuration: 0.2)
         XCTAssertTrue(waitUntil { exercises.element(boundBy: 1).label == first }, "The picture moved one place later")
         exercises.element(boundBy: 2).tap()
         XCTAssertTrue(waitUntil { exercises.element(boundBy: 2).isSelected })
@@ -972,6 +972,23 @@ final class TrainingLogUITests: XCTestCase {
         capture("en-session-undone")
         log.tap()
         XCTAssertTrue(totals("6/6").waitForExistence(timeout: 5), "The set kept its values")
+    }
+
+    func testHoldingAPictureOffersToRemoveTheExercise() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.buttons["start-workout"].tap()
+        let exercises = app.buttons.matching(identifier: "workout-exercise"), remove = app.buttons["picture-remove"]
+        XCTAssertTrue(totals("6/6").waitForExistence(timeout: 5))
+        let kept = exercises.element(boundBy: 0).label
+        exercises.element(boundBy: 1).press(forDuration: 1.2)
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+        capture("en-session-picture-options")
+        remove.tap()
+        XCTAssertTrue(totals("3/3").waitForExistence(timeout: 5), "It is removed without a question")
+        XCTAssertTrue(waitUntil { exercises.count == 1 && exercises.firstMatch.label == kept })
+        XCTAssertTrue(exercises.firstMatch.isSelected, "The exercise that is left is open")
     }
 
     func testTheNextExerciseIsShownWhenOneIsDone() throws {
