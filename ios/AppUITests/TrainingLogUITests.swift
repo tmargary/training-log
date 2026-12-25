@@ -250,6 +250,52 @@ final class TrainingLogUITests: XCTestCase {
         capture("en-filter")
     }
 
+    func testChoosingAMuscleOnTheBodyFiltersTheLibrary() {
+        app.launch()
+        openTab(2)
+        let front = app.descendants(matching: .any)["body-front"].firstMatch, chosen = app.buttons["chosen-muscle"]
+        XCTAssertTrue(front.waitForExistence(timeout: 15))
+        capture("en-library-body")
+        tapChest(front)
+        XCTAssertTrue(chosen.waitForExistence(timeout: 5))
+        XCTAssertEqual(chosen.label, "Chest")
+        XCTAssertTrue(app.buttons["exercise-bench"].waitForExistence(timeout: 5))
+        capture("en-library-chest")
+        chosen.tap()
+        XCTAssertTrue(chosen.waitForNonExistence(timeout: 5))
+        let search = app.searchFields.firstMatch
+        search.tap()
+        search.typeText("squat")
+        XCTAssertTrue(front.waitForNonExistence(timeout: 5), "Results take the place of the body")
+    }
+
+    func testTrainingFrequencyShowsTheDaysOfEachMuscle() throws { try checkTrainingFrequency("en") }
+    func testTrainingFrequencyInArmenianWithLargeText() throws {
+        app.launchArguments = ["-ui-test-store-id", storeID, "-training.language", "hy", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        try checkTrainingFrequency("hy-large")
+    }
+    func testTrainingFrequencyInArmenian() throws {
+        app.launchArguments = ["-ui-test-store-id", storeID, "-training.language", "hy"]
+        try checkTrainingFrequency("hy")
+    }
+
+    private func checkTrainingFrequency(_ name: String) throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make(earlierThisWeek: 2)
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        let link = app.buttons["training-frequency"]
+        scroll(to: link)
+        link.tap()
+        // Shoulders were trained on each of the two days before and assist in today's workout.
+        let shoulders = app.buttons["frequency-shoulders"]
+        XCTAssertTrue(shoulders.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual((shoulders.value as? String ?? "").components(separatedBy: ": ").count - 1, 3, "\(shoulders.value ?? "")")
+        capture(name + "-frequency")
+        shoulders.tap()
+        XCTAssertTrue(app.buttons["muscle-work"].firstMatch.waitForExistence(timeout: 5))
+        capture(name + "-frequency-muscle")
+    }
+
     func testReachingTheWeeklyGoalIsShownAfterFinishing() throws {
         app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make(earlierThisWeek: 2)
         app.launch()

@@ -55,7 +55,7 @@ struct MuscleExplorer<Idle: View>: View {
         /// Main and assisting muscles of some exercises.
         case roles
         /// Progress towards the weekly goal of two.
-        case coverage
+        case coverage(TrainingDashboard)
     }
 
     let store: WorkoutStore
@@ -96,19 +96,42 @@ struct MuscleExplorer<Idle: View>: View {
         }
     }
 
+    @ViewBuilder
     private func detail(_ muscle: String) -> some View {
         let work = store.work(on: muscle, in: workouts)
-        return VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 12) {
             Divider()
             HStack(alignment: .firstTextBaseline) {
                 Text(MuscleNames.name(muscle, language)).font(.headline).accessibilityIdentifier("muscle-detail")
                 Spacer()
-                Text(style == .coverage ? "\(language.number(values[muscle, default: 0])) / 2" : language.sets(work.reduce(0) { $0 + $1.sets }))
-                    .font(.subheadline).monospacedDigit().foregroundStyle(Color.secondaryText)
+                Text(total(muscle, work)).font(.subheadline).monospacedDigit().foregroundStyle(Color.secondaryText)
             }
+            if case .coverage(let dashboard) = style { MuscleWeek(dashboard: dashboard, muscle: muscle, language: language) }
+            MuscleWorkList(store: store, muscle: muscle, work: work, isWeek: isWeek, language: language, destination: $destination)
+        }
+    }
+
+    private var isWeek: Bool { if case .coverage = style { true } else { false } }
+
+    private func total(_ muscle: String, _ work: [MuscleWork]) -> String {
+        isWeek ? "\(language.number(values[muscle, default: 0])) / 2" : language.sets(work.reduce(0) { $0 + $1.sets })
+    }
+}
+
+/// The exercises that trained a muscle. For a week they show their day, and a link to more exercises follows.
+struct MuscleWorkList: View {
+    let store: WorkoutStore
+    let muscle: String
+    let work: [MuscleWork]
+    let isWeek: Bool
+    let language: TrainingLanguage
+    @Binding var destination: TrainingDestination?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
             if work.isEmpty { Text(language.text("Not trained in this period.", "Այս ընթացքում չի մարզվել։")).font(.subheadline).foregroundStyle(Color.secondaryText) }
             ForEach(work) { row($0) }
-            if style == .coverage {
+            if isWeek {
                 Button { destination = .muscle(muscle) } label: {
                     HStack {
                         Text(language.text("Exercises for this muscle", "Վարժություններ այս մկանի համար"))
@@ -123,7 +146,7 @@ struct MuscleExplorer<Idle: View>: View {
     private func row(_ work: MuscleWork) -> some View {
         let role = MuscleRole.name(work.isPrimary, language) + " · " + language.sets(work.sets)
         return ExerciseButton(store: store, exercise: work.exercise, language: language, destination: $destination) {
-            Text(style == .coverage ? language.day(work.day) + " · " + role : role).font(.caption).foregroundStyle(Color.secondaryText)
+            Text(isWeek ? language.day(work.day) + " · " + role : role).font(.caption).foregroundStyle(Color.secondaryText)
         }.accessibilityIdentifier("muscle-work")
     }
 }

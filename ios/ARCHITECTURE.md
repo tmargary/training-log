@@ -215,6 +215,12 @@ Not ported: the waist-to-height ratio. Cloud synchronization is a separate miles
 - The open set shows its number, "Set 2 of 3" and a tinted row, and its button names the set. A second tap within 0.7 seconds of logging is ignored (`isRepeatedTap`), because the next set takes the same place on screen.
 - `kettlebell_upright_row` is one of the app's own exercises, with muscles and technique. No picture source has it, so it shows RepDB's dumbbell upright row, listed under `standIns` in `exercise-media-sources.json`. The dumbbell exercise itself stays in the library. An own exercise of that name is offered under Library › More › Duplicate exercises. `repdb-kettlebell-upright-row` from `scripts/library-additions.json` is its twin: lists leave it out, and workouts logged with it keep working.
 
+## Milestone 23: muscles in the library and over the week
+
+- `MusclePicker`, the body to tap for a muscle, is shared by the exercise library and the page for adding an exercise. In the library it gives way to the results of a search.
+- `TrainingFrequencyView` (Today › Training frequency) charts `TrainingDashboard.daily`: muscles in rows, days in columns. Choosing a muscle on Today's body map shows the same squares for that muscle (`MuscleWeek`).
+- `TrainingDashboard.days` has an eighth day when part of the same weekday of last week is still within the 168 hours, so the days always add up to the credits.
+
 ## Design references
 
 Reviewed on 2026-12-22 as inspiration, not copied code:

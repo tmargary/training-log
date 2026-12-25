@@ -169,6 +169,29 @@ struct WebFeatureTests {
         #expect(try gainsFast(perWeek: 0.1) == false)
     }
 
+    @Test func theDaysOfTheWeekAddUpToTheCredits() throws {
+        func dashboard(hoursAgo: Double...) throws -> TrainingDashboard {
+            let workouts = try hoursAgo.map { hours in
+                let start = now.addingTimeInterval(-hours * 3600)
+                var workout = WorkoutSession(startedAt: start)
+                try workout.addExercise(press, at: start)
+                try workout.logSet(exerciseID: workout.exercises[0].id, setID: workout.exercises[0].sets[0].id, weightKg: 40, amount: 8, rir: 2, at: start)
+                try workout.finish(at: start.addingTimeInterval(60))
+                return workout
+            }
+            return try SharedTrainingDashboard().dashboard(data: TrainingData(workouts: workouts), now: now)
+        }
+        let two = try dashboard(hoursAgo: 1, 49)
+        #expect(two.days.count == 7 && two.days.first == two.start && two.days.last == two.end)
+        #expect(two.days.compactMap { two.daily[$0]?["chest"] } == [1, 1])
+        // Part of the same weekday of last week can still be within 168 hours, and gets its own column.
+        for hours in stride(from: 145.0, to: 168, by: 1) {
+            let edge = try dashboard(hoursAgo: hours)
+            #expect(edge.credits["chest"] == 1)
+            #expect(edge.days.reduce(0) { $0 + (edge.daily[$1]?["chest"] ?? 0) } == 1)
+        }
+    }
+
     @Test func theLibraryIsSearchedByNameEquipmentAndMuscle() throws {
         let catalog = try JSONDecoder().decode([ExerciseDefinition].self, from: Data(contentsOf: Self.resources.appending(path: "ExerciseCatalog.json")))
         let library = try JSONDecoder().decode([LibraryExercise].self, from: Data(contentsOf: Self.resources.appending(path: "ExerciseLibrary.json")))
