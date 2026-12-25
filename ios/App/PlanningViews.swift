@@ -22,6 +22,8 @@ enum MuscleNames {
 final class PlanningViewModel {
     var checkIn = WorkoutCheckIn() {
         didSet {
+            // The AI's session answers one check-in.
+            if checkIn != oldValue { ai = nil; problem = nil }
             // Exchanges belong to the plan they were made for.
             var previous = oldValue
             previous.swaps = checkIn.swaps
@@ -30,6 +32,22 @@ final class PlanningViewModel {
     }
     /// Exercises the user left out.
     var removed = Set<String>()
+    enum Creator: Hashable { case algorithm, ai }
+    var creator = Creator.algorithm { didSet { removed = [] } }
+    /// The groups chosen for today. None means the whole body.
+    var focus: [TrainingPreferences.Priority] = [] {
+        didSet {
+            var changed = checkIn
+            changed.targets = focus.isEmpty ? nil : focus.flatMap(\.muscles)
+            changed.onlyTargets = focus.isEmpty ? nil : true
+            checkIn = changed
+            removed = []
+        }
+    }
+    private(set) var ai: (plan: WorkoutPlan, reason: String, data: TrainingData)?
+    private(set) var isAsking = false
+    private(set) var problem: AIWorkoutModel.Failure?
+    private(set) var failed = false
     private(set) var suggestion: WorkoutPlan?
     private(set) var error: String?
     private(set) var isUpdating = false
@@ -38,9 +56,37 @@ final class PlanningViewModel {
     init(planner: any WorkoutPlanning = SharedWorkoutPlanner()) { self.planner = planner }
 
     /// The suggestion without the exercises that were left out.
-    var plan: WorkoutPlan? { suggestion?.removing(removed) }
+    var plan: WorkoutPlan? { (creator == .ai ? ai?.plan : suggestion)?.removing(removed) }
     /// The plan when it has something to train.
     var startablePlan: WorkoutPlan? { plan.flatMap { $0.items.isEmpty ? nil : $0 } }
+
+    /// Back to the usual suggestion, once a session has started.
+    func reset() {
+        creator = .algorithm
+        focus = []
+    }
+
+    func createWithAI(data: TrainingData, name: (String) -> String) async {
+        isAsking = true
+        problem = nil
+        failed = false
+        defer { isAsking = false }
+        var asked = checkIn
+        asked.swaps = [:]
+        asked.pool = true
+        let request = asked, planner = planner
+        do {
+            let base = try await inBackground { try planner.plan(data: data, checkIn: request, now: Date()) }
+            let prompt = AIWorkout.prompt(plan: base, data: data, checkIn: request, name: name)
+            let answer = try await AIWorkoutModel.choose(prompt, rules: data.coachingRules)
+            removed = []
+            ai = (AIWorkout.assemble(picks: answer.picks, from: base, minutes: request.minutes), answer.reason, data)
+        } catch let failure as AIWorkoutModel.Failure {
+            problem = failure
+        } catch {
+            failed = true
+        }
+    }
 
     func exchange(_ id: String, for other: String) {
         let original = suggestion?.originals?[id] ?? id
@@ -56,6 +102,7 @@ final class PlanningViewModel {
 
     /// Keeps the previous plan while calculating. A cancelled refresh leaves the state to the one that replaced it.
     func refresh(data: TrainingData) async {
+        if let ai, ai.data != data { self.ai = nil }
         isUpdating = true
         do {
             // Several choices can change quickly one after another.
@@ -88,7 +135,8 @@ struct PlanningView: View {
                 if let plan = model.plan {
                     exercises(plan).opacity(model.isUpdating ? 0.5 : 1)
                     explanation(plan)
-                } else if let error = model.error { Text(error).foregroundStyle(.red) }
+                } else if model.creator == .ai { EmptyView() }
+                else if let error = model.error { Text(error).foregroundStyle(.red) }
                 else { ProgressView().frame(maxWidth: .infinity) }
             }
             .padding(16)
@@ -98,6 +146,7 @@ struct PlanningView: View {
         .background(Color.screen)
         .startsPlan(model, language: language) { plan in
             guard store.start(plan) else { return }
+            model.reset()
             // Minimizing the workout later returns to Today instead of the used plan.
             dismiss()
             started()
@@ -143,13 +192,14 @@ struct PlanningView: View {
                 }
             }
             VStack(alignment: .leading, spacing: 8) {
-                Text(language.text("How is your energy?", "Ինչպիսի՞ն է էներգիադ")).font(.headline)
-                Picker(language.text("Energy", "Էներգիա"), selection: $model.checkIn.energy) {
-                    Text(language.text("Low", "Ցածր")).tag("low")
+                Text(language.text("How hard today?", "Որքա՞ն ծանր այսօր")).font(.headline)
+                Picker(language.text("Effort", "Ծանրություն"), selection: $model.checkIn.energy) {
+                    Text(language.text("Easy", "Թեթև")).tag("low")
                     Text(language.text("Normal", "Սովորական")).tag("normal")
-                    Text(language.text("High", "Բարձր")).tag("high")
+                    Text(language.text("Hard", "Ծանր")).tag("high")
                 }.pickerStyle(.segmented)
             }
+            SessionFocusPicker(model: model, language: language)
             DisclosureGroup {
                 // Sore muscles are orange on the body.
                 MuscleFigures(values: Dictionary(uniqueKeysWithValues: model.checkIn.sore.map { ($0, 0.5) }), target: 1, language: language, select: toggleSore)
@@ -166,7 +216,56 @@ struct PlanningView: View {
             if model.suggestion?.offersDumbbells == true {
                 Toggle(language.text("I have dumbbells today", "Այսօր հանտելներ ունեմ"), isOn: $model.checkIn.dumbbellsToday).font(.headline).accessibilityIdentifier("dumbbells-today")
             }
+            creator
         }.card()
+    }
+
+    private var creator: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(language.text("Who builds it?", "Ո՞վ կազմի")).font(.headline)
+            Picker(language.text("Creator", "Կազմող"), selection: $model.creator) {
+                Text(language.text("Algorithm", "Ալգորիթմ")).tag(PlanningViewModel.Creator.algorithm)
+                Text(language.text("AI", "ԱԲ")).tag(PlanningViewModel.Creator.ai)
+            }.pickerStyle(.segmented).accessibilityIdentifier("creator")
+            if model.creator == .ai {
+                Button { Task { await model.createWithAI(data: store.data) { store.exercise($0)?.name(.en) ?? $0 } } } label: {
+                    if model.isAsking { ProgressView().frame(maxWidth: .infinity, minHeight: 44) }
+                    else { WideButtonLabel(title: model.ai == nil ? language.text("Create with AI", "Ստեղծել ԱԲ-ով") : language.text("Create another", "Ստեղծել նորը"), systemImage: "sparkles") }
+                }
+                .buttonStyle(.borderedProminent).tint(.prominentFill).disabled(model.isAsking).accessibilityIdentifier("create-with-ai")
+                NavigationLink { CoachingRulesView(store: store, language: language) } label: {
+                    Label(language.text("Rules it follows", "Կանոնները, որոնց հետևում է"), systemImage: "text.book.closed").font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                }.accessibilityIdentifier("edit-coaching-rules")
+                if let problem = model.problem {
+                    Text(explain(problem)).font(.subheadline).foregroundStyle(Color.caution)
+                } else if model.failed {
+                    Text(language.text("The AI could not build it. Try again, or use the algorithm.", "ԱԲ-ն չկարողացավ կազմել։ Փորձիր նորից կամ ընտրիր ալգորիթմը։")).font(.subheadline).foregroundStyle(Color.caution)
+                } else if let reason = model.ai?.reason {
+                    Text(reason).font(.subheadline).foregroundStyle(Color.secondaryText).accessibilityIdentifier("ai-reason")
+                } else {
+                    Text(language.text("The model on your iPhone chooses from your history, goal and research rules. Nothing is sent away.",
+                                       "iPhone-ի մոդելն ընտրում է ըստ պատմությանդ, նպատակիդ և հետազոտությունների կանոնների։ Ոչինչ չի ուղարկվում։"))
+                        .font(.caption).foregroundStyle(Color.secondaryText)
+                }
+            }
+            if focusRunsShort {
+                Text(language.text("These muscles have only enough exercises for ", "Այս մկանների վարժությունները բավարարում են միայն՝ ") + language.minutes(model.plan?.minutes ?? 0))
+                    .font(.subheadline).foregroundStyle(Color.caution)
+            }
+        }
+    }
+
+    private var focusRunsShort: Bool {
+        guard !model.focus.isEmpty, !model.isUpdating, let plan = model.plan else { return false }
+        return model.checkIn.minutes - plan.minutes > 10
+    }
+
+    private func explain(_ failure: AIWorkoutModel.Failure) -> String {
+        switch failure {
+        case .deviceNotSupported: language.text("This iPhone does not support Apple Intelligence.", "Այս iPhone-ը չի աջակցում Apple Intelligence-ը։")
+        case .turnedOff: language.text("Turn on Apple Intelligence in Settings.", "Միացրու Apple Intelligence-ը Կարգավորումներում։")
+        case .notReady: language.text("The model is still downloading. Try again later.", "Մոդելը դեռ ներբեռնվում է։ Փորձիր ավելի ուշ։")
+        }
     }
 
     private func toggleSore(_ muscle: String) {

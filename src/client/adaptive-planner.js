@@ -143,7 +143,7 @@ function adaptiveSeconds(items){
 }
 
 // `targets` are muscles the user wants to train whatever the week already holds. `fill` uses the whole time.
-function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], preferGym = false, targets = [], fill = false}){
+function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], preferGym = false, targets = [], fill = false, focused = false}){
   const prefs = checkInValues(checkIn);
   const recovery = workoutRecovery(coverage.evidence,now);
   const assessed = catalog.map(item => evaluatePlannerCandidate(item,recovery,prefs));
@@ -177,11 +177,15 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
     || Number(!!b.preferred) - Number(!!a.preferred) || Number(usual(b)) - Number(usual(a))
     || Number(ADAPTIVE_BODYWEIGHT.has(a.id)) - Number(ADAPTIVE_BODYWEIGHT.has(b.id))
     || Number(b.compound) - Number(a.compound) || a.load - b.load || (a.id < b.id ? -1 : 1);
+  // Gains level off at about eleven sets for a muscle in one session.
+  const setsOf = item => item.slot?.sets || 2;
+  const over = item => Object.entries(item.roles).some(([id,credit]) => credit === 1
+    && selected.reduce((sum,other) => sum + (other.roles[id] || 0)*setsOf(other),0) + setsOf(item) > 11);
   // Targets come first and take up to three quarters of the time, in turns when there are several.
   for (let added = true; added && selected.length < PLANNER.maxExercises;) {
     added = false;
     for (const muscle of targets) {
-      const next = assessed.filter(item => trains(item,muscle) && allowed(item) && samePattern(item) < 2
+      const next = assessed.filter(item => trains(item,muscle) && allowed(item) && !over(item) && samePattern(item) < 2
         && selected.filter(other => trains(other,muscle)).length < 4 && adaptiveSeconds([...selected,item]) <= prefs.minutes*45
         && selected.length < PLANNER.maxExercises).sort(rank)[0];
       if (next) { record(next); added = true; }
@@ -247,7 +251,7 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
   while (fill && selected.length < most) {
     const worked = item => Math.max(0,...Object.entries(item.roles).filter(([,credit]) => credit === 1)
       .map(([id]) => (volume[id] || 0) + 4*selected.filter(other => trains(other,id)).length));
-    const next = assessed.filter(item => allowed(item) && fits(item) && samePattern(item) < 2)
+    const next = assessed.filter(item => allowed(item) && !over(item) && fits(item) && samePattern(item) < (focused ? 4 : 2))
       .sort((a,b) => Number(!!a.suggestLess) - Number(!!b.suggestLess)
         || Number(ADAPTIVE_BODYWEIGHT.has(a.id)) - Number(ADAPTIVE_BODYWEIGHT.has(b.id))
         || samePattern(a) - samePattern(b) || Number(!!a.blocked) - Number(!!b.blocked)
@@ -255,7 +259,7 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
     if (!next) break;
     record(next);
   }
-  orderAdaptiveItems(selected);
+  orderAdaptiveItems(selected,targets);
   // When useful distinct work is exhausted, use spare time for a modest third set.
   if (prefs.energy !== 'low' && selected.length >= 3) {
     const expandable = selected.filter(item => item.extension && !item.sore.length && item.load < 1
@@ -268,8 +272,9 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
   return describeAdaptivePlan(selected,coverage,assessed,prefs);
 }
 
-function orderAdaptiveItems(items){
-  return items.sort((a,b) => Number(a.bonus)-Number(b.bonus) || Number(b.compound)-Number(a.compound)
+function orderAdaptiveItems(items,targets = []){
+  const first = item => Number(targets.some(id => item.roles[id] === 1));
+  return items.sort((a,b) => Number(a.bonus)-Number(b.bonus) || Number(b.compound)-Number(a.compound) || first(b)-first(a)
     || (a.compound && b.compound ? b.demand-a.demand : 0));
 }
 

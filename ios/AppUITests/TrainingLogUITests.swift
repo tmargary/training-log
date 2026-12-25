@@ -251,6 +251,33 @@ final class TrainingLogUITests: XCTestCase {
         capture("en-filter")
     }
 
+    func testChoosingWhatToTrainAndWhoBuildsIt() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launchEnvironment["UI_TEST_AI"] = "1"
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.buttons["start-workout"].tap()
+        finishWorkout()
+        app.buttons["completion-done"].tap()
+        XCTAssertTrue(app.buttons["suggest-workout"].waitForExistence(timeout: 10))
+        app.buttons["suggest-workout"].tap()
+        let upper = app.buttons["focus-upper"]
+        XCTAssertTrue(upper.waitForExistence(timeout: 10))
+        scroll(to: upper)
+        upper.tap()
+        XCTAssertTrue(app.staticTexts["chosen-focus"].waitForExistence(timeout: 5))
+        capture("en-focus")
+        let ai = app.buttons["AI"]
+        scroll(to: ai)
+        ai.tap()
+        let create = app.buttons["create-with-ai"]
+        scroll(to: create)
+        create.tap()
+        XCTAssertTrue(app.staticTexts["ai-reason"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["planned-exercise"].firstMatch.waitForExistence(timeout: 5))
+        capture("en-ai-plan")
+    }
+
     func testChoosingAMuscleOnTheBodyFiltersTheLibrary() {
         app.launch()
         openTab(2)

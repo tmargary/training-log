@@ -9,6 +9,12 @@ public struct WorkoutCheckIn: Codable, Equatable, Sendable {
     public var dumbbellsToday: Bool
     /// Suggested exercises exchanged for another one: the original's identifier and the chosen one.
     public var swaps: [String: String]
+    /// Muscles chosen for this session: put first, instead of the saved priorities.
+    public var targets: [String]?
+    /// Nothing but the chosen muscles.
+    public var onlyTargets: Bool?
+    /// Also return every exercise that could be in the plan, for the AI creator to choose from.
+    public var pool: Bool?
     public init(minutes: Int = 60, energy: String = "normal", sore: [String] = [], dumbbellsToday: Bool = false, swaps: [String: String] = [:]) {
         self.minutes = minutes; self.energy = energy; self.sore = sore; self.dumbbellsToday = dumbbellsToday; self.swaps = swaps
     }
@@ -29,6 +35,13 @@ public struct PlannedExercise: Codable, Identifiable, Equatable, Sendable {
 }
 public struct WorkoutPlan: Codable, Sendable {
     public struct Deferred: Codable, Sendable { public let id: String; public let reason: String }
+    /// An exercise that could be in the plan, ready prescribed.
+    public struct Candidate: Codable, Sendable {
+        public let exercise: PlannedExercise
+        public let roles: [String: Double]
+        public let compound: Bool
+        public let seconds: Double
+    }
     public let items: [PlannedExercise]
     public let minutes: Int
     public let credits: [String: Double]
@@ -44,6 +57,12 @@ public struct WorkoutPlan: Codable, Sendable {
     public let offersDumbbells: Bool?
     /// Body weight rises faster than intended for building muscle.
     public let gainsWeightFast: Bool?
+    public var candidates: [Candidate]? = nil
+
+    func replacing(items: [PlannedExercise], minutes: Int) -> WorkoutPlan {
+        WorkoutPlan(items: items, minutes: minutes, credits: credits, gaps: gaps, unmapped: unmapped, deferred: [], unknownEffort: unknownEffort,
+                    alternatives: nil, originals: nil, offersDumbbells: offersDumbbells, gainsWeightFast: gainsWeightFast)
+    }
 
     public var sets: Int { items.map(\.sets).reduce(0, +) }
 

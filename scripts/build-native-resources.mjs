@@ -180,14 +180,16 @@ const rules = [
     const policy = suggestedWorkoutPolicy(coverage.evidence,nativeNow);
     const checkIn = input.checkIn;
     const excluded = personalPlan?.isExcluded ?? nativeListed('disliked');
-    const catalog = adjustSuggestedCandidates(adaptiveCatalogue(c,coverage,!!checkIn.dumbbellsToday,S.sessions,policy).filter(item => !excluded(item.id)),policy,nativeNow,recent.ids);
+    const targets = checkIn.targets?.length ? checkIn.targets : plannerPriorities();
+    const catalog = adjustSuggestedCandidates(adaptiveCatalogue(c,coverage,!!checkIn.dumbbellsToday,S.sessions,policy)
+      .filter(item => !excluded(item.id) && (!checkIn.onlyTargets || targets.some(id => item.roles[id] === 1))),policy,nativeNow,recent.ids);
     const favorite = nativeListed('liked');
     // Enough to win its movement pattern. Recovery, time and sore muscles still decide first.
     const sore = new Set(checkIn.sore);
     for (const item of catalog)
       if (favorite(item.id) && !Object.keys(item.roles).some(id => sore.has(id))) item.continuity = (item.continuity || 0) + 6;
-    const suggested = adaptiveWorkout({coverage,catalog,checkIn,now:nativeNow,priorities:plannerPriorities(),preferGym:Boolean(personalPlan?.gym),
-      targets:plannerPriorities(),fill:true});
+    const suggested = adaptiveWorkout({coverage,catalog,checkIn,now:nativeNow,priorities:targets,preferGym:Boolean(personalPlan?.gym),
+      targets,fill:true,focused:!!checkIn.onlyTargets});
     // Chosen exchanges, by the same rules as the web preview: they must be usable, distinct and fit in the time.
     const prefs = checkInValues(checkIn), recovery = workoutRecovery(coverage.evidence,nativeNow);
     const assessed = catalog.map(item => evaluatePlannerCandidate(item,recovery,prefs));
@@ -197,7 +199,7 @@ const rules = [
     });
     if (new Set(chosen.map(item => item.id)).size !== chosen.length || adaptiveSeconds(chosen) > prefs.minutes*60)
       chosen = suggested.items.map(item => ({...item,original:item.id}));
-    const plan = describeAdaptivePlan(orderAdaptiveItems(chosen),coverage,assessed,prefs);
+    const plan = describeAdaptivePlan(orderAdaptiveItems(chosen,targets),coverage,assessed,prefs);
     const planned = new Set(plan.items.map(item => item.id));
     const alternatives = Object.fromEntries(plan.items.map((item,index) => [item.id,assessed.filter(other => !other.blocked && other.penalty < 3
       && !planned.has(other.id) && other.area === item.area && !plan.items.some(entry => entry !== item && entry.pattern === other.pattern)
@@ -209,13 +211,17 @@ const rules = [
     const gainsWeightFast = !!(personalPlan && suggestedWeightPace(backup.weights || {},s,today(),goal));
     const cur = {id:'native-preview',date:today(),startedAt:nativeNow};
     const styles = currentStyles(S.sessions), comparable = comparableSessions(S.sessions);
-    const items = plan.items.map(item=>{
+    const prescribe = item => {
       const rx = rxFor(item.slot,c.wk,s);
       const history = exerciseWorkoutHistory(item.id,comparable,cur,true);
       const suggestion = suggest(item.id,rx,history,s);
       return {id:item.id,sets:rx.sets,low:rx.lo,high:rx.hi,rir:rx.rlo,rest:rx.rest,load:suggestion.load,amount:exInfo(item.id).unit==='s' ? suggestedHold(item.id,rx,S.sessions,cur) : suggestion.reps[0],amounts:exInfo(item.id).unit==='s' ? Array(rx.sets).fill(suggestedHold(item.id,rx,S.sessions,cur)) : suggestion.reps,reason:suggestion.kind,style:styles[styleKey(item.id)]};
-    });
-    return JSON.stringify({items,minutes:plan.minutes,credits:coverage.credits,gaps:coverage.gaps,unmapped:[...coverage.unmapped],deferred:plan.deferred,unknownEffort:plan.unknownEffort,
+    };
+    const items = plan.items.map(prescribe);
+    const candidates = checkIn.pool ? assessed.filter(item => !item.sore.length && item.blocked !== 'sore' && !(item.backSensitive && item.blocked === 'recovery'))
+      .sort((a,b) => Number(!!a.blocked)-Number(!!b.blocked) || Number(planned.has(b.id))-Number(planned.has(a.id)) || Number(b.compound)-Number(a.compound))
+      .slice(0,30).map(item => ({exercise:prescribe(item),roles:item.roles,compound:!!item.compound,seconds:item.seconds})) : undefined;
+    return JSON.stringify({items,candidates,minutes:plan.minutes,credits:coverage.credits,gaps:coverage.gaps,unmapped:[...coverage.unmapped],deferred:plan.deferred,unknownEffort:plan.unknownEffort,
       alternatives,originals:Object.fromEntries(plan.items.map(item=>[item.id,item.original])),offersDumbbells,gainsWeightFast});
   }`,
   `function nativeRoutines(inputJSON) {

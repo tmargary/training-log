@@ -215,7 +215,7 @@ private extension TrainingPreferences.Equipment {
     }
 }
 
-private extension TrainingPreferences.Priority {
+extension TrainingPreferences.Priority {
     /// The group of a muscle on the body. The narrow ones count with their neighbours.
     init?(tapped muscle: String) {
         let neighbours = ["upperTraps": "upperBack", "lowerBack": "upperBack", "forearms": "biceps", "adductors": "quads"]
