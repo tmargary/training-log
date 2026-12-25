@@ -25,7 +25,37 @@ struct SuggestionPicker: View {
     }
 }
 
+extension WorkoutStore {
+    /// The choices of `SuggestionPicker` for a popover.
+    func suggestionOptions(for exercise: ExerciseDefinition, _ language: TrainingLanguage) -> [PopoverOption] {
+        // The planner knows an exercise by its name in the catalog, which an imported workout can spell differently.
+        let known = catalog.first { $0.id == exercise.id } ?? exercise
+        let current = data.suggestionFrequency(of: known)
+        return SuggestionFrequency.allCases.filter { $0 != .never || data.hasTrainingPreferences }.map { frequency in
+            PopoverOption(id: "suggest-\(frequency)", title: frequency.choice(language), symbol: frequency.symbol, isSelected: frequency == current) {
+                self.updateData { try $0.setSuggestionFrequency(frequency, of: known) }
+            }
+        }
+    }
+}
+
 private extension SuggestionFrequency {
+    var symbol: String {
+        switch self {
+        case .normal: "hand.thumbsup"
+        case .less: "hand.thumbsdown"
+        case .never: "nosign"
+        }
+    }
+
+    func choice(_ language: TrainingLanguage) -> String {
+        switch self {
+        case .normal: language.text("Suggest normally", "Առաջարկել սովորաբար")
+        case .less: language.text("Suggest less often", "Առաջարկել ավելի հազվադեպ")
+        case .never: language.text("Never suggest", "Երբեք չառաջարկել")
+        }
+    }
+
     func title(_ language: TrainingLanguage) -> String {
         switch self {
         case .normal: language.text("Normally", "Սովորաբար")
