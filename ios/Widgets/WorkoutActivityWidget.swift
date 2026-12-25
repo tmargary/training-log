@@ -36,7 +36,7 @@ struct WorkoutActivityWidget: Widget {
                 Image(systemName: counting ? "timer" : "dumbbell.fill").foregroundStyle(.mint)
             } compactTrailing: {
                 if counting { Countdown(state: state).frame(maxWidth: 44).foregroundStyle(.mint) }
-                else { Text("\(state.loggedSets)/\(state.totalSets)").monospacedDigit().foregroundStyle(.mint) }
+                else { Text("\(state.loggedSets)/\(state.totalSets)").rollingDigits().foregroundStyle(.mint) }
             } minimal: {
                 if counting { Countdown(state: state).font(.caption2).foregroundStyle(.mint) }
                 else { Image(systemName: "dumbbell.fill").foregroundStyle(.mint) }
@@ -45,6 +45,20 @@ struct WorkoutActivityWidget: Widget {
             .keylineTint(.mint)
         }
     }
+}
+
+private struct RollingDigits: ViewModifier {
+    let countsDown: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.monospacedDigit().contentTransition(reduceMotion ? .identity : .numericText(countsDown: countsDown))
+    }
+}
+
+private extension View {
+    /// Rolls digits when they change, like `rollingNumber` in the app. The system times it.
+    func rollingDigits(countsDown: Bool = false) -> some View { modifier(RollingDigits(countsDown: countsDown)) }
 }
 
 private struct LockScreenView: View {
@@ -78,7 +92,7 @@ private struct SetProgress: View {
 
     var body: some View {
         Label("\(state.loggedSets)/\(state.totalSets) \(state.text("sets", "մոտեցում"))", systemImage: "dumbbell.fill")
-            .font(.subheadline.bold()).monospacedDigit().foregroundStyle(.mint)
+            .font(.subheadline.bold()).rollingDigits().foregroundStyle(.mint)
     }
 }
 
@@ -87,7 +101,7 @@ private struct Countdown: View {
 
     var body: some View {
         if let end = state.restEnd {
-            Text(timerInterval: min(Date.now, end)...end, countsDown: true).monospacedDigit().multilineTextAlignment(.trailing)
+            Text(timerInterval: min(Date.now, end)...end, countsDown: true).rollingDigits(countsDown: true).multilineTextAlignment(.trailing)
         }
     }
 }
@@ -98,7 +112,7 @@ private struct NextSet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(state.exercise ?? state.text("All sets logged", "Բոլոր մոտեցումները գրանցված են")).font(.headline).lineLimit(1)
-            if let detail = state.detail { Text(detail).font(.subheadline).foregroundStyle(.white.opacity(0.75)).lineLimit(1) }
+            if let detail = state.detail { Text(detail).font(.subheadline).rollingDigits().foregroundStyle(.white.opacity(0.75)).lineLimit(1) }
         }
     }
 }

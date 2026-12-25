@@ -189,6 +189,8 @@ struct WaitingSetRow: View {
             if let style = planned.style.label(language) { Text(style).font(.subheadline).foregroundStyle(Color.secondaryText) }
             Spacer()
             Text(planned.exercise.definition.unit.load(weight: planned.weight, amount: planned.amount, language) ?? "—").foregroundStyle(Color.secondaryText)
+                // Follows the weight when it changes, else the amount.
+                .rollingNumber((planned.weight ?? 0) * 100_000 + (planned.amount ?? 0))
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)

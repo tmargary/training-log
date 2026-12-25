@@ -43,7 +43,8 @@ struct WorkoutExercisePage<Banner: View>: View {
                 ExerciseHistorySection(store: store, exercise: exercise.definition, language: language)
                 Section {
                     Button { editingRest = true } label: {
-                        LabeledContent(language.text("Rest between sets", "Հանգիստ մոտեցումների միջև"), value: language.clock(logging.restLength(of: exercise)))
+                        let rest = logging.restLength(of: exercise)
+                        LabeledContent(language.text("Rest between sets", "Հանգիստ մոտեցումների միջև")) { Text(language.clock(rest)).rollingNumber(Double(rest)) }
                             .foregroundStyle(Color.primary)
                     }.accessibilityIdentifier("exercise-rest")
                     NavigationLink {

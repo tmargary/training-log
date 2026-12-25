@@ -69,7 +69,7 @@ struct ExercisePreferencesSection: View {
     private func weightStepper(_ title: String, value: Double, range: ClosedRange<Double>, step: Double,
                                save: @escaping (inout ExercisePreferences, Double) -> Void) -> some View {
         Stepper(value: Binding(get: { value }, set: { new in update { save(&$0, new) } }), in: range, step: step) {
-            LabeledContent(title, value: language.kilograms(value))
+            LabeledContent(title) { Text(language.kilograms(value)).rollingNumber(value) }
         }
     }
 

@@ -253,7 +253,7 @@ struct ExerciseStrip: View {
                     // The symbol would mark the picture as selected.
                     .accessibilityHidden(true)
             } else {
-                Text("\(logged(exercise))/\(exercise.sets.count)").monospacedDigit().foregroundStyle(isSelected ? Color.brand : .secondaryText)
+                Text("\(logged(exercise))/\(exercise.sets.count)").rollingNumber(Double(logged(exercise))).foregroundStyle(isSelected ? Color.brand : .secondaryText)
             }
         }
         .font(.caption.weight(isSelected ? .bold : .regular))

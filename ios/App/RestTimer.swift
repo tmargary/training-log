@@ -228,7 +228,7 @@ struct RestTimerPill: View {
                 let seconds = max(0, Int(ceil(deadline.timeIntervalSince(context.date))))
                 HStack(spacing: 8) {
                     CountdownRing(seconds: seconds, duration: timer.duration)
-                    Text(String(format: "%d:%02d", seconds / 60, seconds % 60)).font(.headline).monospacedDigit()
+                    Text(String(format: "%d:%02d", seconds / 60, seconds % 60)).font(.headline).rollingNumber(Double(seconds))
                 }
                 .modifier(CountdownFeedback(timer: timer, seconds: seconds))
             }
