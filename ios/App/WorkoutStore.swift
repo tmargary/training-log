@@ -21,7 +21,7 @@ final class WorkoutStore {
     let aliases: [String: String]
     private var exercisesByID: [String: ExerciseDefinition] = [:]
     private let repository: any TrainingDataRepository
-    private let bundledExercises: [ExerciseDefinition]
+    let bundledExercises: [ExerciseDefinition]
     private let libraryExercises: [LibraryExercise]
     private let libraryIDs: Set<String>
 

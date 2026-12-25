@@ -77,13 +77,13 @@ public enum SessionExchange {
     }
 
     /// Everything another AI needs to plan a session, and the form of its answer.
-    public static func briefing(data: TrainingData, exercises: [ExerciseDefinition], muscles: (String) -> [String], now: Date = Date()) -> String {
+    public static func briefing(data: TrainingData, exercises: [ExerciseDefinition], today: WorkoutCheckIn? = nil, now: Date = Date(), muscles: (String) -> [String]) -> String {
         let preferences = data.trainingPreferences
         let goal = preferences.goal == .strength ? "strength" : "muscle growth"
         var lines = [
             "# My training, for planning my next workout",
             "",
-            "Plan one gym session for me. Ask me what you need to know first, such as what to train or how much time I have, unless I already said.",
+            "Plan one gym session for me, as described under Today. I may add wishes of my own.",
             "When the session is settled, end your answer with one JSON block in exactly this form, so my app Amoor can import it:",
             "",
             "```json",
@@ -96,6 +96,14 @@ public enum SessionExchange {
             "- Goal: \(goal)",
             "- Usual session: \(preferences.minutes) minutes"
         ]
+        if let today {
+            let effort = ["low": "easy", "high": "hard"][today.energy] ?? "normal"
+            lines += ["", "## Today", "- Time: \(today.minutes) minutes", "- Effort: \(effort)",
+                      "- Train: " + (today.targets.map { "only \($0.joined(separator: ", "))" } ?? "full body")]
+            if !today.sore.isEmpty { lines.append("- Sore, avoid: \(today.sore.joined(separator: ", "))") }
+            if today.dumbbellsToday { lines.append("- Dumbbells are at hand") }
+            lines += ["", "## Always"]
+        }
         let priorities = preferences.priorities.flatMap(\.muscles).sorted()
         if !priorities.isEmpty { lines.append("- Priority muscles: \(priorities.joined(separator: ", "))") }
         if !preferences.equipment.isEmpty { lines.append("- Equipment: \(preferences.equipment)") }

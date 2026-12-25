@@ -267,7 +267,7 @@ final class TrainingLogUITests: XCTestCase {
         upper.tap()
         XCTAssertTrue(app.staticTexts["chosen-focus"].waitForExistence(timeout: 5))
         capture("en-focus")
-        let ai = app.buttons["AI"]
+        let ai = app.buttons["Apple AI"]
         scroll(to: ai)
         ai.tap()
         let create = app.buttons["create-with-ai"]
@@ -281,16 +281,19 @@ final class TrainingLogUITests: XCTestCase {
     func testAnImportedSessionCanBeStarted() throws {
         app.launchEnvironment["UI_TEST_IMPORT"] = #"{"amoor":1,"title":"Imported","exercises":[{"name":"Barbell Bench Press","sets":2,"reps":8,"weightKg":40}]}"#
         app.launch()
-        XCTAssertTrue(app.buttons["suggest-workout"].waitForExistence(timeout: 20))
-        app.buttons["suggest-workout"].tap()
+        XCTAssertTrue(app.buttons["suggest-workout"].firstMatch.waitForExistence(timeout: 20))
+        app.buttons["suggest-workout"].firstMatch.tap()
+        let other = app.buttons["Other AI"]
+        XCTAssertTrue(other.waitForExistence(timeout: 10))
+        scroll(to: other)
+        other.tap()
         let pick = app.buttons["import-session"]
         XCTAssertTrue(pick.waitForExistence(timeout: 10))
         scroll(to: pick)
         pick.tap()
-        let start = app.buttons["start-imported-workout"]
-        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        XCTAssertTrue(waitUntil { self.app.buttons.matching(identifier: "planned-exercise").count == 1 }, "The imported workout is shown")
         capture("en-imported")
-        start.tap()
+        app.buttons["start-suggested-workout"].firstMatch.tap()
         XCTAssertTrue(app.buttons["workout-exercise"].firstMatch.waitForExistence(timeout: 10), "The imported session is running")
     }
 

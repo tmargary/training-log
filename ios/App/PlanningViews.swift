@@ -32,7 +32,7 @@ final class PlanningViewModel {
     }
     /// Exercises the user left out.
     var removed = Set<String>()
-    enum Creator: Hashable { case algorithm, ai }
+    enum Creator: Hashable { case algorithm, apple, other }
     var creator = Creator.algorithm { didSet { removed = [] } }
     /// The groups chosen for today. None means the whole body.
     var focus: [TrainingPreferences.Priority] = [] {
@@ -48,6 +48,9 @@ final class PlanningViewModel {
     private(set) var isAsking = false
     private(set) var problem: AIWorkoutModel.Failure?
     private(set) var failed = false
+    /// The answer of another AI, and the names in it that no exercise has.
+    private(set) var imported: (plan: WorkoutPlan, unknown: [String])?
+    private(set) var importFailed = false
     private(set) var suggestion: WorkoutPlan?
     private(set) var error: String?
     private(set) var isUpdating = false
@@ -56,12 +59,27 @@ final class PlanningViewModel {
     init(planner: any WorkoutPlanning = SharedWorkoutPlanner()) { self.planner = planner }
 
     /// The suggestion without the exercises that were left out.
-    var plan: WorkoutPlan? { (creator == .ai ? ai?.plan : suggestion)?.removing(removed) }
+    var plan: WorkoutPlan? {
+        let built = switch creator { case .algorithm: suggestion; case .apple: ai?.plan; case .other: imported?.plan }
+        return built?.removing(removed)
+    }
     /// The plan when it has something to train.
     var startablePlan: WorkoutPlan? { plan.flatMap { $0.items.isEmpty ? nil : $0 } }
 
+    /// What the Today screen offers: the workout that was built, or else the algorithm's.
+    var cardPlan: WorkoutPlan? { startablePlan ?? suggestion.flatMap { $0.items.isEmpty ? nil : $0 } }
+
+    func receive(_ text: String, catalog: [ExerciseDefinition]) {
+        let made = SessionExchange.parse(text).map { SessionExchange.plan($0, catalog: catalog) }
+        importFailed = made?.plan.items.isEmpty ?? true
+        removed = []
+        if let made, !importFailed { imported = made }
+    }
+
     /// Back to the usual suggestion, once a session has started.
     func reset() {
+        imported = nil
+        importFailed = false
         creator = .algorithm
         focus = []
     }
@@ -130,20 +148,22 @@ struct PlanningView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                if let plan = model.plan { hero(plan) }
                 checkIn
+                WorkoutBuilderCard(store: store, model: model, language: language)
                 if let plan = model.plan {
+                    hero(plan)
+                    if model.creator != .other, focusRunsShort {
+                        Text(language.text("These muscles have only enough exercises for ", "Այս մկանների վարժությունները բավարարում են միայն՝ ") + language.minutes(plan.minutes))
+                            .font(.subheadline).foregroundStyle(Color.caution)
+                    }
                     exercises(plan).opacity(model.isUpdating ? 0.5 : 1)
-                    explanation(plan)
-                } else if model.creator == .ai { EmptyView() }
-                else if let error = model.error { Text(error).foregroundStyle(.red) }
+                    // Only the algorithm can say what it covered and what not.
+                    if model.creator == .algorithm { explanation(plan) }
+                } else if model.creator != .algorithm {
+                    Text(language.text("Your workout will appear here.", "Մարզումը կհայտնվի այստեղ։"))
+                        .font(.subheadline).foregroundStyle(Color.secondaryText).frame(maxWidth: .infinity).padding(.vertical, 12)
+                } else if let error = model.error { Text(error).foregroundStyle(.red) }
                 else { ProgressView().frame(maxWidth: .infinity) }
-                OtherAICard(store: store, language: language)
-                OtherAICard(store: store, language: language) {
-                    model.reset()
-                    dismiss()
-                    started()
-                }
             }
             .padding(16)
             .motion(Motion.enter, value: model.plan?.items.map(\.id))
@@ -222,56 +242,12 @@ struct PlanningView: View {
             if model.suggestion?.offersDumbbells == true {
                 Toggle(language.text("I have dumbbells today", "Այսօր հանտելներ ունեմ"), isOn: $model.checkIn.dumbbellsToday).font(.headline).accessibilityIdentifier("dumbbells-today")
             }
-            creator
         }.card()
-    }
-
-    private var creator: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(language.text("Who builds it?", "Ո՞վ կազմի")).font(.headline)
-            Picker(language.text("Creator", "Կազմող"), selection: $model.creator) {
-                Text(language.text("Algorithm", "Ալգորիթմ")).tag(PlanningViewModel.Creator.algorithm)
-                Text(language.text("AI", "ԱԲ")).tag(PlanningViewModel.Creator.ai)
-            }.pickerStyle(.segmented).accessibilityIdentifier("creator")
-            if model.creator == .ai {
-                Button { Task { await model.createWithAI(data: store.data) { store.exercise($0)?.name(.en) ?? $0 } } } label: {
-                    if model.isAsking { ProgressView().frame(maxWidth: .infinity, minHeight: 44) }
-                    else { WideButtonLabel(title: model.ai == nil ? language.text("Create with AI", "Ստեղծել ԱԲ-ով") : language.text("Create another", "Ստեղծել նորը"), systemImage: "sparkles") }
-                }
-                .buttonStyle(.borderedProminent).tint(.prominentFill).disabled(model.isAsking).accessibilityIdentifier("create-with-ai")
-                NavigationLink { CoachingRulesView(store: store, language: language) } label: {
-                    Label(language.text("Rules it follows", "Կանոնները, որոնց հետևում է"), systemImage: "text.book.closed").font(.subheadline.weight(.semibold)).frame(minHeight: 44)
-                }.accessibilityIdentifier("edit-coaching-rules")
-                if let problem = model.problem {
-                    Text(explain(problem)).font(.subheadline).foregroundStyle(Color.caution)
-                } else if model.failed {
-                    Text(language.text("The AI could not build it. Try again, or use the algorithm.", "ԱԲ-ն չկարողացավ կազմել։ Փորձիր նորից կամ ընտրիր ալգորիթմը։")).font(.subheadline).foregroundStyle(Color.caution)
-                } else if let reason = model.ai?.reason {
-                    Text(reason).font(.subheadline).foregroundStyle(Color.secondaryText).accessibilityIdentifier("ai-reason")
-                } else {
-                    Text(language.text("The model on your iPhone chooses from your history, goal and research rules. Nothing is sent away.",
-                                       "iPhone-ի մոդելն ընտրում է ըստ պատմությանդ, նպատակիդ և հետազոտությունների կանոնների։ Ոչինչ չի ուղարկվում։"))
-                        .font(.caption).foregroundStyle(Color.secondaryText)
-                }
-            }
-            if focusRunsShort {
-                Text(language.text("These muscles have only enough exercises for ", "Այս մկանների վարժությունները բավարարում են միայն՝ ") + language.minutes(model.plan?.minutes ?? 0))
-                    .font(.subheadline).foregroundStyle(Color.caution)
-            }
-        }
     }
 
     private var focusRunsShort: Bool {
         guard !model.focus.isEmpty, !model.isUpdating, let plan = model.plan else { return false }
         return model.checkIn.minutes - plan.minutes > 10
-    }
-
-    private func explain(_ failure: AIWorkoutModel.Failure) -> String {
-        switch failure {
-        case .deviceNotSupported: language.text("This iPhone does not support Apple Intelligence.", "Այս iPhone-ը չի աջակցում Apple Intelligence-ը։")
-        case .turnedOff: language.text("Turn on Apple Intelligence in Settings.", "Միացրու Apple Intelligence-ը Կարգավորումներում։")
-        case .notReady: language.text("The model is still downloading. Try again later.", "Մոդելը դեռ ներբեռնվում է։ Փորձիր ավելի ուշ։")
-        }
     }
 
     private func toggleSore(_ muscle: String) {
