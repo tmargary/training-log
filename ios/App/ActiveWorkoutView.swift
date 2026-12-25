@@ -76,7 +76,7 @@ struct ActiveWorkoutView: View {
                             ExerciseStrip(exercises: session.exercises, profiles: store.profiles, selected: exercise.id, language: language,
                                           select: { if $0 == exercise.id { info = exercise } else { open($0) } }, add: { picker = .add }, arrange: { arranging = true }, move: { id, target in
                                 store.change { try $0.moveExercise(id, to: target) }
-                            }, zoom: zoom) { pictureOptions(of: $0, in: session) }
+                            }, remove: { remove($0) }, zoom: zoom) { pictureOptions(of: $0, in: session) }
                         }
                 } else { emptyWorkout(session) }
             }

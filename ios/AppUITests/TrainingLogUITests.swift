@@ -1022,24 +1022,23 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(totals("6/6").waitForExistence(timeout: 5), "The set kept its values")
     }
 
-    func testHoldingAPictureOffersToRemoveTheExercise() throws {
+    func testAHeldPictureCanBeDroppedInTheTrash() throws {
         app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
         app.launch()
         XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
         app.buttons["start-workout"].tap()
-        let exercises = app.buttons.matching(identifier: "workout-exercise"), remove = app.buttons["picture-remove"]
+        let exercises = app.buttons.matching(identifier: "workout-exercise")
         XCTAssertTrue(totals("6/6").waitForExistence(timeout: 5))
         let kept = exercises.element(boundBy: 0).label
+        // Holding alone changes nothing.
         exercises.element(boundBy: 1).press(forDuration: 1.2)
-        XCTAssertTrue(remove.waitForExistence(timeout: 5))
-        capture("en-session-picture-options")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
-        XCTAssertTrue(remove.waitForNonExistence(timeout: 5))
-        // A thumb that drifts while it holds still gets the options.
-        let middle = exercises.element(boundBy: 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        middle.press(forDuration: 0.4, thenDragTo: middle.withOffset(CGVector(dx: 20, dy: 6)), withVelocity: .slow, thenHoldForDuration: 0.1)
-        XCTAssertTrue(remove.waitForExistence(timeout: 5), "A small movement does not drag the picture")
-        remove.tap()
+        XCTAssertEqual(exercises.count, 2)
+        XCTAssertFalse(app.buttons["picture-remove"].exists, "Holding opens no options")
+        // The trash can is in the middle, just below the strip.
+        let trash = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+            .withOffset(CGVector(dx: 0, dy: exercises.element(boundBy: 1).frame.maxY + 46))
+        exercises.element(boundBy: 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.6, thenDragTo: trash, withVelocity: .slow, thenHoldForDuration: 0.3)
         XCTAssertTrue(totals("3/3").waitForExistence(timeout: 5), "It is removed without a question")
         XCTAssertTrue(waitUntil { exercises.count == 1 && exercises.firstMatch.label == kept })
         XCTAssertTrue(exercises.firstMatch.isSelected, "The exercise that is left is open")
