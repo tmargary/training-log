@@ -96,7 +96,7 @@ struct SetEditor: View {
                         Text("—").tag(Int?.none)
                         ForEach(0...4, id: \.self) { Text($0 == 4 ? "4+" : String($0)).tag(Optional($0)) }
                         if let rir, rir > 4 { Text(String(rir)).tag(Optional(rir)) }
-                    }.pickerStyle(.segmented).labelsHidden()
+                    }.pickerStyle(.segmented).labelsHidden().sensoryFeedback(.selection, trigger: rir)
                 }
             }
             if let hold {

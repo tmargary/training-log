@@ -74,6 +74,7 @@ struct WorkoutCompletionView: View {
         }
         .overlay { if revealed, result?.records.isEmpty == false { CelebrationBurst() } }
         .sensoryFeedback(.success, trigger: revealed)
+        .onChange(of: revealed) { _, shown in if shown { SoundEffect.workoutDone.play() } }
         .opensTraining($destination, store: store, language: language)
         .navigationTitle(language.text("Workout complete", "Մարզումն ավարտված է"))
         .navigationBarTitleDisplayMode(.inline)

@@ -94,9 +94,9 @@ struct ActiveWorkoutView: View {
                 }
             }
         }
-        .sensoryFeedback(.success, trigger: store.active?.loggedSets ?? 0) { old, new in new > old }
+        .modifier(WorkoutFeedback(session: store.active))
         .keepsScreenOn(keepsScreenOn)
-        .onAppear { timer.attach(to: store.active) }
+        .onAppear { timer.attach(to: store.active); SoundEffect.prepare() }
         .onChange(of: store.active) { _, session in timer.attach(to: session) }
         // Follows the workout: opens on the next set, and moves on when an exercise is done here or from the Lock Screen.
         .onChange(of: model.nextSet?.exercise.id, initial: true) { old, id in
@@ -301,5 +301,35 @@ private struct WorkoutTitle: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("workout-totals")
+    }
+}
+
+/// Answers changes of the running workout with a haptic and a short sound, also when a hold logs itself.
+private struct WorkoutFeedback: ViewModifier {
+    let session: WorkoutSession?
+    @Environment(\.scenePhase) private var scenePhase
+
+    private struct Progress: Equatable {
+        var workout: UUID?
+        var logged = 0, sets = 0, done = 0
+    }
+
+    private var progress: Progress {
+        guard let session else { return Progress() }
+        return Progress(workout: session.id, logged: session.loggedSets, sets: session.totalSets, done: session.exercises.count(where: \.isComplete))
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .sensoryFeedback(trigger: progress) { old, new in
+                guard old.workout == new.workout else { return nil }
+                if new.logged > old.logged { return .success }
+                // Undone or removed.
+                return new.logged < old.logged || new.sets < old.sets ? .impact(weight: .light) : nil
+            }
+            .onChange(of: progress) { old, new in
+                guard old.workout == new.workout, new.logged > old.logged, scenePhase == .active else { return }
+                (new.done > old.done ? SoundEffect.exerciseDone : .setLogged).play()
+            }
     }
 }

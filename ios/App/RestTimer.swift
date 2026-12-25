@@ -211,6 +211,10 @@ struct RestTimerBar: View {
         .padding(.horizontal).padding(.bottom, 4)
         .motion(Motion.enter, value: isCollapsed)
         .onKeyboardChange { isTyping = $0 }
+        // Time to turn over, or to begin the second side.
+        .onChange(of: timer.hold?.isSwitching) { old, new in
+            if old != nil, new != nil, !timer.alertsEnabled { SoundEffect.timerDone.play() }
+        }
     }
 }
 
@@ -226,7 +230,7 @@ struct RestTimerPill: View {
                     CountdownRing(seconds: seconds, duration: timer.duration)
                     Text(String(format: "%d:%02d", seconds / 60, seconds % 60)).font(.headline).monospacedDigit()
                 }
-                .sensoryFeedback(.success, trigger: seconds == 0) { _, finished in finished }
+                .modifier(CountdownFeedback(timer: timer, seconds: seconds))
             }
         } else {
             Image(systemName: "timer").font(.title3).foregroundStyle(Color.brand)
@@ -239,6 +243,8 @@ struct RestTimerView: View {
     let language: TrainingLanguage
     /// With the space around it, a button is 44 points high. It is pressed in passing, with tired hands.
     private static let labelHeight: CGFloat = 30
+    /// Counts taps, because a rest that starts by itself has the haptic of the logged set.
+    @State private var taps = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -252,22 +258,21 @@ struct RestTimerView: View {
                         Spacer()
                         Text(String(format: "%d:%02d", seconds / 60, seconds % 60)).font(.title3.bold()).rollingNumber(Double(seconds))
                         if timer.holdSetID == nil {
-                            Button { timer.extend() } label: { Text("+" + language.seconds(30)).frame(minHeight: Self.labelHeight) }.buttonStyle(.bordered)
+                            Button { timer.extend(); taps += 1 } label: { Text("+" + language.seconds(30)).frame(minHeight: Self.labelHeight) }.buttonStyle(.bordered)
                         } else if timer.hold?.isSwitching == false {
-                            Button(action: timer.finishHold) { Text(language.text("Done", "Պատրաստ է")).frame(minHeight: Self.labelHeight) }.buttonStyle(.bordered).accessibilityIdentifier("finish-hold")
+                            Button { timer.finishHold(); taps += 1 } label: { Text(language.text("Done", "Պատրաստ է")).frame(minHeight: Self.labelHeight) }.buttonStyle(.bordered).accessibilityIdentifier("finish-hold")
                         }
-                        Button(action: timer.cancel) {
+                        Button { timer.cancel(); taps += 1 } label: {
                             Label(language.text("Stop", "Կանգնեցնել"), systemImage: "xmark.circle").labelStyle(.iconOnly).font(.title3)
                                 .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                         }
                     }
-                    .sensoryFeedback(.success, trigger: seconds == 0) { _, finished in finished }
-                    .sensoryFeedback(.impact, trigger: seconds) { _, left in timer.hold != nil && (1...3).contains(left) }
+                    .modifier(CountdownFeedback(timer: timer, seconds: seconds))
                 }
             } else {
                 HStack {
                     ForEach([60, 90, 120], id: \.self) { seconds in
-                        Button { timer.startRest(seconds: seconds) } label: { Text(language.seconds(seconds)).frame(minWidth: 40, minHeight: Self.labelHeight) }.buttonStyle(.bordered)
+                        Button { timer.startRest(seconds: seconds); taps += 1 } label: { Text(language.seconds(seconds)).frame(minWidth: 40, minHeight: Self.labelHeight) }.buttonStyle(.bordered)
                     }
                     if !timer.alertsEnabled {
                         Spacer()
@@ -280,6 +285,7 @@ struct RestTimerView: View {
             }
             if let error = timer.notificationError { Text(error).font(.caption).foregroundStyle(Color.secondaryText) }
         }
+        .sensoryFeedback(.impact(weight: .light), trigger: taps)
         .task { await timer.refreshAlertStatus() }
     }
 
@@ -287,6 +293,26 @@ struct RestTimerView: View {
         if hold.isSwitching { return language.text("Switch sides", "Փոխիր կողմը") }
         guard hold.bothSides else { return language.text("Hold", "Պահում") }
         return hold.firstSide == nil ? language.text("First side", "Առաջին կողմ") : language.text("Second side", "Երկրորդ կողմ")
+    }
+}
+
+/// Counts down the last three seconds under the finger, and aloud during a hold, when nobody looks at the screen.
+private struct CountdownFeedback: ViewModifier {
+    let timer: RestTimerController
+    let seconds: Int
+
+    func body(content: Content) -> some View {
+        content
+            .sensoryFeedback(.success, trigger: seconds == 0) { _, finished in finished }
+            .sensoryFeedback(trigger: seconds) { _, left in
+                guard (1...3).contains(left) else { return nil }
+                return timer.hold == nil ? .impact(weight: .light) : .impact
+            }
+            .onChange(of: seconds) { _, left in
+                if timer.hold != nil, (1...3).contains(left) { SoundEffect.countdownTick.play() }
+                // Otherwise the notification has the sound.
+                if timer.hold == nil, left == 0, !timer.alertsEnabled { SoundEffect.timerDone.play() }
+            }
     }
 }
 
