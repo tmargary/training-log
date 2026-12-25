@@ -192,7 +192,7 @@ struct WorkoutExercisePage<Banner: View>: View {
             }
             ExerciseOrderMenuItems(exerciseID: exercise.id, exercises: session.exercises, language: language) { offset in
                 store.change { try $0.moveExercise(exercise.id, by: offset) }
-            } remove: removeExercise
+            } remove: { removeExercise() }
         } label: { ExerciseMenuLabel(name: exercise.definition.name(language), language: language) }
     }
 
