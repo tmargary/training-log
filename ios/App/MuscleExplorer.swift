@@ -256,26 +256,8 @@ struct MuscleRolePicker: View {
     @Binding var muscles: [String: Double]
     let language: TrainingLanguage
 
-    /// Whole parts of the body, chosen with one tap.
-    private static let groups: [(id: String, en: String, hy: String, muscles: [String])] = [
-        ("chest", "Chest", "Կուրծք", ["chest"]),
-        ("back", "Back", "Մեջք", ["upperBack", "lats"]),
-        ("shoulders", "Shoulders", "Ուսեր", ["shoulders"]),
-        ("arms", "Arms", "Ձեռքեր", ["biceps", "triceps"]),
-        ("legs", "Legs", "Ոտքեր", ["quads", "hamstrings", "glutes"]),
-        ("core", "Core", "Կորիզ", ["core"])
-    ]
-
     var body: some View {
         VStack(spacing: 10) {
-            FlowLayout(spacing: 6) {
-                ForEach(Self.groups, id: \.id) { group in
-                    let isChosen = group.muscles.allSatisfy { muscles[$0] == 1 }
-                    ChoiceChip(title: language.text(group.en, group.hy), isSelected: isChosen) {
-                        for muscle in group.muscles { muscles[muscle] = isChosen ? nil : 1 }
-                    }.accessibilityIdentifier("group-" + group.id)
-                }
-            }
             MuscleFigures(values: muscles, target: 1, language: language, select: advance).frame(maxWidth: .infinity, maxHeight: 230)
             FlowLayout(spacing: 6) {
                 ForEach(MuscleNames.order.filter { muscles[$0] != nil }, id: \.self) { muscle in
@@ -285,16 +267,9 @@ struct MuscleRolePicker: View {
                         .accessibilityIdentifier("muscle-" + muscle)
                 }
             }
-            Menu {
-                ForEach(MuscleNames.order, id: \.self) { muscle in
-                    Picker(MuscleNames.name(muscle, language), selection: role(of: muscle)) {
-                        Text(language.text("Not trained", "Չի մարզվում")).tag(0.0)
-                        Text(MuscleRole.name(true, language)).tag(1.0)
-                        Text(MuscleRole.name(false, language)).tag(0.5)
-                    }.pickerStyle(.menu)
-                }
-            } label: { Label(language.text("Choose by name", "Ընտրել անունով"), systemImage: "list.bullet").font(.subheadline.weight(.semibold)).frame(minHeight: 44) }
-                .accessibilityIdentifier("muscles-by-name")
+            Text(language.text("Tap once for a main muscle, again for an assisting one, a third time to clear it.",
+                               "Մեկ հպում՝ հիմնական մկան, երկրորդ՝ օժանդակ, երրորդ՝ հեռացնել։"))
+                .font(.caption).foregroundStyle(Color.secondaryText).multilineTextAlignment(.center)
         }
         .padding(.vertical, 4)
         .motion(Motion.enter, value: muscles)
@@ -302,10 +277,6 @@ struct MuscleRolePicker: View {
     }
 
     private func advance(_ muscle: String) { muscles[muscle] = switch muscles[muscle] { case nil: 1; case 1: 0.5; default: nil } }
-
-    private func role(of muscle: String) -> Binding<Double> {
-        Binding(get: { muscles[muscle] ?? 0 }, set: { muscles[muscle] = $0 == 0 ? nil : $0 })
-    }
 }
 
 /// Places items in lines and starts a new line when the next one does not fit.
