@@ -51,7 +51,11 @@ struct TodayView: View {
             .motion(Motion.enter, value: dashboard == nil)
         }
         .background(Color.screen)
-        .navigationTitle(language.text("Amoor", "Ամուր")).compactLargeTitle()
+        // The wordmark stands where other pages have their title, which stays for VoiceOver and the back button.
+        .navigationTitle(name).toolbarTitleDisplayMode(.inline).toolbar(removing: .title)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) { Wordmark(name: name, scale: 0.5) }.sharedBackgroundVisibility(.hidden)
+        }
         .task(id: store.data) { await refreshLoop() }
         .onChange(of: GoalState(week: reachedWeek, isCovered: isCovered), initial: true) { celebrateGoal() }
         .onChange(of: scenePhase) { if scenePhase == .active { Task { await refresh() } } }
@@ -61,6 +65,8 @@ struct TodayView: View {
         }
         .sheet(item: $weightEditor) { selection in MeasurementEditor(store: store, kind: .weights, selection: selection, language: language) }
     }
+
+    private var name: String { language.text("Amoor", "Ամուր") }
 
     private func activeWorkout(_ session: WorkoutSession) -> some View {
         VStack(alignment: .leading, spacing: 12) {

@@ -144,17 +144,25 @@ struct OpeningPalette {
 struct OpeningScene: View {
     let moment: OpeningMoment
     let palette: OpeningPalette
+    /// The size compared to the opening.
+    var scale: CGFloat = 1
+    var showsBackground = true
 
     /// The side of the icon's 1024-unit canvas, in points.
     private static let side: CGFloat = 300
     /// The outer size, the stroke and the distance of the o's, to match the letters beside them.
     private static let letter: CGFloat = 38, stroke: CGFloat = 8, gap: CGFloat = 4
-    private static let font = Font.system(size: 68, weight: .semibold, design: .rounded)
+    /// The place of both o's between the letters.
+    static let pair = letter * 2 + gap * 3
+    static func font(scale: CGFloat = 1) -> Font { .system(size: 68 * scale, weight: .semibold, design: .rounded) }
     /// The icon at the size of a letter.
     private static let small = letter / points(844)
 
     var body: some View {
-        Canvas { context, size in
+        Canvas { context, page in
+            // Everything is measured in the points of the opening.
+            context.scaleBy(x: scale, y: scale)
+            let size = CGSize(width: page.width / scale, height: page.height / scale)
             let middle = CGPoint(x: size.width / 2, y: size.height / 2)
             let before = context.resolve(letters("Am")), after = context.resolve(letters("r"))
             let unlimited = CGSize(width: CGFloat.infinity, height: .infinity)
@@ -174,12 +182,12 @@ struct OpeningScene: View {
 
             // The camera ends when the inside of the ring is larger than the screen. Equal steps look like an even speed.
             let last = hypot(size.width, size.height) / (Self.letter - Self.stroke * 2) * 1.05
-            let scale = pow(last, moment.zoom)
-            let centred = (1 - 1 / scale) / (1 - 1 / last)
+            let camera = pow(last, moment.zoom)
+            let centred = (1 - 1 / camera) / (1 - 1 / last)
 
-            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(palette.background))
+            if showsBackground { context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(palette.background)) }
             context.translateBy(x: body.x + (middle.x - body.x) * centred, y: body.y + (middle.y - body.y) * centred)
-            context.scaleBy(x: scale, y: scale)
+            context.scaleBy(x: camera, y: camera)
             context.translateBy(x: -body.x, y: -body.y)
 
             // Letters come out from behind the circles.
@@ -195,7 +203,7 @@ struct OpeningScene: View {
         }
     }
 
-    private func letters(_ text: String) -> Text { Text(verbatim: text).font(Self.font).foregroundStyle(palette.letters) }
+    private func letters(_ text: String) -> Text { Text(verbatim: text).font(Self.font()).foregroundStyle(palette.letters) }
 
     private func baseline(_ text: GraphicsContext.ResolvedText, _ size: CGSize) -> UnitPoint {
         UnitPoint(x: 0, y: text.firstBaseline(in: size) / size.height)
@@ -250,5 +258,31 @@ struct OpeningScene: View {
     private func mix(_ icon: CGFloat, _ word: CGFloat) -> CGFloat { icon + (word - icon) * moment.travel }
     private func circle(_ centre: CGPoint, _ size: CGFloat) -> Path {
         Path(ellipseIn: CGRect(x: centre.x - size / 2, y: centre.y - size / 2, width: size, height: size))
+    }
+}
+
+/// The name as the opening leaves it, with the two circles as its o's.
+struct Wordmark: View {
+    /// The name as it is spoken.
+    let name: String
+    /// The size compared to the opening.
+    let scale: CGFloat
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        // The hidden letters give the word its size. The glow of the soft circle reaches beyond it.
+        HStack(spacing: 0) {
+            Text(verbatim: "Am")
+            Color.clear.frame(width: OpeningScene.pair * scale, height: 1)
+            Text(verbatim: "r")
+        }
+        .font(OpeningScene.font(scale: scale)).lineLimit(1).fixedSize().hidden()
+        .overlay {
+            OpeningScene(moment: .settled, palette: colorScheme == .dark ? .dark : .light, scale: scale, showsBackground: false)
+                .padding(-12)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(.isHeader)
     }
 }
