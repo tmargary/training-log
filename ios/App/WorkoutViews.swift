@@ -259,9 +259,8 @@ struct CatalogView: View {
         let others = query.isEmpty || filter.muscle == nil ? [] : matching(ExerciseFilter(query: query)).filter { !exercises.contains($0) }
         List {
             if query.isEmpty { Section { MusclePicker(muscle: $filter.muscle, trained: roles, language: language) } }
-            if !exercises.isEmpty {
-                Section { rows(exercises) } header: { if let muscle = filter.muscle { Text(MuscleNames.name(muscle, language)) } }
-            }
+            RecentExercisesSection(exercises: store.recent(among: exercises + others), language: language) { row($0, prefix: "recent-exercise-") }
+            if !exercises.isEmpty { Section(filter.libraryTitle(language)) { rows(exercises) } }
             if !others.isEmpty { Section(language.text("Other muscles", "Այլ մկաններ")) { rows(others) } }
             if exercises.isEmpty, others.isEmpty { ContentUnavailableView.search(text: filter.query) }
             if includesLibrary, !query.isEmpty, !(exercises + others).contains(where: { $0.isNamed(query) }) {
@@ -285,17 +284,19 @@ struct CatalogView: View {
     }
 
     private func rows(_ exercises: [ExerciseDefinition]) -> some View {
-        ForEach(exercises) { exercise in
-            HStack(spacing: 4) {
-                Button { choose(exercise) } label: {
-                    ExerciseRow(exercise: exercise, profile: store.profiles[exercise.id], language: language)
-                        .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityIdentifier("exercise-" + exercise.id)
-                Button(language.text("About ", "Մանրամասն՝ ") + exercise.name(language), systemImage: "info.circle") { destination = .exercise(exercise) }
-                    .labelStyle(.iconOnly).font(.body).foregroundStyle(Color.brand)
-                    .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()).buttonStyle(.borderless)
-                    .accessibilityIdentifier("about-exercise")
-            }
+        ForEach(exercises) { row($0, prefix: "exercise-") }
+    }
+
+    private func row(_ exercise: ExerciseDefinition, prefix: String) -> some View {
+        HStack(spacing: 4) {
+            Button { choose(exercise) } label: {
+                ExerciseRow(exercise: exercise, profile: store.profiles[exercise.id], language: language)
+                    .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityIdentifier(prefix + exercise.id)
+            Button(language.text("About ", "Մանրամասն՝ ") + exercise.name(language), systemImage: "info.circle") { destination = .exercise(exercise) }
+                .labelStyle(.iconOnly).font(.body).foregroundStyle(Color.brand)
+                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()).buttonStyle(.borderless)
+                .accessibilityIdentifier("about-exercise")
         }
     }
 }
@@ -311,6 +312,7 @@ struct ExerciseRow: View {
 
     /// Set where opening the exercise should grow from its picture.
     var zoom: Namespace.ID? = nil
+    var zoomID: String? = nil
 
     /// Main muscles, plus the unit when it is not plain repetitions.
     private var detail: String {
@@ -321,7 +323,7 @@ struct ExerciseRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            ExerciseThumbnail(name: profile?.frames.first).zoomSource(exercise.id, in: zoom)
+            ExerciseThumbnail(name: profile?.frames.first).zoomSource(zoomID ?? exercise.id, in: zoom)
             VStack(alignment: .leading, spacing: 3) {
                 Text(exercise.name(language)).font(.body.weight(.medium)).foregroundStyle(Color.primary)
                 Text(detail).font(.caption).foregroundStyle(Color.secondaryText)

@@ -12,7 +12,7 @@ final class WorkoutStore {
     }
     /// Bundled exercises with the user's changes and additions, and library exercises that were trained, sorted by identifier.
     private(set) var catalog: [ExerciseDefinition] = []
-    /// The rest of the exercise library, listed only while searching or filtering.
+    /// The rest of the exercise library.
     private(set) var library: [ExerciseDefinition] = []
     var errorMessage: String?
     /// Muscles, technique and pictures of every known exercise, with the muscles the user chose for their own.
@@ -83,8 +83,10 @@ final class WorkoutStore {
     /// Every known exercise, for reading files.
     private var knownExercises: [ExerciseDefinition] { Array(exercisesByID.values) }
 
+    /// A search lists the common exercises before the rest of the library. Without one, all of them are in alphabetical order.
     func exercises(matching filter: ExerciseFilter, includingLibrary: Bool = true, _ language: TrainingLanguage) -> [ExerciseDefinition] {
-        filter.apply(to: catalog, library: includingLibrary ? library : [], profiles: profiles, language: language)
+        if includingLibrary, !filter.isActive { return filter.apply(to: catalog + library, profiles: profiles, language: language) }
+        return filter.apply(to: catalog, library: includingLibrary ? library : [], profiles: profiles, language: language)
     }
 
     func exercise(_ id: String) -> ExerciseDefinition? { exercisesByID[id] }

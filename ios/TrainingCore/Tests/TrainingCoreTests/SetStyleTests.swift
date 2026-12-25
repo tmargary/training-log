@@ -97,6 +97,24 @@ struct SetStyleTests {
         #expect((1...2).map { logging.entry(for: today.exercises[0], index: $0, previous: []).weight } == [55, 55])
     }
 
+    @Test func recentExercisesAreThoseOfThreeMonths() throws {
+        func workout(_ daysAgo: Double, _ ids: [String], logged: Bool = true) throws -> WorkoutSession {
+            let start = now.addingTimeInterval(-daysAgo * 86_400)
+            var workout = WorkoutSession(startedAt: start)
+            for id in ids {
+                try workout.addExercise(ExerciseDefinition(id: id, en: id, hy: id, unit: .reps), at: start)
+                let exercise = try #require(workout.exercises.last)
+                try workout.logSet(exerciseID: exercise.id, setID: exercise.sets[0].id, weightKg: 20, amount: 10, rir: nil, at: start)
+            }
+            // Planned, but never done.
+            try workout.addExercise(press, at: start)
+            try workout.finish(at: start.addingTimeInterval(100))
+            return workout
+        }
+        let workouts = [try workout(120, ["old", "squat"]), try workout(60, ["squat", "row"]), try workout(5, ["flat bench", "row"])]
+        #expect(ExerciseHistory(aliases: ["flat bench": "bench"]).recentExercises(in: workouts, now: now) == ["bench", "row", "squat"])
+    }
+
     @Test func recordsCompareOneStyle() throws {
         let past = try workout(daysAgo: 7, [(.standard, 100, 10), (.single, 40, 10)])
         let today = try workout(daysAgo: 0, [(.single, 50, 10)])

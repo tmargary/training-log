@@ -335,7 +335,7 @@ final class TrainingLogUITests: XCTestCase {
         app.buttons["minimize-workout"].tap()
 
         app.tabBars.buttons["Library"].tap()
-        XCTAssertTrue(app.buttons["exercise-bench"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["recent-exercise-db_ohp"].waitForExistence(timeout: 5), "The latest exercises come first")
         capture("en-room-library-top")
         app.swipeUp()
         capture("en-room-library-scrolled")
@@ -1291,8 +1291,7 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(app.buttons["start-routine"].firstMatch.waitForExistence(timeout: 10))
         capture("\(prefix)-page-routines")
         app.segmentedControls.buttons.element(boundBy: 0).tap()
-        // The order of the list depends on the language.
-        let exercise = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'exercise-'")).element(boundBy: 2)
+        let exercise = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'recent-exercise-'")).element(boundBy: 2)
         // The body takes most of the page at large text.
         scroll(to: exercise)
         XCTAssertTrue(exercise.waitForExistence(timeout: 5))
@@ -1415,8 +1414,8 @@ final class TrainingLogUITests: XCTestCase {
         app.buttons["minimize-workout"].tap()
 
         app.tabBars.buttons["Library"].tap()
-        let bench = app.buttons["exercise-bench"]
-        XCTAssertTrue(bench.waitForExistence(timeout: 5))
+        let bench = app.buttons["recent-exercise-bench"]
+        XCTAssertTrue(app.buttons["muscle-filter"].waitForExistence(timeout: 5))
         scroll(to: bench)
         bench.tap()
         let pause = app.buttons["Pause movement"]

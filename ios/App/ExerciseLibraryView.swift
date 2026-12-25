@@ -17,20 +17,11 @@ struct ExerciseLibraryView<Header: View>: View {
             header
             // Results of a search take the place of the body.
             if filter.query.isEmpty { Section { MusclePicker(muscle: $filter.muscle, language: language) } }
-            Section {
-                let exercises = store.exercises(matching: filter, language)
+            let exercises = store.exercises(matching: filter, language)
+            RecentExercisesSection(exercises: store.recent(among: exercises), language: language) { row($0, prefix: "recent-exercise-") }
+            Section(filter.libraryTitle(language)) {
                 if exercises.isEmpty { ContentUnavailableView.search(text: filter.query) }
-                ForEach(exercises) { exercise in
-                    NavigationLink {
-                        ExerciseDetailView(store: store, exercise: exercise, language: language).zoomDestination(exercise.id, in: zoom)
-                    } label: {
-                        ExerciseRow(exercise: exercise, profile: store.profiles[exercise.id], language: language, zoom: zoom)
-                    }.accessibilityIdentifier("exercise-" + exercise.id)
-                }
-            } header: { if let muscle = filter.muscle { Text(MuscleNames.name(muscle, language)) } } footer: {
-                if !filter.isActive {
-                    Text(language.text("Search or filter to find \(store.library.count) more exercises.", "Որոնիր կամ զտիր՝ ևս \(store.library.count) վարժություն գտնելու համար։"))
-                }
+                ForEach(exercises) { row($0, prefix: "exercise-") }
             }
         }
         .searchable(text: $filter.query, prompt: language.text("Search exercises", "Որոնել վարժություններ"))
@@ -54,6 +45,15 @@ struct ExerciseLibraryView<Header: View>: View {
         .navigationDestination(isPresented: $classifying) { UnclassifiedExercisesView(store: store, language: language) }
         .opensTraining($destination, store: store, language: language)
         .sheet(isPresented: $adding) { ExerciseEditor(store: store, exercise: nil, language: language) { destination = .exercise($0) } }
+    }
+
+    /// An exercise can be in both sections, so the prefix also tells their pictures apart for the transition.
+    private func row(_ exercise: ExerciseDefinition, prefix: String) -> some View {
+        NavigationLink {
+            ExerciseDetailView(store: store, exercise: exercise, language: language).zoomDestination(prefix + exercise.id, in: zoom)
+        } label: {
+            ExerciseRow(exercise: exercise, profile: store.profiles[exercise.id], language: language, zoom: zoom, zoomID: prefix + exercise.id)
+        }.accessibilityIdentifier(prefix + exercise.id)
     }
 }
 
