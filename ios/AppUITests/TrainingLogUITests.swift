@@ -1057,7 +1057,7 @@ final class TrainingLogUITests: XCTestCase {
         capture("en-picker-suggested")
         let name = suggested.firstMatch.identifier
         suggested.firstMatch.tap()
-        XCTAssertTrue(waitUntil { app.buttons.matching(identifier: "workout-exercise").count == 3 }, "\(name) was added")
+        XCTAssertTrue(waitUntil { self.app.buttons.matching(identifier: "workout-exercise").count == 3 }, "\(name) was added")
     }
 
     func testTappingTheOpenPictureShowsTheExercise() throws {
