@@ -94,6 +94,9 @@ final class RestTimerController {
         }
         let held = max(0, min(hold.seconds, hold.seconds - Int(ceil(deadline.timeIntervalSinceNow))))
         guard held > 0 else { return }
+        // The alert that would sound is replaced or removed below, so the app sounds it. Returning long after the
+        // end, the alert has already been heard.
+        if early || deadline.timeIntervalSinceNow > -2 { Self.sound(ending: hold).play() }
         if hold.bothSides, hold.firstSide == nil {
             hold.firstSide = held
             hold.isSwitching = true
@@ -102,6 +105,11 @@ final class RestTimerController {
             cancel()
             holdFinished?(hold.setID, min(hold.firstSide ?? held, held))
         }
+    }
+    /// Turning over, letting go and lifting again each have their own sound.
+    private static func sound(ending hold: Hold?) -> SoundEffect {
+        guard let hold else { return .timerDone }
+        return hold.isSwitching || hold.bothSides && hold.firstSide == nil ? .switchSides : .holdDone
     }
     func startRest(seconds: Int) {
         start(seconds: seconds, title: TrainingLanguage.current.text("Rest finished", "Հանգիստն ավարտված է"))
@@ -116,9 +124,10 @@ final class RestTimerController {
         center.removeDeliveredNotifications(withIdentifiers: [key])
         // During a hold the next set is the one being held, so the alert only names the next set after a rest.
         let notice = hold == nil ? nextSet?() : nil
-        scheduling = Task { await scheduleAlert(at: end, title: title, notice: notice) }
+        let sound = Self.sound(ending: hold)
+        scheduling = Task { await scheduleAlert(at: end, title: title, sound: sound, notice: notice) }
     }
-    private func scheduleAlert(at end: Date, title: String, notice: NextSetNotice?) async {
+    private func scheduleAlert(at end: Date, title: String, sound: SoundEffect, notice: NextSetNotice?) async {
         if asksForAlerts, await center.notificationSettings().authorizationStatus == .notDetermined {
             _ = try? await center.requestAuthorization(options: [.alert, .sound])
         }
@@ -126,7 +135,9 @@ final class RestTimerController {
         guard alertsEnabled, deadline == end, end > .now else { return }
         let content = UNMutableNotificationContent()
         content.title = title
-        content.sound = WorkoutPreference.isOn(WorkoutPreference.playsSound, in: defaults) ? .default : nil
+        content.sound = WorkoutPreference.isOn(WorkoutPreference.playsSound, in: defaults) ? sound.alert : nil
+        // While the app is open it sounds the end of a hold itself.
+        if holdSetID != nil { content.userInfo = [RestNotifications.holdKey: true] }
         if holdSetID == nil { content.categoryIdentifier = notice?.canLog == true ? RestNotifications.loggable : RestNotifications.plain }
         if let notice {
             content.body = notice.text
@@ -168,7 +179,7 @@ final class RestTimerController {
         let content = UNMutableNotificationContent()
         content.title = language.text("Rest finished", "Հանգիստն ավարտված է")
         content.body = language.text("This is a test.", "Սա փորձնական ծանուցում է։")
-        content.sound = WorkoutPreference.isOn(WorkoutPreference.playsSound, in: defaults) ? .default : nil
+        content.sound = WorkoutPreference.isOn(WorkoutPreference.playsSound, in: defaults) ? SoundEffect.timerDone.alert : nil
         try? await center.add(UNNotificationRequest(identifier: RestNotifications.test, content: content, trigger: nil))
     }
     func enableAlerts() {
@@ -211,10 +222,6 @@ struct RestTimerBar: View {
         .padding(.horizontal).padding(.bottom, 4)
         .motion(Motion.enter, value: isCollapsed)
         .onKeyboardChange { isTyping = $0 }
-        // Time to turn over, or to begin the second side.
-        .onChange(of: timer.hold?.isSwitching) { old, new in
-            if old != nil, new != nil, !timer.alertsEnabled { SoundEffect.timerDone.play() }
-        }
     }
 }
 
