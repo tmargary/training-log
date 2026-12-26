@@ -229,7 +229,7 @@ struct PlanningView: View {
             DisclosureGroup {
                 // Sore muscles are orange on the body.
                 MuscleFigures(values: Dictionary(uniqueKeysWithValues: model.checkIn.sore.map { ($0, 0.5) }), target: 1, language: language, select: toggleSore)
-                    .frame(maxWidth: .infinity, maxHeight: 230).padding(.top, 12)
+                    .frame(maxWidth: .infinity).frame(height: 230).padding(.top, 12)
                     .sensoryFeedback(.selection, trigger: model.checkIn.sore)
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
