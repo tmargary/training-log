@@ -33,7 +33,7 @@ public extension WorkoutSession {
 }
 
 public extension TrainingData {
-    /// Finishes the active workout and records its body weight as that day's weigh-in, as the web app does.
+    /// Finishes the active workout and records its body weight as that day's weigh-in, as the web app does, and its sleep.
     /// Returns the finished workout's identifier.
     @discardableResult
     mutating func finishActiveWorkout(at: Date = Date()) throws -> UUID {
@@ -47,6 +47,13 @@ public extension TrainingData {
             record["kg"] = .numeric((weight * 10).rounded() / 10)
             record["src"] = .string("gym")
             setRecord(.object(record), id: day, collection: "weights")
+        }
+        // Sleep typed for a workout is that night's, unless the night is already known.
+        if let hours = workout.sleepHours, hours > 0, WorkoutSession.sleepRange.contains(hours) {
+            let day = workout.webRecord?["date"].string ?? MetricService.day(workout.startedAt)
+            if records("sleep")[day] == nil {
+                setRecord(.object(["date": .string(day), "hours": .numeric(hours)]), id: day, collection: "sleep")
+            }
         }
         return workout.id
     }

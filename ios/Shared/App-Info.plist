@@ -21,7 +21,7 @@
 	<key>NSHealthShareUsageDescription</key>
 	<string>Shows the heart rate of your workouts and brings in your body weight and sleep.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>Saves your finished workouts and body weight to Apple Health.</string>
+	<string>Saves your finished workouts, body weight and sleep to Apple Health.</string>
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>UILaunchScreen</key>

@@ -35,7 +35,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UIFileSharingEnabled: true
         NSHealthShareUsageDescription: Shows the heart rate of your workouts and brings in your body weight and sleep.
-        NSHealthUpdateUsageDescription: Saves your finished workouts and body weight to Apple Health.
+        NSHealthUpdateUsageDescription: Saves your finished workouts, body weight and sleep to Apple Health.
         UILaunchScreen:
           UIColorName: LaunchBackground
     entitlements:
