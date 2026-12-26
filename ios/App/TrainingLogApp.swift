@@ -50,6 +50,7 @@ struct StartupView: View {
         .onOpenURL { if $0 == WorkoutLink.workout { model.request = .show } }
         .modifier(LiveActivitySync(model: model, language: language))
         .modifier(DailyBackupSaver(store: model.store))
+        .modifier(HealthSyncing(store: model.store))
         .environment(\.locale, language.locale)
         .tint(.brand)
     }

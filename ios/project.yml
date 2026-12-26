@@ -34,8 +34,14 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UIFileSharingEnabled: true
+        NSHealthShareUsageDescription: Shows the heart rate of your workouts and brings in your body weight.
+        NSHealthUpdateUsageDescription: Saves your finished workouts to Apple Health.
         UILaunchScreen:
           UIColorName: LaunchBackground
+    entitlements:
+      path: TrainingLog.entitlements
+      properties:
+        com.apple.developer.healthkit: true
     settings:
       base:
         SWIFT_VERSION: "6.0"
