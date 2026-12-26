@@ -3,12 +3,12 @@ import SwiftUI
 import TrainingCore
 import os
 
-/// Keeps Apple Health and the app in step, once the user turns it on: finished workouts and body weight go to
-/// Health, and body weight and heart rate come back. A watch reaches the app this way.
+/// Keeps Apple Health and the app in step, once the user turns it on: finished workouts go to Health, and body
+/// weight and heart rate come from it. A watch reaches the app this way.
 enum HealthSync {
     /// When the user turned syncing on, as seconds since 1970. Zero while it is off.
     static let sinceKey = "health.since"
-    private static let sentKey = "health.sentWorkouts", sentWeightsKey = "health.sentWeights", takenKey = "health.takenWeights"
+    private static let sentKey = "health.sentWorkouts", takenKey = "health.takenWeights"
     private static let store = HKHealthStore()
     private static let logger = Logger(subsystem: "com.tigran.traininglog", category: "Health")
 
@@ -20,7 +20,7 @@ enum HealthSync {
     private static let weight = HKQuantityType(.bodyMass), heart = HKQuantityType(.heartRate)
 
     static func requestAccess() async throws {
-        try await store.requestAuthorization(toShare: [HKObjectType.workoutType(), weight], read: [heart, weight])
+        try await store.requestAuthorization(toShare: [HKObjectType.workoutType()], read: [heart, weight])
     }
 
     /// Average and highest heart rate between two moments, if anything recorded it.
@@ -35,11 +35,10 @@ enum HealthSync {
         return (Int(average.rounded()), Int(highest.rounded()))
     }
 
-    /// Sends what Health lacks and returns the weights it has for days the app knows nothing about.
+    /// Sends the workouts Health lacks and returns the weights it has for days the app knows nothing about.
     static func sync(_ data: TrainingData) async -> [String: Double] {
         guard isAvailable, let since else { return [:] }
         await sendWorkouts(data, since: since)
-        await sendWeights(data, since: since)
         return await newWeights(data)
     }
 
@@ -75,37 +74,18 @@ enum HealthSync {
         } catch { logger.error("Workouts were not sent to Health: \(error.localizedDescription, privacy: .public)") }
     }
 
-    /// The app's weights since syncing began, for days on which nothing else weighed in.
-    private static func sendWeights(_ data: TrainingData, since: Date) async {
-        var sent = UserDefaults.standard.dictionary(forKey: sentWeightsKey) as? [String: Double] ?? [:]
-        let taken = Set(UserDefaults.standard.stringArray(forKey: takenKey) ?? [])
-        let first = MetricService.day(since)
-        for point in data.series(.weights, field: "kg") where point.day >= first && !taken.contains(point.day) && sent[point.day] != point.value {
-            guard let day = MetricService.date(point.day) else { continue }
-            let noon = min(day.addingTimeInterval(12 * 3600), Date())
-            do {
-                if sent[point.day] == nil, try await weights(from: day, to: day.addingTimeInterval(86_399)).contains(where: { !$0.own }) { continue }
-                let sample = HKQuantitySample(type: weight, quantity: HKQuantity(unit: .gramUnit(with: .kilo), doubleValue: point.value), start: noon, end: noon,
-                                              metadata: [HKMetadataKeySyncIdentifier: "weight." + point.day, HKMetadataKeySyncVersion: Int(Date().timeIntervalSince1970)])
-                try await store.save(sample)
-                sent[point.day] = point.value
-                UserDefaults.standard.set(sent, forKey: sentWeightsKey)
-            } catch { logger.error("A weight was not sent to Health: \(error.localizedDescription, privacy: .public)") }
-        }
-    }
-
     private static func newWeights(_ data: TrainingData) async -> [String: Double] {
         let now = Date()
         guard let samples = try? await weights(from: now.addingTimeInterval(-90 * 86_400), to: now) else { return [:] }
         let taken = Set(UserDefaults.standard.stringArray(forKey: takenKey) ?? [])
-        return HealthExchange.newWeights(samples.filter { !$0.own }.map { ($0.date, $0.kg) }, in: data, taken: taken)
+        return HealthExchange.newWeights(samples, in: data, taken: taken)
     }
 
-    private static func weights(from start: Date, to end: Date) async throws -> [(date: Date, kg: Double, own: Bool)] {
+    private static func weights(from start: Date, to end: Date) async throws -> [(date: Date, kg: Double)] {
         let query = HKSampleQueryDescriptor(predicates: [.quantitySample(type: weight, predicate: HKQuery.predicateForSamples(withStart: start, end: end))],
                                             sortDescriptors: [SortDescriptor(\.startDate)])
         return try await query.result(for: store).map {
-            ($0.startDate, $0.quantity.doubleValue(for: .gramUnit(with: .kilo)), $0.sourceRevision.source == HKSource.default())
+            ($0.startDate, $0.quantity.doubleValue(for: .gramUnit(with: .kilo)))
         }
     }
 }
@@ -152,8 +132,8 @@ struct HealthSettingsSection: View {
             } header: {
                 Text("Apple Health")
             } footer: {
-                Text(language.text("Finished workouts and body weight go to Health. Body weight and your watch’s heart rate come back. What Health may share is set in the Health app.",
-                                   "Ավարտված մարզումներն ու մարմնի քաշն ուղարկվում են Health։ Այնտեղից գալիս են մարմնի քաշը և ժամացույցի չափած սրտի զարկը։ Թույլտվությունները կարգավորվում են Health հավելվածում։"))
+                Text(language.text("Finished workouts go to Health. Body weight and your watch’s heart rate come from it. What Health may share is set in the Health app.",
+                                   "Ավարտված մարզումներն ուղարկվում են Health։ Այնտեղից գալիս են մարմնի քաշը և ժամացույցի չափած սրտի զարկը։ Թույլտվությունները կարգավորվում են Health հավելվածում։"))
             }
         }
     }
