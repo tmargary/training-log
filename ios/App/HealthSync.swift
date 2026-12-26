@@ -3,13 +3,13 @@ import SwiftUI
 import TrainingCore
 import os
 
-/// Keeps Apple Health and the app in step, once the user turns it on: body weight and sleep go both ways, finished
-/// workouts go to Health and their heart rate comes back.
+/// Keeps Apple Health and the app in step, once the user turns it on: finished workouts go to Health, and body weight,
+/// sleep and heart rate come from it. A watch reaches the app this way.
 enum HealthSync {
     /// When the user turned syncing on, as seconds since 1970. Zero while it is off.
     static let sinceKey = "health.since"
     private static let sentKey = "health.sentWorkouts", sentWeightsKey = "health.sentWeights", takenKey = "health.takenWeights"
-    private static let takenNightsKey = "health.takenNights", filledKey = "health.sleptWorkouts", sentNightsKey = "health.sentNights"
+    private static let takenNightsKey = "health.takenNights", filledKey = "health.sleptWorkouts"
     private static let store = HKHealthStore()
     private static let logger = Logger(subsystem: "com.tigran.traininglog", category: "Health")
 
@@ -21,7 +21,7 @@ enum HealthSync {
     private static let weight = HKQuantityType(.bodyMass), heart = HKQuantityType(.heartRate), sleep = HKCategoryType(.sleepAnalysis)
 
     static func requestAccess() async throws {
-        try await store.requestAuthorization(toShare: [HKObjectType.workoutType(), weight, sleep], read: [heart, weight, sleep])
+        try await store.requestAuthorization(toShare: [HKObjectType.workoutType()], read: [heart, weight, sleep])
     }
 
     /// Average and highest heart rate between two moments, if anything recorded it.
@@ -39,14 +39,12 @@ enum HealthSync {
     /// What Health has that the app should store: weights and nights of sleep, by day.
     struct Incoming { var weights: [String: Double] = [:], nights: [String: Double] = [:] }
 
-    /// Sends what Health lacks and returns what it has that the app does not.
+    /// Sends the workouts Health lacks and returns what it has that the app does not.
     static func sync(_ data: TrainingData) async -> Incoming {
         guard isAvailable, let since else { return Incoming() }
         // Asks only about a kind of data added since syncing was turned on.
         try? await requestAccess()
         await sendWorkouts(data, since: since)
-        await sendWeights(data, since: since)
-        await sendNights(data, since: since)
         return Incoming(weights: await newWeights(data), nights: await newNights(data))
     }
 
@@ -108,73 +106,6 @@ enum HealthSync {
                 UserDefaults.standard.set(sent, forKey: sentKey)
             }
         } catch { logger.error("Workouts were not sent to Health: \(error.localizedDescription, privacy: .public)") }
-    }
-
-    /// The app's weights since syncing began, for days on which nothing else weighed in. One deleted in the app
-    /// leaves Health too.
-    private static func sendWeights(_ data: TrainingData, since: Date) async {
-        var sent = UserDefaults.standard.dictionary(forKey: sentWeightsKey) as? [String: Double] ?? [:]
-        let taken = Set(UserDefaults.standard.stringArray(forKey: takenKey) ?? [])
-        let changes = HealthExchange.outgoing(.weights, field: "kg", in: data, since: since, sent: sent, taken: taken)
-        do {
-            for day in changes.delete {
-                try await remove(weight, identifier: "weight." + day)
-                sent[day] = nil
-                UserDefaults.standard.set(sent, forKey: sentWeightsKey)
-            }
-            for (day, kg) in changes.save.sorted(by: { $0.key < $1.key }) {
-                guard let date = MetricService.date(day) else { continue }
-                if sent[day] == nil, try await weights(from: date, to: date.addingTimeInterval(86_399)).contains(where: { !$0.own }) { continue }
-                let noon = min(date.addingTimeInterval(12 * 3600), Date())
-                try await store.save(HKQuantitySample(type: weight, quantity: HKQuantity(unit: .gramUnit(with: .kilo), doubleValue: kg),
-                                                      start: noon, end: noon, metadata: stamp("weight." + day)))
-                sent[day] = kg
-                UserDefaults.standard.set(sent, forKey: sentWeightsKey)
-            }
-        } catch { logger.error("Weights were not sent to Health: \(error.localizedDescription, privacy: .public)") }
-    }
-
-    /// The nights typed in the app. It knows only their length, so each is filed as ending at seven in the morning.
-    /// A night that a phone or watch recorded is left to it.
-    private static func sendNights(_ data: TrainingData, since: Date) async {
-        var sent = UserDefaults.standard.dictionary(forKey: sentNightsKey) as? [String: Double] ?? [:]
-        let changes = HealthExchange.outgoing(.sleep, field: "hours", in: data, since: since, sent: sent, taken: [])
-        guard !changes.save.isEmpty || !changes.delete.isEmpty else { return }
-        do {
-            for day in changes.delete {
-                try await remove(sleep, identifier: "sleep." + day)
-                sent[day] = nil
-                UserDefaults.standard.set(sent, forKey: sentNightsKey)
-            }
-            let recorded = HealthExchange.nights(try await asleep(from: since.addingTimeInterval(-2 * 86_400), to: Date()))
-            for (day, hours) in changes.save.sorted(by: { $0.key < $1.key }) {
-                guard let date = MetricService.date(day), recorded[day] == nil else { continue }
-                let woke = min(date.addingTimeInterval(7 * 3600), Date())
-                try await store.save(HKCategorySample(type: sleep, value: HKCategoryValueSleepAnalysis.asleepUnspecified.rawValue,
-                                                      start: woke.addingTimeInterval(-hours * 3600), end: woke, metadata: stamp("sleep." + day)))
-                sent[day] = hours
-                UserDefaults.standard.set(sent, forKey: sentNightsKey)
-            }
-        } catch { logger.error("Sleep was not sent to Health: \(error.localizedDescription, privacy: .public)") }
-    }
-
-    /// Lets a later save under the same identifier replace the record.
-    private static func stamp(_ identifier: String) -> [String: Any] {
-        [HKMetadataKeySyncIdentifier: identifier, HKMetadataKeySyncVersion: Int(Date().timeIntervalSince1970)]
-    }
-
-    private static func remove(_ type: HKSampleType, identifier: String) async throws {
-        _ = try await store.deleteObjects(of: type, predicate: HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeySyncIdentifier, allowedValues: [identifier]))
-    }
-
-    /// The stretches of sleep that something other than this app recorded.
-    private static func asleep(from start: Date, to end: Date) async throws -> [(start: Date, end: Date)] {
-        let query = HKSampleQueryDescriptor(predicates: [.categorySample(type: sleep, predicate: HKQuery.predicateForSamples(withStart: start, end: end))],
-                                            sortDescriptors: [SortDescriptor(\.startDate)])
-        let values = Set(HKCategoryValueSleepAnalysis.allAsleepValues.map(\.rawValue))
-        return try await query.result(for: store)
-            .filter { values.contains($0.value) && $0.sourceRevision.source != HKSource.default() }
-            .map { ($0.startDate, $0.endDate) }
     }
 
     private static func newWeights(_ data: TrainingData) async -> [String: Double] {
