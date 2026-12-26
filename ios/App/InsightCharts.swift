@@ -9,6 +9,7 @@ struct InsightCharts: View {
     let store: WorkoutStore
     let language: TrainingLanguage
     @State private var showsAll = false
+    @AppStorage(ChartPeriodPicker.key) private var period = ChartPeriod.threeMonths
     private static let shown = 8
 
     var body: some View {
@@ -21,15 +22,22 @@ struct InsightCharts: View {
             if insights.weights.isEmpty {
                 Text(language.text("Add weigh-ins to see your trend.", "Միտումը տեսնելու համար ավելացրու կշռումներ։")).foregroundStyle(Color.secondaryText)
             } else {
-                Chart(insights.weights) { point in
-                    let date = MetricService.date(point.date) ?? .distantPast
-                    PointMark(x: .value("Date", date), y: .value("kg", point.kg)).symbolSize(24).foregroundStyle(Color.secondary.opacity(0.6))
-                    LineMark(x: .value("Date", date), y: .value("kg", point.avg))
-                        .interpolationMethod(.monotone).lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round)).foregroundStyle(.mint)
+                // The averages are calculated from everything; the period only chooses what is drawn.
+                let weights = insights.weights.filter { period.includes($0.date) }
+                ChartPeriodPicker(period: $period, language: language)
+                if weights.isEmpty {
+                    Text(language.text("No weigh-ins in this period.", "Այս ժամանակահատվածում կշռումներ չկան։")).foregroundStyle(Color.secondaryText)
+                } else {
+                    Chart(weights) { point in
+                        let date = MetricService.date(point.date) ?? .distantPast
+                        PointMark(x: .value("Date", date), y: .value("kg", point.kg)).symbolSize(24).foregroundStyle(Color.secondary.opacity(0.6))
+                        LineMark(x: .value("Date", date), y: .value("kg", point.avg))
+                            .interpolationMethod(.monotone).lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round)).foregroundStyle(.mint)
+                    }
+                    .frame(height: 180).chartYScale(domain: .automatic(includesZero: false)).chartXScale(range: .plotDimension(padding: 8))
+                    .padding(.vertical, 8)
+                    .chartSummary(language.text("Weight trend", "Քաշի միտում"), values: weights.map(\.avg), language: language)
                 }
-                .frame(height: 180).chartYScale(domain: .automatic(includesZero: false)).chartXScale(range: .plotDimension(padding: 8))
-                .padding(.vertical, 8)
-                .chartSummary(language.text("Weight trend", "Քաշի միտում"), values: insights.weights.map(\.avg), language: language)
             }
             if insights.trend.enough, let rate = insights.trend.kgWk {
                 LabeledContent(language.text("Weekly change", "Շաբաթական փոփոխություն")) {

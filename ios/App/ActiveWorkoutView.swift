@@ -105,7 +105,7 @@ struct ActiveWorkoutView: View {
             if let picked { choose(picked.exercise, for: picked.purpose) }
             picked = nil
         } content: { purpose in
-            ExercisePickerSheet(store: store, language: language, replaced: exercise(of: purpose)?.definition) { picked = (purpose, $0); picker = nil }
+            ExercisePickerSheet(store: store, language: language, replaced: exercise(of: purpose)?.definition, suggestsNext: exercise(of: purpose) == nil) { picked = (purpose, $0); picker = nil }
                 .safeAreaInset(edge: .bottom) { if exercise(of: purpose).map(isPlanned) == true { alwaysToggle } }
         }
         .sheet(item: $info) { exercise in

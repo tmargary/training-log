@@ -251,16 +251,20 @@ struct CatalogView: View {
     var includesLibrary = true
     /// The exercise that the choice takes the place of. The list opens on its main muscle.
     let replaced: ExerciseDefinition?
+    /// Whether the list starts with what to do next in the running workout.
+    var suggestsNext = false
     let choose: (ExerciseDefinition) -> Void
+    @State private var suggestions: (stage: NextExerciseSuggester.Stage, list: [NextExerciseSuggester.Suggestion])?
     @State private var filter: ExerciseFilter
     @State private var destination: TrainingDestination?
     @State private var creating = false
 
-    init(store: WorkoutStore, language: TrainingLanguage, includesLibrary: Bool = true, replaced: ExerciseDefinition? = nil, choose: @escaping (ExerciseDefinition) -> Void) {
+    init(store: WorkoutStore, language: TrainingLanguage, includesLibrary: Bool = true, replaced: ExerciseDefinition? = nil, suggestsNext: Bool = false, choose: @escaping (ExerciseDefinition) -> Void) {
         self.store = store
         self.language = language
         self.includesLibrary = includesLibrary
         self.replaced = replaced
+        self.suggestsNext = suggestsNext
         self.choose = choose
         let muscle = replaced.flatMap { store.profile(for: $0.id) }?.primaryMuscles(order: MuscleNames.order).first
         _filter = State(initialValue: ExerciseFilter(muscle: muscle))
@@ -273,6 +277,11 @@ struct CatalogView: View {
         // A search also finds exercises of other muscles, after the ones of the chosen muscle.
         let others = query.isEmpty || filter.muscle == nil ? [] : matching(ExerciseFilter(query: query)).filter { !exercises.contains($0) }
         List {
+            if query.isEmpty, filter.muscle == nil, let suggestions, !suggestions.list.isEmpty {
+                Section(language.text("Suggested next", "Առաջարկվող հաջորդը") + " · " + title(suggestions.stage)) {
+                    ForEach(suggestions.list) { row($0.exercise, prefix: "suggested-", note: note($0.reason)) }
+                }
+            }
             if query.isEmpty { Section { MusclePicker(muscle: $filter.muscle, trained: roles, language: language) } }
             RecentExercisesSection(exercises: store.recent(among: exercises + others), language: language) { row($0, prefix: "recent-exercise-") }
             if !exercises.isEmpty { Section(filter.libraryTitle(language)) { rows(exercises) } }
@@ -286,10 +295,36 @@ struct CatalogView: View {
             }
         }
         .opensTraining($destination, store: store, language: language)
-        .toolbar { ToolbarItem(placement: .primaryAction) { MuscleFilterMenu(muscle: $filter.muscle, language: language) } }
         .searchable(text: $filter.query, placement: .navigationBarDrawer(displayMode: .always), prompt: language.text("Search exercises", "Որոնել վարժություններ"))
         .navigationTitle(replaced?.name(language) ?? language.text("Exercises", "Վարժություններ")).navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $creating) { ExerciseEditor(store: store, exercise: nil, name: query, language: language, chosen: choose) }
+        // Once, so the list does not reorder while it is read.
+        .onAppear {
+            guard suggestsNext, suggestions == nil, let session = store.active else { return }
+            suggestions = store.nextSuggestions(for: session)
+        }
+    }
+
+    private func title(_ stage: NextExerciseSuggester.Stage) -> String {
+        switch stage {
+        case .start: language.text("start of the workout", "մարզման սկիզբ")
+        case .middle: language.text("middle of the workout", "մարզման կեսը")
+        case .end: language.text("end of the workout", "մարզման ավարտ")
+        }
+    }
+
+    private func note(_ reason: NextExerciseSuggester.Reason) -> String {
+        switch reason {
+        case .follows(let last): language.text("You usually do it after \(last.name(language))", "Սովորաբար անում ես «\(last.name(language))»-ից հետո")
+        case .usualToday: language.text("Often in the same workout", "Հաճախ նույն մարզման մեջ է")
+        case .bigWhileFresh: language.text("A big lift while you are fresh", "Ծանր վարժություն, քանի դեռ թարմ ես")
+        case .lightFinisher: language.text("Light enough for the end", "Թեթև է՝ ավարտի համար")
+        case .target(let muscle): language.text("Priority: ", "Առաջնահերթ՝ ") + MuscleNames.name(muscle, language)
+        case .muscleNeeds(let muscle, let sets):
+            language.text("\(MuscleNames.name(muscle, language)): \(sets) of \(NextExerciseSuggester.weeklyTarget) sets in 7 days",
+                          "\(MuscleNames.name(muscle, language))՝ \(sets)/\(NextExerciseSuggester.weeklyTarget) մոտեցում 7 օրում")
+        case .fitsToday: language.text("Fits today's workout", "Համապատասխանում է այսօրվա մարզմանը")
+        }
     }
 
     private var roles: [String: Double] { replaced.flatMap { store.profile(for: $0.id) }.map { TrainingFocus([($0, 1)]).roles } ?? [:] }
@@ -302,10 +337,10 @@ struct CatalogView: View {
         ForEach(exercises) { row($0, prefix: "exercise-") }
     }
 
-    private func row(_ exercise: ExerciseDefinition, prefix: String) -> some View {
+    private func row(_ exercise: ExerciseDefinition, prefix: String, note: String? = nil) -> some View {
         HStack(spacing: 4) {
             Button { choose(exercise) } label: {
-                ExerciseRow(exercise: exercise, profile: store.profiles[exercise.id], language: language)
+                ExerciseRow(exercise: exercise, profile: store.profiles[exercise.id], language: language, note: note)
                     .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityIdentifier(prefix + exercise.id)
             Button(language.text("About ", "Մանրամասն՝ ") + exercise.name(language), systemImage: "info.circle") { destination = .exercise(exercise) }
@@ -328,6 +363,8 @@ struct ExerciseRow: View {
     /// Set where opening the exercise should grow from its picture.
     var zoom: Namespace.ID? = nil
     var zoomID: String? = nil
+    /// Takes the place of the muscles.
+    var note: String? = nil
 
     /// Main muscles, plus the unit when it is not plain repetitions.
     private var detail: String {
@@ -341,7 +378,7 @@ struct ExerciseRow: View {
             ExerciseThumbnail(name: profile?.frames.first).zoomSource(zoomID ?? exercise.id, in: zoom)
             VStack(alignment: .leading, spacing: 3) {
                 Text(exercise.name(language)).font(.body.weight(.medium)).foregroundStyle(Color.primary)
-                Text(detail).font(.caption).foregroundStyle(Color.secondaryText)
+                Text(note ?? detail).font(.caption).foregroundStyle(Color.secondaryText)
             }
         }
     }

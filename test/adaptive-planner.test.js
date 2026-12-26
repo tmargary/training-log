@@ -1061,3 +1061,18 @@ test('suggest less lowers recommendation rank while allowing a useful remaining 
   assert.equal(prefersLess({suggestLess:['lat_pd']},'Lat Pulldown (Cable)'),true);
   assert.equal(prefersLess({suggestLess:['lat_pd']},'neutral_pd'),false);
 });
+
+test('targets and the chosen time are kept after a busy week',()=>{
+  const busy = {};
+  for (let ago = 1; ago <= 6; ago++) busy['w'+ago] = session('w'+ago,ago*24,{bench:[set(stamp(ago*24))],cs_row:[set(stamp(ago*24))],squat:[set(stamp(ago*24))],
+    db_ohp:[set(stamp(ago*24))],leg_curl:[set(stamp(ago*24))],calf:[set(stamp(ago*24))],db_curl:[set(stamp(ago*24))],pushdown:[set(stamp(ago*24))]});
+  const coverage = domain.muscleCoverage(busy,null,now);
+  const options = domain.adaptiveCatalogue({s:{inc:{}},wk:1,t:day},coverage,false,busy);
+  const run = extra => domain.adaptiveWorkout({now,coverage,catalog:options,checkIn:{minutes:60},...extra});
+  const filled = run({fill:true}), chest = run({fill:true,targets:['chest']}), short = run({fill:true,targets:['chest'],checkIn:{minutes:30}});
+  assert.ok(filled.minutes >= 48 && filled.minutes <= 60, 'uses the hour: '+filled.minutes);
+  assert.ok(chest.items.filter(item => item.roles.chest === 1).length >= 3, 'chest comes first');
+  assert.ok(short.minutes <= 30 && short.items.some(item => item.roles.chest === 1));
+  const sore = run({fill:true,targets:['chest'],checkIn:{minutes:60,sore:['chest']}});
+  assert.ok(sore.items.every(item => item.roles.chest !== 1), 'soreness still wins');
+});

@@ -9,13 +9,32 @@ public struct TrainingPreferences: Equatable, Sendable {
 
     /// Muscle groups that change a plan when given priority.
     public enum Priority: String, CaseIterable, Sendable {
-        case chest, back, calves
+        case chest, back, shoulders, arms, core, glutes, legs, calves
+
+        /// The muscles of this group, by the names plans use.
+        public var muscles: [String] {
+            switch self {
+            case .chest: ["chest"]
+            case .back: ["upperBack", "lats"]
+            case .shoulders: ["shoulders"]
+            case .arms: ["biceps", "triceps"]
+            case .core: ["core"]
+            case .glutes: ["glutes"]
+            case .legs: ["quads", "hamstrings"]
+            case .calves: ["calves"]
+            }
+        }
 
         /// The same words the web app looks for.
         fileprivate func matches(_ text: String) -> Bool {
             let words = switch self {
             case .chest: ["chest", "կրծ", "կուրծ"]
             case .back: ["back", "lats", "մեջք"]
+            case .shoulders: ["shoulder", "delts", "ուսեր"]
+            case .arms: ["arms", "biceps", "triceps", "ձեռք"]
+            case .core: ["core", "abs", "կորիզ", "որովայն"]
+            case .glutes: ["glute", "հետույք"]
+            case .legs: ["legs", "quads", "hamstring", "ոտք"]
             case .calves: ["calves", "calf", "սրունք"]
             }
             return words.contains { text.localizedCaseInsensitiveContains($0) }

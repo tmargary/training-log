@@ -103,20 +103,22 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(begin.waitForExistence(timeout: 10))
         XCTAssertTrue(begin.isHittable, "Start is in view without scrolling")
         capture("en-plan")
-        let first = app.buttons["planned-exercise"].firstMatch
-        for _ in 0..<4 where !(first.exists && first.isHittable) { app.swipeUp() }
-        capture("en-plan-exercises")
+        // Measured at the top of the page, where the tab bar is full.
         let raised = begin.frame
         app.swipeUp()
         XCTAssertTrue(waitUntil { begin.isHittable && begin.frame.minY > raised.minY + 20 && begin.frame.width < raised.width }, "Start moves beside the small tab bar")
         capture("en-plan-start-lowered")
         // The system restores the full tab bar at the top of the page.
-        app.swipeDown()
-        app.swipeDown()
+        for _ in 0..<4 where abs(begin.frame.minY - raised.minY) >= 2 { app.swipeDown() }
         XCTAssertTrue(waitUntil { begin.isHittable && abs(begin.frame.minY - raised.minY) < 2 }, "Start returns above the full tab bar")
         capture("en-plan-start-raised")
+        // The exercises are below the choices.
+        let first = app.buttons["planned-exercise"].firstMatch
+        let remove = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remove '")).firstMatch
+        for _ in 0..<4 where !(remove.exists && remove.isHittable) { app.swipeUp() }
+        capture("en-plan-exercises")
         let removed = first.label
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remove '")).firstMatch.tap()
+        remove.tap()
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in first.exists && first.label != removed }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 5), .completed, "A removed exercise leaves the plan")
         begin.tap()
@@ -241,13 +243,60 @@ final class TrainingLogUITests: XCTestCase {
         app.buttons["minimize-workout"].tap()
 
         app.tabBars.buttons["Library"].tap()
-        XCTAssertTrue(app.buttons["muscle-filter"].waitForExistence(timeout: 5))
+        let front = app.descendants(matching: .any)["body-front"].firstMatch
+        XCTAssertTrue(front.waitForExistence(timeout: 5))
         capture("en-library")
-        app.buttons["muscle-filter"].tap()
-        app.buttons["Calves"].tap()
-        XCTAssertTrue(app.buttons["exercise-calf"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["exercise-bench"].exists)
+        tapChest(front)
+        XCTAssertTrue(app.buttons["chosen-muscle"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["exercise-bench"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["exercise-calf"].exists)
         capture("en-filter")
+    }
+
+    func testChoosingWhatToTrainAndWhoBuildsIt() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launchEnvironment["UI_TEST_AI"] = "1"
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.buttons["start-workout"].tap()
+        finishWorkout()
+        app.buttons["completion-done"].tap()
+        XCTAssertTrue(app.buttons["suggest-workout"].waitForExistence(timeout: 10))
+        app.buttons["suggest-workout"].tap()
+        let upper = app.buttons["focus-upper"]
+        XCTAssertTrue(upper.waitForExistence(timeout: 10))
+        scroll(to: upper)
+        upper.tap()
+        XCTAssertTrue(app.staticTexts["chosen-focus"].waitForExistence(timeout: 5))
+        capture("en-focus")
+        let ai = app.buttons["Apple AI"]
+        scroll(to: ai)
+        ai.tap()
+        let create = app.buttons["create-with-ai"]
+        scroll(to: create)
+        create.tap()
+        XCTAssertTrue(app.staticTexts["ai-reason"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["planned-exercise"].firstMatch.waitForExistence(timeout: 5))
+        capture("en-ai-plan")
+    }
+
+    func testAnImportedSessionCanBeStarted() throws {
+        app.launchEnvironment["UI_TEST_IMPORT"] = #"{"amoor":1,"title":"Imported","exercises":[{"name":"Barbell Bench Press","sets":2,"reps":8,"weightKg":40}]}"#
+        app.launch()
+        XCTAssertTrue(app.buttons["suggest-workout"].firstMatch.waitForExistence(timeout: 20))
+        app.buttons["suggest-workout"].firstMatch.tap()
+        let other = app.buttons["Other AI"]
+        XCTAssertTrue(other.waitForExistence(timeout: 10))
+        scroll(to: other)
+        other.tap()
+        let pick = app.buttons["paste-session"]
+        XCTAssertTrue(pick.waitForExistence(timeout: 10))
+        scroll(to: pick)
+        pick.tap()
+        XCTAssertTrue(waitUntil { self.app.buttons.matching(identifier: "planned-exercise").count == 1 }, "The imported workout is shown")
+        capture("en-imported")
+        app.buttons["start-suggested-workout"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["workout-exercise"].firstMatch.waitForExistence(timeout: 10), "The imported session is running")
     }
 
     func testChoosingAMuscleOnTheBodyFiltersTheLibrary() {
@@ -455,7 +504,6 @@ final class TrainingLogUITests: XCTestCase {
         app.launchEnvironment["UI_TEST_SEED"] = nil
         app.launch()
         chooseBackupFolder()
-        capture("en-folder-reinstalled")
         app.buttons["folder-backup"].firstMatch.tap()
         let confirm = app.buttons.matching(identifier: "restore-confirm").firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
@@ -1044,6 +1092,21 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(exercises.firstMatch.isSelected, "The exercise that is left is open")
     }
 
+    func testAddingAnExerciseStartsWithSuggestions() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.buttons["start-workout"].tap()
+        XCTAssertTrue(totals("6/6").waitForExistence(timeout: 5))
+        app.buttons["add-exercise"].firstMatch.tap()
+        let suggested = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'suggested-'"))
+        XCTAssertTrue(suggested.firstMatch.waitForExistence(timeout: 5))
+        capture("en-picker-suggested")
+        let name = suggested.firstMatch.identifier
+        suggested.firstMatch.tap()
+        XCTAssertTrue(waitUntil { self.app.buttons.matching(identifier: "workout-exercise").count == 3 }, "\(name) was added")
+    }
+
     func testTappingTheOpenPictureShowsTheExercise() throws {
         app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
         app.launch()
@@ -1500,7 +1563,7 @@ final class TrainingLogUITests: XCTestCase {
 
         app.tabBars.buttons["Library"].tap()
         let bench = app.buttons["recent-exercise-bench"]
-        XCTAssertTrue(app.buttons["muscle-filter"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Add exercise"].waitForExistence(timeout: 5))
         scroll(to: bench)
         bench.tap()
         let pause = app.buttons["Pause movement"]
@@ -1512,6 +1575,10 @@ final class TrainingLogUITests: XCTestCase {
         openTab(3)
         XCTAssertTrue(app.staticTexts["Weight trend"].waitForExistence(timeout: 10))
         capture("en-progress")
+        let allTime = app.buttons["All"].firstMatch
+        XCTAssertTrue(allTime.waitForExistence(timeout: 5), "The weight history has a period")
+        allTime.tap()
+        XCTAssertTrue(waitUntil { allTime.isSelected })
         app.buttons["metric-weights"].firstMatch.tap()
         let unusual = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Unusual'")).firstMatch
         XCTAssertTrue(app.navigationBars["Body weight"].waitForExistence(timeout: 5))

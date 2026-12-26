@@ -41,25 +41,39 @@ public extension TrainingData {
         (records("exercises")[id]?["muscles"].object ?? [:]).compactMapValues(\.number).filter { [0.5, 1].contains($0.value) }
     }
 
-    /// Muscle data of the user's exercises that have some.
+    /// Pictures added to one of the user's exercises, in the order they are shown.
+    func chosenPictures(of id: String) -> [String] {
+        (records("exercises")[id]?["frames"].array ?? []).compactMap(\.string).filter { $0.hasPrefix(ExerciseLibraryService.picturePrefix) }
+    }
+
+    /// Muscle and picture data of the user's exercises that have some.
     var ownProfiles: [String: ExerciseProfile] {
         Dictionary(uniqueKeysWithValues: records("exercises").keys.compactMap { id in
-            let roles = chosenMuscles(of: id)
-            return roles.isEmpty ? nil : (id, ExerciseProfile(roles: roles))
+            let roles = chosenMuscles(of: id), frames = chosenPictures(of: id)
+            return roles.isEmpty && frames.isEmpty ? nil : (id, ExerciseProfile(roles: roles, frames: frames))
         })
     }
 }
 
 public struct ExerciseLibraryService: Sendable {
     public init() {}
-    public func record(name: String, armenian: String, unit: ExerciseUnit, note: String, media: String, muscles: [String: Double] = [:], original: JSONValue = .object([:])) throws -> JSONValue {
+    /// Pictures are kept in the exercise itself, so that they travel with backups.
+    public static let picturePrefix = "data:image/jpeg;base64,"
+    public static let pictureLimit = 6
+    private static let pictureSize = 400_000
+
+    public func record(name: String, armenian: String, unit: ExerciseUnit, note: String, media: String, muscles: [String: Double] = [:], pictures: [String] = [], original: JSONValue = .object([:])) throws -> JSONValue {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name.count <= 200 else { throw DataError.invalid("exercise name") }
         let media = media.trimmingCharacters(in: .whitespacesAndNewlines)
         if !media.isEmpty {
             guard let url = URL(string: media), url.scheme == "https", url.host != nil else { throw DataError.invalid("media URL (use https)") }
         }
+        guard pictures.count <= Self.pictureLimit, pictures.allSatisfy({ $0.hasPrefix(Self.picturePrefix) && $0.utf8.count <= Self.pictureSize }) else {
+            throw DataError.invalid("pictures (at most \(Self.pictureLimit) small ones)")
+        }
         var value = original.object ?? [:]
+        value["frames"] = pictures.isEmpty ? nil : .array(pictures.map(JSONValue.string))
         value["name"] = .string(name); value["hy"] = .string(armenian.isEmpty ? name : armenian)
         value["unit"] = .string(unit.rawValue); value["note"] = .string(note); value["media"] = .string(media)
         value["muscles"] = muscles.isEmpty ? nil : .object(muscles.mapValues(JSONValue.numeric))
