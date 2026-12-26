@@ -18,16 +18,10 @@ struct SessionFocusPicker: View {
                 preset(language.text("Upper", "Վերին"), Self.upper, id: "focus-upper")
                 preset(language.text("Lower", "Ստորին"), Self.lower, id: "focus-lower")
             }
-            MuscleFigures(values: Dictionary(chosen.flatMap(\.regions).map { ($0, 1.0) }) { first, _ in first }, target: 1, language: language) { muscle in
-                guard let group = TrainingPreferences.Priority(tapped: muscle) else { return }
+            MuscleGroupPicker(chosen: chosen, language: language, identifier: "chosen-focus") { group in
                 model.focus = TrainingPreferences.Priority.allCases.filter { $0 == group ? !chosen.contains($0) : chosen.contains($0) }
             }
-            .frame(maxWidth: .infinity).frame(height: 230)
-            if !chosen.isEmpty {
-                Text(chosen.map { $0.title(language) }.joined(separator: ", ")).font(.subheadline.weight(.semibold)).accessibilityIdentifier("chosen-focus")
-            }
         }
-        .sensoryFeedback(.selection, trigger: chosen)
     }
 
     private func preset(_ title: String, _ groups: [TrainingPreferences.Priority], id: String) -> some View {

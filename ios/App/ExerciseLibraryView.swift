@@ -118,7 +118,7 @@ struct ExerciseDetailView: View {
 
     private func muscles(_ roles: [String: Double]) -> some View {
         AdaptiveRow {
-            MuscleFigures(values: roles, target: 2, language: language, isLabelled: false).frame(width: 130)
+            BodyThumbnail(roles: roles, width: 130, language: language)
             VStack(alignment: .leading, spacing: 10) {
                 ForEach([true, false], id: \.self) { isPrimary in
                     let names = MuscleNames.order.filter { roles[$0] == (isPrimary ? 2 : 1) }.map { MuscleNames.name($0, language) }
