@@ -33,6 +33,7 @@ struct SettingsView: View {
                 Text(language.text("The Lock Screen shows the next set and the rest timer, with buttons to log the set or change the rest.",
                                    "Կողպէկրանին երևում են հաջորդ մոտեցումն ու հանգստի ժամանակաչափը՝ մոտեցումը գրանցելու և հանգիստը փոխելու կոճակներով։"))
             }
+            HealthSettingsSection(language: language)
             Section {
                 NavigationLink { BackupView(store: store, language: language) } label: {
                     IconLabel(language.text("Data & backups", "Տվյալներ և պահուստներ"), systemImage: "externaldrive.fill")

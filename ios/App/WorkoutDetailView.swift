@@ -8,6 +8,7 @@ struct WorkoutDetailView: View {
     let workoutID: UUID
     let language: TrainingLanguage
     @State private var completion: WorkoutCompletion?
+    @State private var heartRate: (average: Int, highest: Int)?
     @State private var editing: SetSelection?
     @State private var correcting: WorkoutExercise?
     @State private var deleting = false
@@ -67,6 +68,10 @@ struct WorkoutDetailView: View {
             // Records and changes are extra: without them the workout is still complete.
             completion = try? await inBackground { try SharedTrainingDashboard().completion(data: data, workout: workout) }
         }
+        .task(id: workout?.finishedAt) {
+            guard let workout, let end = workout.finishedAt else { return }
+            heartRate = await HealthSync.heartRate(from: workout.startedAt, to: end)
+        }
         .confirmsWorkoutDeletion(language, isPresented: $deleting) { store.delete(workoutID); if store.errorMessage == nil { dismiss() } }
     }
 
@@ -81,6 +86,10 @@ struct WorkoutDetailView: View {
                 metric("\(workout.loggedSets)", language.text("Sets", "Մոտեցումներ"))
                 metric(language.number(WorkoutLogging().volume(workout), digits: 0), language.text("Volume · kg", "Ծավալ · կգ"))
                 if let minutes = workout.durationMinutes, minutes > 0 { metric("\(minutes)", language.text("Minutes", "Րոպե")) }
+            }
+            if let heartRate {
+                Label(language.text("Heart rate: \(heartRate.average) average, \(heartRate.highest) highest", "Սրտի զարկ՝ միջինը \(heartRate.average), առավելագույնը \(heartRate.highest)"),
+                      systemImage: "heart.fill").font(.subheadline)
             }
         }.padding(.vertical, 8)
     }
