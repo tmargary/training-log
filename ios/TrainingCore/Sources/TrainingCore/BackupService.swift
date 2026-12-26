@@ -149,6 +149,8 @@ public struct BackupService: Sendable {
                 row["unit"] = .string(exercise.definition.unit.rawValue)
                 row["g"] = exercise.groupID.map(JSONValue.string)
                 if let note = exercise.note { row["sessionNote"] = .string(note) }
+                // The progression rules judge a set against what its plan asked for.
+                if let target = exercise.prescription?.rir { row["targetRir"] = .number(Decimal(target)) }
                 row["sets"] = .array(exercise.sets.map { set in
                     var record = set.webRecord?.object ?? [:]
                     record["done"] = .bool(set.isLogged)

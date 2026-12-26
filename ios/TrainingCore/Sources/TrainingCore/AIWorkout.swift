@@ -15,9 +15,39 @@ public enum AIWorkout {
         """
         You are a strength coach who builds one gym session from a numbered exercise list.
         Fill the available time without going over it. Answer with exercise numbers from the list, in the order to do them.
+        Past sets read as weight x reps @ reps left in reserve. 0 or 1 left means near failure: give that muscle time to recover. 3 or more left means it has more to give.
         Follow these rules:
         \(rules.prefix(rulesLimit))
         """
+    }
+
+    /// What a hard day asks of an AI, in the words the app's own plan follows.
+    static let hardDay = "Hard day: end working sets with 1–2 reps left in reserve, choose heavy multi-joint lifts over easier exercises, and give them one more set than usual, within the time."
+
+    /// The working and drop sets of an exercise, as `60x8@2`: kilograms, repetitions or seconds, reps left in reserve.
+    static func history(of exercise: WorkoutExercise) -> String {
+        exercise.sets.filter { $0.isLogged && !$0.isWarmup }.map { set in
+            let amount = set.amount.map(number) ?? "?"
+            var text = (set.weightKg.map { "\(number($0))x\(amount)" } ?? amount) + (set.rir.map { "@\($0)" } ?? "")
+            if set.isDrop { text += " drop" }
+            if set.style != .standard { text += " \(set.style.rawValue)" }
+            return text
+        }.joined(separator: ", ")
+    }
+
+    static func number(_ value: Double) -> String { value == value.rounded() ? String(Int(value)) : String(format: "%.1f", value) }
+
+    /// Each exercise's latest finished sets, and how many days ago they were done.
+    static func latest(in data: TrainingData, since days: Int, now: Date) -> [String: (ago: Int, exercise: WorkoutExercise)] {
+        var latest: [String: (ago: Int, exercise: WorkoutExercise)] = [:]
+        let workouts = data.workouts.filter { $0.status == .completed && now.timeIntervalSince($0.startedAt) < Double(days) * 86_400 }
+        for workout in workouts.sorted(by: { $0.startedAt > $1.startedAt }) {
+            let ago = max(0, Int(now.timeIntervalSince(workout.startedAt) / 86_400))
+            for exercise in workout.exercises where latest[exercise.definition.id] == nil && !history(of: exercise).isEmpty {
+                latest[exercise.definition.id] = (ago, exercise)
+            }
+        }
+        return latest
     }
 
     /// The exercises on offer, numbered from 1 in the order of `plan.candidates`.
@@ -27,6 +57,8 @@ public enum AIWorkout {
         let goal = data.trainingPreferences.goal == .strength ? "strength" : "muscle growth"
         let effort = ["low": "easy", "high": "hard"][checkIn.energy] ?? "normal"
         var lines = ["Goal: \(goal). Time: \(checkIn.minutes) minutes. Effort: \(effort)."]
+        if checkIn.energy == "high" { lines.append(hardDay) }
+        if let weight = data.series(.weights, field: "kg").last { lines.append("Body weight: \(number(weight.value)) kg.") }
         if let targets = checkIn.targets, !targets.isEmpty { lines.append("Train only: \(targets.joined(separator: ", ")).") }
         else {
             let priorities = data.trainingPreferences.priorities.flatMap(\.muscles).sorted()
@@ -40,17 +72,22 @@ public enum AIWorkout {
         if week.isEmpty { lines.append("no workouts") }
         for workout in week {
             let done = workout.exercises.compactMap { exercise -> String? in
-                let sets = exercise.sets.filter(\.isWorkingSet).count
-                return sets > 0 ? "\(name(exercise.definition.id)) x\(sets)" : nil
+                let sets = history(of: exercise)
+                return sets.isEmpty ? nil : "\(name(exercise.definition.id)) \(sets)"
             }
             let ago = max(0, Int(now.timeIntervalSince(workout.startedAt) / 86_400))
-            lines.append("\(ago) days ago: " + done.prefix(8).joined(separator: ", "))
+            // The model's context is small: a week of long workouts is cut, newest first.
+            lines.append("\(ago) days ago: " + done.prefix(8).joined(separator: "; "))
         }
 
-        lines.append("Exercises (number. name, main muscles, kind, minutes):")
+        lines.append("Exercises (number. name, main muscles, kind, minutes, last time if over a week ago):")
+        let before = latest(in: data, since: 90, now: now)
         for (index, candidate) in (plan.candidates ?? []).prefix(offered).enumerated() {
             let muscles = candidate.roles.filter { $0.value >= 1 }.keys.sorted().joined(separator: "/")
-            lines.append("\(index + 1). \(name(candidate.exercise.id)), \(muscles), \(candidate.compound ? "multi-joint" : "single-joint"), \(Int((candidate.seconds / 60).rounded()))")
+            var line = "\(index + 1). \(name(candidate.exercise.id)), \(muscles), \(candidate.compound ? "multi-joint" : "single-joint"), \(Int((candidate.seconds / 60).rounded()))"
+            // The past week is listed in full above.
+            if let last = before[candidate.exercise.id], last.ago >= 7 { line += ", \(last.ago) days ago \(history(of: last.exercise))" }
+            lines.append(line)
         }
         return lines.joined(separator: "\n")
     }

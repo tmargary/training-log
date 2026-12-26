@@ -224,6 +224,11 @@ struct PlanningView: View {
                     Text(language.text("Normal", "Սովորական")).tag("normal")
                     Text(language.text("Hard", "Ծանր")).tag("high")
                 }.pickerStyle(.segmented)
+                if model.checkIn.energy == "high" {
+                    Text(language.text("Heavier multi-joint lifts, one more set for each, and sets end 1–2 reps short of failure.",
+                                       "Ավելի ծանր բազային վարժություններ՝ մեկ մոտեցում ավելի, իսկ մոտեցումներն ավարտվում են ձախողումից 1–2 կրկնություն առաջ։"))
+                        .font(.caption).foregroundStyle(Color.secondaryText)
+                }
             }
             SessionFocusPicker(model: model, language: language)
             DisclosureGroup {

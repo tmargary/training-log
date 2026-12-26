@@ -37,4 +37,58 @@ final class AIWorkoutTests: XCTestCase {
         XCTAssertEqual(Set(result.items.map(\.id)).count, result.items.count)
         XCTAssertEqual(AIWorkout.assemble(picks: [], from: made.plan, minutes: 30).items, made.plan.items)
     }
+
+    private let now = Date(timeIntervalSince1970: 1796126400)
+
+    /// One finished bench session: 60 kg for 12, with one repetition left.
+    private func benched(daysAgo: Int, target: Int? = nil) throws -> TrainingData {
+        let start = now.addingTimeInterval(Double(-daysAgo) * 86_400)
+        let prescription = target.map {
+            PlannedExercise(id: "bench", sets: 1, low: 8, high: 12, rir: $0, rest: 120, load: 60, amount: 12, amounts: nil, reason: "", style: nil)
+        }
+        var workout = WorkoutSession(startedAt: start)
+        try workout.addExercise(ExerciseDefinition(id: "bench", en: "Bench", hy: "Bench", unit: .reps), prescription: prescription, at: start)
+        if workout.exercises[0].sets.isEmpty { try workout.addSet(to: workout.exercises[0].id, at: start) }
+        try workout.logSet(exerciseID: workout.exercises[0].id, setID: workout.exercises[0].sets[0].id, weightKg: 60, amount: 12, rir: 1, at: start)
+        try workout.finish(at: start.addingTimeInterval(1800))
+        return TrainingData(workouts: [workout])
+    }
+
+    func testBothRequestsCarryPastSetsAndSayWhatHardMeans() throws {
+        var checkIn = WorkoutCheckIn(minutes: 45, energy: "high")
+        checkIn.pool = true
+        let data = try benched(daysAgo: 2)
+        let plan = try SharedWorkoutPlanner().plan(data: data, checkIn: checkIn, now: now)
+        let prompt = AIWorkout.prompt(plan: plan, data: data, checkIn: checkIn, name: { $0 }, now: now)
+        XCTAssertTrue(prompt.contains("2 days ago: bench 60x12@1"))
+        XCTAssertTrue(prompt.contains("1–2 reps left in reserve"))
+        let briefing = SessionExchange.briefing(data: data, exercises: [], today: checkIn, now: now) { _ in [] }
+        XCTAssertTrue(briefing.contains("60x12@1") && briefing.contains("1–2 reps left in reserve"))
+        let older = SessionExchange.briefing(data: try benched(daysAgo: 20), exercises: [], now: now) { _ in [] }
+        XCTAssertTrue(older.contains("20 days ago: 60x12@1"))
+    }
+
+    func testAHardDayEndsCloserToFailureWithMoreSetsOnTheMainLifts() throws {
+        let planner = SharedWorkoutPlanner()
+        let normal = try planner.plan(data: TrainingData(), checkIn: WorkoutCheckIn(minutes: 60), now: now)
+        let hard = try planner.plan(data: TrainingData(), checkIn: WorkoutCheckIn(minutes: 60, energy: "high"), now: now)
+        XCTAssertLessThanOrEqual(hard.minutes, 60)
+        XCTAssertTrue(hard.items.contains { $0.sets >= 3 })
+        XCTAssertLessThan(try XCTUnwrap(hard.items.compactMap(\.rir).max()), try XCTUnwrap(normal.items.compactMap(\.rir).max()))
+    }
+
+    func testAHardDayPutsTheBigLiftsFirst() throws {
+        var checkIn = WorkoutCheckIn(minutes: 60, energy: "high")
+        checkIn.pool = true
+        let plan = try SharedWorkoutPlanner().plan(data: TrainingData(), checkIn: checkIn, now: now)
+        let compound = Set(try XCTUnwrap(plan.candidates).filter(\.compound).map(\.exercise.id))
+        XCTAssertGreaterThan(plan.items.filter { compound.contains($0.id) }.count * 2, plan.items.count)
+        XCTAssertTrue(plan.items.contains { $0.id == "squat" })
+    }
+
+    func testTheExportKeepsWhatASetAimedFor() throws {
+        let exported = try JSONDecoder().decode(JSONValue.self, from: BackupService().exportWeb(try benched(daysAgo: 2, target: 1)))
+        let session = try XCTUnwrap(exported["sessions"].object?.values.first)
+        XCTAssertEqual(session["exercises"].array?.first?["targetRir"].number, 1)
+    }
 }

@@ -183,13 +183,21 @@ const rules = [
     const targets = checkIn.targets?.length ? checkIn.targets : plannerPriorities();
     const catalog = adjustSuggestedCandidates(adaptiveCatalogue(c,coverage,!!checkIn.dumbbellsToday,S.sessions,policy)
       .filter(item => !excluded(item.id) && (!checkIn.onlyTargets || targets.some(id => item.roles[id] === 1))),policy,nativeNow,recent.ids);
+    // A hard day gives every multi-joint lift one more set, before the time is shared out. It is added to what the
+    // week prescribes, so an easing-in week keeps it. A deload week does not.
+    if (checkIn.energy === 'high') for (const item of catalog) {
+      if (!item.compound || exInfo(item.id).unit === 's') continue;
+      const rx = rxFor(item.slot,c.wk,s);
+      if (rx.flags.includes('deload')) continue;
+      Object.assign(item,{extraSet:1, sets:rx.sets+1, extension:null, seconds:item.seconds + workSec(item.id) + rx.rest});
+    }
     const favorite = nativeListed('liked');
     // Enough to win its movement pattern. Recovery, time and sore muscles still decide first.
     const sore = new Set(checkIn.sore);
     for (const item of catalog)
       if (favorite(item.id) && !Object.keys(item.roles).some(id => sore.has(id))) item.continuity = (item.continuity || 0) + 6;
     const suggested = adaptiveWorkout({coverage,catalog,checkIn,now:nativeNow,priorities:targets,preferGym:Boolean(personalPlan?.gym),
-      targets,fill:true,focused:!!checkIn.onlyTargets});
+      targets,fill:true,focused:!!checkIn.onlyTargets,heavy:checkIn.energy === 'high'});
     // Chosen exchanges, by the same rules as the web preview: they must be usable, distinct and fit in the time.
     const prefs = checkInValues(checkIn), recovery = workoutRecovery(coverage.evidence,nativeNow);
     const assessed = catalog.map(item => evaluatePlannerCandidate(item,recovery,prefs));
@@ -212,10 +220,14 @@ const rules = [
     const cur = {id:'native-preview',date:today(),startedAt:nativeNow};
     const styles = currentStyles(S.sessions), comparable = comparableSessions(S.sessions);
     const prescribe = item => {
-      const rx = rxFor(item.slot,c.wk,s);
+      // The weight follows the usual prescription. A hard day changes only the sets and how close to failure they end.
+      const rx = rxFor(item.slot,c.wk,s), sets = rx.sets + (item.extraSet || 0);
       const history = exerciseWorkoutHistory(item.id,comparable,cur,true);
       const suggestion = suggest(item.id,rx,history,s);
-      return {id:item.id,sets:rx.sets,low:rx.lo,high:rx.hi,rir:rx.rlo,rest:rx.rest,load:suggestion.load,amount:exInfo(item.id).unit==='s' ? suggestedHold(item.id,rx,S.sessions,cur) : suggestion.reps[0],amounts:exInfo(item.id).unit==='s' ? Array(rx.sets).fill(suggestedHold(item.id,rx,S.sessions,cur)) : suggestion.reps,reason:suggestion.kind,style:styles[styleKey(item.id)]};
+      const harder = checkIn.energy === 'high' && !rx.flags.includes('deload') && rx.rlo != null;
+      const rir = harder ? Math.min(2,Math.max(1,rx.rlo-1)) : rx.rlo;
+      const reps = Array.from({length:sets},(_,i) => suggestion.reps[Math.min(i,suggestion.reps.length-1)]);
+      return {id:item.id,sets,low:rx.lo,high:rx.hi,rir,rest:rx.rest,load:suggestion.load,amount:exInfo(item.id).unit==='s' ? suggestedHold(item.id,rx,S.sessions,cur) : suggestion.reps[0],amounts:exInfo(item.id).unit==='s' ? Array(sets).fill(suggestedHold(item.id,rx,S.sessions,cur)) : reps,reason:suggestion.kind,style:styles[styleKey(item.id)]};
     };
     const items = plan.items.map(prescribe);
     const candidates = checkIn.pool ? assessed.filter(item => !item.sore.length && item.blocked !== 'sore' && !(item.backSensitive && item.blocked === 'recovery'))
