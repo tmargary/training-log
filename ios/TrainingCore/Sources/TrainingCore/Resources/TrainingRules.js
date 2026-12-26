@@ -1204,7 +1204,7 @@ function muscleCoverage(sessions, draft = null, now = Date.now()){
 
 const PLANNER = Object.freeze({
   defaultMinutes:60, minMinutes:10, maxMinutes:180, warmupSeconds:480, transitionSeconds:75,
-  fatigueHours:48, hardRir:1, difficultThreshold:1.25, moderateThreshold:2.1,
+  fatigueHours:48, hardRir:1, heavyShare:0.7, difficultThreshold:1.25, moderateThreshold:2.1,
   maxExercises:10, followUpLoadLimit:1.6,
 });
 
@@ -1347,7 +1347,8 @@ function adaptiveSeconds(items){
 }
 
 // `targets` are muscles the user wants to train whatever the week already holds. `fill` uses the whole time.
-function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], preferGym = false, targets = [], fill = false, focused = false}){
+// `heavy` puts difficult and multi-joint exercises before easier ones, within the same limits on soreness and recovery.
+function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], preferGym = false, targets = [], fill = false, focused = false, heavy = false}){
   const prefs = checkInValues(checkIn);
   const recovery = workoutRecovery(coverage.evidence,now);
   const assessed = catalog.map(item => evaluatePlannerCandidate(item,recovery,prefs));
@@ -1374,11 +1375,12 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
   const count = key => item => selected.filter(other => other[key] === item[key]).length;
   const samePattern = count('pattern');
   const trains = (item,muscle) => item.roles[muscle] === 1;
+  const harder = (a,b) => heavy ? b.demand - a.demand : 0;
   // Among the allowed: what the user does, on real weights, before what a spare minute could hold.
   const done = new Set(coverage.evidence.map(set => exerciseNameKey(set.id)));
   const usual = item => done.has(exerciseNameKey(item.id));
   const rank = (a,b) => Number(!!a.suggestLess) - Number(!!b.suggestLess) || samePattern(a) - samePattern(b)
-    || Number(!!b.preferred) - Number(!!a.preferred) || Number(usual(b)) - Number(usual(a))
+    || Number(!!b.preferred) - Number(!!a.preferred) || harder(a,b) || Number(usual(b)) - Number(usual(a))
     || Number(ADAPTIVE_BODYWEIGHT.has(a.id)) - Number(ADAPTIVE_BODYWEIGHT.has(b.id))
     || Number(b.compound) - Number(a.compound) || a.load - b.load || (a.id < b.id ? -1 : 1);
   // Gains level off at about eleven sets for a muscle in one session.
@@ -1402,7 +1404,7 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
         sum + Math.max(0,Math.min(coverage.gaps[id],credit)-Math.min(coverage.gaps[id],projected[id]||0)),0);
       const newArea = !areas.has(item.area);
       const breadth = newArea && item.area !== 'core' ? 1.8 : 0;
-      const energy = prefs.energy === 'low' ? -0.7*(item.demand-1) : prefs.energy === 'high' && item.compound ? 0.22*(item.demand-1) : 0;
+      const energy = prefs.energy === 'low' ? -0.7*(item.demand-1) : prefs.energy === 'high' && item.compound ? (heavy ? 1 : 0.22)*(item.demand-1) : 0;
       const preference = (roles.some(([id]) => priorities.includes(id)) ? 0.07 : 0) + (item.preferred ? 0.05 : 0);
       const primary = roles.filter(([,credit]) => credit === 1);
       const freshness = Math.max(0,...primary.map(([id]) => {
@@ -1417,7 +1419,8 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
       const usefulFollowUp = newWork && !item.sore.length
         && (item.load < PLANNER.followUpLoadLimit || lightAlternative);
       const value = (item.compound ? 0.65 : 0) + (newArea ? 0.7 : 0) + freshness;
-      const cost = 1 + item.seconds/390;
+      // A heavy lift takes longer. On a hard day that is no reason to pass it over.
+      const cost = heavy && item.compound ? 1 : 1 + item.seconds/390;
       const continuity = item.continuity || 0;
       const preferenceCost = item.suggestLess ? 2 : 1;
       const untrained = !starter && !item.sore.length && item.load < PLANNER.followUpLoadLimit
@@ -1446,7 +1449,11 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
     const lateral = (selected.length >= 2 || !balanced) && !patterns.has('shoulders')
       && candidates.filter(({item}) => item.directLateral && !item.sore.length && item.load < PLANNER.moderateThreshold)
         .sort(compare('score'))[0];
-    const choice = lateral || directGap || balanced || gaps[0] || followUps[0];
+    // On a hard day the big lifts, one of each movement, take most of the session before the small ones.
+    const big = heavy && adaptiveSeconds(selected) < prefs.minutes*60*PLANNER.heavyShare
+      && candidates.filter(({item}) => item.demand >= 2 && !item.suggestLess && !item.sore.length && item.load < PLANNER.moderateThreshold)
+        .sort((a,b) => Number(areas.has(a.item.area)) - Number(areas.has(b.item.area)) || compare('score')(a,b))[0];
+    const choice = big || lateral || directGap || balanced || gaps[0] || followUps[0];
     if (!choice) break;
     record(choice.item);
   }
@@ -1458,7 +1465,7 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
     const next = assessed.filter(item => allowed(item) && !over(item) && fits(item) && samePattern(item) < (focused ? 4 : 2))
       .sort((a,b) => Number(!!a.suggestLess) - Number(!!b.suggestLess)
         || Number(ADAPTIVE_BODYWEIGHT.has(a.id)) - Number(ADAPTIVE_BODYWEIGHT.has(b.id))
-        || samePattern(a) - samePattern(b) || Number(!!a.blocked) - Number(!!b.blocked)
+        || samePattern(a) - samePattern(b) || Number(!!a.blocked) - Number(!!b.blocked) || harder(a,b)
         || (a.blocked ? a.demand - b.demand : 0) || worked(a) - worked(b) || rank(a,b))[0];
     if (!next) break;
     record(next);
@@ -1833,7 +1840,7 @@ function nativePlan(inputJSON) {
     for (const item of catalog)
       if (favorite(item.id) && !Object.keys(item.roles).some(id => sore.has(id))) item.continuity = (item.continuity || 0) + 6;
     const suggested = adaptiveWorkout({coverage,catalog,checkIn,now:nativeNow,priorities:targets,preferGym:Boolean(personalPlan?.gym),
-      targets,fill:true,focused:!!checkIn.onlyTargets});
+      targets,fill:true,focused:!!checkIn.onlyTargets,heavy:checkIn.energy === 'high'});
     // Chosen exchanges, by the same rules as the web preview: they must be usable, distinct and fit in the time.
     const prefs = checkInValues(checkIn), recovery = workoutRecovery(coverage.evidence,nativeNow);
     const assessed = catalog.map(item => evaluatePlannerCandidate(item,recovery,prefs));

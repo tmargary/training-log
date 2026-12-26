@@ -198,7 +198,7 @@ const rules = [
     for (const item of catalog)
       if (favorite(item.id) && !Object.keys(item.roles).some(id => sore.has(id))) item.continuity = (item.continuity || 0) + 6;
     const suggested = adaptiveWorkout({coverage,catalog,checkIn,now:nativeNow,priorities:targets,preferGym:Boolean(personalPlan?.gym),
-      targets,fill:true,focused:!!checkIn.onlyTargets});
+      targets,fill:true,focused:!!checkIn.onlyTargets,heavy:checkIn.energy === 'high'});
     // Chosen exchanges, by the same rules as the web preview: they must be usable, distinct and fit in the time.
     const prefs = checkInValues(checkIn), recovery = workoutRecovery(coverage.evidence,nativeNow);
     const assessed = catalog.map(item => evaluatePlannerCandidate(item,recovery,prefs));

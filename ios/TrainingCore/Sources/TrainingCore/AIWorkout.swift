@@ -22,7 +22,7 @@ public enum AIWorkout {
     }
 
     /// What a hard day asks of an AI, in the words the app's own plan follows.
-    static let hardDay = "Hard day: end working sets with 1–2 reps left in reserve, and give the main multi-joint lifts one more set than usual, within the time."
+    static let hardDay = "Hard day: end working sets with 1–2 reps left in reserve, choose heavy multi-joint lifts over easier exercises, and give them one more set than usual, within the time."
 
     /// The working and drop sets of an exercise, as `60x8@2`: kilograms, repetitions or seconds, reps left in reserve.
     static func history(of exercise: WorkoutExercise) -> String {

@@ -77,6 +77,15 @@ final class AIWorkoutTests: XCTestCase {
         XCTAssertLessThan(try XCTUnwrap(hard.items.compactMap(\.rir).max()), try XCTUnwrap(normal.items.compactMap(\.rir).max()))
     }
 
+    func testAHardDayPutsTheBigLiftsFirst() throws {
+        var checkIn = WorkoutCheckIn(minutes: 60, energy: "high")
+        checkIn.pool = true
+        let plan = try SharedWorkoutPlanner().plan(data: TrainingData(), checkIn: checkIn, now: now)
+        let compound = Set(try XCTUnwrap(plan.candidates).filter(\.compound).map(\.exercise.id))
+        XCTAssertGreaterThan(plan.items.filter { compound.contains($0.id) }.count * 2, plan.items.count)
+        XCTAssertTrue(plan.items.contains { $0.id == "squat" })
+    }
+
     func testTheExportKeepsWhatASetAimedFor() throws {
         let exported = try JSONDecoder().decode(JSONValue.self, from: BackupService().exportWeb(try benched(daysAgo: 2, target: 1)))
         let session = try XCTUnwrap(exported["sessions"].object?.values.first)
