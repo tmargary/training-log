@@ -106,18 +106,9 @@ struct TrainingPreferencesView: View {
 
     private var priorities: some View {
         Section {
-            VStack(spacing: 8) {
-                MuscleFigures(values: Dictionary(draft.priorities.flatMap(\.muscles).map { ($0, 1.0) }) { first, _ in first }, target: 1, language: language) { muscle in
-                    if let priority = TrainingPreferences.Priority(tapped: muscle) { draft.toggle(priority) }
-                }
-                .frame(maxWidth: .infinity, maxHeight: 230)
-                if !draft.priorities.isEmpty {
-                    Text(TrainingPreferences.Priority.allCases.filter(draft.priorities.contains).map { $0.title(language) }.joined(separator: ", "))
-                        .font(.subheadline.weight(.semibold)).accessibilityIdentifier("chosen-priorities")
-                }
-            }
-            .padding(.vertical, 4)
-            .sensoryFeedback(.selection, trigger: draft.priorities)
+            MuscleGroupPicker(chosen: TrainingPreferences.Priority.allCases.filter(draft.priorities.contains), language: language,
+                              identifier: "chosen-priorities") { draft.toggle($0) }
+                .padding(.vertical, 4)
         } header: {
             Text(language.text("Priority muscles", "Առաջնահերթ մկաններ"))
         } footer: {
@@ -216,11 +207,20 @@ private extension TrainingPreferences.Equipment {
 }
 
 extension TrainingPreferences.Priority {
-    /// The group of a muscle on the body. The narrow ones count with their neighbours.
+    /// What the group covers on the body: its muscles and the narrow ones that count with them.
+    var regions: [String] {
+        let neighbours: [String] = switch self {
+        case .back: ["upperTraps", "lowerBack"]
+        case .arms: ["forearms"]
+        case .legs: ["adductors"]
+        default: []
+        }
+        return muscles + neighbours
+    }
+
+    /// The group of a muscle on the body.
     init?(tapped muscle: String) {
-        let neighbours = ["upperTraps": "upperBack", "lowerBack": "upperBack", "forearms": "biceps", "adductors": "quads"]
-        let name = neighbours[muscle] ?? muscle
-        guard let priority = Self.allCases.first(where: { $0.muscles.contains(name) }) else { return nil }
+        guard let priority = Self.allCases.first(where: { $0.regions.contains(muscle) }) else { return nil }
         self = priority
     }
 

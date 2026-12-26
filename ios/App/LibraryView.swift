@@ -89,7 +89,7 @@ struct RoutineLibraryView<Header: View>: View {
                 Text(routine.name(language)).font(.title3.bold())
                 PlanFacts(plan: routine.plan, language: language)
             }.frame(maxWidth: .infinity, alignment: .leading)
-            if !focus.isEmpty { MuscleFigures(values: focus.roles, target: 2, language: language, isLabelled: false).frame(width: 104) }
+            if !focus.isEmpty { BodyThumbnail(roles: focus.roles, width: 104, language: language) }
         }.listRowSeparator(.hidden, edges: .bottom)
         DisclosureGroup(language.text("Exercises", "Վարժություններ")) {
             ForEach(routine.plan.items) { PlannedExerciseRow(store: store, item: $0, language: language) }
