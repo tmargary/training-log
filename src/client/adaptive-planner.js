@@ -180,7 +180,7 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
     || Number(ADAPTIVE_BODYWEIGHT.has(a.id)) - Number(ADAPTIVE_BODYWEIGHT.has(b.id))
     || Number(b.compound) - Number(a.compound) || a.load - b.load || (a.id < b.id ? -1 : 1);
   // Gains level off at about eleven sets for a muscle in one session.
-  const setsOf = item => item.slot?.sets || 2;
+  const setsOf = item => (item.slot?.sets || 2) + (item.extraSet || 0);
   const over = item => Object.entries(item.roles).some(([id,credit]) => credit === 1
     && selected.reduce((sum,other) => sum + (other.roles[id] || 0)*setsOf(other),0) + setsOf(item) > 11);
   // Targets come first and take up to three quarters of the time, in turns when there are several.

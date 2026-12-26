@@ -1384,7 +1384,7 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
     || Number(ADAPTIVE_BODYWEIGHT.has(a.id)) - Number(ADAPTIVE_BODYWEIGHT.has(b.id))
     || Number(b.compound) - Number(a.compound) || a.load - b.load || (a.id < b.id ? -1 : 1);
   // Gains level off at about eleven sets for a muscle in one session.
-  const setsOf = item => item.slot?.sets || 2;
+  const setsOf = item => (item.slot?.sets || 2) + (item.extraSet || 0);
   const over = item => Object.entries(item.roles).some(([id,credit]) => credit === 1
     && selected.reduce((sum,other) => sum + (other.roles[id] || 0)*setsOf(other),0) + setsOf(item) > 11);
   // Targets come first and take up to three quarters of the time, in turns when there are several.
@@ -1825,14 +1825,13 @@ function nativePlan(inputJSON) {
     const targets = checkIn.targets?.length ? checkIn.targets : plannerPriorities();
     const catalog = adjustSuggestedCandidates(adaptiveCatalogue(c,coverage,!!checkIn.dumbbellsToday,S.sessions,policy)
       .filter(item => !excluded(item.id) && (!checkIn.onlyTargets || targets.some(id => item.roles[id] === 1))),policy,nativeNow,recent.ids);
-    // A hard day gives every multi-joint lift one more set, before the time is shared out.
+    // A hard day gives every multi-joint lift one more set, before the time is shared out. It is added to what the
+    // week prescribes, so an easing-in week keeps it. A deload week does not.
     if (checkIn.energy === 'high') for (const item of catalog) {
       if (!item.compound || exInfo(item.id).unit === 's') continue;
-      const more = {...item.slot, sets:item.slot.sets+1};
-      const before = rxFor(item.slot,c.wk,s), after = rxFor(more,c.wk,s);
-      if (after.flags.includes('deload') || after.sets <= before.sets) continue;
-      Object.assign(item,{usualSlot:item.slot, slot:more, sets:after.sets, extension:null,
-        seconds:item.seconds + (after.sets-before.sets)*(workSec(item.id)+after.rest)});
+      const rx = rxFor(item.slot,c.wk,s);
+      if (rx.flags.includes('deload')) continue;
+      Object.assign(item,{extraSet:1, sets:rx.sets+1, extension:null, seconds:item.seconds + workSec(item.id) + rx.rest});
     }
     const favorite = nativeListed('liked');
     // Enough to win its movement pattern. Recovery, time and sore muscles still decide first.
@@ -1864,7 +1863,7 @@ function nativePlan(inputJSON) {
     const styles = currentStyles(S.sessions), comparable = comparableSessions(S.sessions);
     const prescribe = item => {
       // The weight follows the usual prescription. A hard day changes only the sets and how close to failure they end.
-      const rx = rxFor(item.usualSlot || item.slot,c.wk,s), sets = rxFor(item.slot,c.wk,s).sets;
+      const rx = rxFor(item.slot,c.wk,s), sets = rx.sets + (item.extraSet || 0);
       const history = exerciseWorkoutHistory(item.id,comparable,cur,true);
       const suggestion = suggest(item.id,rx,history,s);
       const harder = checkIn.energy === 'high' && !rx.flags.includes('deload') && rx.rlo != null;
