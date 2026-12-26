@@ -371,7 +371,7 @@ const COACHED_STEP = 0.1, COACHED_EXTRA_REPS = 2;
 function suggestCoachedLoad(rx,hist,load,increment,sets){
   const last = hist[0];
   const reps = Array(rx.sets).fill(rx.lo);
-  if (sets.some(set => set.rir != null && set.rir < rx.rlo)) {
+  if (sets.some(set => set.rir != null && set.rir < leastRir(set,rx.rlo))) {
     const lighter = increment > 0 && increment <= load * 0.15 ? load-increment : load;
     return {kind:'recover',load:Math.round(lighter*100)/100,reps,last};
   }
@@ -379,17 +379,17 @@ function suggestCoachedLoad(rx,hist,load,increment,sets){
     if (!visit || visit.deload || modeLoad(visit.sets) !== load) return false;
     const work = visit.sets.filter(set => set.w === load);
     const top = work.at(-1)?.rir == null && increment > load * COACHED_STEP ? rx.hi + COACHED_EXTRA_REPS : rx.hi;
-    return work.length >= rx.sets && work.every(set => set.r >= top && (set.rir == null || set.rir >= rx.rlo));
+    return work.length >= rx.sets && work.every(set => set.r >= top && (set.rir == null || set.rir >= leastRir(set,rx.rlo)));
   };
   if (increment > 0 && qualifies(last) && qualifies(hist[1])) {
     return {kind:'up',load:Math.round((load+increment)*100)/100,reps,last,inc:increment};
   }
   // Below the top of the range, a set without RIR also earns one more rep.
-  const effort = sets.at(-1).rir;
-  const comfortable = effort != null ? effort >= rx.rlo : sets.every(set => set.r >= rx.lo) && sets.some(set => set.r < rx.hi);
+  const effort = sets.at(-1).rir, floor = leastRir(sets.at(-1),rx.rlo);
+  const comfortable = effort != null ? effort >= floor : sets.every(set => set.r >= rx.lo) && sets.some(set => set.r < rx.hi);
   return {kind:comfortable ? 'reps' : 'steady',load,last,reps:reps.map((fallback,index) => {
     const previous = sets[index];
-    return previous ? Math.max(fallback,Math.min(rx.hi,previous.r + (comfortable && previous.rir !== rx.rlo ? 1 : 0))) : fallback;
+    return previous ? Math.max(fallback,Math.min(rx.hi,previous.r + (comfortable && previous.rir !== leastRir(previous,rx.rlo) ? 1 : 0))) : fallback;
   })};
 }
 
@@ -401,7 +401,7 @@ function suggest(exId, rx, hist, s){
   if (last.deload) return { kind:'resume', load:L, reps: fill(rx.lo), last };
   const atL = last.sets.filter(t => t.w === L), sets = atL.length ? atL : last.sets;
   if (rx.coached) return suggestCoachedLoad(rx,hist,L,inc,sets);
-  const tooHard = rx.baseRlo != null && sets.some(t => t.rir != null && t.rir < rx.baseRlo - 1);
+  const tooHard = rx.baseRlo != null && sets.some(t => t.rir != null && t.rir < leastRir(t,rx.baseRlo) - 1);
   const allTop = sets.every(t => t.r >= rx.hi), allIn = sets.every(t => t.r >= rx.lo);
   if (allTop && !tooHard) {
     if (inc > 0) return { kind:'up', load: Math.round((L+inc)*100)/100, reps: fill(rx.lo), last, inc };
@@ -488,7 +488,10 @@ function streak(sessions, s, today){
 }
 // working sets only: drop sets are logged and counted in tonnage, but excluded from progression, e1RM and records
 function num(v){ const x = parseNum(v); return isFinite(x) ? x : 0; }
-function setsOf(e){ if(exInfo(e.ex).unit==='s')return []; return (e.sets||[]).filter(t => t && t.done && !t.drop && num(t.r) > 0).map(t => ({ w: num(t.w), r: num(t.r), rir: t.rir==null||t.rir===''?null:+t.rir })); }
+// `aim` is the reps in reserve that the plan asked for, where it is known.
+function setsOf(e){ if(exInfo(e.ex).unit==='s')return []; return (e.sets||[]).filter(t => t && t.done && !t.drop && num(t.r) > 0).map(t => ({ w: num(t.w), r: num(t.r), rir: t.rir==null||t.rir===''?null:+t.rir, ...(Number.isInteger(e.targetRir) ? {aim:e.targetRir} : {}) })); }
+// A set that ends where its plan asked was not too hard, even on a day that asked for more than usual.
+function leastRir(set, usual){ return Math.min(usual, set.aim ?? usual); }
 function bestBefore(exId, sessions, cur){ let b = null; for (const x of exerciseWorkoutHistory(exId, sessions, cur)) { const v = bestE1(x.sets); if (v != null && (b == null || v > b)) b = v; } return b; }
 function tonnage(sess){ let t = 0; for (const e of sess.exercises||[]) { if (exInfo(e.ex).unit === 'm') continue; for (const z of e.sets||[]) if (z && z.done) t += num(z.w)*num(z.r); } return Math.round(t); }
 function sessionPRs(sess, sessions){
@@ -1815,6 +1818,15 @@ function nativePlan(inputJSON) {
     const targets = checkIn.targets?.length ? checkIn.targets : plannerPriorities();
     const catalog = adjustSuggestedCandidates(adaptiveCatalogue(c,coverage,!!checkIn.dumbbellsToday,S.sessions,policy)
       .filter(item => !excluded(item.id) && (!checkIn.onlyTargets || targets.some(id => item.roles[id] === 1))),policy,nativeNow,recent.ids);
+    // A hard day gives every multi-joint lift one more set, before the time is shared out.
+    if (checkIn.energy === 'high') for (const item of catalog) {
+      if (!item.compound || exInfo(item.id).unit === 's') continue;
+      const more = {...item.slot, sets:item.slot.sets+1};
+      const before = rxFor(item.slot,c.wk,s), after = rxFor(more,c.wk,s);
+      if (after.flags.includes('deload') || after.sets <= before.sets) continue;
+      Object.assign(item,{usualSlot:item.slot, slot:more, sets:after.sets, extension:null,
+        seconds:item.seconds + (after.sets-before.sets)*(workSec(item.id)+after.rest)});
+    }
     const favorite = nativeListed('liked');
     // Enough to win its movement pattern. Recovery, time and sore muscles still decide first.
     const sore = new Set(checkIn.sore);
@@ -1844,10 +1856,14 @@ function nativePlan(inputJSON) {
     const cur = {id:'native-preview',date:today(),startedAt:nativeNow};
     const styles = currentStyles(S.sessions), comparable = comparableSessions(S.sessions);
     const prescribe = item => {
-      const rx = rxFor(item.slot,c.wk,s);
+      // The weight follows the usual prescription. A hard day changes only the sets and how close to failure they end.
+      const rx = rxFor(item.usualSlot || item.slot,c.wk,s), sets = rxFor(item.slot,c.wk,s).sets;
       const history = exerciseWorkoutHistory(item.id,comparable,cur,true);
       const suggestion = suggest(item.id,rx,history,s);
-      return {id:item.id,sets:rx.sets,low:rx.lo,high:rx.hi,rir:rx.rlo,rest:rx.rest,load:suggestion.load,amount:exInfo(item.id).unit==='s' ? suggestedHold(item.id,rx,S.sessions,cur) : suggestion.reps[0],amounts:exInfo(item.id).unit==='s' ? Array(rx.sets).fill(suggestedHold(item.id,rx,S.sessions,cur)) : suggestion.reps,reason:suggestion.kind,style:styles[styleKey(item.id)]};
+      const harder = checkIn.energy === 'high' && !rx.flags.includes('deload') && rx.rlo != null;
+      const rir = harder ? Math.min(2,Math.max(1,rx.rlo-1)) : rx.rlo;
+      const reps = Array.from({length:sets},(_,i) => suggestion.reps[Math.min(i,suggestion.reps.length-1)]);
+      return {id:item.id,sets,low:rx.lo,high:rx.hi,rir,rest:rx.rest,load:suggestion.load,amount:exInfo(item.id).unit==='s' ? suggestedHold(item.id,rx,S.sessions,cur) : suggestion.reps[0],amounts:exInfo(item.id).unit==='s' ? Array(sets).fill(suggestedHold(item.id,rx,S.sessions,cur)) : reps,reason:suggestion.kind,style:styles[styleKey(item.id)]};
     };
     const items = plan.items.map(prescribe);
     const candidates = checkIn.pool ? assessed.filter(item => !item.sore.length && item.blocked !== 'sore' && !(item.backSensitive && item.blocked === 'recovery'))

@@ -369,7 +369,7 @@ const COACHED_STEP = 0.1, COACHED_EXTRA_REPS = 2;
 function suggestCoachedLoad(rx,hist,load,increment,sets){
   const last = hist[0];
   const reps = Array(rx.sets).fill(rx.lo);
-  if (sets.some(set => set.rir != null && set.rir < rx.rlo)) {
+  if (sets.some(set => set.rir != null && set.rir < leastRir(set,rx.rlo))) {
     const lighter = increment > 0 && increment <= load * 0.15 ? load-increment : load;
     return {kind:'recover',load:Math.round(lighter*100)/100,reps,last};
   }
@@ -377,17 +377,17 @@ function suggestCoachedLoad(rx,hist,load,increment,sets){
     if (!visit || visit.deload || modeLoad(visit.sets) !== load) return false;
     const work = visit.sets.filter(set => set.w === load);
     const top = work.at(-1)?.rir == null && increment > load * COACHED_STEP ? rx.hi + COACHED_EXTRA_REPS : rx.hi;
-    return work.length >= rx.sets && work.every(set => set.r >= top && (set.rir == null || set.rir >= rx.rlo));
+    return work.length >= rx.sets && work.every(set => set.r >= top && (set.rir == null || set.rir >= leastRir(set,rx.rlo)));
   };
   if (increment > 0 && qualifies(last) && qualifies(hist[1])) {
     return {kind:'up',load:Math.round((load+increment)*100)/100,reps,last,inc:increment};
   }
   // Below the top of the range, a set without RIR also earns one more rep.
-  const effort = sets.at(-1).rir;
-  const comfortable = effort != null ? effort >= rx.rlo : sets.every(set => set.r >= rx.lo) && sets.some(set => set.r < rx.hi);
+  const effort = sets.at(-1).rir, floor = leastRir(sets.at(-1),rx.rlo);
+  const comfortable = effort != null ? effort >= floor : sets.every(set => set.r >= rx.lo) && sets.some(set => set.r < rx.hi);
   return {kind:comfortable ? 'reps' : 'steady',load,last,reps:reps.map((fallback,index) => {
     const previous = sets[index];
-    return previous ? Math.max(fallback,Math.min(rx.hi,previous.r + (comfortable && previous.rir !== rx.rlo ? 1 : 0))) : fallback;
+    return previous ? Math.max(fallback,Math.min(rx.hi,previous.r + (comfortable && previous.rir !== leastRir(previous,rx.rlo) ? 1 : 0))) : fallback;
   })};
 }
 
@@ -399,7 +399,7 @@ function suggest(exId, rx, hist, s){
   if (last.deload) return { kind:'resume', load:L, reps: fill(rx.lo), last };
   const atL = last.sets.filter(t => t.w === L), sets = atL.length ? atL : last.sets;
   if (rx.coached) return suggestCoachedLoad(rx,hist,L,inc,sets);
-  const tooHard = rx.baseRlo != null && sets.some(t => t.rir != null && t.rir < rx.baseRlo - 1);
+  const tooHard = rx.baseRlo != null && sets.some(t => t.rir != null && t.rir < leastRir(t,rx.baseRlo) - 1);
   const allTop = sets.every(t => t.r >= rx.hi), allIn = sets.every(t => t.r >= rx.lo);
   if (allTop && !tooHard) {
     if (inc > 0) return { kind:'up', load: Math.round((L+inc)*100)/100, reps: fill(rx.lo), last, inc };
@@ -486,7 +486,10 @@ function streak(sessions, s, today){
 }
 // working sets only: drop sets are logged and counted in tonnage, but excluded from progression, e1RM and records
 function num(v){ const x = parseNum(v); return isFinite(x) ? x : 0; }
-function setsOf(e){ if(exInfo(e.ex).unit==='s')return []; return (e.sets||[]).filter(t => t && t.done && !t.drop && num(t.r) > 0).map(t => ({ w: num(t.w), r: num(t.r), rir: t.rir==null||t.rir===''?null:+t.rir })); }
+// `aim` is the reps in reserve that the plan asked for, where it is known.
+function setsOf(e){ if(exInfo(e.ex).unit==='s')return []; return (e.sets||[]).filter(t => t && t.done && !t.drop && num(t.r) > 0).map(t => ({ w: num(t.w), r: num(t.r), rir: t.rir==null||t.rir===''?null:+t.rir, ...(Number.isInteger(e.targetRir) ? {aim:e.targetRir} : {}) })); }
+// A set that ends where its plan asked was not too hard, even on a day that asked for more than usual.
+function leastRir(set, usual){ return Math.min(usual, set.aim ?? usual); }
 function bestBefore(exId, sessions, cur){ let b = null; for (const x of exerciseWorkoutHistory(exId, sessions, cur)) { const v = bestE1(x.sets); if (v != null && (b == null || v > b)) b = v; } return b; }
 function tonnage(sess){ let t = 0; for (const e of sess.exercises||[]) { if (exInfo(e.ex).unit === 'm') continue; for (const z of e.sets||[]) if (z && z.done) t += num(z.w)*num(z.r); } return Math.round(t); }
 function sessionPRs(sess, sessions){
