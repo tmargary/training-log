@@ -40,13 +40,19 @@ final class PlanningViewModel {
             var changed = checkIn
             changed.targets = focus.isEmpty ? nil : focus.flatMap(\.muscles)
             changed.onlyTargets = focus.isEmpty ? nil : true
+            // Choosing a group takes back leaving it out.
+            let skip = changed.skip?.filter { changed.targets?.contains($0) != true } ?? []
+            changed.skip = skip.isEmpty ? nil : skip
             checkIn = changed
             removed = []
         }
     }
+    /// The typed request behind today's choices, and the choices from before it.
+    private(set) var request: WorkoutRequest?
+    private var beforeRequest: (checkIn: WorkoutCheckIn, focus: [TrainingPreferences.Priority])?
     private(set) var ai: (plan: WorkoutPlan, reason: String, data: TrainingData)?
     private(set) var isAsking = false
-    private(set) var problem: AIWorkoutModel.Failure?
+    private(set) var problem: OnDeviceModel.Failure?
     private(set) var failed = false
     /// The answer of another AI, and the names in it that no exercise has.
     private(set) var imported: (plan: WorkoutPlan, unknown: [String])?
@@ -81,7 +87,35 @@ final class PlanningViewModel {
         imported = nil
         importFailed = false
         creator = .algorithm
+        clearRequest()
         focus = []
+    }
+
+    /// Fills in the choices of the screen, so every creator follows the request.
+    func apply(_ request: WorkoutRequest) {
+        let base = choicesWithoutRequest
+        beforeRequest = base
+        self.request = request
+        focus = request.focus.isEmpty ? base.focus : request.focus
+        checkIn = request.checkIn(from: base.checkIn)
+        removed = []
+    }
+
+    func clearRequest() {
+        guard request != nil else { return }
+        let base = choicesWithoutRequest
+        beforeRequest = nil
+        request = nil
+        focus = base.focus
+        checkIn = base.checkIn
+    }
+
+    /// What a request never changes, such as sore muscles, is kept as it is now.
+    private var choicesWithoutRequest: (checkIn: WorkoutCheckIn, focus: [TrainingPreferences.Priority]) {
+        var base = beforeRequest ?? (checkIn, focus)
+        base.checkIn.sore = checkIn.sore
+        base.checkIn.dumbbellsToday = checkIn.dumbbellsToday
+        return base
     }
 
     func createWithAI(data: TrainingData, name: (String) -> String) async {
@@ -99,7 +133,7 @@ final class PlanningViewModel {
             let answer = try await AIWorkoutModel.choose(prompt, rules: data.coachingRules)
             removed = []
             ai = (AIWorkout.assemble(picks: answer.picks, from: base, minutes: request.minutes), answer.reason, data)
-        } catch let failure as AIWorkoutModel.Failure {
+        } catch let failure as OnDeviceModel.Failure {
             problem = failure
         } catch {
             failed = true
@@ -116,6 +150,7 @@ final class PlanningViewModel {
         guard minutes != usualMinutes else { return }
         usualMinutes = minutes
         checkIn.minutes = minutes
+        beforeRequest?.checkIn.minutes = minutes
     }
 
     /// Keeps the previous plan while calculating. A cancelled refresh leaves the state to the one that replaced it.
@@ -148,12 +183,13 @@ struct PlanningView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                WorkoutRequestCard(model: model, language: language)
                 checkIn
                 WorkoutBuilderCard(store: store, model: model, language: language)
                 if let plan = model.plan {
                     hero(plan)
-                    if model.creator != .other, focusRunsShort {
-                        Text(language.text("These muscles have only enough exercises for ", "Այս մկանների վարժությունները բավարարում են միայն՝ ") + language.minutes(plan.minutes))
+                    if model.creator != .other, choicesRunShort {
+                        Text(language.text("These choices have only enough exercises for ", "Այս ընտրությամբ վարժությունները բավարարում են միայն՝ ") + language.minutes(plan.minutes))
                             .font(.subheadline).foregroundStyle(Color.caution)
                     }
                     exercises(plan).opacity(model.isUpdating ? 0.5 : 1)
@@ -215,6 +251,8 @@ struct PlanningView: View {
                     }
                     .scrollIndicators(.hidden)
                     .onAppear { scroll.scrollTo(model.checkIn.minutes, anchor: .center) }
+                    // A typed request can choose a time that is out of sight.
+                    .onChange(of: model.checkIn.minutes) { _, minutes in withAnimation(Motion.enter) { scroll.scrollTo(minutes, anchor: .center) } }
                 }
             }
             VStack(alignment: .leading, spacing: 8) {
@@ -249,8 +287,8 @@ struct PlanningView: View {
         }.card()
     }
 
-    private var focusRunsShort: Bool {
-        guard !model.focus.isEmpty, !model.isUpdating, let plan = model.plan else { return false }
+    private var choicesRunShort: Bool {
+        guard !model.focus.isEmpty || model.request != nil, !model.isUpdating, let plan = model.plan else { return false }
         return model.checkIn.minutes - plan.minutes > 10
     }
 

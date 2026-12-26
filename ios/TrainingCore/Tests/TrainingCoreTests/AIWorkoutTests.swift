@@ -16,7 +16,7 @@ final class AIWorkoutTests: XCTestCase {
         XCTAssertFalse(candidates.isEmpty)
         XCTAssertTrue(candidates.allSatisfy { $0.roles["chest"] == 1 })
         let text = AIWorkout.prompt(plan: made.plan, data: TrainingData(), checkIn: made.checkIn, name: { $0 })
-        XCTAssertTrue(text.contains("45 minutes") && text.contains("Train only: chest") && text.contains("1. "))
+        XCTAssertTrue(text.contains("45 minutes") && text.contains("Train only chest") && text.contains("1. "))
     }
 
     func testTheRulesCanBeRewrittenAndRestored() {

@@ -1823,8 +1823,12 @@ function nativePlan(inputJSON) {
     const checkIn = input.checkIn;
     const excluded = personalPlan?.isExcluded ?? nativeListed('disliked');
     const targets = checkIn.targets?.length ? checkIn.targets : plannerPriorities();
-    const catalog = adjustSuggestedCandidates(adaptiveCatalogue(c,coverage,!!checkIn.dumbbellsToday,S.sessions,policy)
-      .filter(item => !excluded(item.id) && (!checkIn.onlyTargets || targets.some(id => item.roles[id] === 1))),policy,nativeNow,recent.ids);
+    // What today's choices limit this workout to.
+    const asked = item => !(checkIn.skip || []).some(id => item.roles[id] === 1)
+      && (!checkIn.onlyTargets || targets.some(id => item.roles[id] === 1))
+      && (!checkIn.gear || ADAPTIVE_BODYWEIGHT.has(item.id) || (checkIn.gear === 'dumbbells' && ADAPTIVE_DUMBBELL.has(item.id)));
+    const catalog = adjustSuggestedCandidates(adaptiveCatalogue(c,coverage,!!checkIn.dumbbellsToday || checkIn.gear === 'dumbbells',S.sessions,policy)
+      .filter(item => !excluded(item.id) && asked(item)),policy,nativeNow,recent.ids);
     // A hard day gives every multi-joint lift one more set, before the time is shared out. It is added to what the
     // week prescribes, so an easing-in week keeps it. A deload week does not.
     if (checkIn.energy === 'high') for (const item of catalog) {

@@ -105,8 +105,8 @@ public enum SessionExchange {
         if let today {
             let effort = ["low": "easy", "high": "hard"][today.energy] ?? "normal"
             lines += ["", "## Today", "- Time: \(today.minutes) minutes", "- Effort: \(effort)",
-                      "- Train: " + (today.targets.map { "only \($0.joined(separator: ", "))" } ?? "full body")]
-            if !today.sore.isEmpty { lines.append("- Sore, avoid: \(today.sore.joined(separator: ", "))") }
+                      "- Train: " + today.trainingScope]
+            lines += today.limits.map { "- " + $0 }
             if today.dumbbellsToday { lines.append("- Dumbbells are at hand") }
             if today.energy == "high" { lines.append("- \(AIWorkout.hardDay)") }
             lines += ["", "## Always"]
