@@ -138,7 +138,7 @@ public struct WeekPlanner: Sendable {
         }
         let moment = planned.day == MetricService.day(now) ? now : Self.evening(planned.day) ?? now
         let expected = try Self.expecting(data, before: planned.day, exercises: exercises, now: now)
-        return try planner.plan(data: expected, checkIn: checkIn, now: moment).items.map(PlannedDay.Exercise.init)
+        return try planner.plan(data: expected, checkIn: checkIn, now: moment).items.map { PlannedDay.Exercise($0) }
     }
 
     private static func evening(_ day: String) -> Date? {

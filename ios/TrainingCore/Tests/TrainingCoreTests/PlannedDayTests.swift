@@ -115,7 +115,8 @@ final class PlannedDayTests: XCTestCase {
     }
 
     func testThePaceIsJudgedByBodyWeight() throws {
-        for (weekly, pace) in [(0.0, WeightGain.Pace.slow), (0.22, .onTrack), (0.6, .fast)] {
+        let cases: [(Double, WeightGain.Pace)] = [(0, .slow), (0.22, .onTrack), (0.6, .fast)]
+        for (weekly, pace) in cases {
             let gain = try XCTUnwrap(WeightGain(data: weighed(weekly), now: now))
             XCTAssertEqual(try XCTUnwrap(gain.weekly), weekly, accuracy: 0.02)
             XCTAssertEqual(gain.pace, pace)
