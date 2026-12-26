@@ -4,11 +4,12 @@ import TrainingCore
 import os
 
 /// Keeps Apple Health and the app in step, once the user turns it on: finished workouts and body weight go to
-/// Health, and body weight and heart rate come back. A watch reaches the app this way.
+/// Health, and body weight, sleep and heart rate come back. A watch reaches the app this way.
 enum HealthSync {
     /// When the user turned syncing on, as seconds since 1970. Zero while it is off.
     static let sinceKey = "health.since"
     private static let sentKey = "health.sentWorkouts", sentWeightsKey = "health.sentWeights", takenKey = "health.takenWeights"
+    private static let takenNightsKey = "health.takenNights", filledKey = "health.sleptWorkouts"
     private static let store = HKHealthStore()
     private static let logger = Logger(subsystem: "com.tigran.traininglog", category: "Health")
 
@@ -17,10 +18,10 @@ enum HealthSync {
         let seconds = UserDefaults.standard.double(forKey: sinceKey)
         return seconds > 0 ? Date(timeIntervalSince1970: seconds) : nil
     }
-    private static let weight = HKQuantityType(.bodyMass), heart = HKQuantityType(.heartRate)
+    private static let weight = HKQuantityType(.bodyMass), heart = HKQuantityType(.heartRate), sleep = HKCategoryType(.sleepAnalysis)
 
     static func requestAccess() async throws {
-        try await store.requestAuthorization(toShare: [HKObjectType.workoutType(), weight], read: [heart, weight])
+        try await store.requestAuthorization(toShare: [HKObjectType.workoutType(), weight], read: [heart, weight, sleep])
     }
 
     /// Average and highest heart rate between two moments, if anything recorded it.
@@ -35,19 +36,52 @@ enum HealthSync {
         return (Int(average.rounded()), Int(highest.rounded()))
     }
 
-    /// Sends what Health lacks and returns the weights it has for days the app knows nothing about.
-    static func sync(_ data: TrainingData) async -> [String: Double] {
-        guard isAvailable, let since else { return [:] }
+    /// What Health has that the app should store: weights and nights of sleep, by day.
+    struct Incoming { var weights: [String: Double] = [:], nights: [String: Double] = [:] }
+
+    /// Sends what Health lacks and returns what it has that the app does not.
+    static func sync(_ data: TrainingData) async -> Incoming {
+        guard isAvailable, let since else { return Incoming() }
+        // Asks only about a kind of data added since syncing was turned on.
+        try? await requestAccess()
         await sendWorkouts(data, since: since)
         await sendWeights(data, since: since)
-        return await newWeights(data)
+        return Incoming(weights: await newWeights(data), nights: await newNights(data))
     }
 
-    /// Call once the weights are stored in the app.
-    static func took(_ days: some Sequence<String>) {
+    /// Stores what came in. The workout under way also gets last night's sleep, once, if none was typed in.
+    @MainActor
+    static func keep(_ incoming: Incoming, in store: WorkoutStore) {
+        let filled = Set(UserDefaults.standard.stringArray(forKey: filledKey) ?? [])
+        let waiting = store.data.workouts.first { $0.status == .active && $0.sleepHours == nil && !filled.contains($0.id.uuidString) }
+        let slept = waiting.flatMap { workout -> (id: UUID, hours: Double)? in
+            let day = MetricService.day(workout.startedAt)
+            let hours = incoming.nights[day] ?? store.data.records(MetricKind.sleep.rawValue)[day]?["hours"].number
+            return hours.map { (workout.id, $0) }
+        }
+        guard !incoming.weights.isEmpty || !incoming.nights.isEmpty || slept != nil else { return }
+        let stored = store.updateData { data in
+            for (day, kg) in incoming.weights {
+                let record = try MetricService().record(kind: .weights, date: day, values: ["kg": String(kg)])
+                data.setRecord(record, id: day, collection: MetricKind.weights.rawValue)
+            }
+            for (day, hours) in incoming.nights {
+                data.setRecord(.object(["date": .string(day), "hours": .numeric(hours), "src": .string("health")]),
+                               id: day, collection: MetricKind.sleep.rawValue)
+            }
+            if let slept, let index = data.workouts.firstIndex(where: { $0.id == slept.id }) {
+                try data.workouts[index].updateVitals(bodyWeightKg: data.workouts[index].bodyWeightKg, sleepHours: slept.hours)
+            }
+        }
+        guard stored else { return }
+        took(incoming.weights.keys, key: takenKey)
+        took(incoming.nights.keys, key: takenNightsKey)
+        if let slept { took([slept.id.uuidString], key: filledKey) }
+    }
+
+    private static func took(_ values: some Sequence<String>, key: String) {
         let defaults = UserDefaults.standard
-        let taken = Set(defaults.stringArray(forKey: takenKey) ?? []).union(days)
-        defaults.set(taken.sorted(), forKey: takenKey)
+        defaults.set(Set(defaults.stringArray(forKey: key) ?? []).union(values).sorted(), forKey: key)
     }
 
     private static func sendWorkouts(_ data: TrainingData, since: Date) async {
@@ -101,6 +135,17 @@ enum HealthSync {
         return HealthExchange.newWeights(samples.filter { !$0.own }.map { ($0.date, $0.kg) }, in: data, taken: taken)
     }
 
+    private static func newNights(_ data: TrainingData) async -> [String: Double] {
+        let now = Date()
+        let query = HKSampleQueryDescriptor(predicates: [.categorySample(type: sleep, predicate: HKQuery.predicateForSamples(withStart: now.addingTimeInterval(-90 * 86_400), end: now))],
+                                            sortDescriptors: [SortDescriptor(\.startDate)])
+        guard let samples = try? await query.result(for: store) else { return [:] }
+        let asleep = Set(HKCategoryValueSleepAnalysis.allAsleepValues.map(\.rawValue))
+        let nights = HealthExchange.nights(samples.filter { asleep.contains($0.value) }.map { ($0.startDate, $0.endDate) })
+        let taken = Set(UserDefaults.standard.stringArray(forKey: takenNightsKey) ?? [])
+        return HealthExchange.newNights(nights, in: data, taken: taken)
+    }
+
     private static func weights(from start: Date, to end: Date) async throws -> [(date: Date, kg: Double, own: Bool)] {
         let query = HKSampleQueryDescriptor(predicates: [.quantitySample(type: weight, predicate: HKQuery.predicateForSamples(withStart: start, end: end))],
                                             sortDescriptors: [SortDescriptor(\.startDate)])
@@ -123,15 +168,9 @@ struct HealthSyncing: ViewModifier {
             // Waits for a pause, so logging several sets sends once.
             try? await Task.sleep(for: .seconds(3))
             guard !Task.isCancelled, phase == .active, since > 0, let store else { return }
-            let weights = await HealthSync.sync(store.data)
-            guard !Task.isCancelled, !weights.isEmpty else { return }
-            let stored = store.updateData { data in
-                for (day, kg) in weights {
-                    let record = try MetricService().record(kind: .weights, date: day, values: ["kg": String(kg)])
-                    data.setRecord(record, id: day, collection: MetricKind.weights.rawValue)
-                }
-            }
-            if stored { HealthSync.took(weights.keys) }
+            let incoming = await HealthSync.sync(store.data)
+            guard !Task.isCancelled else { return }
+            HealthSync.keep(incoming, in: store)
         }
     }
 }
@@ -152,8 +191,8 @@ struct HealthSettingsSection: View {
             } header: {
                 Text("Apple Health")
             } footer: {
-                Text(language.text("Finished workouts and body weight go to Health. Body weight and your watch’s heart rate come back. What Health may share is set in the Health app.",
-                                   "Ավարտված մարզումներն ու մարմնի քաշն ուղարկվում են Health։ Այնտեղից գալիս են մարմնի քաշը և ժամացույցի չափած սրտի զարկը։ Թույլտվությունները կարգավորվում են Health հավելվածում։"))
+                Text(language.text("Finished workouts and body weight go to Health. Body weight, sleep and your watch’s heart rate come back. What Health may share is set in the Health app.",
+                                   "Ավարտված մարզումներն ու մարմնի քաշն ուղարկվում են Health։ Այնտեղից գալիս են մարմնի քաշը, քունը և ժամացույցի չափած սրտի զարկը։ Թույլտվությունները կարգավորվում են Health հավելվածում։"))
             }
         }
     }

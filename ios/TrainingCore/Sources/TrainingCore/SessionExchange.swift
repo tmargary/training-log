@@ -121,6 +121,11 @@ public enum SessionExchange {
             lines += ["", "## Body weight (kg)"] + weights.map { "- \($0.day): \(AIWorkout.number($0.value))" }
         }
 
+        let nights = data.series(.sleep, field: "hours").filter { $0.day >= MetricService.day(now.addingTimeInterval(-6 * 86_400)) }
+        if !nights.isEmpty {
+            lines += ["", "## Sleep (hours, on the day of waking)"] + nights.map { "- \($0.day): \(AIWorkout.number($0.value))" }
+        }
+
         let names = Dictionary(exercises.map { ($0.id, $0.en) }) { first, _ in first }
         lines += ["", "## How to use my history",
                   "Sets read as weight x reps @ reps left in reserve. Choose each weight, rep and set count from the last times I did the exercise: "
