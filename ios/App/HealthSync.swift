@@ -108,11 +108,21 @@ enum HealthSync {
         } catch { logger.error("Workouts were not sent to Health: \(error.localizedDescription, privacy: .public)") }
     }
 
+    /// The stretches of sleep recorded in Health.
+    private static func asleep(from start: Date, to end: Date) async throws -> [(start: Date, end: Date)] {
+        let query = HKSampleQueryDescriptor(predicates: [.categorySample(type: sleep, predicate: HKQuery.predicateForSamples(withStart: start, end: end))],
+                                            sortDescriptors: [SortDescriptor(\.startDate)])
+        let values = Set(HKCategoryValueSleepAnalysis.allAsleepValues.map(\.rawValue))
+        return try await query.result(for: store)
+            .filter { values.contains($0.value) }
+            .map { ($0.startDate, $0.endDate) }
+    }
+
     private static func newWeights(_ data: TrainingData) async -> [String: Double] {
         let now = Date()
         guard let samples = try? await weights(from: now.addingTimeInterval(-90 * 86_400), to: now) else { return [:] }
         let taken = Set(UserDefaults.standard.stringArray(forKey: takenKey) ?? [])
-        return HealthExchange.newWeights(samples.filter { !$0.own }.map { ($0.date, $0.kg) }, in: data, taken: taken)
+        return HealthExchange.newWeights(samples, in: data, taken: taken)
     }
 
     private static func newNights(_ data: TrainingData) async -> [String: Double] {
@@ -123,11 +133,11 @@ enum HealthSync {
         return HealthExchange.newNights(nights, in: data, taken: taken)
     }
 
-    private static func weights(from start: Date, to end: Date) async throws -> [(date: Date, kg: Double, own: Bool)] {
+    private static func weights(from start: Date, to end: Date) async throws -> [(date: Date, kg: Double)] {
         let query = HKSampleQueryDescriptor(predicates: [.quantitySample(type: weight, predicate: HKQuery.predicateForSamples(withStart: start, end: end))],
                                             sortDescriptors: [SortDescriptor(\.startDate)])
         return try await query.result(for: store).map {
-            ($0.startDate, $0.quantity.doubleValue(for: .gramUnit(with: .kilo)), $0.sourceRevision.source == HKSource.default())
+            ($0.startDate, $0.quantity.doubleValue(for: .gramUnit(with: .kilo)))
         }
     }
 }
@@ -168,8 +178,8 @@ struct HealthSettingsSection: View {
             } header: {
                 Text("Apple Health")
             } footer: {
-                Text(language.text("Body weight and sleep sync both ways. Finished workouts go to Health, and your watch’s heart rate comes back. What Health may share is set in the Health app.",
-                                   "Մարմնի քաշն ու քունը համաժամվում են երկու ուղղությամբ։ Ավարտված մարզումներն ուղարկվում են Health, իսկ ժամացույցի չափած սրտի զարկը գալիս է հետ։ Թույլտվությունները կարգավորվում են Health հավելվածում։"))
+                Text(language.text("Finished workouts go to Health. Body weight, sleep and your watch’s heart rate come from it. What Health may share is set in the Health app.",
+                                   "Ավարտված մարզումներն ուղարկվում են Health։ Այնտեղից գալիս են մարմնի քաշը, քունը և ժամացույցի չափած սրտի զարկը։ Թույլտվությունները կարգավորվում են Health հավելվածում։"))
             }
         }
     }

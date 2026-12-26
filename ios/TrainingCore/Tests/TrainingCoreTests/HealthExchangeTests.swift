@@ -52,15 +52,4 @@ final class HealthExchangeTests: XCTestCase {
         XCTAssertTrue(HealthExchange.newNights([day: 7.2], in: data, taken: [day]).isEmpty)
     }
 
-    func testOnlyWhatBeganInTheAppGoesOutAndADeletionFollows() {
-        var data = TrainingData()
-        let day = MetricService.day(now), next = MetricService.day(now.addingTimeInterval(86_400))
-        data.setRecord(.object(["hours": .numeric(7), "date": .string(day)]), id: day, collection: "sleep")
-        data.setRecord(.object(["hours": .numeric(8), "date": .string(next), "src": .string("health")]), id: next, collection: "sleep")
-        let first = HealthExchange.outgoing(.sleep, field: "hours", in: data, since: now, sent: [:], taken: [])
-        XCTAssertEqual(first.save, [day: 7])
-        XCTAssertTrue(HealthExchange.outgoing(.sleep, field: "hours", in: data, since: now, sent: [day: 7], taken: []).save.isEmpty)
-        data.setRecord(nil, id: day, collection: "sleep")
-        XCTAssertEqual(HealthExchange.outgoing(.sleep, field: "hours", in: data, since: now, sent: [day: 7], taken: []).delete, [day])
-    }
 }

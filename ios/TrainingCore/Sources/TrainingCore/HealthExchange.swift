@@ -61,16 +61,4 @@ public enum HealthExchange {
         }
     }
 
-    /// The daily values Health does not have as they are in the app, and the days whose value the app sent and no
-    /// longer has. Only what began in the app goes out: what came from Health is there already.
-    public static func outgoing(_ kind: MetricKind, field: String, in data: TrainingData, since: Date, sent: [String: Double],
-                                taken: Set<String>) -> (save: [String: Double], delete: [String]) {
-        let first = MetricService.day(since), records = data.records(kind.rawValue)
-        let save = records.compactMap { day, record -> (String, Double)? in
-            guard day >= first, !taken.contains(day), record["src"].string != "health",
-                  let value = record[field].number, sent[day] != value else { return nil }
-            return (day, value)
-        }
-        return (Dictionary(uniqueKeysWithValues: save), sent.keys.filter { records[$0]?[field].number == nil }.sorted())
-    }
 }
