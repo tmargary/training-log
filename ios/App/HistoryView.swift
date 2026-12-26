@@ -119,7 +119,7 @@ private struct HistoryRow: View {
                 if !focus.isEmpty { Text(workout.exerciseNames(language)).font(.caption).lineLimit(2) }
                 Text(workout.facts(language)).font(.caption).foregroundStyle(Color.secondaryText)
             }.frame(maxWidth: .infinity, alignment: .leading)
-            if !focus.isEmpty { MuscleFigures(values: focus.roles, target: 2, language: language, isLabelled: false).frame(width: 66) }
+            if !focus.isEmpty { BodyThumbnail(roles: focus.roles, width: 66, language: language) }
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)

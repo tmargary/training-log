@@ -71,8 +71,7 @@ struct MuscleExplorer<Idle: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            MuscleFigures(values: values, target: 2, language: language, selected: selected, select: toggle)
-                .frame(maxWidth: .infinity, maxHeight: height)
+            BodyPicker(choice: selected, values: values, target: 2, selected: selected, height: height, language: language, select: toggle)
             switch style {
             case .roles: names
             case .coverage: CoverageLegend(language: language).frame(maxWidth: .infinity)
@@ -80,7 +79,6 @@ struct MuscleExplorer<Idle: View>: View {
             if let selected { detail(selected).transition(.opacity) } else { idle.transition(.opacity) }
         }
         .motion(Motion.enter, value: selected)
-        .sensoryFeedback(.selection, trigger: selected)
     }
 
     private func toggle(_ muscle: String) { selected = selected == muscle ? nil : muscle }
@@ -258,7 +256,7 @@ struct MuscleRolePicker: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            MuscleFigures(values: muscles, target: 1, language: language, select: advance).frame(maxWidth: .infinity).frame(height: 230)
+            BodyPicker(choice: muscles, values: muscles, language: language, select: advance)
             FlowLayout(spacing: 6) {
                 ForEach(MuscleNames.order.filter { muscles[$0] != nil }, id: \.self) { muscle in
                     let isPrimary = muscles[muscle] == 1
@@ -273,7 +271,6 @@ struct MuscleRolePicker: View {
         }
         .padding(.vertical, 4)
         .motion(Motion.enter, value: muscles)
-        .sensoryFeedback(.selection, trigger: muscles)
     }
 
     private func advance(_ muscle: String) { muscles[muscle] = switch muscles[muscle] { case nil: 1; case 1: 0.5; default: nil } }

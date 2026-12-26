@@ -10,10 +10,9 @@ struct MusclePicker: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            MuscleFigures(values: muscle.map { trained.merging([$0: 2]) { $1 } } ?? trained, target: 2, language: language, selected: muscle) { tapped in
+            BodyPicker(choice: muscle, values: muscle.map { trained.merging([$0: 2]) { $1 } } ?? trained, target: 2, selected: muscle, height: 210, language: language) { tapped in
                 muscle = muscle == tapped ? nil : tapped
             }
-            .frame(maxWidth: .infinity, maxHeight: 210)
             if let muscle {
                 Button { self.muscle = nil } label: { Label(MuscleNames.name(muscle, language), systemImage: "xmark").font(.subheadline.weight(.semibold)) }
                     .buttonStyle(.bordered).buttonBorderShape(.capsule).frame(minHeight: 44)
@@ -22,6 +21,5 @@ struct MusclePicker: View {
         }
         .padding(.vertical, 4)
         .motion(Motion.enter, value: muscle)
-        .sensoryFeedback(.selection, trigger: muscle)
     }
 }

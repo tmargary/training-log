@@ -106,19 +106,9 @@ struct TrainingPreferencesView: View {
 
     private var priorities: some View {
         Section {
-            VStack(spacing: 8) {
-                MuscleFigures(values: Dictionary(draft.priorities.flatMap(\.regions).map { ($0, 1.0) }) { first, _ in first }, target: 1, language: language) { muscle in
-                    if let priority = TrainingPreferences.Priority(tapped: muscle) { draft.toggle(priority) }
-                }
-                // A fixed height, so that the figure keeps its size when the names appear.
-                .frame(maxWidth: .infinity).frame(height: 230)
-                if !draft.priorities.isEmpty {
-                    Text(TrainingPreferences.Priority.allCases.filter(draft.priorities.contains).map { $0.title(language) }.joined(separator: ", "))
-                        .font(.subheadline.weight(.semibold)).accessibilityIdentifier("chosen-priorities")
-                }
-            }
-            .padding(.vertical, 4)
-            .sensoryFeedback(.selection, trigger: draft.priorities)
+            MuscleGroupPicker(chosen: TrainingPreferences.Priority.allCases.filter(draft.priorities.contains), language: language,
+                              identifier: "chosen-priorities") { draft.toggle($0) }
+                .padding(.vertical, 4)
         } header: {
             Text(language.text("Priority muscles", "Առաջնահերթ մկաններ"))
         } footer: {

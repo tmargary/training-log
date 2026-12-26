@@ -195,7 +195,7 @@ struct PlanningView: View {
                     Text(overview.title(language)).font(.title.bold())
                     if let focus = overview.focus(language) { Text(focus) }
                 }.frame(maxWidth: .infinity, alignment: .leading)
-                MuscleFigures(values: overview.roles, target: 2, language: language, isLabelled: false).frame(width: 150)
+                BodyThumbnail(roles: overview.roles, width: 150, language: language)
             }
             PlanFacts(plan: plan, language: language)
         }.card(highlighted: true)
@@ -228,9 +228,8 @@ struct PlanningView: View {
             SessionFocusPicker(model: model, language: language)
             DisclosureGroup {
                 // Sore muscles are orange on the body.
-                MuscleFigures(values: Dictionary(uniqueKeysWithValues: model.checkIn.sore.map { ($0, 0.5) }), target: 1, language: language, select: toggleSore)
-                    .frame(maxWidth: .infinity).frame(height: 230).padding(.top, 12)
-                    .sensoryFeedback(.selection, trigger: model.checkIn.sore)
+                BodyPicker(choice: model.checkIn.sore, values: .marked(model.checkIn.sore, 0.5), language: language, select: toggleSore)
+                    .padding(.top, 12)
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(language.text("Anything sore?", "Ցավոտ մկաններ կա՞ն")).font(.headline).foregroundStyle(Color.primary)
