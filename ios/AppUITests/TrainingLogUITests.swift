@@ -299,30 +299,6 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(app.buttons["workout-exercise"].firstMatch.waitForExistence(timeout: 10), "The imported session is running")
     }
 
-    func testATypedRequestShapesThePlan() throws {
-        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
-        app.launchEnvironment["UI_TEST_REQUEST"] = "chest"
-        app.launch()
-        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
-        app.buttons["start-workout"].tap()
-        finishWorkout()
-        app.buttons["completion-done"].tap()
-        XCTAssertTrue(app.buttons["suggest-workout"].waitForExistence(timeout: 10))
-        app.buttons["suggest-workout"].tap()
-        let field = app.descendants(matching: .any)["workout-request"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 10))
-        field.tap()
-        field.typeText("Chest day for 30 minutes")
-        app.buttons["create-requested-workout"].tap()
-        let understood = app.staticTexts["understood-request"]
-        XCTAssertTrue(understood.waitForExistence(timeout: 10))
-        XCTAssertTrue(understood.label.contains("30") && understood.label.contains("Chest"), understood.label)
-        capture("en-request")
-        XCTAssertTrue(app.staticTexts["chosen-focus"].label.contains("Chest"), "The request fills in the choices below it")
-        app.buttons["clear-request"].tap()
-        XCTAssertTrue(waitUntil { !understood.exists })
-    }
-
     func testChoosingAMuscleOnTheBodyFiltersTheLibrary() {
         app.launch()
         openTab(2)

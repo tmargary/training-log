@@ -59,12 +59,12 @@ public enum AIWorkout {
         var lines = ["Goal: \(goal). Time: \(checkIn.minutes) minutes. Effort: \(effort)."]
         if checkIn.energy == "high" { lines.append(hardDay) }
         if let weight = data.series(.weights, field: "kg").last { lines.append("Body weight: \(number(weight.value)) kg.") }
-        if checkIn.targets?.isEmpty == false { lines.append("Train \(checkIn.trainingScope).") }
+        if let targets = checkIn.targets, !targets.isEmpty { lines.append("Train only: \(targets.joined(separator: ", ")).") }
         else {
             let priorities = data.trainingPreferences.priorities.flatMap(\.muscles).sorted()
             lines.append("Full body." + (priorities.isEmpty ? "" : " Priority: \(priorities.joined(separator: ", "))."))
         }
-        lines += checkIn.limits.map { $0 + "." }
+        if !checkIn.sore.isEmpty { lines.append("Sore, avoid: \(checkIn.sore.joined(separator: ", ")).") }
 
         let week = data.workouts.filter { $0.status == .completed && now.timeIntervalSince($0.startedAt) < 7 * 86_400 }
             .sorted { $0.startedAt > $1.startedAt }.prefix(7)

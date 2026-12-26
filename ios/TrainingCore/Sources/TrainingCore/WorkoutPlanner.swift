@@ -15,10 +15,6 @@ public struct WorkoutCheckIn: Codable, Equatable, Sendable {
     public var onlyTargets: Bool?
     /// Also return every exercise that could be in the plan, for the AI creator to choose from.
     public var pool: Bool?
-    /// Muscles whose exercises are left out altogether.
-    public var skip: [String]?
-    /// "dumbbells" or "bodyweight" to limit this one workout.
-    public var gear: String?
     public init(minutes: Int = 60, energy: String = "normal", sore: [String] = [], dumbbellsToday: Bool = false, swaps: [String: String] = [:]) {
         self.minutes = minutes; self.energy = energy; self.sore = sore; self.dumbbellsToday = dumbbellsToday; self.swaps = swaps
     }

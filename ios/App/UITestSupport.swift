@@ -23,9 +23,6 @@ enum UITestSupport {
     static let nextExerciseSeconds = ProcessInfo.processInfo.environment["UI_TEST_NEXT_EXERCISE"].flatMap { Double($0) }
     /// Stands in for the language model, which the simulator does not have.
     nonisolated static let standsInForModel = ProcessInfo.processInfo.arguments.contains("-ui-test-store-id") && ProcessInfo.processInfo.environment["UI_TEST_AI"] != nil
-    /// The muscle groups the language model would read in a typed request.
-    nonisolated static let requestFocus: [TrainingPreferences.Priority]? = ProcessInfo.processInfo.arguments.contains("-ui-test-store-id")
-        ? ProcessInfo.processInfo.environment["UI_TEST_REQUEST"].map { $0.split(separator: ",").compactMap { TrainingPreferences.Priority(rawValue: String($0)) } } : nil
     /// How long the closed ring of a finished workout stays. Left out, it is not shown at all.
     static let finishSeconds = ProcessInfo.processInfo.environment["UI_TEST_FINISH"].flatMap { Double($0) }
     #else
@@ -34,7 +31,6 @@ enum UITestSupport {
     static let nextExerciseSeconds: Double? = nil
     static let finishSeconds: Double? = nil
     nonisolated static let standsInForModel = false
-    nonisolated static let requestFocus: [TrainingPreferences.Priority]? = nil
     #endif
 
     /// Identifier of the isolated store, or nil outside UI tests.

@@ -44,7 +44,7 @@ struct WorkoutBuilderCard: View {
             else { WideButtonLabel(title: model.ai == nil ? language.text("Create workout", "Կազմել մարզումը") : language.text("Create another", "Կազմել նորը"), systemImage: "sparkles") }
         }
         .buttonStyle(.borderedProminent).tint(.prominentFill).disabled(model.isAsking).accessibilityIdentifier("create-with-ai")
-        if let problem = model.problem { caution(problem.message(language)) }
+        if let problem = model.problem { caution(explain(problem)) }
         else if model.failed { caution(language.text("The AI could not build it. Try again, or use the algorithm.", "ԱԲ-ն չկարողացավ կազմել։ Փորձիր նորից կամ ընտրիր ալգորիթմը։")) }
         else if let reason = model.ai?.reason { Text(reason).font(.subheadline).accessibilityIdentifier("ai-reason") }
         rules
@@ -95,6 +95,14 @@ struct WorkoutBuilderCard: View {
     }
 
     private func caution(_ text: String) -> some View { Text(text).font(.subheadline).foregroundStyle(Color.caution) }
+
+    private func explain(_ failure: AIWorkoutModel.Failure) -> String {
+        switch failure {
+        case .deviceNotSupported: language.text("This iPhone does not support Apple Intelligence.", "Այս iPhone-ը չի աջակցում Apple Intelligence-ը։")
+        case .turnedOff: language.text("Turn on Apple Intelligence in Settings.", "Միացրու Apple Intelligence-ը Կարգավորումներում։")
+        case .notReady: language.text("The model is still downloading. Try again later.", "Մոդելը դեռ ներբեռնվում է։ Փորձիր ավելի ուշ։")
+        }
+    }
 }
 
 extension WorkoutStore {

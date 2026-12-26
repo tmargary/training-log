@@ -31,7 +31,6 @@ final class SessionExchangeTests: XCTestCase {
     func testTheBriefingCarriesTheFormAndTheExercises() {
         var today = WorkoutCheckIn(minutes: 45)
         today.targets = ["chest"]
-        today.onlyTargets = true
         let text = SessionExchange.briefing(data: TrainingData(), exercises: [bench], today: today) { _ in ["chest"] }
         XCTAssertTrue(text.contains("Time: 45 minutes") && text.contains("Train: only chest"))
         XCTAssertTrue(text.contains("\"amoor\":1"))
