@@ -98,7 +98,7 @@ final class PlanningViewModel {
             let prompt = AIWorkout.prompt(plan: base, data: data, checkIn: request, name: name)
             let answer = try await AIWorkoutModel.choose(prompt, rules: data.coachingRules)
             removed = []
-            ai = (AIWorkout.assemble(picks: answer.picks, from: base, minutes: request.minutes), answer.reason, data)
+            ai = (AIWorkout.assemble(picks: answer.picks, from: base, minutes: request.minutes, hard: request.energy == "high"), answer.reason, data)
         } catch let failure as AIWorkoutModel.Failure {
             problem = failure
         } catch {
@@ -224,6 +224,11 @@ struct PlanningView: View {
                     Text(language.text("Normal", "Սովորական")).tag("normal")
                     Text(language.text("Hard", "Ծանր")).tag("high")
                 }.pickerStyle(.segmented)
+                if model.checkIn.energy == "high" {
+                    Text(language.text("Heavier multi-joint lifts, one more set for each, and sets end 1–2 reps short of failure.",
+                                       "Ավելի ծանր բազային վարժություններ՝ մեկ մոտեցում ավելի, իսկ մոտեցումներն ավարտվում են ձախողումից 1–2 կրկնություն առաջ։"))
+                        .font(.caption).foregroundStyle(Color.secondaryText)
+                }
             }
             SessionFocusPicker(model: model, language: language)
             DisclosureGroup {

@@ -371,7 +371,7 @@ const COACHED_STEP = 0.1, COACHED_EXTRA_REPS = 2;
 function suggestCoachedLoad(rx,hist,load,increment,sets){
   const last = hist[0];
   const reps = Array(rx.sets).fill(rx.lo);
-  if (sets.some(set => set.rir != null && set.rir < rx.rlo)) {
+  if (sets.some(set => set.rir != null && set.rir < leastRir(set,rx.rlo))) {
     const lighter = increment > 0 && increment <= load * 0.15 ? load-increment : load;
     return {kind:'recover',load:Math.round(lighter*100)/100,reps,last};
   }
@@ -379,17 +379,17 @@ function suggestCoachedLoad(rx,hist,load,increment,sets){
     if (!visit || visit.deload || modeLoad(visit.sets) !== load) return false;
     const work = visit.sets.filter(set => set.w === load);
     const top = work.at(-1)?.rir == null && increment > load * COACHED_STEP ? rx.hi + COACHED_EXTRA_REPS : rx.hi;
-    return work.length >= rx.sets && work.every(set => set.r >= top && (set.rir == null || set.rir >= rx.rlo));
+    return work.length >= rx.sets && work.every(set => set.r >= top && (set.rir == null || set.rir >= leastRir(set,rx.rlo)));
   };
   if (increment > 0 && qualifies(last) && qualifies(hist[1])) {
     return {kind:'up',load:Math.round((load+increment)*100)/100,reps,last,inc:increment};
   }
   // Below the top of the range, a set without RIR also earns one more rep.
-  const effort = sets.at(-1).rir;
-  const comfortable = effort != null ? effort >= rx.rlo : sets.every(set => set.r >= rx.lo) && sets.some(set => set.r < rx.hi);
+  const effort = sets.at(-1).rir, floor = leastRir(sets.at(-1),rx.rlo);
+  const comfortable = effort != null ? effort >= floor : sets.every(set => set.r >= rx.lo) && sets.some(set => set.r < rx.hi);
   return {kind:comfortable ? 'reps' : 'steady',load,last,reps:reps.map((fallback,index) => {
     const previous = sets[index];
-    return previous ? Math.max(fallback,Math.min(rx.hi,previous.r + (comfortable && previous.rir !== rx.rlo ? 1 : 0))) : fallback;
+    return previous ? Math.max(fallback,Math.min(rx.hi,previous.r + (comfortable && previous.rir !== leastRir(previous,rx.rlo) ? 1 : 0))) : fallback;
   })};
 }
 
@@ -401,7 +401,7 @@ function suggest(exId, rx, hist, s){
   if (last.deload) return { kind:'resume', load:L, reps: fill(rx.lo), last };
   const atL = last.sets.filter(t => t.w === L), sets = atL.length ? atL : last.sets;
   if (rx.coached) return suggestCoachedLoad(rx,hist,L,inc,sets);
-  const tooHard = rx.baseRlo != null && sets.some(t => t.rir != null && t.rir < rx.baseRlo - 1);
+  const tooHard = rx.baseRlo != null && sets.some(t => t.rir != null && t.rir < leastRir(t,rx.baseRlo) - 1);
   const allTop = sets.every(t => t.r >= rx.hi), allIn = sets.every(t => t.r >= rx.lo);
   if (allTop && !tooHard) {
     if (inc > 0) return { kind:'up', load: Math.round((L+inc)*100)/100, reps: fill(rx.lo), last, inc };
@@ -488,7 +488,10 @@ function streak(sessions, s, today){
 }
 // working sets only: drop sets are logged and counted in tonnage, but excluded from progression, e1RM and records
 function num(v){ const x = parseNum(v); return isFinite(x) ? x : 0; }
-function setsOf(e){ if(exInfo(e.ex).unit==='s')return []; return (e.sets||[]).filter(t => t && t.done && !t.drop && num(t.r) > 0).map(t => ({ w: num(t.w), r: num(t.r), rir: t.rir==null||t.rir===''?null:+t.rir })); }
+// `aim` is the reps in reserve that the plan asked for, where it is known.
+function setsOf(e){ if(exInfo(e.ex).unit==='s')return []; return (e.sets||[]).filter(t => t && t.done && !t.drop && num(t.r) > 0).map(t => ({ w: num(t.w), r: num(t.r), rir: t.rir==null||t.rir===''?null:+t.rir, ...(Number.isInteger(e.targetRir) ? {aim:e.targetRir} : {}) })); }
+// A set that ends where its plan asked was not too hard, even on a day that asked for more than usual.
+function leastRir(set, usual){ return Math.min(usual, set.aim ?? usual); }
 function bestBefore(exId, sessions, cur){ let b = null; for (const x of exerciseWorkoutHistory(exId, sessions, cur)) { const v = bestE1(x.sets); if (v != null && (b == null || v > b)) b = v; } return b; }
 function tonnage(sess){ let t = 0; for (const e of sess.exercises||[]) { if (exInfo(e.ex).unit === 'm') continue; for (const z of e.sets||[]) if (z && z.done) t += num(z.w)*num(z.r); } return Math.round(t); }
 function sessionPRs(sess, sessions){
@@ -1201,7 +1204,7 @@ function muscleCoverage(sessions, draft = null, now = Date.now()){
 
 const PLANNER = Object.freeze({
   defaultMinutes:60, minMinutes:10, maxMinutes:180, warmupSeconds:480, transitionSeconds:75,
-  fatigueHours:48, hardRir:1, difficultThreshold:1.25, moderateThreshold:2.1,
+  fatigueHours:48, hardRir:1, heavyShare:0.7, difficultThreshold:1.25, moderateThreshold:2.1,
   maxExercises:10, followUpLoadLimit:1.6,
 });
 
@@ -1233,6 +1236,18 @@ const MOVEMENT_BY_ID = new Map(Object.entries(ADAPTIVE_MOVEMENTS).flatMap(([patt
 const ADAPTIVE_BODYWEIGHT = new Set('wall_push push_up prone_w chair_squat glute_bridge bw_calf dead_bug hyper_bw plank side_plank hollow_hold heel_dig_bridge side_lying_adduction prone_back_extension'.split(' '));
 const ADAPTIVE_DUMBBELL = new Set('db_floor_press flat_db incline_db incline_db_fly db_reverse_curl db_wrist_curl db_shrug sa_row goblet db_rdl db_ohp db_lat_raise db_curl incline_db_curl hammer_curl db_oh_ext carry farmer'.split(' '));
 const ADAPTIVE_HEAVY = new Set('bench incline_barbell decline_bench squat hack_squat bulgarian_hack_squat smith_squat pendulum_squat rdl db_rdl trap_dl conv_dl bent_barbell_row bss pull_up chin_up plate_tbar kettlebell_swing'.split(' '));
+// How demanding a lift is, from the muscles it works at once and the weight that has to be controlled:
+// 5 heavy free lifts for the whole body, 4 other heavy lifts, 3 free weights and big leg machines, 2 guided or lighter
+// multi-joint work, 1 single-joint work and core, 0 beginner versions for training without equipment.
+const LIFT_RANKS = {
+  5: 'squat conv_dl trap_dl rdl bent_barbell_row',
+  4: 'bench incline_barbell decline_bench pull_up chin_up dip bss bulgarian_hack_squat hack_squat pendulum_squat smith_squat db_rdl plate_tbar',
+  3: 'incline_db flat_db db_ohp leg_press lunge reverse_lunge goblet sa_row hip_thrust kettlebell_swing smith_incline smith_flat',
+  2: 'machine_press incline_machine iso_lateral_press db_floor_press push_up machine_ohp lat_pd neutral_pd seated_row machine_row cs_row single_leg_press hip_thrust_machine carry farmer',
+  0: 'wall_push chair_squat prone_w glute_bridge bw_calf heel_dig_bridge side_lying_adduction prone_back_extension',
+};
+const RANK_BY_ID = new Map(Object.entries(LIFT_RANKS).flatMap(([rank,ids]) => ids.split(' ').map(id => [id,Number(rank)])));
+const liftRank = id => RANK_BY_ID.get(id) ?? 1;
 const GYM_ALTERNATIVES = {
   chair_squat:['leg_press','goblet','squat','hack_squat','smith_squat','pendulum_squat','single_leg_press'],
   prone_w:['face_pull','rev_pec','cs_row','seated_row','machine_row','sa_row','plate_tbar','bent_barbell_row'],
@@ -1344,7 +1359,8 @@ function adaptiveSeconds(items){
 }
 
 // `targets` are muscles the user wants to train whatever the week already holds. `fill` uses the whole time.
-function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], preferGym = false, targets = [], fill = false, focused = false}){
+// `heavy` puts difficult and multi-joint exercises before easier ones, within the same limits on soreness and recovery.
+function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], preferGym = false, targets = [], fill = false, focused = false, heavy = false}){
   const prefs = checkInValues(checkIn);
   const recovery = workoutRecovery(coverage.evidence,now);
   const assessed = catalog.map(item => evaluatePlannerCandidate(item,recovery,prefs));
@@ -1371,15 +1387,16 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
   const count = key => item => selected.filter(other => other[key] === item[key]).length;
   const samePattern = count('pattern');
   const trains = (item,muscle) => item.roles[muscle] === 1;
+  const harder = (a,b) => heavy ? liftRank(b.id) - liftRank(a.id) : 0;
   // Among the allowed: what the user does, on real weights, before what a spare minute could hold.
   const done = new Set(coverage.evidence.map(set => exerciseNameKey(set.id)));
   const usual = item => done.has(exerciseNameKey(item.id));
   const rank = (a,b) => Number(!!a.suggestLess) - Number(!!b.suggestLess) || samePattern(a) - samePattern(b)
-    || Number(!!b.preferred) - Number(!!a.preferred) || Number(usual(b)) - Number(usual(a))
+    || Number(!!b.preferred) - Number(!!a.preferred) || harder(a,b) || Number(usual(b)) - Number(usual(a))
     || Number(ADAPTIVE_BODYWEIGHT.has(a.id)) - Number(ADAPTIVE_BODYWEIGHT.has(b.id))
     || Number(b.compound) - Number(a.compound) || a.load - b.load || (a.id < b.id ? -1 : 1);
   // Gains level off at about eleven sets for a muscle in one session.
-  const setsOf = item => item.slot?.sets || 2;
+  const setsOf = item => (item.slot?.sets || 2) + (item.extraSet || 0);
   const over = item => Object.entries(item.roles).some(([id,credit]) => credit === 1
     && selected.reduce((sum,other) => sum + (other.roles[id] || 0)*setsOf(other),0) + setsOf(item) > 11);
   // Targets come first and take up to three quarters of the time, in turns when there are several.
@@ -1399,7 +1416,7 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
         sum + Math.max(0,Math.min(coverage.gaps[id],credit)-Math.min(coverage.gaps[id],projected[id]||0)),0);
       const newArea = !areas.has(item.area);
       const breadth = newArea && item.area !== 'core' ? 1.8 : 0;
-      const energy = prefs.energy === 'low' ? -0.7*(item.demand-1) : prefs.energy === 'high' && item.compound ? 0.22*(item.demand-1) : 0;
+      const energy = prefs.energy === 'low' ? -0.7*(item.demand-1) : prefs.energy === 'high' && item.compound ? (heavy ? 0.8*(liftRank(item.id)-2) : 0.22*(item.demand-1)) : 0;
       const preference = (roles.some(([id]) => priorities.includes(id)) ? 0.07 : 0) + (item.preferred ? 0.05 : 0);
       const primary = roles.filter(([,credit]) => credit === 1);
       const freshness = Math.max(0,...primary.map(([id]) => {
@@ -1414,7 +1431,8 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
       const usefulFollowUp = newWork && !item.sore.length
         && (item.load < PLANNER.followUpLoadLimit || lightAlternative);
       const value = (item.compound ? 0.65 : 0) + (newArea ? 0.7 : 0) + freshness;
-      const cost = 1 + item.seconds/390;
+      // A heavy lift takes longer. On a hard day that is no reason to pass it over.
+      const cost = heavy && item.compound ? 1 : 1 + item.seconds/390;
       const continuity = item.continuity || 0;
       const preferenceCost = item.suggestLess ? 2 : 1;
       const untrained = !starter && !item.sore.length && item.load < PLANNER.followUpLoadLimit
@@ -1443,7 +1461,11 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
     const lateral = (selected.length >= 2 || !balanced) && !patterns.has('shoulders')
       && candidates.filter(({item}) => item.directLateral && !item.sore.length && item.load < PLANNER.moderateThreshold)
         .sort(compare('score'))[0];
-    const choice = lateral || directGap || balanced || gaps[0] || followUps[0];
+    // On a hard day the big lifts, one of each movement, take most of the session before the small ones.
+    const big = heavy && adaptiveSeconds(selected) < prefs.minutes*60*PLANNER.heavyShare
+      && candidates.filter(({item}) => item.demand >= 2 && !item.suggestLess && !item.sore.length && item.load < PLANNER.moderateThreshold)
+        .sort((a,b) => Number(areas.has(a.item.area)) - Number(areas.has(b.item.area)) || compare('score')(a,b))[0];
+    const choice = big || lateral || directGap || balanced || gaps[0] || followUps[0];
     if (!choice) break;
     record(choice.item);
   }
@@ -1455,7 +1477,7 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
     const next = assessed.filter(item => allowed(item) && !over(item) && fits(item) && samePattern(item) < (focused ? 4 : 2))
       .sort((a,b) => Number(!!a.suggestLess) - Number(!!b.suggestLess)
         || Number(ADAPTIVE_BODYWEIGHT.has(a.id)) - Number(ADAPTIVE_BODYWEIGHT.has(b.id))
-        || samePattern(a) - samePattern(b) || Number(!!a.blocked) - Number(!!b.blocked)
+        || samePattern(a) - samePattern(b) || Number(!!a.blocked) - Number(!!b.blocked) || harder(a,b)
         || (a.blocked ? a.demand - b.demand : 0) || worked(a) - worked(b) || rank(a,b))[0];
     if (!next) break;
     record(next);
@@ -1476,7 +1498,7 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
 function orderAdaptiveItems(items,targets = []){
   const first = item => Number(targets.some(id => item.roles[id] === 1));
   return items.sort((a,b) => Number(a.bonus)-Number(b.bonus) || Number(b.compound)-Number(a.compound) || first(b)-first(a)
-    || (a.compound && b.compound ? b.demand-a.demand : 0));
+    || (a.compound && b.compound ? liftRank(b.id)-liftRank(a.id) : 0));
 }
 
 function describeAdaptivePlan(items,coverage,assessed,prefs){
@@ -1798,6 +1820,13 @@ const SET_STYLES = ['standard','wide','narrow','single'];
     }
     return [...best.values()].sort((a,b) => b.pct - a.pct);
   }
+function withoutBeginnerMoves(catalog,{hard,favorite}){
+    const weighted = new Set(catalog.filter(item => !ADAPTIVE_BODYWEIGHT.has(item.id))
+      .flatMap(item => Object.keys(item.roles).filter(id => item.roles[id] === 1)));
+    const easy = id => liftRank(id) === 0 || (hard && id === 'push_up');
+    return catalog.filter(item => !easy(item.id) || favorite(item.id)
+      || !Object.keys(item.roles).filter(id => item.roles[id] === 1).every(id => weighted.has(id)));
+  }
 function nativePlan(inputJSON) {
     const input = JSON.parse(inputJSON); nativeNow = input.now;
     const backup = input.backup;
@@ -1813,15 +1842,24 @@ function nativePlan(inputJSON) {
     const checkIn = input.checkIn;
     const excluded = personalPlan?.isExcluded ?? nativeListed('disliked');
     const targets = checkIn.targets?.length ? checkIn.targets : plannerPriorities();
-    const catalog = adjustSuggestedCandidates(adaptiveCatalogue(c,coverage,!!checkIn.dumbbellsToday,S.sessions,policy)
-      .filter(item => !excluded(item.id) && (!checkIn.onlyTargets || targets.some(id => item.roles[id] === 1))),policy,nativeNow,recent.ids);
     const favorite = nativeListed('liked');
+    const available = adaptiveCatalogue(c,coverage,!!checkIn.dumbbellsToday,S.sessions,policy).filter(item => !excluded(item.id));
+    const catalog = adjustSuggestedCandidates(withoutBeginnerMoves(available,{hard:checkIn.energy === 'high',favorite})
+      .filter(item => !checkIn.onlyTargets || targets.some(id => item.roles[id] === 1)),policy,nativeNow,recent.ids);
+    // A hard day gives every multi-joint lift one more set, before the time is shared out. It is added to what the
+    // week prescribes, so an easing-in week keeps it. A deload week does not.
+    if (checkIn.energy === 'high') for (const item of catalog) {
+      if (!item.compound || exInfo(item.id).unit === 's') continue;
+      const rx = rxFor(item.slot,c.wk,s);
+      if (rx.flags.includes('deload')) continue;
+      Object.assign(item,{extraSet:1, sets:rx.sets+1, extension:null, seconds:item.seconds + workSec(item.id) + rx.rest});
+    }
     // Enough to win its movement pattern. Recovery, time and sore muscles still decide first.
     const sore = new Set(checkIn.sore);
     for (const item of catalog)
       if (favorite(item.id) && !Object.keys(item.roles).some(id => sore.has(id))) item.continuity = (item.continuity || 0) + 6;
     const suggested = adaptiveWorkout({coverage,catalog,checkIn,now:nativeNow,priorities:targets,preferGym:Boolean(personalPlan?.gym),
-      targets,fill:true,focused:!!checkIn.onlyTargets});
+      targets,fill:true,focused:!!checkIn.onlyTargets,heavy:checkIn.energy === 'high'});
     // Chosen exchanges, by the same rules as the web preview: they must be usable, distinct and fit in the time.
     const prefs = checkInValues(checkIn), recovery = workoutRecovery(coverage.evidence,nativeNow);
     const assessed = catalog.map(item => evaluatePlannerCandidate(item,recovery,prefs));
@@ -1844,15 +1882,23 @@ function nativePlan(inputJSON) {
     const cur = {id:'native-preview',date:today(),startedAt:nativeNow};
     const styles = currentStyles(S.sessions), comparable = comparableSessions(S.sessions);
     const prescribe = item => {
-      const rx = rxFor(item.slot,c.wk,s);
+      // The weight follows the usual prescription. A hard day changes only the sets and how close to failure they end.
+      const rx = rxFor(item.slot,c.wk,s), sets = rx.sets + (item.extraSet || 0);
       const history = exerciseWorkoutHistory(item.id,comparable,cur,true);
       const suggestion = suggest(item.id,rx,history,s);
-      return {id:item.id,sets:rx.sets,low:rx.lo,high:rx.hi,rir:rx.rlo,rest:rx.rest,load:suggestion.load,amount:exInfo(item.id).unit==='s' ? suggestedHold(item.id,rx,S.sessions,cur) : suggestion.reps[0],amounts:exInfo(item.id).unit==='s' ? Array(rx.sets).fill(suggestedHold(item.id,rx,S.sessions,cur)) : suggestion.reps,reason:suggestion.kind,style:styles[styleKey(item.id)]};
+      const harder = checkIn.energy === 'high' && !rx.flags.includes('deload') && rx.rlo != null;
+      const rir = harder ? Math.min(2,Math.max(1,rx.rlo-1)) : rx.rlo;
+      const reps = Array.from({length:sets},(_,i) => suggestion.reps[Math.min(i,suggestion.reps.length-1)]);
+      return {id:item.id,sets,low:rx.lo,high:rx.hi,rir,rest:rx.rest,load:suggestion.load,amount:exInfo(item.id).unit==='s' ? suggestedHold(item.id,rx,S.sessions,cur) : suggestion.reps[0],amounts:exInfo(item.id).unit==='s' ? Array(sets).fill(suggestedHold(item.id,rx,S.sessions,cur)) : reps,reason:suggestion.kind,style:styles[styleKey(item.id)]};
     };
     const items = plan.items.map(prescribe);
+    // What the AI chooses from. On a hard day a movement offers only its three most demanding lifts.
+    const demanding = (item,index,all) => checkIn.energy !== 'high' || !item.compound
+      || all.filter(other => other.pattern === item.pattern && liftRank(other.id) > liftRank(item.id)).length < 3;
     const candidates = checkIn.pool ? assessed.filter(item => !item.sore.length && item.blocked !== 'sore' && !(item.backSensitive && item.blocked === 'recovery'))
-      .sort((a,b) => Number(!!a.blocked)-Number(!!b.blocked) || Number(planned.has(b.id))-Number(planned.has(a.id)) || Number(b.compound)-Number(a.compound))
-      .slice(0,30).map(item => ({exercise:prescribe(item),roles:item.roles,compound:!!item.compound,seconds:item.seconds})) : undefined;
+      .filter(demanding).sort((a,b) => Number(!!a.blocked)-Number(!!b.blocked) || Number(planned.has(b.id))-Number(planned.has(a.id))
+        || Number(b.compound)-Number(a.compound) || liftRank(b.id)-liftRank(a.id))
+      .slice(0,30).map(item => ({exercise:prescribe(item),roles:item.roles,compound:!!item.compound,movement:item.pattern,difficulty:liftRank(item.id),seconds:item.seconds})) : undefined;
     return JSON.stringify({items,candidates,minutes:plan.minutes,credits:coverage.credits,gaps:coverage.gaps,unmapped:[...coverage.unmapped],deferred:plan.deferred,unknownEffort:plan.unknownEffort,
       alternatives,originals:Object.fromEntries(plan.items.map(item=>[item.id,item.original])),offersDumbbells,gainsWeightFast});
   }

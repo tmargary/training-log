@@ -1,6 +1,6 @@
 const PLANNER = Object.freeze({
   defaultMinutes:60, minMinutes:10, maxMinutes:180, warmupSeconds:480, transitionSeconds:75,
-  fatigueHours:48, hardRir:1, difficultThreshold:1.25, moderateThreshold:2.1,
+  fatigueHours:48, hardRir:1, heavyShare:0.7, difficultThreshold:1.25, moderateThreshold:2.1,
   maxExercises:10, followUpLoadLimit:1.6,
 });
 
@@ -32,6 +32,18 @@ const MOVEMENT_BY_ID = new Map(Object.entries(ADAPTIVE_MOVEMENTS).flatMap(([patt
 const ADAPTIVE_BODYWEIGHT = new Set('wall_push push_up prone_w chair_squat glute_bridge bw_calf dead_bug hyper_bw plank side_plank hollow_hold heel_dig_bridge side_lying_adduction prone_back_extension'.split(' '));
 const ADAPTIVE_DUMBBELL = new Set('db_floor_press flat_db incline_db incline_db_fly db_reverse_curl db_wrist_curl db_shrug sa_row goblet db_rdl db_ohp db_lat_raise db_curl incline_db_curl hammer_curl db_oh_ext carry farmer'.split(' '));
 const ADAPTIVE_HEAVY = new Set('bench incline_barbell decline_bench squat hack_squat bulgarian_hack_squat smith_squat pendulum_squat rdl db_rdl trap_dl conv_dl bent_barbell_row bss pull_up chin_up plate_tbar kettlebell_swing'.split(' '));
+// How demanding a lift is, from the muscles it works at once and the weight that has to be controlled:
+// 5 heavy free lifts for the whole body, 4 other heavy lifts, 3 free weights and big leg machines, 2 guided or lighter
+// multi-joint work, 1 single-joint work and core, 0 beginner versions for training without equipment.
+const LIFT_RANKS = {
+  5: 'squat conv_dl trap_dl rdl bent_barbell_row',
+  4: 'bench incline_barbell decline_bench pull_up chin_up dip bss bulgarian_hack_squat hack_squat pendulum_squat smith_squat db_rdl plate_tbar',
+  3: 'incline_db flat_db db_ohp leg_press lunge reverse_lunge goblet sa_row hip_thrust kettlebell_swing smith_incline smith_flat',
+  2: 'machine_press incline_machine iso_lateral_press db_floor_press push_up machine_ohp lat_pd neutral_pd seated_row machine_row cs_row single_leg_press hip_thrust_machine carry farmer',
+  0: 'wall_push chair_squat prone_w glute_bridge bw_calf heel_dig_bridge side_lying_adduction prone_back_extension',
+};
+const RANK_BY_ID = new Map(Object.entries(LIFT_RANKS).flatMap(([rank,ids]) => ids.split(' ').map(id => [id,Number(rank)])));
+const liftRank = id => RANK_BY_ID.get(id) ?? 1;
 const GYM_ALTERNATIVES = {
   chair_squat:['leg_press','goblet','squat','hack_squat','smith_squat','pendulum_squat','single_leg_press'],
   prone_w:['face_pull','rev_pec','cs_row','seated_row','machine_row','sa_row','plate_tbar','bent_barbell_row'],
@@ -143,7 +155,8 @@ function adaptiveSeconds(items){
 }
 
 // `targets` are muscles the user wants to train whatever the week already holds. `fill` uses the whole time.
-function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], preferGym = false, targets = [], fill = false, focused = false}){
+// `heavy` puts difficult and multi-joint exercises before easier ones, within the same limits on soreness and recovery.
+function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], preferGym = false, targets = [], fill = false, focused = false, heavy = false}){
   const prefs = checkInValues(checkIn);
   const recovery = workoutRecovery(coverage.evidence,now);
   const assessed = catalog.map(item => evaluatePlannerCandidate(item,recovery,prefs));
@@ -170,15 +183,16 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
   const count = key => item => selected.filter(other => other[key] === item[key]).length;
   const samePattern = count('pattern');
   const trains = (item,muscle) => item.roles[muscle] === 1;
+  const harder = (a,b) => heavy ? liftRank(b.id) - liftRank(a.id) : 0;
   // Among the allowed: what the user does, on real weights, before what a spare minute could hold.
   const done = new Set(coverage.evidence.map(set => exerciseNameKey(set.id)));
   const usual = item => done.has(exerciseNameKey(item.id));
   const rank = (a,b) => Number(!!a.suggestLess) - Number(!!b.suggestLess) || samePattern(a) - samePattern(b)
-    || Number(!!b.preferred) - Number(!!a.preferred) || Number(usual(b)) - Number(usual(a))
+    || Number(!!b.preferred) - Number(!!a.preferred) || harder(a,b) || Number(usual(b)) - Number(usual(a))
     || Number(ADAPTIVE_BODYWEIGHT.has(a.id)) - Number(ADAPTIVE_BODYWEIGHT.has(b.id))
     || Number(b.compound) - Number(a.compound) || a.load - b.load || (a.id < b.id ? -1 : 1);
   // Gains level off at about eleven sets for a muscle in one session.
-  const setsOf = item => item.slot?.sets || 2;
+  const setsOf = item => (item.slot?.sets || 2) + (item.extraSet || 0);
   const over = item => Object.entries(item.roles).some(([id,credit]) => credit === 1
     && selected.reduce((sum,other) => sum + (other.roles[id] || 0)*setsOf(other),0) + setsOf(item) > 11);
   // Targets come first and take up to three quarters of the time, in turns when there are several.
@@ -198,7 +212,7 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
         sum + Math.max(0,Math.min(coverage.gaps[id],credit)-Math.min(coverage.gaps[id],projected[id]||0)),0);
       const newArea = !areas.has(item.area);
       const breadth = newArea && item.area !== 'core' ? 1.8 : 0;
-      const energy = prefs.energy === 'low' ? -0.7*(item.demand-1) : prefs.energy === 'high' && item.compound ? 0.22*(item.demand-1) : 0;
+      const energy = prefs.energy === 'low' ? -0.7*(item.demand-1) : prefs.energy === 'high' && item.compound ? (heavy ? 0.8*(liftRank(item.id)-2) : 0.22*(item.demand-1)) : 0;
       const preference = (roles.some(([id]) => priorities.includes(id)) ? 0.07 : 0) + (item.preferred ? 0.05 : 0);
       const primary = roles.filter(([,credit]) => credit === 1);
       const freshness = Math.max(0,...primary.map(([id]) => {
@@ -213,7 +227,8 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
       const usefulFollowUp = newWork && !item.sore.length
         && (item.load < PLANNER.followUpLoadLimit || lightAlternative);
       const value = (item.compound ? 0.65 : 0) + (newArea ? 0.7 : 0) + freshness;
-      const cost = 1 + item.seconds/390;
+      // A heavy lift takes longer. On a hard day that is no reason to pass it over.
+      const cost = heavy && item.compound ? 1 : 1 + item.seconds/390;
       const continuity = item.continuity || 0;
       const preferenceCost = item.suggestLess ? 2 : 1;
       const untrained = !starter && !item.sore.length && item.load < PLANNER.followUpLoadLimit
@@ -242,7 +257,11 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
     const lateral = (selected.length >= 2 || !balanced) && !patterns.has('shoulders')
       && candidates.filter(({item}) => item.directLateral && !item.sore.length && item.load < PLANNER.moderateThreshold)
         .sort(compare('score'))[0];
-    const choice = lateral || directGap || balanced || gaps[0] || followUps[0];
+    // On a hard day the big lifts, one of each movement, take most of the session before the small ones.
+    const big = heavy && adaptiveSeconds(selected) < prefs.minutes*60*PLANNER.heavyShare
+      && candidates.filter(({item}) => item.demand >= 2 && !item.suggestLess && !item.sore.length && item.load < PLANNER.moderateThreshold)
+        .sort((a,b) => Number(areas.has(a.item.area)) - Number(areas.has(b.item.area)) || compare('score')(a,b))[0];
+    const choice = big || lateral || directGap || balanced || gaps[0] || followUps[0];
     if (!choice) break;
     record(choice.item);
   }
@@ -254,7 +273,7 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
     const next = assessed.filter(item => allowed(item) && !over(item) && fits(item) && samePattern(item) < (focused ? 4 : 2))
       .sort((a,b) => Number(!!a.suggestLess) - Number(!!b.suggestLess)
         || Number(ADAPTIVE_BODYWEIGHT.has(a.id)) - Number(ADAPTIVE_BODYWEIGHT.has(b.id))
-        || samePattern(a) - samePattern(b) || Number(!!a.blocked) - Number(!!b.blocked)
+        || samePattern(a) - samePattern(b) || Number(!!a.blocked) - Number(!!b.blocked) || harder(a,b)
         || (a.blocked ? a.demand - b.demand : 0) || worked(a) - worked(b) || rank(a,b))[0];
     if (!next) break;
     record(next);
@@ -275,7 +294,7 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
 function orderAdaptiveItems(items,targets = []){
   const first = item => Number(targets.some(id => item.roles[id] === 1));
   return items.sort((a,b) => Number(a.bonus)-Number(b.bonus) || Number(b.compound)-Number(a.compound) || first(b)-first(a)
-    || (a.compound && b.compound ? b.demand-a.demand : 0));
+    || (a.compound && b.compound ? liftRank(b.id)-liftRank(a.id) : 0));
 }
 
 function describeAdaptivePlan(items,coverage,assessed,prefs){

@@ -108,6 +108,7 @@ public enum SessionExchange {
                       "- Train: " + (today.targets.map { "only \($0.joined(separator: ", "))" } ?? "full body")]
             if !today.sore.isEmpty { lines.append("- Sore, avoid: \(today.sore.joined(separator: ", "))") }
             if today.dumbbellsToday { lines.append("- Dumbbells are at hand") }
+            if today.energy == "high" { lines.append("- \(AIWorkout.hardDay)") }
             lines += ["", "## Always"]
         }
         let priorities = preferences.priorities.flatMap(\.muscles).sorted()
@@ -117,21 +118,35 @@ public enum SessionExchange {
 
         let weights = data.series(.weights, field: "kg").suffix(10)
         if !weights.isEmpty {
-            lines += ["", "## Body weight (kg)"] + weights.map { "- \($0.day): \(number($0.value))" }
+            lines += ["", "## Body weight (kg)"] + weights.map { "- \($0.day): \(AIWorkout.number($0.value))" }
         }
 
         let names = Dictionary(exercises.map { ($0.id, $0.en) }) { first, _ in first }
-        lines += ["", "## Workouts of the past 7 days (weight x reps @ reps left in reserve)"]
+        lines += ["", "## How to use my history",
+                  "Sets read as weight x reps @ reps left in reserve. Choose each weight, rep and set count from the last times I did the exercise: "
+                  + "add weight or reps where I had more in reserve than planned, hold or lower it where I reached failure or missed reps, "
+                  + "and spare muscles I trained hard in the last two days."]
+        lines += ["", "## Workouts of the past 7 days"]
         let week = data.workouts.filter { $0.status == .completed && now.timeIntervalSince($0.startedAt) < 7 * 86_400 }.sorted { $0.startedAt < $1.startedAt }
         if week.isEmpty { lines.append("None.") }
         for workout in week {
-            lines.append("### \(MetricService.day(workout.startedAt))")
+            let minutes = workout.finishedAt.map { Int(($0.timeIntervalSince(workout.startedAt) / 60).rounded()) } ?? 0
+            lines.append("### \(MetricService.day(workout.startedAt))" + (minutes > 0 ? " (\(minutes) min)" : ""))
+            if let note = workout.note, !note.isEmpty { lines.append("Note: \(note)") }
             for exercise in workout.exercises {
-                let sets = exercise.sets.filter(\.isWorkingSet).map { set in
-                    let amount = set.amount.map(number) ?? "?"
-                    return (set.weightKg.map { "\(number($0))x\(amount)" } ?? amount) + (set.rir.map { "@\($0)" } ?? "")
-                }
-                if !sets.isEmpty { lines.append("- \(names[exercise.definition.id] ?? exercise.definition.en): \(sets.joined(separator: ", "))") }
+                let sets = AIWorkout.history(of: exercise)
+                guard !sets.isEmpty else { continue }
+                let note = exercise.note.flatMap { $0.isEmpty ? nil : " (note: \($0))" } ?? ""
+                lines.append("- \(names[exercise.definition.id] ?? exercise.definition.en): \(sets)\(note)")
+            }
+        }
+
+        let older = AIWorkout.latest(in: data, since: 90, now: now).values.filter { $0.ago >= 7 }
+            .sorted { ($0.ago, $0.exercise.definition.en) < ($1.ago, $1.exercise.definition.en) }
+        if !older.isEmpty {
+            lines += ["", "## Last time for other exercises (past 3 months)"]
+            for last in older.prefix(40) {
+                lines.append("- \(names[last.exercise.definition.id] ?? last.exercise.definition.en), \(last.ago) days ago: \(AIWorkout.history(of: last.exercise))")
             }
         }
 
@@ -142,6 +157,4 @@ public enum SessionExchange {
         }
         return lines.joined(separator: "\n")
     }
-
-    private static func number(_ value: Double) -> String { value == value.rounded() ? String(Int(value)) : String(format: "%.1f", value) }
 }

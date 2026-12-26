@@ -43,6 +43,28 @@ final class PlannerTests: XCTestCase {
         XCTAssertEqual(first.items.map(\.id), repeatPlan.items.map(\.id))
         XCTAssertThrowsError(try planner.plan(data: TrainingData(), checkIn: WorkoutCheckIn(minutes: 0), now: now))
     }
+    func testBeginnerMovesAreOnlyForTrainingWithoutWeights() throws {
+        let beginner: Set = ["wall_push", "chair_squat", "prone_w", "glute_bridge", "bw_calf", "push_up"]
+        // Yesterday's heavy lifts are still resting: the easy versions must not take their place.
+        let yesterday = Int(now.timeIntervalSince1970 * 1000) - 20 * 3_600_000
+        let lifts = ["bench", "squat", "machine_row", "machine_press", "leg_press"].map { id in
+            let set = #"{"done":true,"w":60,"r":8,"rir":1,"at":\#(yesterday)}"#
+            return #"{"ex":"\#(id)","sets":[\#(set),\#(set),\#(set)]}"#
+        }.joined(separator: ",")
+        let backup = Data(#"{"app":"w26","version":1,"sessions":{"a":{"id":"a","date":"2026-11-30","status":"done","startedAt":\#(yesterday),"finishedAt":\#(yesterday),"exercises":[\#(lifts)]}}}"#.utf8)
+        let gym = try BackupService().preview(backup, existing: TrainingData(), catalog: []).after
+        for energy in ["normal", "high"] {
+            var checkIn = WorkoutCheckIn(energy: energy)
+            checkIn.pool = true
+            let plan = try SharedWorkoutPlanner().plan(data: gym, checkIn: checkIn, now: now)
+            XCTAssertFalse(plan.items.isEmpty)
+            let offered = Set(plan.items.map(\.id) + (plan.candidates ?? []).map(\.exercise.id))
+            XCTAssertEqual(offered.intersection(energy == "high" ? beginner : beginner.subtracting(["push_up"])), [], energy)
+        }
+        let home = TrainingData(collections: ["settings": .object(["nativeProfile": .object(["equipment": .string("bodyweight only")])])])
+        let plan = try SharedWorkoutPlanner().plan(data: home, checkIn: WorkoutCheckIn(energy: "high"), now: now)
+        XCTAssertFalse(beginner.isDisjoint(with: plan.items.map(\.id)), "\(plan.items.map(\.id))")
+    }
     func testRemovingExercisesShortensThePlan() throws {
         let plan = try SharedWorkoutPlanner().plan(data: TrainingData(), checkIn: WorkoutCheckIn(), now: now)
         let left = plan.removing([try XCTUnwrap(plan.items.first).id])
