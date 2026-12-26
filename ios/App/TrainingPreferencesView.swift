@@ -219,12 +219,13 @@ private extension TrainingPreferences.Equipment {
 extension TrainingPreferences.Priority {
     /// What the group covers on the body: its muscles and the narrow ones that count with them.
     var regions: [String] {
-        muscles + switch self {
+        let neighbours: [String] = switch self {
         case .back: ["upperTraps", "lowerBack"]
         case .arms: ["forearms"]
         case .legs: ["adductors"]
         default: []
         }
+        return muscles + neighbours
     }
 
     /// The group of a muscle on the body.
