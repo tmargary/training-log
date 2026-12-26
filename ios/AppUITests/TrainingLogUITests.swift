@@ -1650,6 +1650,29 @@ final class TrainingLogUITests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'workout-totals' AND label CONTAINS %@", progress)).firstMatch
     }
 
+    func testTheBodyKeepsItsSizeWhileMusclesAreChosen() {
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Settings"].waitForExistence(timeout: 15))
+        app.tabBars.buttons["Settings"].tap()
+        app.buttons["Training preferences"].firstMatch.tap()
+        let front = app.descendants(matching: .any)["body-front"].firstMatch
+        scroll(to: front)
+        XCTAssertTrue(front.waitForExistence(timeout: 5))
+        capture("en-priorities-none")
+        let size = front.frame.size
+        let chosen = app.staticTexts["chosen-priorities"]
+        // The chest, then a forearm, which counts with the arms.
+        front.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.26)).tap()
+        XCTAssertTrue(chosen.waitForExistence(timeout: 5))
+        XCTAssertEqual(chosen.label, "Chest")
+        XCTAssertEqual(front.frame.size.height, size.height, accuracy: 1)
+        front.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: 0.42)).tap()
+        XCTAssertTrue(waitUntil { chosen.label == "Chest, Arms" }, chosen.label)
+        XCTAssertEqual(front.frame.size.height, size.height, accuracy: 1)
+        XCTAssertEqual(front.frame.size.width, size.width, accuracy: 1)
+        capture("en-priorities-chosen")
+    }
+
     /// Finishes the open workout and waits for its summary.
     private func finishWorkout() {
         let finish = app.buttons["finish-workout"]

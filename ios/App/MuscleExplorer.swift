@@ -258,7 +258,7 @@ struct MuscleRolePicker: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            MuscleFigures(values: muscles, target: 1, language: language, select: advance).frame(maxWidth: .infinity, maxHeight: 230)
+            MuscleFigures(values: muscles, target: 1, language: language, select: advance).frame(maxWidth: .infinity).frame(height: 230)
             FlowLayout(spacing: 6) {
                 ForEach(MuscleNames.order.filter { muscles[$0] != nil }, id: \.self) { muscle in
                     let isPrimary = muscles[muscle] == 1
