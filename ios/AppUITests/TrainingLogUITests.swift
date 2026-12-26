@@ -498,7 +498,6 @@ final class TrainingLogUITests: XCTestCase {
         app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
         app.launch()
         chooseBackupFolder()
-        capture("en-folder")
 
         app.launchArguments = ["-ui-test-store-id", UUID().uuidString, "-training.language", "en"]
         app.launchEnvironment["UI_TEST_SEED"] = nil
