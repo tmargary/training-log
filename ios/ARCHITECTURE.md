@@ -267,4 +267,6 @@ npm test
 cd ios && xcodegen generate
 ```
 
+`App`, `AppTests` and `AppUITests` are synced folders: Xcode picks up their files itself. Generate the project again only when `project.yml` changes, or a file is added to `Shared` or `Widgets`.
+
 In an already sandboxed development environment, SwiftPM may require `--disable-sandbox` to avoid a nested sandbox error. This does not change the outer environment's permissions. Do not persist local signing identities or machine-specific build settings in version control.

@@ -20,7 +20,9 @@ targets:
     type: application
     platform: iOS
     sources:
-      - App
+      # Xcode reads these folders itself, so files that arrive with a pull are built without generating the project again.
+      - path: App
+        type: syncedFolder
       - path: Shared
         excludes: ["*.plist"]
     dependencies:
@@ -67,7 +69,9 @@ targets:
   TrainingLogUITests:
     type: bundle.ui-testing
     platform: iOS
-    sources: [AppUITests]
+    sources:
+      - path: AppUITests
+        type: syncedFolder
     dependencies:
       - target: TrainingLog
     settings:
@@ -77,7 +81,9 @@ targets:
   TrainingLogTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [AppTests]
+    sources:
+      - path: AppTests
+        type: syncedFolder
     dependencies:
       - target: TrainingLog
       - package: TrainingCore
