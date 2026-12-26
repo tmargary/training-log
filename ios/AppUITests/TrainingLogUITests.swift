@@ -1308,11 +1308,17 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         capture("en-history-calendar")
         let latest = card.label
+        // Where the body stands under the workout it belongs to. Months differ in height, so the page itself may move.
+        let front = app.descendants(matching: .any)["body-front"].firstMatch
+        XCTAssertTrue(front.waitForExistence(timeout: 5))
+        let offset = front.frame.minY - card.frame.minY, height = front.frame.height
         app.buttons["Previous month"].tap()
         XCTAssertTrue(days.firstMatch.waitForExistence(timeout: 5))
         try visibleDay().tap()
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in card.exists && card.label != latest }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed, "Choosing a day shows its workout")
+        XCTAssertTrue(waitUntil { abs(front.frame.minY - card.frame.minY - offset) < 1 && abs(front.frame.height - height) < 1 },
+                      "The body keeps its place when the day changes")
         card.tap()
         XCTAssertTrue(app.staticTexts["Muscles trained"].waitForExistence(timeout: 5))
         capture("en-history-detail")
