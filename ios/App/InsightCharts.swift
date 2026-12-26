@@ -85,8 +85,13 @@ struct InsightCharts: View {
         } header: {
             Text(language.text("Strength", "Ուժ"))
         } footer: {
-            if !series.isEmpty { Text(language.text("Estimated one-rep maximum, from your weight and reps.", "Մեկ կրկնության գնահատված առավելագույնը՝ ըստ քաշի և կրկնությունների։")) }
+            if !series.isEmpty { Text(language.text("Estimated one-rep maximum, from your weight and reps. A grey line is your heaviest weight, where there is too little to estimate from.",
+                                                   "Մեկ կրկնության գնահատված առավելագույնը՝ ըստ քաշի և կրկնությունների։ Մոխրագույն գիծը ամենածանր քաշն է, երբ գնահատելու տվյալները քիչ են։")) }
         }
+    }
+
+    private func heaviestWeights(of id: String) -> [Double]? {
+        store.exercise(id).map { ExerciseHistory.heaviestWeights(of: store.history(of: $0)) }
     }
 
     private func row(_ item: TrainingInsights.Strength, name: String) -> some View {
@@ -96,7 +101,12 @@ struct InsightCharts: View {
                 Text(name).font(.subheadline.weight(.semibold))
                 Text(language.text("Best ", "Լավագույնը՝ ") + language.kilograms(item.best.v, digits: 1)).font(.caption).monospacedDigit().foregroundStyle(Color.secondaryText)
             }.frame(maxWidth: .infinity, alignment: .leading)
-            if item.ser.count > 1 { Sparkline(values: item.ser.map(\.v)).frame(width: 60, height: 28) }
+            if item.ser.count > 1 {
+                Sparkline(values: item.ser.map(\.v)).frame(width: 60, height: 28)
+            } else if let weights = heaviestWeights(of: item.id), weights.count > 1 {
+                // Grey, because it is the weight on the bar and not an estimate.
+                Sparkline(values: weights, color: .secondaryText).frame(width: 60, height: 28)
+            }
         }.accessibilityElement(children: .combine)
     }
 }

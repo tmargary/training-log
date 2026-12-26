@@ -42,13 +42,15 @@ extension View {
 /// The shape of a trend without axes, for rows. The row itself says the numbers.
 struct Sparkline: View {
     let values: [Double]
+    /// Another colour than the usual one says that the line shows something else.
+    var color: Color?
 
     var body: some View {
         let low = values.min() ?? 0, high = values.max() ?? 0
         Chart(Array(values.enumerated()), id: \.offset) { index, value in
             LineMark(x: .value("", index), y: .value("", value))
-                .interpolationMethod(.monotone).lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)).foregroundStyle(.mint)
-            if index == values.count - 1 { PointMark(x: .value("", index), y: .value("", value)).symbolSize(22).foregroundStyle(Color.brand) }
+                .interpolationMethod(.monotone).lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)).foregroundStyle(color ?? .mint)
+            if index == values.count - 1 { PointMark(x: .value("", index), y: .value("", value)).symbolSize(22).foregroundStyle(color ?? .brand) }
         }
         .chartXAxis(.hidden).chartYAxis(.hidden).chartLegend(.hidden)
         .chartXScale(range: .plotDimension(padding: 4))
