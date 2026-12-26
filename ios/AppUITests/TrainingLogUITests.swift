@@ -103,20 +103,22 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(begin.waitForExistence(timeout: 10))
         XCTAssertTrue(begin.isHittable, "Start is in view without scrolling")
         capture("en-plan")
-        let first = app.buttons["planned-exercise"].firstMatch
-        for _ in 0..<4 where !(first.exists && first.isHittable) { app.swipeUp() }
-        capture("en-plan-exercises")
+        // Measured at the top of the page, where the tab bar is full.
         let raised = begin.frame
         app.swipeUp()
         XCTAssertTrue(waitUntil { begin.isHittable && begin.frame.minY > raised.minY + 20 && begin.frame.width < raised.width }, "Start moves beside the small tab bar")
         capture("en-plan-start-lowered")
         // The system restores the full tab bar at the top of the page.
-        app.swipeDown()
-        app.swipeDown()
+        for _ in 0..<4 where abs(begin.frame.minY - raised.minY) >= 2 { app.swipeDown() }
         XCTAssertTrue(waitUntil { begin.isHittable && abs(begin.frame.minY - raised.minY) < 2 }, "Start returns above the full tab bar")
         capture("en-plan-start-raised")
+        // The exercises are below the choices.
+        let first = app.buttons["planned-exercise"].firstMatch
+        let remove = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remove '")).firstMatch
+        for _ in 0..<4 where !(remove.exists && remove.isHittable) { app.swipeUp() }
+        capture("en-plan-exercises")
         let removed = first.label
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remove '")).firstMatch.tap()
+        remove.tap()
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in first.exists && first.label != removed }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 5), .completed, "A removed exercise leaves the plan")
         begin.tap()
