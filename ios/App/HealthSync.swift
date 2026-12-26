@@ -8,7 +8,7 @@ import os
 enum HealthSync {
     /// When the user turned syncing on, as seconds since 1970. Zero while it is off.
     static let sinceKey = "health.since"
-    private static let sentKey = "health.sentWorkouts", sentWeightsKey = "health.sentWeights", takenKey = "health.takenWeights"
+    private static let sentKey = "health.sentWorkouts", takenKey = "health.takenWeights"
     private static let takenNightsKey = "health.takenNights", filledKey = "health.sleptWorkouts"
     private static let store = HKHealthStore()
     private static let logger = Logger(subsystem: "com.tigran.traininglog", category: "Health")
