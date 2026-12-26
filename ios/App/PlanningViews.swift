@@ -98,7 +98,7 @@ final class PlanningViewModel {
             let prompt = AIWorkout.prompt(plan: base, data: data, checkIn: request, name: name)
             let answer = try await AIWorkoutModel.choose(prompt, rules: data.coachingRules)
             removed = []
-            ai = (AIWorkout.assemble(picks: answer.picks, from: base, minutes: request.minutes), answer.reason, data)
+            ai = (AIWorkout.assemble(picks: answer.picks, from: base, minutes: request.minutes, hard: request.energy == "high"), answer.reason, data)
         } catch let failure as AIWorkoutModel.Failure {
             problem = failure
         } catch {

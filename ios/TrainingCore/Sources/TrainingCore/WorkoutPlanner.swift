@@ -40,6 +40,10 @@ public struct WorkoutPlan: Codable, Sendable {
         public let exercise: PlannedExercise
         public let roles: [String: Double]
         public let compound: Bool
+        /// The kind of movement, such as "push" or "knee".
+        public let movement: String
+        /// From 0, a beginner's version, to 5, a heavy free lift for the whole body.
+        public let difficulty: Int
         public let seconds: Double
     }
     public let items: [PlannedExercise]

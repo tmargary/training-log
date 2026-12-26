@@ -86,6 +86,26 @@ final class AIWorkoutTests: XCTestCase {
         XCTAssertTrue(plan.items.contains { $0.id == "squat" })
     }
 
+    func testBothCreatorsGoFromTheHardestLiftDown() throws {
+        var checkIn = WorkoutCheckIn(minutes: 60, energy: "high")
+        checkIn.pool = true
+        let plan = try SharedWorkoutPlanner().plan(data: TrainingData(), checkIn: checkIn, now: now)
+        let candidates = try XCTUnwrap(plan.candidates)
+        // Even a model that picks only small exercises gives a hard day its big lifts.
+        let small = candidates.indices.filter { !candidates[$0].compound }.map { $0 + 1 }
+        XCTAssertFalse(small.isEmpty)
+        let made = AIWorkout.assemble(picks: small, from: plan, minutes: 60, hard: true)
+        XCTAssertLessThanOrEqual(made.minutes, 60)
+        for items in [plan.items, made.items] {
+            let lifts = items.compactMap { item in candidates.first { $0.exercise.id == item.id } }
+            XCTAssertGreaterThanOrEqual(lifts.filter(\.compound).count, 4)
+            XCTAssertGreaterThanOrEqual(try XCTUnwrap(lifts.first).difficulty, 4)
+            let order = lifts.filter(\.compound).map(\.difficulty)
+            XCTAssertEqual(order, order.sorted(by: >))
+            XCTAssertEqual(lifts.prefix(order.count).map(\.compound), Array(repeating: true, count: order.count))
+        }
+    }
+
     func testTheExportKeepsWhatASetAimedFor() throws {
         let exported = try JSONDecoder().decode(JSONValue.self, from: BackupService().exportWeb(try benched(daysAgo: 2, target: 1)))
         let session = try XCTUnwrap(exported["sessions"].object?.values.first)

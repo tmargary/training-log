@@ -32,6 +32,18 @@ const MOVEMENT_BY_ID = new Map(Object.entries(ADAPTIVE_MOVEMENTS).flatMap(([patt
 const ADAPTIVE_BODYWEIGHT = new Set('wall_push push_up prone_w chair_squat glute_bridge bw_calf dead_bug hyper_bw plank side_plank hollow_hold heel_dig_bridge side_lying_adduction prone_back_extension'.split(' '));
 const ADAPTIVE_DUMBBELL = new Set('db_floor_press flat_db incline_db incline_db_fly db_reverse_curl db_wrist_curl db_shrug sa_row goblet db_rdl db_ohp db_lat_raise db_curl incline_db_curl hammer_curl db_oh_ext carry farmer'.split(' '));
 const ADAPTIVE_HEAVY = new Set('bench incline_barbell decline_bench squat hack_squat bulgarian_hack_squat smith_squat pendulum_squat rdl db_rdl trap_dl conv_dl bent_barbell_row bss pull_up chin_up plate_tbar kettlebell_swing'.split(' '));
+// How demanding a lift is, from the muscles it works at once and the weight that has to be controlled:
+// 5 heavy free lifts for the whole body, 4 other heavy lifts, 3 free weights and big leg machines, 2 guided or lighter
+// multi-joint work, 1 single-joint work and core, 0 beginner versions for training without equipment.
+const LIFT_RANKS = {
+  5: 'squat conv_dl trap_dl rdl bent_barbell_row',
+  4: 'bench incline_barbell decline_bench pull_up chin_up dip bss bulgarian_hack_squat hack_squat pendulum_squat smith_squat db_rdl plate_tbar',
+  3: 'incline_db flat_db db_ohp leg_press lunge reverse_lunge goblet sa_row hip_thrust kettlebell_swing smith_incline smith_flat',
+  2: 'machine_press incline_machine iso_lateral_press db_floor_press push_up machine_ohp lat_pd neutral_pd seated_row machine_row cs_row single_leg_press hip_thrust_machine carry farmer',
+  0: 'wall_push chair_squat prone_w glute_bridge bw_calf heel_dig_bridge side_lying_adduction prone_back_extension',
+};
+const RANK_BY_ID = new Map(Object.entries(LIFT_RANKS).flatMap(([rank,ids]) => ids.split(' ').map(id => [id,Number(rank)])));
+const liftRank = id => RANK_BY_ID.get(id) ?? 1;
 const GYM_ALTERNATIVES = {
   chair_squat:['leg_press','goblet','squat','hack_squat','smith_squat','pendulum_squat','single_leg_press'],
   prone_w:['face_pull','rev_pec','cs_row','seated_row','machine_row','sa_row','plate_tbar','bent_barbell_row'],
@@ -171,7 +183,7 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
   const count = key => item => selected.filter(other => other[key] === item[key]).length;
   const samePattern = count('pattern');
   const trains = (item,muscle) => item.roles[muscle] === 1;
-  const harder = (a,b) => heavy ? b.demand - a.demand : 0;
+  const harder = (a,b) => heavy ? liftRank(b.id) - liftRank(a.id) : 0;
   // Among the allowed: what the user does, on real weights, before what a spare minute could hold.
   const done = new Set(coverage.evidence.map(set => exerciseNameKey(set.id)));
   const usual = item => done.has(exerciseNameKey(item.id));
@@ -200,7 +212,7 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
         sum + Math.max(0,Math.min(coverage.gaps[id],credit)-Math.min(coverage.gaps[id],projected[id]||0)),0);
       const newArea = !areas.has(item.area);
       const breadth = newArea && item.area !== 'core' ? 1.8 : 0;
-      const energy = prefs.energy === 'low' ? -0.7*(item.demand-1) : prefs.energy === 'high' && item.compound ? (heavy ? 1 : 0.22)*(item.demand-1) : 0;
+      const energy = prefs.energy === 'low' ? -0.7*(item.demand-1) : prefs.energy === 'high' && item.compound ? (heavy ? 0.8*(liftRank(item.id)-2) : 0.22*(item.demand-1)) : 0;
       const preference = (roles.some(([id]) => priorities.includes(id)) ? 0.07 : 0) + (item.preferred ? 0.05 : 0);
       const primary = roles.filter(([,credit]) => credit === 1);
       const freshness = Math.max(0,...primary.map(([id]) => {
@@ -282,7 +294,7 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
 function orderAdaptiveItems(items,targets = []){
   const first = item => Number(targets.some(id => item.roles[id] === 1));
   return items.sort((a,b) => Number(a.bonus)-Number(b.bonus) || Number(b.compound)-Number(a.compound) || first(b)-first(a)
-    || (a.compound && b.compound ? b.demand-a.demand : 0));
+    || (a.compound && b.compound ? liftRank(b.id)-liftRank(a.id) : 0));
 }
 
 function describeAdaptivePlan(items,coverage,assessed,prefs){

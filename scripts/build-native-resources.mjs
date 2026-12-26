@@ -166,6 +166,16 @@ const rules = [
     }
     return [...best.values()].sort((a,b) => b.pct - a.pct);
   }`,
+  // Beginner versions of a lift (rank 0) count as big lifts and need no recovery, so they would open a workout while the
+  // real lifts rest. Someone who has a weighted exercise for the same muscles is never offered them, nor push-ups on a hard
+  // day, unless they are favourites.
+  `function withoutBeginnerMoves(catalog,{hard,favorite}){
+    const weighted = new Set(catalog.filter(item => !ADAPTIVE_BODYWEIGHT.has(item.id))
+      .flatMap(item => Object.keys(item.roles).filter(id => item.roles[id] === 1)));
+    const easy = id => liftRank(id) === 0 || (hard && id === 'push_up');
+    return catalog.filter(item => !easy(item.id) || favorite(item.id)
+      || !Object.keys(item.roles).filter(id => item.roles[id] === 1).every(id => weighted.has(id)));
+  }`,
   `function nativePlan(inputJSON) {
     const input = JSON.parse(inputJSON); nativeNow = input.now;
     const backup = input.backup;
@@ -181,8 +191,10 @@ const rules = [
     const checkIn = input.checkIn;
     const excluded = personalPlan?.isExcluded ?? nativeListed('disliked');
     const targets = checkIn.targets?.length ? checkIn.targets : plannerPriorities();
-    const catalog = adjustSuggestedCandidates(adaptiveCatalogue(c,coverage,!!checkIn.dumbbellsToday,S.sessions,policy)
-      .filter(item => !excluded(item.id) && (!checkIn.onlyTargets || targets.some(id => item.roles[id] === 1))),policy,nativeNow,recent.ids);
+    const favorite = nativeListed('liked');
+    const available = adaptiveCatalogue(c,coverage,!!checkIn.dumbbellsToday,S.sessions,policy).filter(item => !excluded(item.id));
+    const catalog = adjustSuggestedCandidates(withoutBeginnerMoves(available,{hard:checkIn.energy === 'high',favorite})
+      .filter(item => !checkIn.onlyTargets || targets.some(id => item.roles[id] === 1)),policy,nativeNow,recent.ids);
     // A hard day gives every multi-joint lift one more set, before the time is shared out. It is added to what the
     // week prescribes, so an easing-in week keeps it. A deload week does not.
     if (checkIn.energy === 'high') for (const item of catalog) {
@@ -191,7 +203,6 @@ const rules = [
       if (rx.flags.includes('deload')) continue;
       Object.assign(item,{extraSet:1, sets:rx.sets+1, extension:null, seconds:item.seconds + workSec(item.id) + rx.rest});
     }
-    const favorite = nativeListed('liked');
     // Enough to win its movement pattern. Recovery, time and sore muscles still decide first.
     const sore = new Set(checkIn.sore);
     for (const item of catalog)
@@ -230,9 +241,13 @@ const rules = [
       return {id:item.id,sets,low:rx.lo,high:rx.hi,rir,rest:rx.rest,load:suggestion.load,amount:exInfo(item.id).unit==='s' ? suggestedHold(item.id,rx,S.sessions,cur) : suggestion.reps[0],amounts:exInfo(item.id).unit==='s' ? Array(sets).fill(suggestedHold(item.id,rx,S.sessions,cur)) : reps,reason:suggestion.kind,style:styles[styleKey(item.id)]};
     };
     const items = plan.items.map(prescribe);
+    // What the AI chooses from. On a hard day a movement offers only its three most demanding lifts.
+    const demanding = (item,index,all) => checkIn.energy !== 'high' || !item.compound
+      || all.filter(other => other.pattern === item.pattern && liftRank(other.id) > liftRank(item.id)).length < 3;
     const candidates = checkIn.pool ? assessed.filter(item => !item.sore.length && item.blocked !== 'sore' && !(item.backSensitive && item.blocked === 'recovery'))
-      .sort((a,b) => Number(!!a.blocked)-Number(!!b.blocked) || Number(planned.has(b.id))-Number(planned.has(a.id)) || Number(b.compound)-Number(a.compound))
-      .slice(0,30).map(item => ({exercise:prescribe(item),roles:item.roles,compound:!!item.compound,seconds:item.seconds})) : undefined;
+      .filter(demanding).sort((a,b) => Number(!!a.blocked)-Number(!!b.blocked) || Number(planned.has(b.id))-Number(planned.has(a.id))
+        || Number(b.compound)-Number(a.compound) || liftRank(b.id)-liftRank(a.id))
+      .slice(0,30).map(item => ({exercise:prescribe(item),roles:item.roles,compound:!!item.compound,movement:item.pattern,difficulty:liftRank(item.id),seconds:item.seconds})) : undefined;
     return JSON.stringify({items,candidates,minutes:plan.minutes,credits:coverage.credits,gaps:coverage.gaps,unmapped:[...coverage.unmapped],deferred:plan.deferred,unknownEffort:plan.unknownEffort,
       alternatives,originals:Object.fromEntries(plan.items.map(item=>[item.id,item.original])),offersDumbbells,gainsWeightFast});
   }`,

@@ -80,11 +80,11 @@ public enum AIWorkout {
             lines.append("\(ago) days ago: " + done.prefix(8).joined(separator: "; "))
         }
 
-        lines.append("Exercises (number. name, main muscles, kind, minutes, last time if over a week ago):")
+        lines.append("Exercises (number. name, main muscles, kind, difficulty from 1 to 5, minutes, last time if over a week ago):")
         let before = latest(in: data, since: 90, now: now)
         for (index, candidate) in (plan.candidates ?? []).prefix(offered).enumerated() {
             let muscles = candidate.roles.filter { $0.value >= 1 }.keys.sorted().joined(separator: "/")
-            var line = "\(index + 1). \(name(candidate.exercise.id)), \(muscles), \(candidate.compound ? "multi-joint" : "single-joint"), \(Int((candidate.seconds / 60).rounded()))"
+            var line = "\(index + 1). \(name(candidate.exercise.id)), \(muscles), \(candidate.compound ? "multi-joint" : "single-joint"), \(candidate.difficulty)/5, \(Int((candidate.seconds / 60).rounded()))"
             // The past week is listed in full above.
             if let last = before[candidate.exercise.id], last.ago >= 7 { line += ", \(last.ago) days ago \(history(of: last.exercise))" }
             lines.append(line)
@@ -92,11 +92,18 @@ public enum AIWorkout {
         return lines.joined(separator: "\n")
     }
 
+    /// Equally hard exercises keep their order.
+    private static func hardestFirst(_ exercises: [WorkoutPlan.Candidate]) -> [WorkoutPlan.Candidate] {
+        exercises.enumerated().sorted { ($1.element.difficulty, $0.offset) < ($0.element.difficulty, $1.offset) }.map(\.element)
+    }
+
     private static let warmup = 480.0, transition = 75.0, mostSets = 11.0
 
     /// The model's numbers as a plan. Whatever it answers, the plan keeps to the time and to the session limit of a
-    /// muscle, puts multi-joint exercises first, and takes the algorithm's exercises for time the model left open.
-    public static func assemble(picks: [Int], from plan: WorkoutPlan, minutes: Int) -> WorkoutPlan {
+    /// muscle, puts multi-joint exercises first, the hardest before the others, and takes the algorithm's exercises for
+    /// time the model left open. On a hard day the big lifts are placed before any single-joint exercise gets time, and
+    /// the algorithm adds the movements the model left out.
+    public static func assemble(picks: [Int], from plan: WorkoutPlan, minutes: Int, hard: Bool = false) -> WorkoutPlan {
         let candidates = Array((plan.candidates ?? []).prefix(offered))
         var chosen: [WorkoutPlan.Candidate] = [], sets: [String: Double] = [:], seconds = warmup - transition
         func take(_ candidate: WorkoutPlan.Candidate) {
@@ -107,11 +114,17 @@ public enum AIWorkout {
             seconds += added
             for (muscle, share) in candidate.roles { sets[muscle, default: 0] += share * count }
         }
-        for pick in picks where candidates.indices.contains(pick - 1) { take(candidates[pick - 1]) }
-        guard !chosen.isEmpty else { return plan }
+        let picked = picks.filter { candidates.indices.contains($0 - 1) }.map { candidates[$0 - 1] }
+        guard !picked.isEmpty else { return plan }
         let algorithm = plan.items.compactMap { item in candidates.first { $0.exercise.id == item.id } }
+        if hard {
+            hardestFirst(picked.filter(\.compound)).forEach(take)
+            for lift in algorithm where lift.compound && !chosen.contains(where: { $0.movement == lift.movement }) { take(lift) }
+        }
+        picked.forEach(take)
+        guard !chosen.isEmpty else { return plan }
         for candidate in algorithm + candidates { take(candidate) }
-        let ordered = chosen.filter(\.compound) + chosen.filter { !$0.compound }
+        let ordered = hardestFirst(chosen.filter(\.compound)) + chosen.filter { !$0.compound }
         return plan.replacing(items: ordered.map(\.exercise), minutes: Int((seconds / 60).rounded(.up)))
     }
 }

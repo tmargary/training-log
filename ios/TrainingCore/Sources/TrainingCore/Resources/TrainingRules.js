@@ -1236,6 +1236,18 @@ const MOVEMENT_BY_ID = new Map(Object.entries(ADAPTIVE_MOVEMENTS).flatMap(([patt
 const ADAPTIVE_BODYWEIGHT = new Set('wall_push push_up prone_w chair_squat glute_bridge bw_calf dead_bug hyper_bw plank side_plank hollow_hold heel_dig_bridge side_lying_adduction prone_back_extension'.split(' '));
 const ADAPTIVE_DUMBBELL = new Set('db_floor_press flat_db incline_db incline_db_fly db_reverse_curl db_wrist_curl db_shrug sa_row goblet db_rdl db_ohp db_lat_raise db_curl incline_db_curl hammer_curl db_oh_ext carry farmer'.split(' '));
 const ADAPTIVE_HEAVY = new Set('bench incline_barbell decline_bench squat hack_squat bulgarian_hack_squat smith_squat pendulum_squat rdl db_rdl trap_dl conv_dl bent_barbell_row bss pull_up chin_up plate_tbar kettlebell_swing'.split(' '));
+// How demanding a lift is, from the muscles it works at once and the weight that has to be controlled:
+// 5 heavy free lifts for the whole body, 4 other heavy lifts, 3 free weights and big leg machines, 2 guided or lighter
+// multi-joint work, 1 single-joint work and core, 0 beginner versions for training without equipment.
+const LIFT_RANKS = {
+  5: 'squat conv_dl trap_dl rdl bent_barbell_row',
+  4: 'bench incline_barbell decline_bench pull_up chin_up dip bss bulgarian_hack_squat hack_squat pendulum_squat smith_squat db_rdl plate_tbar',
+  3: 'incline_db flat_db db_ohp leg_press lunge reverse_lunge goblet sa_row hip_thrust kettlebell_swing smith_incline smith_flat',
+  2: 'machine_press incline_machine iso_lateral_press db_floor_press push_up machine_ohp lat_pd neutral_pd seated_row machine_row cs_row single_leg_press hip_thrust_machine carry farmer',
+  0: 'wall_push chair_squat prone_w glute_bridge bw_calf heel_dig_bridge side_lying_adduction prone_back_extension',
+};
+const RANK_BY_ID = new Map(Object.entries(LIFT_RANKS).flatMap(([rank,ids]) => ids.split(' ').map(id => [id,Number(rank)])));
+const liftRank = id => RANK_BY_ID.get(id) ?? 1;
 const GYM_ALTERNATIVES = {
   chair_squat:['leg_press','goblet','squat','hack_squat','smith_squat','pendulum_squat','single_leg_press'],
   prone_w:['face_pull','rev_pec','cs_row','seated_row','machine_row','sa_row','plate_tbar','bent_barbell_row'],
@@ -1375,7 +1387,7 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
   const count = key => item => selected.filter(other => other[key] === item[key]).length;
   const samePattern = count('pattern');
   const trains = (item,muscle) => item.roles[muscle] === 1;
-  const harder = (a,b) => heavy ? b.demand - a.demand : 0;
+  const harder = (a,b) => heavy ? liftRank(b.id) - liftRank(a.id) : 0;
   // Among the allowed: what the user does, on real weights, before what a spare minute could hold.
   const done = new Set(coverage.evidence.map(set => exerciseNameKey(set.id)));
   const usual = item => done.has(exerciseNameKey(item.id));
@@ -1404,7 +1416,7 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
         sum + Math.max(0,Math.min(coverage.gaps[id],credit)-Math.min(coverage.gaps[id],projected[id]||0)),0);
       const newArea = !areas.has(item.area);
       const breadth = newArea && item.area !== 'core' ? 1.8 : 0;
-      const energy = prefs.energy === 'low' ? -0.7*(item.demand-1) : prefs.energy === 'high' && item.compound ? (heavy ? 1 : 0.22)*(item.demand-1) : 0;
+      const energy = prefs.energy === 'low' ? -0.7*(item.demand-1) : prefs.energy === 'high' && item.compound ? (heavy ? 0.8*(liftRank(item.id)-2) : 0.22*(item.demand-1)) : 0;
       const preference = (roles.some(([id]) => priorities.includes(id)) ? 0.07 : 0) + (item.preferred ? 0.05 : 0);
       const primary = roles.filter(([,credit]) => credit === 1);
       const freshness = Math.max(0,...primary.map(([id]) => {
@@ -1486,7 +1498,7 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
 function orderAdaptiveItems(items,targets = []){
   const first = item => Number(targets.some(id => item.roles[id] === 1));
   return items.sort((a,b) => Number(a.bonus)-Number(b.bonus) || Number(b.compound)-Number(a.compound) || first(b)-first(a)
-    || (a.compound && b.compound ? b.demand-a.demand : 0));
+    || (a.compound && b.compound ? liftRank(b.id)-liftRank(a.id) : 0));
 }
 
 function describeAdaptivePlan(items,coverage,assessed,prefs){
@@ -1808,6 +1820,13 @@ const SET_STYLES = ['standard','wide','narrow','single'];
     }
     return [...best.values()].sort((a,b) => b.pct - a.pct);
   }
+function withoutBeginnerMoves(catalog,{hard,favorite}){
+    const weighted = new Set(catalog.filter(item => !ADAPTIVE_BODYWEIGHT.has(item.id))
+      .flatMap(item => Object.keys(item.roles).filter(id => item.roles[id] === 1)));
+    const easy = id => liftRank(id) === 0 || (hard && id === 'push_up');
+    return catalog.filter(item => !easy(item.id) || favorite(item.id)
+      || !Object.keys(item.roles).filter(id => item.roles[id] === 1).every(id => weighted.has(id)));
+  }
 function nativePlan(inputJSON) {
     const input = JSON.parse(inputJSON); nativeNow = input.now;
     const backup = input.backup;
@@ -1823,8 +1842,10 @@ function nativePlan(inputJSON) {
     const checkIn = input.checkIn;
     const excluded = personalPlan?.isExcluded ?? nativeListed('disliked');
     const targets = checkIn.targets?.length ? checkIn.targets : plannerPriorities();
-    const catalog = adjustSuggestedCandidates(adaptiveCatalogue(c,coverage,!!checkIn.dumbbellsToday,S.sessions,policy)
-      .filter(item => !excluded(item.id) && (!checkIn.onlyTargets || targets.some(id => item.roles[id] === 1))),policy,nativeNow,recent.ids);
+    const favorite = nativeListed('liked');
+    const available = adaptiveCatalogue(c,coverage,!!checkIn.dumbbellsToday,S.sessions,policy).filter(item => !excluded(item.id));
+    const catalog = adjustSuggestedCandidates(withoutBeginnerMoves(available,{hard:checkIn.energy === 'high',favorite})
+      .filter(item => !checkIn.onlyTargets || targets.some(id => item.roles[id] === 1)),policy,nativeNow,recent.ids);
     // A hard day gives every multi-joint lift one more set, before the time is shared out. It is added to what the
     // week prescribes, so an easing-in week keeps it. A deload week does not.
     if (checkIn.energy === 'high') for (const item of catalog) {
@@ -1833,7 +1854,6 @@ function nativePlan(inputJSON) {
       if (rx.flags.includes('deload')) continue;
       Object.assign(item,{extraSet:1, sets:rx.sets+1, extension:null, seconds:item.seconds + workSec(item.id) + rx.rest});
     }
-    const favorite = nativeListed('liked');
     // Enough to win its movement pattern. Recovery, time and sore muscles still decide first.
     const sore = new Set(checkIn.sore);
     for (const item of catalog)
@@ -1872,9 +1892,13 @@ function nativePlan(inputJSON) {
       return {id:item.id,sets,low:rx.lo,high:rx.hi,rir,rest:rx.rest,load:suggestion.load,amount:exInfo(item.id).unit==='s' ? suggestedHold(item.id,rx,S.sessions,cur) : suggestion.reps[0],amounts:exInfo(item.id).unit==='s' ? Array(sets).fill(suggestedHold(item.id,rx,S.sessions,cur)) : reps,reason:suggestion.kind,style:styles[styleKey(item.id)]};
     };
     const items = plan.items.map(prescribe);
+    // What the AI chooses from. On a hard day a movement offers only its three most demanding lifts.
+    const demanding = (item,index,all) => checkIn.energy !== 'high' || !item.compound
+      || all.filter(other => other.pattern === item.pattern && liftRank(other.id) > liftRank(item.id)).length < 3;
     const candidates = checkIn.pool ? assessed.filter(item => !item.sore.length && item.blocked !== 'sore' && !(item.backSensitive && item.blocked === 'recovery'))
-      .sort((a,b) => Number(!!a.blocked)-Number(!!b.blocked) || Number(planned.has(b.id))-Number(planned.has(a.id)) || Number(b.compound)-Number(a.compound))
-      .slice(0,30).map(item => ({exercise:prescribe(item),roles:item.roles,compound:!!item.compound,seconds:item.seconds})) : undefined;
+      .filter(demanding).sort((a,b) => Number(!!a.blocked)-Number(!!b.blocked) || Number(planned.has(b.id))-Number(planned.has(a.id))
+        || Number(b.compound)-Number(a.compound) || liftRank(b.id)-liftRank(a.id))
+      .slice(0,30).map(item => ({exercise:prescribe(item),roles:item.roles,compound:!!item.compound,movement:item.pattern,difficulty:liftRank(item.id),seconds:item.seconds})) : undefined;
     return JSON.stringify({items,candidates,minutes:plan.minutes,credits:coverage.credits,gaps:coverage.gaps,unmapped:[...coverage.unmapped],deferred:plan.deferred,unknownEffort:plan.unknownEffort,
       alternatives,originals:Object.fromEntries(plan.items.map(item=>[item.id,item.original])),offersDumbbells,gainsWeightFast});
   }
