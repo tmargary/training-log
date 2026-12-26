@@ -4,9 +4,9 @@ import Foundation
 public enum AIWorkout {
     /// The short form of TRAINING_RESEARCH.md. The user can rewrite it.
     public static let defaultRules = """
-    A muscle grows with about 10 or more hard sets a week, with less gained from each further set; in one session, stop at about 11 sets for a muscle. Train each muscle on two days or more. Favour muscles short of their weekly sets and spare those trained hard in the last two days.
+    A muscle grows with about 10 or more hard sets a week, with less gained from each further set; in one session, stop at about 11 sets for a muscle. Train each muscle on two days or more. Favour muscles short of their weekly sets and spare those trained hard in the last two days. Full-body and split sessions work equally well at the same weekly sets.
 
-    Do the muscles that matter most first, multi-joint exercises before single-joint ones, and do not repeat one movement more than twice. End sets 1 to 3 repetitions short of failure. Use heavy loads for strength; for size a wide range works. Rest at least a minute, longer after heavy lifts.
+    Do the muscles that matter most first, multi-joint exercises before single-joint ones, and do not repeat one movement more than twice. End sets 1 to 3 repetitions short of failure. Use heavy loads for strength; for size a wide range works. Rest at least a minute, longer after heavy lifts. Several short nights in a row lower strength in multi-joint lifts: then keep the weight and do not push for records.
     """
     public static let rulesLimit = 1200
 
@@ -23,6 +23,35 @@ public enum AIWorkout {
 
     /// What a hard day asks of an AI, in the words the app's own plan follows.
     static let hardDay = "Hard day: end working sets with 1–2 reps left in reserve, choose heavy multi-joint lifts over easier exercises, and give them one more set than usual, within the time."
+
+    static func goal(of data: TrainingData) -> String {
+        switch data.trainingPreferences.goal {
+        case .strength: "strength"
+        case .muscle: "muscle growth"
+        case .gain: "gain body weight and muscle, starting out lean"
+        }
+    }
+
+    /// What the goal of gaining weight means for a session, and how it is going. Empty with another goal.
+    static func gaining(_ data: TrainingData, now: Date) -> [String] {
+        guard data.trainingPreferences.goal == .gain else { return [] }
+        var lines = ["Build the session on multi-joint lifts that can take more weight or reps from week to week. Food drives this goal, so do not add sets or conditioning beyond the time to make up for slow gain."]
+        if let gain = WeightGain(data: data, now: now), let weekly = gain.weekly {
+            let pace = gain.pace == .slow ? "below" : gain.pace == .fast ? "above" : "within"
+            lines.append("Body weight changes by \(String(format: "%+.2f", weekly)) kg a week, \(pace) the target of \(String(format: "%.2f–%.2f", gain.target.lowerBound, gain.target.upperBound)) kg.")
+        }
+        return lines
+    }
+
+    /// The muscles of the workouts planned for the next two days, which today should leave fresh.
+    /// A whole-body day is left out: it would ask to spare everything.
+    static func plannedNext(_ data: TrainingData, now: Date) -> String? {
+        let today = MetricService.day(now), last = MetricService.day(now.addingTimeInterval(2 * 86_400))
+        let days = data.plannedDays.filter { $0.day > today && $0.day <= last && !$0.groups.isEmpty }.map { planned in
+            "\(planned.day): " + planned.groups.flatMap(\.muscles).joined(separator: ", ")
+        }
+        return days.isEmpty ? nil : days.joined(separator: "; ") + ". Today is \(today). Leave the muscles of those days fresh."
+    }
 
     /// The working and drop sets of an exercise, as `60x8@2`: kilograms, repetitions or seconds, reps left in reserve.
     static func history(of exercise: WorkoutExercise) -> String {
@@ -54,10 +83,11 @@ public enum AIWorkout {
     public static let offered = 30
 
     public static func prompt(plan: WorkoutPlan, data: TrainingData, checkIn: WorkoutCheckIn, name: (String) -> String, now: Date = Date()) -> String {
-        let goal = data.trainingPreferences.goal == .strength ? "strength" : "muscle growth"
         let effort = ["low": "easy", "high": "hard"][checkIn.energy] ?? "normal"
-        var lines = ["Goal: \(goal). Time: \(checkIn.minutes) minutes. Effort: \(effort)."]
+        var lines = ["Goal: \(goal(of: data)). Time: \(checkIn.minutes) minutes. Effort: \(effort)."]
         if checkIn.energy == "high" { lines.append(hardDay) }
+        lines += gaining(data, now: now)
+        if let planned = plannedNext(data, now: now) { lines.append("Planned next: \(planned)") }
         if let weight = data.series(.weights, field: "kg").last { lines.append("Body weight: \(number(weight.value)) kg.") }
         // Only last night says something about today.
         if let night = data.series(.sleep, field: "hours").last, night.day == MetricService.day(now) { lines.append("Slept \(number(night.value)) hours last night.") }

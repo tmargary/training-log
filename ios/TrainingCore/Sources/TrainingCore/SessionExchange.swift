@@ -76,16 +76,13 @@ public enum SessionExchange {
             items.append(PlannedExercise(id: id, sets: exercise.sets, low: Double(exercise.reps), high: Double(exercise.reps), rir: exercise.rir,
                                          rest: exercise.restSeconds, load: exercise.weightKg, amount: Double(exercise.reps), amounts: nil, reason: "imported", style: nil))
         }
-        let seconds = items.map { Double($0.sets * ($0.rest + 45)) }.reduce(480, +)
-        let plan = WorkoutPlan(items: items, minutes: Int((seconds / 60).rounded()), credits: [:], gaps: [:], unmapped: [], deferred: [],
-                               unknownEffort: false, alternatives: nil, originals: nil, offersDumbbells: nil, gainsWeightFast: nil)
-        return (plan, unknown)
+        return (WorkoutPlan(items: items), unknown)
     }
 
     /// Everything another AI needs to plan a session, and the form of its answer.
     public static func briefing(data: TrainingData, exercises: [ExerciseDefinition], today: WorkoutCheckIn? = nil, now: Date = Date(), muscles: (String) -> [String]) -> String {
         let preferences = data.trainingPreferences
-        let goal = preferences.goal == .strength ? "strength" : "muscle growth"
+        let goal = AIWorkout.goal(of: data)
         var lines = [
             "# My training, for planning my next workout",
             "",
@@ -116,6 +113,14 @@ public enum SessionExchange {
         if !preferences.equipment.isEmpty { lines.append("- Equipment: \(preferences.equipment)") }
         if !preferences.excluded.isEmpty { lines.append("- Never suggest: \(preferences.excluded.joined(separator: ", "))") }
 
+        let gaining = AIWorkout.gaining(data, now: now)
+        if !gaining.isEmpty {
+            lines += ["", "## Gaining weight"] + gaining.map { "- \($0)" }
+            if let gain = WeightGain(data: data, now: now) {
+                lines.append("- If food comes up: 1.6–2.2 g of protein per kg a day (\(gain.protein.lowerBound)–\(gain.protein.upperBound) g for me) and 10–20% more energy than I burn. A larger surplus mostly adds fat.")
+            }
+        }
+
         let weights = data.series(.weights, field: "kg").suffix(10)
         if !weights.isEmpty {
             lines += ["", "## Body weight (kg)"] + weights.map { "- \($0.day): \(AIWorkout.number($0.value))" }
@@ -131,6 +136,7 @@ public enum SessionExchange {
                   "Sets read as weight x reps @ reps left in reserve. Choose each weight, rep and set count from the last times I did the exercise: "
                   + "add weight or reps where I had more in reserve than planned, hold or lower it where I reached failure or missed reps, "
                   + "and spare muscles I trained hard in the last two days."]
+        if let planned = AIWorkout.plannedNext(data, now: now) { lines += ["", "## Planned next", planned] }
         lines += ["", "## Workouts of the past 7 days"]
         let week = data.workouts.filter { $0.status == .completed && now.timeIntervalSince($0.startedAt) < 7 * 86_400 }.sorted { $0.startedAt < $1.startedAt }
         if week.isEmpty { lines.append("None.") }
