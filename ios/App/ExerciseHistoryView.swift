@@ -37,7 +37,7 @@ struct ExerciseTrendSection: View {
         let all = store.history(of: exercise)
         // Weights of different styles do not make one trend.
         let styles = SetStyle.allCases.filter { style in all.contains { $0.sets.contains { $0.style == style } } }
-        let style = chosenStyle ?? all.first?.sets.first?.style ?? .standard
+        let style = chosenStyle ?? ExerciseHistory.trendStyle(of: all)
         let sessions = ExerciseHistory.sessions(all, of: style).reversed()
         let weights = points(sessions) { $0.weightKg }, amounts = points(sessions) { $0.amount }
         let hasWeights = exercise.unit.needsWeight && weights.contains { $0.value > 0 }

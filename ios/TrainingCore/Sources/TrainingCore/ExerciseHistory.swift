@@ -23,6 +23,17 @@ public struct ExerciseHistory: Sendable {
         }
     }
 
+    /// The style to draw a trend of: the latest one with two sessions to compare, or else the latest. Takes sessions latest first.
+    public static func trendStyle(of sessions: [Session]) -> SetStyle {
+        let used = sessions.flatMap { $0.sets.map(\.style) }
+        return used.first { Self.sessions(sessions, of: $0).count > 1 } ?? used.first ?? .standard
+    }
+
+    /// The heaviest weight of every session in that style, oldest first.
+    public static func heaviestWeights(of sessions: [Session]) -> [Double] {
+        Self.sessions(sessions, of: trendStyle(of: sessions)).reversed().compactMap { $0.sets.compactMap(\.weightKg).filter { $0 > 0 }.max() }
+    }
+
     public init(aliases: [String: String] = [:]) { self.aliases = aliases }
 
     public func sessions(of definition: ExerciseDefinition, in workouts: [WorkoutSession]) -> [Session] {

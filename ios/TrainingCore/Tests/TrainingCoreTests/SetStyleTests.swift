@@ -138,6 +138,15 @@ struct SetStyleTests {
         #expect(try SharedTrainingDashboard().dashboard(data: data, now: now.addingTimeInterval(-6 * 86_400)).credits["quads"] == 1)
     }
 
+    @Test func aNewStyleDoesNotHideTheTrend() throws {
+        let latest = try workout(daysAgo: 1, [(.wide, 70, 10)])
+        let earlier = [try workout(daysAgo: 4, [(.standard, 60, 20)]), try workout(daysAgo: 18, [(.standard, 65, 20)])]
+        let sessions = ExerciseHistory().sessions(of: press, in: [latest] + earlier)
+        #expect(ExerciseHistory.trendStyle(of: sessions) == .standard)
+        #expect(ExerciseHistory.heaviestWeights(of: sessions) == [65, 60])
+        #expect(ExerciseHistory.trendStyle(of: ExerciseHistory().sessions(of: press, in: [latest])) == .wide)
+    }
+
     @Test func strengthTrendsKeepToOneStyle() throws {
         let data = TrainingData(workouts: [try workout(daysAgo: 14, [(.standard, 100, 10), (.standard, 100, 10)]),
                                            try workout(daysAgo: 7, [(.standard, 105, 10), (.standard, 105, 10), (.single, 60, 10)])])
