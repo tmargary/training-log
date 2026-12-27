@@ -33,9 +33,18 @@ struct MuscleFilter: View {
     private var marked: [String: Double] { muscle.map { [$0: 2] } ?? [:] }
 
     var body: some View {
-        VStack(spacing: 12) {
+        if ProcessInfo.processInfo.environment["FILTER_ROWS"] != nil {
+            row
+            if isOpen { figure }
+        } else {
+            VStack(spacing: 12) { row; if isOpen { figure } }
+                .motion(Motion.enter, value: isOpen).motion(Motion.enter, value: muscle)
+        }
+    }
+
+    private var row: some View {
             HStack(spacing: 8) {
-                Button { isOpen.toggle() } label: {
+                Button { print("DBG toggle"); isOpen.toggle() } label: {
                     HStack(spacing: 14) {
                         BodyThumbnail(roles: marked, width: 56, language: language)
                         Text(muscle.map { MuscleNames.name($0, language) } ?? language.text("All muscles", "Բոլոր մկանները")).font(.body.weight(.semibold))
@@ -56,13 +65,11 @@ struct MuscleFilter: View {
                     .accessibilityHint(language.text("Shows all muscles", "Ցուցադրում է բոլոր մկանները")).accessibilityIdentifier("chosen-muscle")
                 }
             }
-            if isOpen {
+    }
+    private var figure: some View {
                 BodyPicker(choice: muscle, values: marked, target: 2, selected: muscle, language: language) { tapped in
                     muscle = muscle == tapped ? nil : tapped
                     isOpen = false
                 }
-            }
-        }
-        .motion(Motion.enter, value: isOpen).motion(Motion.enter, value: muscle)
     }
 }

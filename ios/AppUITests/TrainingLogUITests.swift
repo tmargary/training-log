@@ -387,6 +387,31 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(app.buttons["workout-exercise"].firstMatch.waitForExistence(timeout: 10), "The imported session is running")
     }
 
+    func testDebugStacked() { debugFilter() }
+    func testDebugRows() { app.launchEnvironment["FILTER_ROWS"] = "1"; debugFilter() }
+    private func debugFilter() {
+        func show(_ step: String) {
+            let all = app.descendants(matching: .any).matching(identifier: "body-front").allElementsBoundByIndex
+            print("DBG", step, "fronts", all.map { "\($0.frame) hittable \($0.isHittable)" },
+                  "filter", app.buttons.matching(identifier: "filter-muscle").allElementsBoundByIndex.map { "\($0.frame) \($0.label)" },
+                  "chosen", app.buttons.matching(identifier: "chosen-muscle").allElementsBoundByIndex.map { "\($0.frame) \($0.label)" })
+        }
+        app.launch()
+        openTab(2)
+        let front = app.descendants(matching: .any)["body-front"].firstMatch
+        XCTAssertTrue(app.buttons["filter-muscle"].waitForExistence(timeout: 15))
+        show("closed")
+        app.buttons["filter-muscle"].tap()
+        _ = front.waitForExistence(timeout: 5)
+        show("open")
+        tapChest(front)
+        sleep(1); show("after 1")
+        sleep(4); show("after 5")
+        for line in app.debugDescription.split(separator: "\n").prefix(140) { print("DBGTREE", line) }
+        app.buttons["filter-muscle"].tap()
+        sleep(2); show("tapped again")
+    }
+
     func testChoosingAMuscleOnTheBodyFiltersTheLibrary() {
         app.launch()
         openTab(2)
