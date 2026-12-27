@@ -10,13 +10,16 @@ struct WeeklyReviewCard: View {
     @Binding var destination: TrainingDestination?
     @State private var answer = WeeklyReviewModel.Answer.kept
 
+    @ScaledMetric(relativeTo: .subheadline) private var iconWidth = 28.0
+
     private static let shown = 3
 
     var body: some View {
         let answer = answer?.prompt == prompt ? answer : nil
         VStack(alignment: .leading, spacing: 14) {
             Text(language.text("Past 7 days", "Վերջին 7 օրը")).font(.headline)
-            if let text = answer?.text {
+            // An answer from before the language was changed.
+            if let text = answer?.text, WeeklyReviewModel.writes(language) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(text).font(.body).fixedSize(horizontal: false, vertical: true)
                     Label(language.text("Written on this iPhone by Apple Intelligence", "Գրվել է այս iPhone-ում՝ Apple Intelligence-ով"), systemImage: "sparkles")
@@ -63,7 +66,7 @@ struct WeeklyReviewCard: View {
     @ViewBuilder
     private func row(_ insight: WeeklyReview.Insight) -> some View {
         let label = Label { Text(insight.text(language)).font(.subheadline).multilineTextAlignment(.leading) } icon: {
-            Image(systemName: insight.symbol).foregroundStyle(Color.brand)
+            Image(systemName: insight.symbol).foregroundStyle(Color.brand).frame(width: iconWidth)
         }
         if case .record(let exercise, _, _, _) = insight {
             Button { destination = .exercise(exercise) } label: {
@@ -103,11 +106,12 @@ extension WeeklyReview.Insight {
         case .pause(let days):
             return language.text("Last workout \(days) days ago. An easy one is a good way back.", "Վերջին մարզումը \(days) օր առաջ էր։ Թեթև մարզումը լավ վերադարձ է։")
         case .sets(let now, let before):
-            let change = language.number(Double(now - before), signed: true)
-            return language.text("\(change) sets against the 7 days before.", "\(change) մոտեցում նախորդ 7 օրվա համեմատ։")
+            let change = abs(now - before), isMore = now > before
+            return language.text("\(change) \(isMore ? "more" : "fewer") \(change == 1 ? "set" : "sets") than in the 7 days before.",
+                                 "\(change) մոտեցում \(isMore ? "ավելի" : "պակաս"), քան նախորդ 7 օրում։")
         case .short(let muscle, let sets, let target):
             let name = MuscleNames.name(muscle, language)
-            return language.text("\(name): \(sets) of \(target) weekly sets. Give them more next time.", "\(name)՝ շաբաթական \(target) մոտեցումից \(sets)-ը։ Հաջորդ անգամ ավելացրու։")
+            return language.text("\(name): \(sets) of \(target) weekly sets. Add some next time.", "\(name)՝ շաբաթական \(target) մոտեցումից \(sets)-ը։ Հաջորդ անգամ ավելացրու։")
         case .sleep(let hours, let short, let nights):
             let average = language.number(hours, digits: 1)
             return language.text("Slept \(average) h on average. Under 7 h on \(short) of \(nights) nights.", "Միջին քունը՝ \(average) ժ։ \(nights) գիշերից \(short)-ը՝ 7 ժամից քիչ։")
