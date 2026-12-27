@@ -1,49 +1,23 @@
 import SwiftUI
 import TrainingCore
 
+/// The exercises of the library: a muscle to filter by, the recent ones and then all of them.
 @MainActor
-struct ExerciseLibraryView<Header: View>: View {
+struct ExerciseLibrarySections: View {
     let store: WorkoutStore
     let language: TrainingLanguage
-    @ViewBuilder let header: Header
-    @State private var filter = ExerciseFilter()
-    @State private var adding = false
-    @State private var findingDuplicates = false
-    @State private var classifying = false
-    @State private var destination: TrainingDestination?
-    @Namespace private var zoom
+    @Binding var filter: ExerciseFilter
+    let zoom: Namespace.ID
+
     var body: some View {
-        List {
-            header
-            // Results of a search take the place of the body.
-            if filter.query.isEmpty { Section { MusclePicker(muscle: $filter.muscle, language: language) } }
-            let exercises = store.exercises(matching: filter, language)
-            RecentExercisesSection(exercises: store.recent(among: exercises), language: language) { row($0, prefix: "recent-exercise-") }
-            Section(filter.libraryTitle(language)) {
-                if exercises.isEmpty { ContentUnavailableView.search(text: filter.query) }
-                ForEach(exercises) { row($0, prefix: "exercise-") }
-            }
+        // Results of a search take the place of the filter.
+        if filter.query.isEmpty { Section { MuscleFilter(muscle: $filter.muscle, language: language) } }
+        let exercises = store.exercises(matching: filter, language)
+        RecentExercisesSection(exercises: store.recent(among: exercises), language: language) { row($0, prefix: "recent-exercise-") }
+        Section(filter.libraryTitle(language)) {
+            if exercises.isEmpty { ContentUnavailableView.search(text: filter.query) }
+            ForEach(exercises) { row($0, prefix: "exercise-") }
         }
-        .searchable(text: $filter.query, prompt: language.text("Search exercises", "Որոնել վարժություններ"))
-        .navigationTitle(language.text("Exercises", "Վարժություններ")).compactLargeTitle()
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button(language.text("Add exercise", "Ավելացնել վարժություն"), systemImage: "plus") { adding = true }
-            }
-            ToolbarItem(placement: .secondaryAction) {
-                Button(language.text("Duplicate exercises", "Կրկնվող վարժություններ"), systemImage: "arrow.triangle.merge") { findingDuplicates = true }
-            }
-            ToolbarItem(placement: .secondaryAction) {
-                Button(language.text("Exercises without muscles", "Վարժություններ առանց մկանների"), systemImage: "figure.arms.open") { classifying = true }
-            }
-            ToolbarItem(placement: .secondaryAction) {
-                ExportLink(title: language.text("Export exercise list", "Արտահանել վարժությունների ցանկը"), file: .exerciseList(store))
-            }
-        }
-        .navigationDestination(isPresented: $findingDuplicates) { DuplicateExercisesView(store: store, language: language) }
-        .navigationDestination(isPresented: $classifying) { UnclassifiedExercisesView(store: store, language: language) }
-        .opensTraining($destination, store: store, language: language)
-        .sheet(isPresented: $adding) { ExerciseEditor(store: store, exercise: nil, language: language) { destination = .exercise($0) } }
     }
 
     /// An exercise can be in both sections, so the prefix also tells their pictures apart for the transition.

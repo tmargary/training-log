@@ -329,9 +329,11 @@ final class TrainingLogUITests: XCTestCase {
         app.buttons["minimize-workout"].tap()
 
         app.tabBars.buttons["Library"].tap()
-        let front = app.descendants(matching: .any)["body-front"].firstMatch
-        XCTAssertTrue(front.waitForExistence(timeout: 5))
+        let front = app.descendants(matching: .any)["body-front"].firstMatch, filter = app.buttons["filter-muscle"]
+        XCTAssertTrue(filter.waitForExistence(timeout: 5))
         capture("en-library")
+        filter.tap()
+        XCTAssertTrue(front.waitForExistence(timeout: 5))
         tapChest(front)
         XCTAssertTrue(app.buttons["chosen-muscle"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["exercise-bench"].waitForExistence(timeout: 5))
@@ -388,10 +390,13 @@ final class TrainingLogUITests: XCTestCase {
     func testChoosingAMuscleOnTheBodyFiltersTheLibrary() {
         app.launch()
         openTab(2)
-        let front = app.descendants(matching: .any)["body-front"].firstMatch, chosen = app.buttons["chosen-muscle"]
-        XCTAssertTrue(front.waitForExistence(timeout: 15))
+        let front = app.descendants(matching: .any)["body-front"].firstMatch, chosen = app.buttons["chosen-muscle"], filter = app.buttons["filter-muscle"]
+        XCTAssertTrue(filter.waitForExistence(timeout: 15))
+        filter.tap()
+        XCTAssertTrue(front.waitForExistence(timeout: 5))
         capture("en-library-body")
         tapChest(front)
+        XCTAssertTrue(front.waitForNonExistence(timeout: 5), "The body closes with a choice")
         XCTAssertTrue(chosen.waitForExistence(timeout: 5))
         XCTAssertEqual(chosen.label, "Chest")
         XCTAssertTrue(app.buttons["exercise-bench"].waitForExistence(timeout: 5))
@@ -401,7 +406,30 @@ final class TrainingLogUITests: XCTestCase {
         let search = app.searchFields.firstMatch
         search.tap()
         search.typeText("squat")
-        XCTAssertTrue(front.waitForNonExistence(timeout: 5), "Results take the place of the body")
+        XCTAssertTrue(filter.waitForNonExistence(timeout: 5), "Results take the place of the filter")
+    }
+
+    func testTheLibraryStaysInPlaceAndARoutineStartsFromItsPage() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.buttons["start-workout"].tap()
+        finishWorkout()
+        app.buttons["completion-done"].tap()
+        openTab(2)
+        let panes = app.segmentedControls.firstMatch
+        XCTAssertTrue(panes.waitForExistence(timeout: 15))
+        let top = panes.frame.minY
+        panes.buttons.element(boundBy: 1).tap()
+        let routine = app.buttons["open-routine"].firstMatch
+        XCTAssertTrue(routine.waitForExistence(timeout: 10))
+        XCTAssertEqual(panes.frame.minY, top, accuracy: 1, "The switch does not move under the finger")
+        capture("en-library-routines")
+        routine.tap()
+        XCTAssertTrue(app.buttons["planned-exercise"].firstMatch.waitForExistence(timeout: 5))
+        capture("en-library-routine")
+        app.buttons["start-routine"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["minimize-workout"].waitForExistence(timeout: 10))
     }
 
     func testTrainingFrequencyShowsTheDaysOfEachMuscle() throws { try checkTrainingFrequency("en") }

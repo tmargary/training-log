@@ -126,7 +126,7 @@ Not ported: the waist-to-height ratio. Cloud synchronization is a separate miles
 ## Milestone 12: controls that make room
 
 - The tab bar minimizes while scrolling down. Main screens use `compactLargeTitle()`, and search scrolls away with the title until pulled down.
-- The Exercises/Routines switch is the first section of both lists, so it no longer stays pinned above them.
+- Library is one list (`LibraryView`): the title, the search, the buttons and the Exercises/Routines switch belong to both, and only the sections below the switch change, so nothing moves. The switch is the first section, so it does not stay pinned. A routine is one row with the pictures of its exercises and a round start button; its page (`RoutineView`) has the body, the exercises and the main start button.
 - `RestTimerBar` shrinks to a small button, with the remaining time during a countdown, while scrolling down or typing. Scrolling up or tapping it restores the bar. `ScrollDirection` holds the tested rule: bouncing at either end and small movements change nothing.
 - `List` does not report scroll phases, so `collapsesOnScroll` ignores movement for a moment after the app jumps to the next set.
 - The workout title shows elapsed time and sets while the totals card is scrolled away.
@@ -252,7 +252,7 @@ Not ported: the waist-to-height ratio. Cloud synchronization is a separate miles
 
 ## Milestone 23: muscles in the library and over the week
 
-- `MusclePicker`, the body to tap for a muscle, is shared by the exercise library and the page for adding an exercise. In the library it gives way to the results of a search.
+- `MusclePicker`, the body to tap for a muscle, is shared by the exercise library and the page for adding an exercise. The library uses `MuscleFilter` instead: one row whose body opens on a tap and closes with a choice, so the exercises are on screen at once. It gives way to the results of a search.
 - `TrainingFrequencyView` (Today › Training frequency) charts `TrainingDashboard.daily`: muscles in rows, days in columns. Choosing a muscle on Today's body map shows the same squares for that muscle (`MuscleWeek`).
 - `TrainingDashboard.days` has an eighth day when part of the same weekday of last week is still within the 168 hours, so the days always add up to the credits.
 
