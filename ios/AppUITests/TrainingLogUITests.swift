@@ -792,24 +792,48 @@ final class TrainingLogUITests: XCTestCase {
         openTab(2)
         capture("hy-workout-bar")
 
-        // A similar known exercise offers its muscles.
+        // A similar known exercise fills in the muscles and pictures.
         app.buttons["Ավելացնել վարժություն"].tap()
-        let name = app.textFields["exercise-name"], copy = app.buttons["copy-muscles"]
+        let name = app.textFields["exercise-name"], filled = app.descendants(matching: .any)["filled-in"].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.tap()
         name.typeText("Single-Leg Seated Leg Curl\n")
         XCTAssertTrue(app.buttons["known-exercise"].firstMatch.waitForExistence(timeout: 10))
-        centre(copy)
-        capture("hy-copy-muscles")
-        copy.tap()
+        centre(filled)
+        XCTAssertTrue(filled.exists)
+        capture("hy-filled-in")
         let hamstrings = app.buttons["muscle-hamstrings"]
         XCTAssertTrue(hamstrings.waitForExistence(timeout: 5))
-        XCTAssertFalse(copy.exists)
         centre(hamstrings)
         capture("hy-own-muscles")
         app.buttons["save-exercise"].tap()
         XCTAssertTrue(waitUntil { !name.exists })
         capture("hy-own-exercise")
+    }
+
+    func testANewExerciseIsFilledInFromTheClosestOne() throws {
+        app.launchArguments = ["-ui-test-store-id", storeID, "-training.language", "en"]
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launchEnvironment["UI_TEST_AI"] = "1"
+        app.launch()
+        openTab(2)
+        app.buttons["Add exercise"].tap()
+        let name = app.textFields["exercise-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Kettlebell Pendlay Row\n")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'looks like the same exercise'")).firstMatch.waitForExistence(timeout: 10), "The model's answer is shown")
+        XCTAssertTrue(app.buttons["known-exercise"].firstMatch.label.contains("Pendlay Row"))
+        XCTAssertTrue(app.descendants(matching: .any)["filled-in"].firstMatch.exists)
+        capture("en-same-exercise")
+        let borrowed = app.staticTexts["borrowed-pictures"]
+        scroll(to: borrowed)
+        XCTAssertTrue(borrowed.label.contains("Pendlay Row"))
+        capture("en-borrowed-pictures")
+        app.buttons["save-exercise"].tap()
+        XCTAssertTrue(app.navigationBars["Kettlebell Pendlay Row"].waitForExistence(timeout: 10))
+        XCTAssertTrue(borrowed.waitForExistence(timeout: 5), "The card shows whose pictures it has")
+        capture("en-new-card")
     }
 
     func testChoosingByMuscleInArmenianWithLargeText() throws {

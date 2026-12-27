@@ -16,7 +16,8 @@ public struct ExerciseMatcher: Sendable {
         let names: [ExerciseName]
     }
 
-    private static let threshold = 0.6, likely = 0.85, lead = 0.05
+    public static let threshold = 0.6
+    private static let likely = 0.85, lead = 0.05
     private let candidates: [Candidate]
 
     /// `aliases` maps other names of an exercise to its identifier.
@@ -27,6 +28,8 @@ public struct ExerciseMatcher: Sendable {
             return Candidate(definition: definition, names: Array(Set(names.map(ExerciseName.init))))
         }
     }
+
+    func contains(_ id: String) -> Bool { candidates.contains { $0.definition.id == id } }
 
     /// The closest exercises that count their sets the same way, best first.
     public func matches(for exercise: ExerciseDefinition, limit: Int = 3) -> [Match] {
@@ -42,6 +45,26 @@ public struct ExerciseMatcher: Sendable {
         }
         return Array(found.prefix(limit))
     }
+
+    /// The exercises whose movement is closest to one that goes by these names, best first. Unlike `matches`, another
+    /// implement or position is no obstacle: a dumbbell row stands for a kettlebell row. Those that train the same
+    /// `muscles` come before others.
+    public func closest(to names: [String], muscles: Set<String> = [], profiles: [String: ExerciseProfile] = [:], limit: Int = 1, atLeast minimum: Double = threshold) -> [Match] {
+        let names = names.map(ExerciseName.init)
+        return Array(candidates.compactMap { candidate -> Match? in
+            let closeness = names.lazy.flatMap { name in candidate.names.lazy.map(name.closeness) }.max() ?? 0
+            let score = closeness + 0.3 * Self.overlap(muscles, profiles[candidate.definition.id]?.roles ?? [:])
+            return score >= minimum ? Match(link: ExerciseLink(target: candidate.definition), score: score) : nil
+        }.sorted { ($0.score, $1.id) > ($1.score, $0.id) }.prefix(limit))
+    }
+
+    private static func overlap(_ muscles: Set<String>, _ roles: [String: Double]) -> Double {
+        let main = Set(roles.filter { $0.value >= 1 }.keys), all = main.union(muscles)
+        return all.isEmpty ? 0 : Double(main.intersection(muscles).count) / Double(all.count)
+    }
+
+    /// Whether the names rule out that both mean one exercise, such as one with a barbell and one with a cable.
+    static func contradict(_ first: String, _ second: String) -> Bool { ExerciseName(first).contradicts(ExerciseName(second)) }
 
     /// The link for an exercise that the user picked, with the style that only the old name mentions.
     public static func link(_ exercise: ExerciseDefinition, to target: ExerciseDefinition) -> ExerciseLink {
@@ -85,25 +108,40 @@ struct ExerciseName: Hashable, Sendable {
         let own = words.subtracting([style.rawValue])
         guard !own.isEmpty, own.intersection(Self.styles).isSubset(of: other.words),
               !other.words.contains(SetStyle.single.rawValue) || own.contains(SetStyle.single.rawValue) else { return nil }
-        for group in Self.exclusive {
-            let first = own.intersection(group), second = other.words.intersection(group)
-            if !first.isEmpty, !second.isEmpty, first.isDisjoint(with: second) { return nil }
+        guard !Self.contradict(own, other.words, in: Self.exclusive),
+              own.intersection(Self.decisive) == other.words.intersection(Self.decisive) else { return nil }
+        return (Self.shared(own, other.words) * (style == .standard ? 1 : 0.95), style)
+    }
+
+    /// How much of both names agrees on the movement, whatever it is done with. 0 when they name different limbs.
+    func closeness(to other: ExerciseName) -> Double {
+        words.isEmpty || other.words.isEmpty || Self.contradict(words, other.words, in: Self.limbs) ? 0 : Self.shared(words, other.words)
+    }
+
+    func contradicts(_ other: ExerciseName) -> Bool { Self.contradict(words, other.words, in: Self.exclusive) }
+
+    private static func contradict(_ first: Set<String>, _ second: Set<String>, in groups: [Set<String>]) -> Bool {
+        groups.contains { group in
+            let first = first.intersection(group), second = second.intersection(group)
+            return !first.isEmpty && !second.isEmpty && first.isDisjoint(with: second)
         }
-        guard own.intersection(Self.decisive) == other.words.intersection(Self.decisive) else { return nil }
-        func weight(_ words: Set<String>) -> Double { words.reduce(0) { $0 + (Self.minor.contains($1) ? 0.4 : 1) } }
-        let shared = 2 * weight(own.intersection(other.words)) / (weight(own) + weight(other.words))
-        return (shared * (style == .standard ? 1 : 0.95), style)
+    }
+
+    private static func shared(_ first: Set<String>, _ second: Set<String>) -> Double {
+        func weight(_ words: Set<String>) -> Double { words.reduce(0) { $0 + (minor.contains($1) ? 0.4 : 1) } }
+        return 2 * weight(first.intersection(second)) / (weight(first) + weight(second))
     }
 
     private static let styles = Set(SetStyle.allCases.map(\.rawValue))
     private static let equipment: Set<String> = ["barbell", "dumbbell", "kettlebell", "cable", "machine", "band", "ezbar", "bodyweight", "smith"]
     private static let positions: Set<String> = ["seated", "standing", "lying", "kneeling", "hanging", "prone"]
+    private static let limbs: [Set<String>] = [["leg", "arm", "calf"], ["biceps", "triceps"]]
     /// Words that rule each other out.
     private static let exclusive: [Set<String>] = [
         ["barbell", "dumbbell", "kettlebell", "cable", "machine", "band", "ezbar", "bodyweight"],
         ["dumbbell", "kettlebell", "cable", "band", "ezbar", "bodyweight", "smith"],
-        positions, ["wide", "narrow"], ["leg", "arm", "calf"], ["biceps", "triceps"],
-    ]
+        positions, ["wide", "narrow"],
+    ] + limbs
     /// Words that make it a different exercise when only one name has them.
     private static let decisive: Set<String> = ["incline", "decline", "reverse", "front", "side", "hammer", "goblet", "romanian", "bulgarian", "sumo", "assisted", "overhead"]
     /// Words that often go unsaid.

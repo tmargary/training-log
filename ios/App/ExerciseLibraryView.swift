@@ -73,6 +73,7 @@ struct ExerciseDetailView: View {
                     ExerciseTechniqueImage(title: current.name(language), names: frames,
                                            playLabel: language.text("Play movement", "Ցուցադրել շարժումը"), pauseLabel: language.text("Pause movement", "Դադարեցնել շարժումը"))
                         .listRowInsets(EdgeInsets())
+                    if let source = store.data.pictureSource(of: exercise.id).flatMap(store.exercise) { BorrowedPicturesNote(exercise: source, language: language) }
                 }
                 if current.unit != .reps { LabeledContent(language.text("Counted in", "Չափվում է"), value: current.unit.label(language)) }
                 if let profile = store.profile(for: exercise.id), !profile.roles.isEmpty { muscles(TrainingFocus([(profile, 1)]).roles) }
@@ -90,7 +91,7 @@ struct ExerciseDetailView: View {
                 if !mistakes.isEmpty { Section(language.text("Common mistakes", "Տարածված սխալներ")) { Text(mistakes) } }
                 ExercisePreferencesSection(store: store, exercise: current, language: language)
                 if let url = URL(string: profile.video), url.scheme == "https" { Link(language.text("Watch demonstration", "Դիտել կատարումը"), destination: url) }
-                if !profile.frames.isEmpty, !store.isOwn(exercise.id) {
+                if !profile.frames.isEmpty, !store.isOwn(exercise.id) || store.data.pictureSource(of: exercise.id) != nil {
                     Section(language.text("Image credits", "Պատկերների աղբյուրներ")) {
                         Link("RepDB · source and license", destination: URL(string: "https://github.com/RepDB/exercise-dataset/tree/240f80216db18050f19d9cd8402ca126476d2b96")!)
                         Link("Open Exercise Illustrations · source and license", destination: URL(string: "https://github.com/hitmanrepo/open-exercise-illustrations/tree/2786aefa4b36a08faeca8114e0d1eb0af3ef6732")!)
@@ -152,7 +153,15 @@ struct ExerciseEditor: View {
     @State private var media = ""
     @State private var muscles: [String: Double] = [:]
     @State private var pictures: [String] = []
+    /// The app's exercise whose pictures stand in for own ones.
+    @State private var picturesOf: String?
     @State private var similar: [ExerciseMatcher.Match] = []
+    /// The known exercise that the language model takes the name for.
+    @State private var same: ExerciseDefinition?
+    @State private var closest: ExerciseDefinition?
+    @State private var filled = ExerciseDetails()
+    /// The name the language model is thinking about.
+    @State private var checking: String?
     @State private var error: String?
     @Environment(\.dismiss) private var dismiss
 
@@ -167,6 +176,13 @@ struct ExerciseEditor: View {
     private var canRename: Bool { exercise.map { store.isOwn($0.id) } ?? true }
     /// Another exercise already has this name.
     private var isTaken: Bool { similar.first?.score == 1 }
+    /// What the user sees of the exercise's details, whether filled in or chosen.
+    private var details: ExerciseDetails {
+        get { ExerciseDetails(muscles: muscles, unit: unit, picturesOf: picturesOf) }
+        nonmutating set { muscles = newValue.muscles; unit = newValue.unit; picturesOf = newValue.picturesOf }
+    }
+    /// Known exercises to offer, the one that the name means first.
+    private var known: [ExerciseDefinition] { [same].compactMap(\.self) + similar.map(\.link.target).filter { $0 != same } }
 
     var body: some View {
         NavigationStack {
@@ -176,11 +192,23 @@ struct ExerciseEditor: View {
                         TextField(language.text("Name", "Անուն"), text: $name).accessibilityIdentifier("exercise-name")
                         TextField(language.text("Armenian name", "Հայերեն անուն"), text: $armenian)
                     }
-                    if !similar.isEmpty { knownExercises }
+                    if checking != nil {
+                        Section {
+                            HStack(spacing: 10) {
+                                ProgressView()
+                                Text(language.text("Checking your exercises…", "Ստուգում ենք վարժություններդ…")).foregroundStyle(Color.secondaryText)
+                            }.accessibilityElement(children: .combine)
+                        }
+                    }
+                    if !known.isEmpty { knownExercises }
+                    if exercise == nil, let closest, !isTaken { Section { filledNote(closest) } }
                     Section {
-                        if muscles.isEmpty, let model = similar.first(where: { store.profiles[$0.id]?.roles.isEmpty == false })?.link.target {
-                            Button(language.text("Same as “\(model.name(language))”", "Ինչպես «\(model.name(language))»-ը"), systemImage: "wand.and.stars") {
-                                muscles = store.profiles[model.id]?.roles ?? [:]
+                        // An exercise that is being edited is only filled in on request.
+                        if exercise != nil, let closest, muscles.isEmpty || (pictures.isEmpty && picturesOf == nil) {
+                            Button(language.text("Same as “\(closest.name(language))”", "Ինչպես «\(closest.name(language))»-ը"), systemImage: "wand.and.stars") {
+                                let model = details(of: closest)
+                                if muscles.isEmpty { muscles = model.muscles }
+                                if pictures.isEmpty, picturesOf == nil { picturesOf = model.picturesOf }
                             }.accessibilityIdentifier("copy-muscles")
                         }
                         MuscleRolePicker(muscles: $muscles, language: language)
@@ -188,7 +216,7 @@ struct ExerciseEditor: View {
                         Text(language.text("Tap a muscle once for primary, twice for assisting. They count on the body map and in your weekly goals.",
                                            "Հպիր մկանին մեկ անգամ՝ հիմնական, երկու անգամ՝ օժանդակ։ Դրանք հաշվվում են մարմնի քարտեզում և շաբաթական նպատակներում։"))
                     }
-                    ExercisePicturesEditor(pictures: $pictures, language: language)
+                    ExercisePicturesEditor(pictures: $pictures, source: $picturesOf, store: store, language: language)
                 } else if let exercise { LabeledContent(language.text("Name", "Անուն"), value: exercise.name(language)) }
                 Section {
                     if canRename {
@@ -217,45 +245,104 @@ struct ExerciseEditor: View {
                 note = record?["note"].string ?? ""; media = record?["media"].string ?? ""
                 muscles = store.data.chosenMuscles(of: exercise.id)
                 pictures = store.data.chosenPictures(of: exercise.id)
+                picturesOf = store.data.pictureSource(of: exercise.id)
             }
-            .task(id: name) { await findSimilar() }
+            .task(id: name) { await recognise() }
+            .motion(Motion.enter, value: known)
+            .motion(Motion.enter, value: checking)
         }
     }
 
     private var knownExercises: some View {
         Section {
-            ForEach(similar) { match in
-                let known = match.link.target
+            ForEach(known) { known in
                 if let chosen {
                     Button { dismiss(); chosen(known) } label: {
                         ExerciseRow(exercise: known, profile: store.profiles[known.id], language: language)
                     }.accessibilityIdentifier("known-exercise")
                 } else { ExerciseRow(exercise: known, profile: store.profiles[known.id], language: language) }
             }
-        } header: { Text(language.text("Already in the app", "Արդեն կա հավելվածում")) } footer: {
-            if isTaken { Text(language.text("This name is taken. Use the exercise above.", "Այս անունն արդեն կա։ Օգտագործիր վերևի վարժությունը։")).foregroundStyle(Color.caution) }
+        } header: {
+            Text(isTaken || same != nil ? language.text("Already in the app", "Արդեն կա հավելվածում") : language.text("Similar exercises", "Նման վարժություններ"))
+        } footer: {
+            if let same, !isTaken {
+                Text(language.text("“\(same.name(language))” looks like the same exercise. Save yours only if it is a different one.",
+                                   "«\(same.name(language))» վարժությունը կարծես նույնն է։ Պահպանիր քոնը, միայն եթե այն ուրիշ է։"))
+            } else if isTaken { Text(language.text("This name is taken. Use the exercise above.", "Այս անունն արդեն կա։ Օգտագործիր վերևի վարժությունը։")).foregroundStyle(Color.caution) }
         }
     }
 
-    private func findSimilar() async {
+    private func filledNote(_ closest: ExerciseDefinition) -> some View {
+        Label {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(language.text("Filled in from a similar exercise", "Լրացված է նման վարժությունից")).font(.subheadline.weight(.semibold))
+                Text(closest.name(language) + language.text(". Check the muscles, pictures and unit below.", "։ Ստուգիր մկանները, նկարները և չափման միավորը։"))
+                    .font(.footnote).foregroundStyle(Color.secondaryText)
+            }
+        } icon: { Image(systemName: "wand.and.stars").foregroundStyle(Color.brand) }
+            .accessibilityElement(children: .combine).accessibilityIdentifier("filled-in")
+    }
+
+    /// First compares names, then asks the language model about a new exercise. Without the model the first answer stays.
+    private func recognise() async {
         // Waits for a pause in typing. A newer name cancels this one.
         guard canRename, (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
-        let candidates = store.matchCandidates.filter { $0.id != exercise?.id }, aliases = store.aliases
-        let typed = [name, armenian].filter { !$0.isEmpty }.map { ExerciseDefinition(id: "", en: $0, hy: $0, unit: unit) }
+        let names = [name, armenian].map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        let recognition = store.recognition(except: exercise?.id)
+        // A new exercise counts like the closest one, unless the user chose a unit.
+        let chosenUnit = exercise != nil || unit != filled.unit ? unit : nil
         let found = try? await inBackground {
-            let matcher = ExerciseMatcher(candidates: candidates, aliases: aliases)
-            return typed.lazy.map { matcher.matches(for: $0) }.first { !$0.isEmpty } ?? []
+            let closest = recognition.closest(to: names)
+            return (recognition.similar(to: names, unit: chosenUnit ?? closest?.unit ?? .reps), closest)
         }
-        if !Task.isCancelled { similar = found ?? [] }
+        guard !Task.isCancelled else { return }
+        same = nil
+        similar = found?.0 ?? []
+        fill(from: found?.1)
+        guard exercise == nil, !isTaken, name.count > 2, (try? await Task.sleep(for: .milliseconds(600))) != nil else { return }
+        let asked = name
+        checking = asked
+        // A newer name may be under way by the time this one ends.
+        defer { if checking == asked { checking = nil } }
+        guard let result = try? await ExerciseRecognitionModel.recognise(names, with: recognition), !Task.isCancelled else { return }
+        same = result.same
+        fill(from: result.closest)
+    }
+
+    /// Fills in a new exercise from the closest one. What the user has changed stays.
+    private func fill(from closest: ExerciseDefinition?) {
+        self.closest = closest
+        guard exercise == nil else { return }
+        let new = closest.map(details(of:)) ?? ExerciseDetails()
+        details = details.replacing(filled, with: new)
+        filled = new
+    }
+
+    private func details(of model: ExerciseDefinition) -> ExerciseDetails {
+        ExerciseDetails(muscles: store.profiles[model.id]?.roles ?? [:], unit: model.unit, picturesOf: model.id)
     }
 
     private func save() {
         do {
             let id = exercise?.id ?? "custom-" + UUID().uuidString.lowercased()
-            let record = try ExerciseLibraryService().record(name: name, armenian: armenian, unit: unit, note: note, media: media, muscles: muscles, pictures: pictures, original: store.data.records("exercises")[id] ?? .null)
+            let record = try ExerciseLibraryService().record(name: name, armenian: armenian, unit: unit, note: note, media: media, muscles: muscles, pictures: pictures, picturesOf: pictures.isEmpty ? picturesOf : nil, original: store.data.records("exercises")[id] ?? .null)
             guard store.updateData({ $0.setRecord(record, id: id, collection: "exercises") }) else { error = store.errorMessage; return }
             dismiss()
             if let saved = store.exercise(id) { chosen?(saved) }
         } catch { self.error = error.userMessage }
+    }
+}
+
+/// What a new exercise takes over from a similar one.
+struct ExerciseDetails: Equatable {
+    var muscles: [String: Double] = [:]
+    var unit = ExerciseUnit.reps
+    /// The exercise whose pictures it shows.
+    var picturesOf: String?
+
+    /// Swaps in new details wherever the old ones are still untouched.
+    func replacing(_ old: Self, with new: Self) -> Self {
+        ExerciseDetails(muscles: muscles == old.muscles ? new.muscles : muscles, unit: unit == old.unit ? new.unit : unit,
+                        picturesOf: picturesOf == old.picturesOf ? new.picturesOf : picturesOf)
     }
 }

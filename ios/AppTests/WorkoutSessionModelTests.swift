@@ -128,6 +128,23 @@ struct WorkoutSessionModelTests {
         #expect(match?.link.target == row && match?.isLikely == true)
     }
 
+    @Test(arguments: [("Plank", "plank", ExerciseUnit.s), ("Kettlebell Pendlay Row", "repdb-pendlay-row", .reps)])
+    func `a new name finds the closest exercise and its unit`(name: String, id: String, unit: ExerciseUnit) throws {
+        let recognition = store.recognition(except: nil), closest = try #require(recognition.closest(to: [name]))
+        #expect(closest.id == id && closest.unit == unit)
+        #expect(recognition.similar(to: [name], unit: unit).first?.id == id)
+        #expect(store.profiles[id]?.frames.isEmpty == false)
+    }
+
+    @Test func `filled in details give way to the next ones unless the user changed them`() {
+        let first = ExerciseDetails(muscles: ["lats": 1], unit: .side, picturesOf: "a"), second = ExerciseDetails(muscles: ["quads": 1], unit: .s, picturesOf: "b")
+        #expect(first.replacing(first, with: second) == second)
+        var changed = first
+        changed.muscles = ["core": 1]
+        changed.picturesOf = nil
+        #expect(changed.replacing(first, with: second) == ExerciseDetails(muscles: ["core": 1], unit: .s, picturesOf: nil))
+    }
+
     @Test func `a repeated tap logs only one set`() throws {
         try startWorkout(sets: 3)
         let first = try #require(model.nextSet)

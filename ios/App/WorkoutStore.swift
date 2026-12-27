@@ -46,7 +46,7 @@ final class WorkoutStore {
     }
 
     private func rebuildCatalog() {
-        profiles = bundledProfiles.merging(data.ownProfiles) { bundled, _ in bundled }
+        profiles = bundledProfiles.merging(data.ownProfiles(known: bundledProfiles)) { bundled, _ in bundled }
         exercisesByID = Dictionary((bundledExercises + libraryExercises.map(\.definition)).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         for (id, record) in data.records("exercises") {
             guard let name = record["name"].string, !name.isEmpty else { continue }
@@ -70,6 +70,11 @@ final class WorkoutStore {
     var matchCandidates: [ExerciseDefinition] {
         let builtIn = builtInExercises
         return builtIn + data.ownExercises(except: Set(builtIn.map(\.id))).map(\.exercise)
+    }
+
+    /// Recognises a new name among all exercises but the one being edited.
+    func recognition(except id: String?) -> ExerciseRecognition {
+        ExerciseRecognition(known: matchCandidates.filter { $0.id != id }, builtIn: builtInExercises, profiles: profiles, aliases: aliases)
     }
 
     /// The user's exercises without muscles, with the number of workouts they appear in.

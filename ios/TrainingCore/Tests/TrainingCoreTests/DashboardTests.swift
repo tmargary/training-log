@@ -29,8 +29,8 @@ final class DashboardTests: XCTestCase {
         let library = ExerciseLibraryService(), picture = ExerciseLibraryService.picturePrefix + "AAAA"
         var data = TrainingData()
         data.setRecord(try library.record(name: "Stone", armenian: "", unit: .reps, note: "", media: "", pictures: [picture, picture]), id: "custom-stone", collection: "exercises")
-        XCTAssertEqual(data.ownProfiles["custom-stone"]?.frames, [picture, picture])
-        XCTAssertEqual(data.ownProfiles["custom-stone"]?.roles, [:])
+        XCTAssertEqual(data.ownProfiles()["custom-stone"]?.frames, [picture, picture])
+        XCTAssertEqual(data.ownProfiles()["custom-stone"]?.roles, [:])
         XCTAssertThrowsError(try library.record(name: "Stone", armenian: "", unit: .reps, note: "", media: "", pictures: ["https://example.com/a.jpg"]))
         XCTAssertThrowsError(try library.record(name: "Stone", armenian: "", unit: .reps, note: "", media: "", pictures: Array(repeating: picture, count: 7)))
     }
@@ -40,13 +40,13 @@ final class DashboardTests: XCTestCase {
         var data = try BackupService().preview(Data(source.utf8), existing: TrainingData(), catalog: []).after
         let before = try service.dashboard(data: data, now: now)
         XCTAssertEqual(before.unmapped.count, 1)
-        XCTAssertTrue(data.ownProfiles.isEmpty)
+        XCTAssertTrue(data.ownProfiles().isEmpty)
 
         let muscles = ["glutes": 1, "lowerBack": 1, "forearms": 0.5]
         let library = ExerciseLibraryService(), old = data.records("exercises")["custom-stone"] ?? .null
         data.setRecord(try library.record(name: "Atlas Stone", armenian: "", unit: .reps, note: "", media: "", muscles: muscles, original: old), id: "custom-stone", collection: "exercises")
         XCTAssertEqual(data.chosenMuscles(of: "custom-stone"), muscles)
-        XCTAssertEqual(data.ownProfiles["custom-stone"]?.roles, muscles)
+        XCTAssertEqual(data.ownProfiles()["custom-stone"]?.roles, muscles)
         let result = try service.dashboard(data: data, now: now)
         XCTAssertTrue(result.unmapped.isEmpty)
         XCTAssertEqual(result.credits["glutes"], 1)

@@ -46,10 +46,13 @@ public extension TrainingData {
         (records("exercises")[id]?["frames"].array ?? []).compactMap(\.string).filter { $0.hasPrefix(ExerciseLibraryService.picturePrefix) }
     }
 
-    /// Muscle and picture data of the user's exercises that have some.
-    var ownProfiles: [String: ExerciseProfile] {
+    /// The app's exercise whose pictures one of the user's exercises shows until it has its own.
+    func pictureSource(of id: String) -> String? { chosenPictures(of: id).isEmpty ? records("exercises")[id]?["picturesOf"].string : nil }
+
+    /// Muscle and picture data of the user's exercises that have some. `known` are the app's exercises, whose pictures they may show.
+    func ownProfiles(known: [String: ExerciseProfile] = [:]) -> [String: ExerciseProfile] {
         Dictionary(uniqueKeysWithValues: records("exercises").keys.compactMap { id in
-            let roles = chosenMuscles(of: id), frames = chosenPictures(of: id)
+            let roles = chosenMuscles(of: id), frames = pictureSource(of: id).flatMap { known[$0]?.frames } ?? chosenPictures(of: id)
             return roles.isEmpty && frames.isEmpty ? nil : (id, ExerciseProfile(roles: roles, frames: frames))
         })
     }
@@ -62,7 +65,7 @@ public struct ExerciseLibraryService: Sendable {
     public static let pictureLimit = 6
     private static let pictureSize = 400_000
 
-    public func record(name: String, armenian: String, unit: ExerciseUnit, note: String, media: String, muscles: [String: Double] = [:], pictures: [String] = [], original: JSONValue = .object([:])) throws -> JSONValue {
+    public func record(name: String, armenian: String, unit: ExerciseUnit, note: String, media: String, muscles: [String: Double] = [:], pictures: [String] = [], picturesOf: String? = nil, original: JSONValue = .object([:])) throws -> JSONValue {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name.count <= 200 else { throw DataError.invalid("exercise name") }
         let media = media.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -74,6 +77,7 @@ public struct ExerciseLibraryService: Sendable {
         }
         var value = original.object ?? [:]
         value["frames"] = pictures.isEmpty ? nil : .array(pictures.map(JSONValue.string))
+        value["picturesOf"] = picturesOf.map(JSONValue.string)
         value["name"] = .string(name); value["hy"] = .string(armenian.isEmpty ? name : armenian)
         value["unit"] = .string(unit.rawValue); value["note"] = .string(note); value["media"] = .string(media)
         value["muscles"] = muscles.isEmpty ? nil : .object(muscles.mapValues(JSONValue.numeric))

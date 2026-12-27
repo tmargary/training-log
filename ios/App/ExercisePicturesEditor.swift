@@ -6,6 +6,9 @@ import TrainingCore
 /// photo library, in order, and stored small inside the exercise, so that backups carry them.
 struct ExercisePicturesEditor: View {
     @Binding var pictures: [String]
+    /// The app's exercise whose pictures are shown while there are no own ones.
+    @Binding var source: String?
+    let store: WorkoutStore
     let language: TrainingLanguage
     @State private var picked: [PhotosPickerItem] = []
     @State private var failed = false
@@ -14,12 +17,19 @@ struct ExercisePicturesEditor: View {
 
     var body: some View {
         Section {
-            if pictures.count > 1 {
+            let borrowed = pictures.isEmpty ? source.flatMap(store.exercise) : nil
+            let shown = borrowed.flatMap { store.profiles[$0.id]?.frames } ?? pictures
+            if shown.count > 1 {
                 // A new list of pictures starts the animation again.
-                ExerciseTechniqueImage(title: language.text("Animation", "Անիմացիա"), names: pictures,
+                ExerciseTechniqueImage(title: language.text("Animation", "Անիմացիա"), names: shown,
                                        playLabel: language.text("Play movement", "Ցուցադրել շարժումը"), pauseLabel: language.text("Pause movement", "Դադարեցնել շարժումը"))
-                    .id(pictures)
+                    .id(shown)
                     .frame(maxHeight: 260)
+            }
+            if let borrowed {
+                BorrowedPicturesNote(exercise: borrowed, language: language)
+                Button(language.text("Remove these pictures", "Հեռացնել այս նկարները"), systemImage: "trash", role: .destructive) { source = nil }
+                    .accessibilityIdentifier("remove-borrowed-pictures")
             }
             if !pictures.isEmpty {
                 ScrollView(.horizontal) {
@@ -85,5 +95,16 @@ struct ExercisePicturesEditor: View {
             image.draw(in: CGRect(origin: .zero, size: size))
         }
         return ExerciseLibraryService.picturePrefix + small.base64EncodedString()
+    }
+}
+
+/// Tells that pictures belong to a similar exercise.
+struct BorrowedPicturesNote: View {
+    let exercise: ExerciseDefinition
+    let language: TrainingLanguage
+
+    var body: some View {
+        Text(language.text("Pictures of a similar exercise: ", "Նման վարժության նկարներ՝ ") + exercise.name(language))
+            .font(.footnote).foregroundStyle(Color.secondaryText).accessibilityIdentifier("borrowed-pictures")
     }
 }

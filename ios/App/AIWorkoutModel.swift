@@ -21,15 +21,21 @@ enum AIWorkoutModel {
 
     static func choose(_ prompt: String, rules: String) async throws -> Answer {
         if UITestSupport.standsInForModel { return Answer(picks: [2, 1], reason: "Chosen for the test.") }
+        // A new session each time: one request must not colour the next.
+        let content = try await session(AIWorkout.instructions(rules: rules)).respond(to: prompt, generating: Session.self).content
+        return Answer(picks: content.exercises, reason: content.reason)
+    }
+
+    /// A conversation with the model, or the reason why there is none.
+    static func session(_ instructions: String) throws -> LanguageModelSession {
+        // A test must not depend on whether the Mac it runs on has the model.
+        if UITestSupport.storeID != nil { throw Failure.notReady }
         switch SystemLanguageModel.default.availability {
         case .available: break
         case .unavailable(.deviceNotEligible): throw Failure.deviceNotSupported
         case .unavailable(.appleIntelligenceNotEnabled): throw Failure.turnedOff
         case .unavailable: throw Failure.notReady
         }
-        // A new session each time: one request must not colour the next.
-        let session = LanguageModelSession(instructions: AIWorkout.instructions(rules: rules))
-        let content = try await session.respond(to: prompt, generating: Session.self).content
-        return Answer(picks: content.exercises, reason: content.reason)
+        return LanguageModelSession(instructions: instructions)
     }
 }
