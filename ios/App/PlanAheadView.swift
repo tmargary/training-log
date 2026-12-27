@@ -157,11 +157,15 @@ struct PlannedDayView: View {
     var body: some View {
         List {
             if let planned = store.data.plannedDay(on: day) {
-                Section {
-                    if day == MetricService.day(Date()), store.active == nil, !planned.exercises.isEmpty {
+                // A section of its own: beside a row with a background, the button would run into it.
+                if day == MetricService.day(Date()), store.active == nil, !planned.exercises.isEmpty {
+                    Section {
                         StartPlannedButton(store: store, planned: planned, language: language) { dismiss(); started() }
+                            .buttonStyle(.borderedProminent).tint(.prominentFill)
                             .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                     }
+                }
+                Section {
                     DatePicker(language.text("Day", "Օր"), selection: date, in: Calendar.current.startOfDay(for: Date())..., displayedComponents: .date)
                 }
                 Section {
@@ -277,11 +281,12 @@ struct PlannedTodayCard: View {
                     DisclosureChevron()
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityIdentifier("planned-today")
-            StartPlannedButton(store: store, planned: planned, language: language, started: started)
+            StartPlannedButton(store: store, planned: planned, language: language, started: started).buttonStyle(.bordered)
         }.card()
     }
 }
 
+/// Its style comes from outside: the main button of the day's page, a quieter one on Today.
 private struct StartPlannedButton: View {
     let store: WorkoutStore
     let planned: PlannedDay
@@ -298,7 +303,7 @@ private struct StartPlannedButton: View {
                 if isOpen { started() }
             }
         } label: { WideButtonLabel(title: language.text("Start planned workout", "Սկսել պլանավորվածը"), systemImage: "play.fill") }
-            .buttonStyle(.bordered).disabled(isStarting).accessibilityIdentifier("start-planned-workout")
+            .disabled(isStarting).accessibilityIdentifier("start-planned-workout")
     }
 }
 
