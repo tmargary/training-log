@@ -42,6 +42,12 @@ struct WeeklyReviewTests {
         #expect(!review.insights.contains { if case .short = $0 { true } else { false } })
     }
 
+    @Test func aMuscleIsNotCalledShortDuringAWorkout() throws {
+        var data = try data([(1, bench, 40, 2)])
+        data.workouts.append(WorkoutSession(startedAt: now))
+        #expect(!WeeklyReview(data: data, profiles: profiles, now: now).insights.contains { if case .short = $0 { true } else { false } })
+    }
+
     @Test func aWeekWithoutWorkoutsCountsTheDays() throws {
         #expect(WeeklyReview(data: try data([(9, bench, 60, 3)]), profiles: profiles, now: now).insights == [.pause(days: 9)])
         #expect(WeeklyReview(data: TrainingData(), profiles: profiles, now: now).insights.isEmpty)

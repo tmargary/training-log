@@ -8,27 +8,14 @@ struct PlanAheadView: View {
     let language: TrainingLanguage
     let started: () -> Void
     @State private var opened: String?
-    @State private var isFilling = false
     @State private var isClearing = false
-    @State private var error: String?
+    @State private var builder = PlanAheadBuilder()
 
     var body: some View {
         let today = MetricService.day(Date()), planned = Dictionary(uniqueKeysWithValues: store.data.plannedDays.map { ($0.day, $0) })
         let missed = store.data.missedDays(), days = Self.days(from: Date())
         List {
-            Section {
-                Button(action: fill) {
-                    if isFilling { ProgressView().frame(maxWidth: .infinity, minHeight: 44) }
-                    else { WideButtonLabel(title: language.text("Plan my week", "Պլանավորել շաբաթս"), systemImage: "wand.and.stars") }
-                }
-                .buttonStyle(.borderedProminent).tint(.prominentFill).disabled(isFilling).accessibilityIdentifier("plan-week")
-                .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-            } footer: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(explanation)
-                    if let error { Text(error).foregroundStyle(.red) }
-                }
-            }
+            week
             if !missed.isEmpty {
                 Section(language.text("Missed", "Բաց թողնված")) {
                     ForEach(missed) { day in
@@ -60,6 +47,31 @@ struct PlanAheadView: View {
         .motion(Motion.enter, value: store.data.plannedDays)
         .navigationTitle(language.text("Plan ahead", "Առաջիկա օրերը")).navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $opened) { PlannedDayView(store: store, day: $0, language: language, started: started) }
+    }
+
+    /// Builds the days that the week still needs.
+    private var week: some View {
+        let open = WeekPlanner().openDays(store.data)
+        return Section {
+            WorkoutBuilder(store: store, creator: $builder.creator, state: builder.state, language: language,
+                           createTitle: language.text("Plan my week", "Պլանավորել շաբաթս"), ask: .days(open), canCreate: !open.isEmpty,
+                           create: { Task { await builder.fillWeek(in: store) } }, receive: { builder.receiveWeek($0, in: store) })
+                .listRowSeparator(.hidden)
+            if builder.creator == .algorithm {
+                Button { Task { await builder.fillWeek(in: store) } } label: {
+                    if builder.state.isAsking { ProgressView().frame(maxWidth: .infinity, minHeight: 44) }
+                    else { WideButtonLabel(title: language.text("Plan my week", "Պլանավորել շաբաթս"), systemImage: "wand.and.stars") }
+                }
+                .buttonStyle(.borderedProminent).tint(.prominentFill).disabled(builder.state.isAsking || open.isEmpty).accessibilityIdentifier("plan-week")
+            }
+        } header: { Text(language.text("Build it with", "Ինչով կազմել")) } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(explanation)
+                if open.isEmpty { Text(language.text("These 7 days are already planned. Remove a day to plan it again.", "Այս 7 օրն արդեն պլանավորված է։ Հեռացրու օրը՝ նորից պլանավորելու համար։")) }
+                else if let progress = builder.progress { Text(language.text("Day \(progress.day) of \(progress.count)", "Օր \(progress.day)/\(progress.count)")).monospacedDigit() }
+                if let error = builder.error { Text(error).foregroundStyle(.red) }
+            }
+        }
     }
 
     private static func days(from now: Date) -> [Date] { (0..<14).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: now) } }
@@ -125,21 +137,6 @@ struct PlanAheadView: View {
             if await store.suggestExercises(for: usual) { opened = day }
         }
     }
-
-    private func fill() {
-        isFilling = true
-        error = nil
-        let data = store.data, exercises = store.definitions
-        Task {
-            defer { isFilling = false }
-            do {
-                let filled = try await inBackground { try WeekPlanner().fillWeek(data, exercises: exercises) }
-                let added = filled.plannedDays.filter { data.plannedDay(on: $0.day) == nil }
-                if added.isEmpty { error = language.text("These 7 days are already planned.", "Այս 7 օրն արդեն պլանավորված է։") }
-                else { store.updateData { data in for day in added { try data.setPlannedDay(day) } } }
-            } catch { self.error = error.userMessage }
-        }
-    }
 }
 
 /// One planned workout: its day, muscles, time and exercises. Every change is stored at once.
@@ -152,6 +149,7 @@ struct PlannedDayView: View {
     @State private var isSuggesting = false
     @State private var isPicking = false
     @State private var destination: TrainingDestination?
+    @State private var builder = PlanAheadBuilder()
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -177,6 +175,12 @@ struct PlannedDayView: View {
                         SessionFocusPicker(chosen: choice(planned, \.groups), language: language)
                     }.padding(.vertical, 6)
                 } footer: { Text(language.text("Another choice here picks new exercises.", "Այստեղ այլ ընտրությունը բերում է նոր վարժություններ։")) }
+                Section(language.text("Build it with", "Ինչով կազմել")) {
+                    WorkoutBuilder(store: store, creator: $builder.creator, state: builder.state, language: language,
+                                   createTitle: language.text("Create workout", "Կազմել մարզումը"), ask: .days([planned]),
+                                   create: { Task { await builder.build(planned, in: store) } }, receive: { builder.receive($0, for: planned, in: store) })
+                        .listRowSeparator(.hidden)
+                }
                 exercises(planned)
                 Section {
                     Button(language.text("Remove this workout", "Հեռացնել այս մարզումը"), role: .destructive) {
@@ -206,16 +210,18 @@ struct PlannedDayView: View {
                     } else { Text(item.id) }
                     Stepper(value: Binding(get: { item.sets }, set: { sets in change { planned in
                         if let index = planned.exercises.firstIndex(where: { $0.id == item.id }) { planned.exercises[index].sets = sets }
-                    } }), in: 1...8) {
+                    } }), in: 1...PlannedDay.Exercise.mostSets) {
                         Text(language.target(sets: item.sets, low: item.low, high: item.high)).font(.subheadline).foregroundStyle(Color.secondaryText).monospacedDigit()
                     }
                 }
-                .opacity(isSuggesting ? 0.5 : 1).accessibilityIdentifier("planned-exercise")
+                .opacity(isSuggesting || builder.state.isAsking ? 0.5 : 1).accessibilityIdentifier("planned-exercise")
             }
             .onMove { from, to in change { $0.exercises.move(fromOffsets: from, toOffset: to) } }
             .onDelete { rows in change { $0.exercises.remove(atOffsets: rows) } }
             Button(language.text("Add exercise", "Ավելացնել վարժություն"), systemImage: "plus") { isPicking = true }.accessibilityIdentifier("add-planned-exercise")
-            Button(language.text("Suggest exercises again", "Կրկին առաջարկել վարժություններ"), systemImage: "arrow.clockwise") { suggest(planned) }.disabled(isSuggesting)
+            if builder.creator == .algorithm {
+                Button(language.text("Suggest exercises again", "Կրկին առաջարկել վարժություններ"), systemImage: "arrow.clockwise") { suggest(planned) }.disabled(isSuggesting)
+            }
         } header: {
             HStack {
                 Text(language.text("Exercises", "Վարժություններ"))
@@ -240,6 +246,7 @@ struct PlannedDayView: View {
         Binding(get: { planned[keyPath: field] }, set: { new in
             guard new != planned[keyPath: field] else { return }
             change { $0[keyPath: field] = new }
+            builder.forgetAnswer()
             if let changed = store.data.plannedDay(on: day) { suggest(changed) }
         })
     }
@@ -318,19 +325,21 @@ extension WorkoutStore {
         }
     }
 
-    /// Stores the day with exercises for its muscles and time, unless its choices changed meanwhile.
+    /// Stores the day with the planner's exercises for its muscles and time.
     func suggestExercises(for planned: PlannedDay) async -> Bool {
-        let data = self.data, exercises = definitions, before = data.plannedDay(on: planned.day)
-        do {
-            let found = try await inBackground { try WeekPlanner().suggest(for: planned, data: data, exercises: exercises) }
-            let current = self.data.plannedDay(on: planned.day)
-            guard current?.groups == before?.groups, current?.minutes == before?.minutes, (current == nil) == (before == nil) else { return false }
-            var suggested = planned
-            suggested.exercises = found
-            return updateData { try $0.setPlannedDay(suggested) }
-        } catch {
-            errorMessage = error.userMessage
-            return false
-        }
+        let exercises = definitions
+        do { return try await fill(planned) { data in try await inBackground { try WeekPlanner().suggest(for: planned, data: data, exercises: exercises) } } }
+        catch { errorMessage = error.userMessage; return false }
+    }
+
+    /// Stores the day with the exercises that are found for it, unless its choices changed meanwhile.
+    func fill(_ planned: PlannedDay, find: @Sendable (TrainingData) async throws -> [PlannedDay.Exercise]) async throws -> Bool {
+        let data = self.data, before = data.plannedDay(on: planned.day)
+        let found = try await find(data)
+        let current = self.data.plannedDay(on: planned.day)
+        guard current?.groups == before?.groups, current?.minutes == before?.minutes, (current == nil) == (before == nil) else { return false }
+        var filled = planned
+        filled.exercises = found
+        return updateData { try $0.setPlannedDay(filled) }
     }
 }

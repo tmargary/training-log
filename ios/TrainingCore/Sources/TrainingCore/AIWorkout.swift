@@ -82,7 +82,8 @@ public enum AIWorkout {
     /// The exercises on offer, numbered from 1 in the order of `plan.candidates`.
     public static let offered = 30
 
-    public static func prompt(plan: WorkoutPlan, data: TrainingData, checkIn: WorkoutCheckIn, name: (String) -> String, now: Date = Date()) -> String {
+    /// `planned` are workouts in the data that are only expected by then: they are told by their number of sets.
+    public static func prompt(plan: WorkoutPlan, data: TrainingData, checkIn: WorkoutCheckIn, planned: Set<UUID> = [], name: (String) -> String, now: Date = Date()) -> String {
         let effort = ["low": "easy", "high": "hard"][checkIn.energy] ?? "normal"
         var lines = ["Goal: \(goal(of: data)). Time: \(checkIn.minutes) minutes. Effort: \(effort)."]
         if checkIn.energy == "high" { lines.append(hardDay) }
@@ -104,7 +105,7 @@ public enum AIWorkout {
         if week.isEmpty { lines.append("no workouts") }
         for workout in week {
             let done = workout.exercises.compactMap { exercise -> String? in
-                let sets = history(of: exercise)
+                let sets = planned.contains(workout.id) ? "\(exercise.sets.count) sets" : history(of: exercise)
                 return sets.isEmpty ? nil : "\(name(exercise.definition.id)) \(sets)"
             }
             let ago = max(0, Int(now.timeIntervalSince(workout.startedAt) / 86_400))
@@ -113,7 +114,9 @@ public enum AIWorkout {
         }
 
         lines.append("Exercises (number. name, main muscles, kind, difficulty from 1 to 5, minutes, last time if over a week ago):")
-        let before = latest(in: data, since: 90, now: now)
+        var done = data
+        done.workouts.removeAll { planned.contains($0.id) }
+        let before = latest(in: done, since: 90, now: now)
         for (index, candidate) in (plan.candidates ?? []).prefix(offered).enumerated() {
             let muscles = candidate.roles.filter { $0.value >= 1 }.keys.sorted().joined(separator: "/")
             var line = "\(index + 1). \(name(candidate.exercise.id)), \(muscles), \(candidate.compound ? "multi-joint" : "single-joint"), \(candidate.difficulty)/5, \(Int((candidate.seconds / 60).rounded()))"

@@ -62,7 +62,7 @@ final class AIWorkoutTests: XCTestCase {
         let prompt = AIWorkout.prompt(plan: plan, data: data, checkIn: checkIn, name: { $0 }, now: now)
         XCTAssertTrue(prompt.contains("2 days ago: bench 60x12@1"))
         XCTAssertTrue(prompt.contains("1–2 reps left in reserve"))
-        let briefing = SessionExchange.briefing(data: data, exercises: [], today: checkIn, now: now) { _ in [] }
+        let briefing = SessionExchange.briefing(data: data, exercises: [], for: .now(checkIn), now: now) { _ in [] }
         XCTAssertTrue(briefing.contains("60x12@1") && briefing.contains("1–2 reps left in reserve"))
         let older = SessionExchange.briefing(data: try benched(daysAgo: 20), exercises: [], now: now) { _ in [] }
         XCTAssertTrue(older.contains("20 days ago: 60x12@1"))

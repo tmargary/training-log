@@ -94,6 +94,54 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(app.buttons["minimize-workout"].waitForExistence(timeout: 10))
     }
 
+    func testAnAIPlansTheWeekAndOneDay() throws {
+        let day = { (offset: Int) in
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.dateFormat = "yyyy-MM-dd"
+            return formatter.string(from: Calendar.current.date(byAdding: .day, value: offset, to: Date())!)
+        }
+        let bench = #""exercises":[{"name":"Barbell Bench Press","sets":4,"reps":6}]"#
+        app.launchEnvironment["UI_TEST_AI"] = "1"
+        app.launchEnvironment["UI_TEST_IMPORT"] = #"{"amoor":1,"days":[{"day":"\#(day(8))",\#(bench)},{"day":"\#(day(9))",\#(bench)}]}"#
+        app.launch()
+        let plan = app.buttons["plan-ahead"]
+        XCTAssertTrue(plan.waitForExistence(timeout: 15))
+        plan.tap()
+
+        // Another AI's answer fills the days it names.
+        let other = app.buttons["Other AI"]
+        XCTAssertTrue(other.waitForExistence(timeout: 5))
+        other.tap()
+        let paste = app.buttons["paste-session"]
+        scroll(to: paste)
+        capture("en-plan-ahead-other-ai")
+        paste.tap()
+        let planned = app.buttons.matching(identifier: "planned-day")
+        scroll(to: planned.element(boundBy: 1))
+        XCTAssertTrue(planned.element(boundBy: 1).exists)
+        for _ in 0..<4 where !app.buttons["Apple AI"].exists || !app.buttons["Apple AI"].isHittable { app.swipeDown() }
+
+        // Apple's model fills what the coming week needs.
+        app.buttons["Apple AI"].tap()
+        app.buttons["create-with-ai"].tap()
+        XCTAssertTrue(waitUntil { !self.app.buttons["create-with-ai"].isEnabled && self.app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'These 7 days'")).firstMatch.exists })
+        capture("en-plan-ahead-apple-ai")
+        scroll(to: planned.firstMatch)
+        planned.firstMatch.tap()
+
+        // And a single day.
+        let ai = app.buttons["Apple AI"]
+        XCTAssertTrue(ai.waitForExistence(timeout: 10))
+        scroll(to: ai)
+        ai.tap()
+        let create = app.buttons["create-with-ai"]
+        scroll(to: create)
+        create.tap()
+        XCTAssertTrue(app.staticTexts["ai-reason"].waitForExistence(timeout: 20))
+        capture("en-planned-day-ai")
+    }
+
     func testGainingWeightShowsThePaceAndTheGuide() throws {
         app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make(goal: "Քաշի ավելացում")
         app.launch()

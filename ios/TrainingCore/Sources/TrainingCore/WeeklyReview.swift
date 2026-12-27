@@ -52,7 +52,8 @@ public struct WeeklyReview: Equatable, Sendable {
         if recent.isEmpty, let last = finished.map(\.startedAt).max() {
             found.append(.pause(days: calendar.dateComponents([.day], from: calendar.startOfDay(for: last), to: today).day ?? 0))
         }
-        if !recent.isEmpty, !isDeload {
+        // The workout under way may be training just that muscle.
+        if !recent.isEmpty, !isDeload, !data.workouts.contains(where: { $0.status == .active }) {
             let credits = NextExerciseSuggester(profiles: profiles, aliases: aliases).credits(recent)
             let priorities = data.trainingPreferences.priorities.flatMap(\.muscles).sorted()
             let target = NextExerciseSuggester.weeklyTarget

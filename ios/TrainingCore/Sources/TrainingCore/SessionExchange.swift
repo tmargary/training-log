@@ -15,7 +15,20 @@ public enum SessionExchange {
         public let exercises: [Exercise]
     }
 
+    /// What another AI is asked for.
+    public enum Ask: Equatable, Sendable {
+        /// One workout to start now, with today's choices if there are any.
+        case now(WorkoutCheckIn?)
+        /// Workouts for coming days: their dates, muscles and time.
+        case days([PlannedDay])
+    }
+
     private struct Reply: Decodable {
+        struct Day: Decodable {
+            let day: String
+            let title: String?
+            let exercises: [Entry]
+        }
         struct Entry: Decodable {
             let name: String
             let sets: Int
@@ -26,41 +39,60 @@ public enum SessionExchange {
         }
         let amoor: Int
         let title: String?
-        let exercises: [Entry]
+        let exercises: [Entry]?
+        let days: [Day]?
     }
 
     /// The form of an answer, as the briefing shows it.
     static let example = #"{"amoor":1,"title":"Chest day","exercises":[{"name":"Barbell Bench Press","sets":3,"reps":8,"weightKg":60,"rir":2,"restSeconds":120}]}"#
 
+    static let daysExample = #"{"amoor":1,"days":[{"day":"2026-01-05","title":"Upper body","exercises":[{"name":"Barbell Bench Press","sets":3,"reps":8,"rir":2,"restSeconds":120}]}]}"#
+
     /// Reads the session from an answer, which may have words around it: a code block, or a whole conversation,
     /// whose last session counts. Nil if there is none that can be used.
     public static func parse(_ text: String) -> Session? {
+        last(in: text) { $0.exercises != nil }.flatMap { session($0.exercises ?? [], title: $0.title) }
+    }
+
+    /// Reads the workouts for coming days from an answer. One that makes no sense spoils the rest.
+    public static func parseDays(_ text: String) -> [String: Session]? {
+        guard let days = last(in: text, where: { $0.days != nil })?.days, (1...14).contains(days.count) else { return nil }
+        var result: [String: Session] = [:]
+        for day in days {
+            guard MetricService.date(day.day) != nil, result[day.day] == nil, let session = session(day.exercises, title: day.title) else { return nil }
+            result[day.day] = session
+        }
+        return result
+    }
+
+    /// The last reply of the wanted kind.
+    private static func last(in text: String, where isWanted: (Reply) -> Bool) -> Reply? {
         guard text.utf8.count <= 200_000 else { return nil }
         // The example in the request is not a workout, so pasting the request back starts nothing.
-        let text = text.replacingOccurrences(of: example, with: "")
+        let text = text.replacingOccurrences(of: example, with: "").replacingOccurrences(of: daysExample, with: "")
         // Every "{" may open the session; the first one that reads as one wins.
         let closings = text.indices.filter { text[$0] == "}" }.reversed()
         for start in text.indices.reversed() where text[start] == "{" {
             guard text[start...].prefix(200).contains("\"amoor\"") else { continue }
             for end in closings where end > start {
-                guard let reply = try? JSONDecoder().decode(Reply.self, from: Data(text[start...end].utf8)) else { continue }
-                return session(reply)
+                guard let reply = try? JSONDecoder().decode(Reply.self, from: Data(text[start...end].utf8)), reply.amoor == 1, isWanted(reply) else { continue }
+                return reply
             }
         }
         return nil
     }
 
-    private static func session(_ reply: Reply) -> Session? {
-        guard reply.amoor == 1, (1...20).contains(reply.exercises.count) else { return nil }
-        let exercises = reply.exercises.compactMap { entry -> Exercise? in
+    private static func session(_ entries: [Reply.Entry], title: String?) -> Session? {
+        guard (1...20).contains(entries.count) else { return nil }
+        let exercises = entries.compactMap { entry -> Exercise? in
             guard (1...20).contains(entry.sets), (1...600).contains(entry.reps),
                   entry.weightKg.map({ (0...1000).contains($0) }) ?? true, entry.rir.map({ (0...10).contains($0) }) ?? true,
                   (0...900).contains(entry.restSeconds ?? 90) else { return nil }
             return Exercise(name: entry.name, sets: entry.sets, reps: entry.reps, weightKg: entry.weightKg, rir: entry.rir, restSeconds: entry.restSeconds ?? 90)
         }
         // A session with parts that make no sense is not half used.
-        guard exercises.count == reply.exercises.count else { return nil }
-        return Session(title: String((reply.title ?? "").prefix(80)), exercises: exercises)
+        guard exercises.count == entries.count else { return nil }
+        return Session(title: String((title ?? "").prefix(80)), exercises: exercises)
     }
 
     /// The session as a plan the app can start, and the names it has no exercise for.
@@ -79,27 +111,44 @@ public enum SessionExchange {
         return (WorkoutPlan(items: items), unknown)
     }
 
+    private static func weekday(_ day: String) -> String {
+        MetricService.date(day)?.formatted(Date.FormatStyle(locale: Locale(identifier: "en_US")).weekday(.wide)) ?? ""
+    }
+
+    /// The task and the form of the answer.
+    private static func task(_ ask: Ask) -> [String] {
+        let title, request, form, note: String
+        switch ask {
+        case .now:
+            title = "my next workout"; form = example
+            request = "Plan one gym session for me, as described under Today. I may add wishes of my own.\nWhen the session is settled"
+            note = "Weights are in kilograms; leave weightKg out for bodyweight. For holds, reps is seconds. At most 20 exercises."
+        case .days(let days):
+            title = "the coming days"; form = daysExample
+            request = "Plan \(days.count == 1 ? "the gym session" : "the \(days.count) gym sessions") listed under Days to plan, one per date, so that they fit together and each muscle recovers in between. I may add wishes of my own.\nWhen the plan is settled"
+            note = "Dates are year-month-day. Give no weights: the app chooses them on the day. For holds, reps is seconds. At most 20 exercises a day."
+        }
+        return ["# My training, for planning \(title)", "", request + ", end your answer with one JSON code block in exactly this form, so I can copy it into my app Amoor:",
+                "", "```json", form, "```", "", "Use exercise names exactly as listed below. " + note]
+    }
+
     /// Everything another AI needs to plan a session, and the form of its answer.
-    public static func briefing(data: TrainingData, exercises: [ExerciseDefinition], today: WorkoutCheckIn? = nil, now: Date = Date(), muscles: (String) -> [String]) -> String {
+    public static func briefing(data: TrainingData, exercises: [ExerciseDefinition], for ask: Ask = .now(nil), now: Date = Date(), muscles: (String) -> [String]) -> String {
         let preferences = data.trainingPreferences
         let goal = AIWorkout.goal(of: data)
-        var lines = [
-            "# My training, for planning my next workout",
-            "",
-            "Plan one gym session for me, as described under Today. I may add wishes of my own.",
-            "When the session is settled, end your answer with one JSON code block in exactly this form, so I can copy it into my app Amoor:",
-            "",
-            "```json",
-            example,
-            "```",
-            "",
-            "Use exercise names exactly as listed below. Weights are in kilograms; leave weightKg out for bodyweight. For holds, reps is seconds. At most 20 exercises.",
+        var lines = task(ask) + [
             "",
             "## About me",
             "- Goal: \(goal)",
             "- Usual session: \(preferences.minutes) minutes"
         ]
-        if let today {
+        if case .days(let days) = ask {
+            lines += ["", "## Days to plan"] + days.map { planned in
+                "- \(planned.day) (\(weekday(planned.day))): \(planned.minutes) minutes, " + (planned.groups.isEmpty ? "full body" : "only \(planned.groups.flatMap(\.muscles).joined(separator: ", "))")
+            }
+            lines += ["", "## Always"]
+        }
+        if case .now(let today?) = ask {
             let effort = ["low": "easy", "high": "hard"][today.energy] ?? "normal"
             lines += ["", "## Today", "- Time: \(today.minutes) minutes", "- Effort: \(effort)",
                       "- Train: " + (today.targets.map { "only \($0.joined(separator: ", "))" } ?? "full body")]
@@ -136,7 +185,17 @@ public enum SessionExchange {
                   "Sets read as weight x reps @ reps left in reserve. Choose each weight, rep and set count from the last times I did the exercise: "
                   + "add weight or reps where I had more in reserve than planned, hold or lower it where I reached failure or missed reps, "
                   + "and spare muscles I trained hard in the last two days."]
-        if let planned = AIWorkout.plannedNext(data, now: now) { lines += ["", "## Planned next", planned] }
+        switch ask {
+        case .now: if let planned = AIWorkout.plannedNext(data, now: now) { lines += ["", "## Planned next", planned] }
+        case .days(let days):
+            let asked = Set(days.map(\.day)), today = MetricService.day(now)
+            let others = data.plannedDays.filter { $0.day >= today && !asked.contains($0.day) && !$0.exercises.isEmpty }
+            if !others.isEmpty {
+                lines += ["", "## Already planned, leave as it is"] + others.map { planned in
+                    "- \(planned.day): " + planned.exercises.map { "\(names[$0.id] ?? $0.id) \($0.sets) sets" }.joined(separator: ", ")
+                }
+            }
+        }
         lines += ["", "## Workouts of the past 7 days"]
         let week = data.workouts.filter { $0.status == .completed && now.timeIntervalSince($0.startedAt) < 7 * 86_400 }.sorted { $0.startedAt < $1.startedAt }
         if week.isEmpty { lines.append("None.") }

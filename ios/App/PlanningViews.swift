@@ -23,7 +23,7 @@ final class PlanningViewModel {
     var checkIn = WorkoutCheckIn() {
         didSet {
             // The AI's session answers one check-in.
-            if checkIn != oldValue { ai = nil; problem = nil }
+            if checkIn != oldValue { ai = nil; state.problem = nil; state.reason = nil }
             // Exchanges belong to the plan they were made for.
             var previous = oldValue
             previous.swaps = checkIn.swaps
@@ -32,8 +32,7 @@ final class PlanningViewModel {
     }
     /// Exercises the user left out.
     var removed = Set<String>()
-    enum Creator: Hashable { case algorithm, apple, other }
-    var creator = Creator.algorithm { didSet { removed = [] } }
+    var creator = WorkoutCreator.algorithm { didSet { removed = [] } }
     /// The groups chosen for today. None means the whole body.
     var focus: [TrainingPreferences.Priority] = [] {
         didSet {
@@ -44,13 +43,10 @@ final class PlanningViewModel {
             removed = []
         }
     }
-    private(set) var ai: (plan: WorkoutPlan, reason: String, data: TrainingData)?
-    private(set) var isAsking = false
-    private(set) var problem: AIWorkoutModel.Failure?
-    private(set) var failed = false
-    /// The answer of another AI, and the names in it that no exercise has.
-    private(set) var imported: (plan: WorkoutPlan, unknown: [String])?
-    private(set) var importFailed = false
+    private(set) var ai: (plan: WorkoutPlan, data: TrainingData)?
+    private(set) var state = AIBuildState()
+    /// The answer of another AI.
+    private(set) var imported: WorkoutPlan?
     private(set) var suggestion: WorkoutPlan?
     private(set) var error: String?
     private(set) var isUpdating = false
@@ -60,7 +56,7 @@ final class PlanningViewModel {
 
     /// The suggestion without the exercises that were left out.
     var plan: WorkoutPlan? {
-        let built = switch creator { case .algorithm: suggestion; case .apple: ai?.plan; case .other: imported?.plan }
+        let built = switch creator { case .algorithm: suggestion; case .apple: ai?.plan; case .other: imported }
         return built?.removing(removed)
     }
     /// The plan when it has something to train.
@@ -71,24 +67,25 @@ final class PlanningViewModel {
 
     func receive(_ text: String, catalog: [ExerciseDefinition]) {
         let made = SessionExchange.parse(text).map { SessionExchange.plan($0, catalog: catalog) }
-        importFailed = made?.plan.items.isEmpty ?? true
+        state.importFailed = made?.plan.items.isEmpty ?? true
         removed = []
-        if let made, !importFailed { imported = made }
+        if let made, !state.importFailed { imported = made.plan; state.unknown = made.unknown }
     }
 
     /// Back to the usual suggestion, once a session has started.
     func reset() {
         imported = nil
-        importFailed = false
+        state.importFailed = false
+        state.unknown = []
         creator = .algorithm
         focus = []
     }
 
     func createWithAI(data: TrainingData, name: (String) -> String) async {
-        isAsking = true
-        problem = nil
-        failed = false
-        defer { isAsking = false }
+        state.isAsking = true
+        state.problem = nil
+        state.failed = false
+        defer { state.isAsking = false }
         var asked = checkIn
         asked.swaps = [:]
         asked.pool = true
@@ -98,12 +95,9 @@ final class PlanningViewModel {
             let prompt = AIWorkout.prompt(plan: base, data: data, checkIn: request, name: name)
             let answer = try await AIWorkoutModel.choose(prompt, rules: data.coachingRules)
             removed = []
-            ai = (AIWorkout.assemble(picks: answer.picks, from: base, minutes: request.minutes, hard: request.energy == "high"), answer.reason, data)
-        } catch let failure as AIWorkoutModel.Failure {
-            problem = failure
-        } catch {
-            failed = true
-        }
+            ai = (AIWorkout.assemble(picks: answer.picks, from: base, minutes: request.minutes, hard: request.energy == "high"), data)
+            state.reason = answer.reason
+        } catch { state.fail(error) }
     }
 
     func exchange(_ id: String, for other: String) {
@@ -120,7 +114,7 @@ final class PlanningViewModel {
 
     /// Keeps the previous plan while calculating. A cancelled refresh leaves the state to the one that replaced it.
     func refresh(data: TrainingData) async {
-        if let ai, ai.data != data { self.ai = nil }
+        if let ai, ai.data != data { self.ai = nil; state.reason = nil }
         isUpdating = true
         do {
             // Several choices can change quickly one after another.

@@ -17,6 +17,14 @@ public struct PlannedDay: Codable, Equatable, Identifiable, Sendable {
             self.init(id: exercise.id, sets: exercise.sets, low: exercise.low, high: exercise.high, rir: exercise.rir, rest: exercise.rest)
         }
 
+        /// An exercise from another AI. Its weight is left out, and its sets stay within what the day's page can show.
+        public init(imported exercise: PlannedExercise) {
+            self.init(exercise)
+            sets = min(Self.mostSets, max(1, exercise.sets))
+        }
+
+        public static let mostSets = 8
+
         /// An exercise the user adds: the ranges the planner uses for most.
         public init(added definition: ExerciseDefinition) {
             let isTimed = definition.unit == .s
@@ -112,17 +120,22 @@ public struct WeekPlanner: Sendable {
         }
     }
 
-    /// Fills the seven days from today, or from tomorrow after a workout today. Days the user planned stay as they are
-    /// and count towards the number.
-    public func fillWeek(_ data: TrainingData, exercises: [String: ExerciseDefinition], now: Date = Date()) throws -> TrainingData {
+    /// The days a week still needs, without exercises: from today, or from tomorrow after a workout today. Days the user
+    /// planned stay as they are and count towards the number.
+    public func openDays(_ data: TrainingData, now: Date = Date()) -> [PlannedDay] {
         let preferences = data.trainingPreferences, count = min(6, max(1, preferences.days))
         let startsToday = !data.workouts.contains { calendar.isDate($0.startedAt, inSameDayAs: now) }
         let week = (0..<7).compactMap { calendar.date(byAdding: .day, value: $0 + (startsToday ? 0 : 1), to: now).map(MetricService.day) }
         let taken = Set(data.plannedDays.map(\.day)).intersection(week)
         let slots = Self.split(count).enumerated().map { (day: week[$0.offset * 7 / count], groups: $0.element) }
+        return slots.filter { !taken.contains($0.day) }.prefix(max(0, count - taken.count)).map {
+            PlannedDay(day: $0.day, groups: $0.groups, minutes: preferences.minutes)
+        }
+    }
+
+    public func fillWeek(_ data: TrainingData, exercises: [String: ExerciseDefinition], now: Date = Date()) throws -> TrainingData {
         var result = data
-        for slot in slots.filter({ !taken.contains($0.day) }).prefix(max(0, count - taken.count)) {
-            var planned = PlannedDay(day: slot.day, groups: slot.groups, minutes: preferences.minutes)
+        for var planned in openDays(data, now: now) {
             planned.exercises = try suggest(for: planned, data: result, exercises: exercises, now: now)
             try result.setPlannedDay(planned, now: now)
         }
@@ -131,14 +144,39 @@ public struct WeekPlanner: Sendable {
 
     /// Exercises for the muscles and the time of that day.
     public func suggest(for planned: PlannedDay, data: TrainingData, exercises: [String: ExerciseDefinition], now: Date = Date()) throws -> [PlannedDay.Exercise] {
+        let basis = try basis(for: planned, data: data, exercises: exercises, now: now)
+        return try planner.plan(data: basis.data, checkIn: basis.checkIn, now: basis.moment).items.map { PlannedDay.Exercise($0) }
+    }
+
+    /// What a language model is asked for a planned day, and how its answer becomes that day's exercises.
+    public struct Request: Sendable {
+        public let prompt: String
+        let plan: WorkoutPlan
+        let minutes: Int
+
+        public func exercises(picks: [Int]) -> [PlannedDay.Exercise] {
+            AIWorkout.assemble(picks: picks, from: plan, minutes: minutes).items.map { PlannedDay.Exercise($0) }
+        }
+    }
+
+    public func request(for planned: PlannedDay, data: TrainingData, exercises: [String: ExerciseDefinition], now: Date = Date()) throws -> Request {
+        var basis = try basis(for: planned, data: data, exercises: exercises, now: now)
+        basis.checkIn.pool = true
+        let plan = try planner.plan(data: basis.data, checkIn: basis.checkIn, now: basis.moment)
+        let expected = Set(basis.data.workouts.map(\.id)).subtracting(data.workouts.map(\.id))
+        return Request(prompt: AIWorkout.prompt(plan: plan, data: basis.data, checkIn: basis.checkIn, planned: expected, name: { exercises[$0]?.en ?? $0 }, now: basis.moment),
+                       plan: plan, minutes: planned.minutes)
+    }
+
+    /// The day as the planner sees it: the choices for it, its evening, and the history expected by then.
+    private func basis(for planned: PlannedDay, data: TrainingData, exercises: [String: ExerciseDefinition], now: Date) throws -> (data: TrainingData, checkIn: WorkoutCheckIn, moment: Date) {
         var checkIn = WorkoutCheckIn(minutes: planned.minutes)
         if !planned.groups.isEmpty {
             checkIn.targets = planned.groups.flatMap(\.muscles)
             checkIn.onlyTargets = true
         }
         let moment = planned.day == MetricService.day(now) ? now : Self.evening(planned.day) ?? now
-        let expected = try Self.expecting(data, before: planned.day, exercises: exercises, now: now)
-        return try planner.plan(data: expected, checkIn: checkIn, now: moment).items.map { PlannedDay.Exercise($0) }
+        return (try Self.expecting(data, before: planned.day, exercises: exercises, now: now), checkIn, moment)
     }
 
     private static func evening(_ day: String) -> Date? {

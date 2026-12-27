@@ -139,4 +139,46 @@ final class PlannedDayTests: XCTestCase {
         }
         XCTAssertFalse(AIWorkout.prompt(plan: plan, data: muscle, checkIn: checkIn, name: { $0 }, now: now).contains("target"))
     }
+
+    // MARK: Built by an AI
+
+    func testTheModelIsAskedForThatDayWithWhatIsPlannedBeforeIt() throws {
+        var data = training(days: 4)
+        let exercises = try definitions(data), planner = WeekPlanner()
+        let open = planner.openDays(data, now: now)
+        XCTAssertEqual(open.count, 4)
+        XCTAssertTrue(open.allSatisfy(\.exercises.isEmpty))
+        var first = open[0]
+        first.exercises = try planner.suggest(for: first, data: data, exercises: exercises, now: now)
+        try data.setPlannedDay(first, now: now)
+        XCTAssertEqual(planner.openDays(data, now: now).map(\.day), open.dropFirst().map(\.day))
+
+        let request = try planner.request(for: open[1], data: data, exercises: exercises, now: now)
+        XCTAssertTrue(request.prompt.contains("Train only: \(open[1].groups.flatMap(\.muscles).joined(separator: ", "))."))
+        let lift = first.exercises[0]
+        XCTAssertTrue(request.prompt.contains("\(lift.id) \(lift.sets) sets"), "What is planned before counts as trained")
+        XCTAssertFalse(request.prompt.contains("20x"), "Its stand-in weights are not told")
+        let found = request.exercises(picks: [2, 1])
+        XCTAssertFalse(found.isEmpty)
+        XCTAssertTrue(request.exercises(picks: []).count > 0, "Without an answer the algorithm's exercises stay")
+    }
+
+    func testAnotherAIPlansTheDays() throws {
+        var data = training(days: 3)
+        let bench = ExerciseDefinition(id: "bench", en: "Barbell Bench Press", hy: "Մամլում", unit: .reps)
+        try data.setPlannedDay(PlannedDay(day: day(1), minutes: 45, exercises: [.init(id: "bench", sets: 3, low: 8, high: 12, rir: 2, rest: 120)]), now: now)
+        let asked = [PlannedDay(day: day(3), groups: [.chest], minutes: 40)]
+        let text = SessionExchange.briefing(data: data, exercises: [bench], for: .days(asked), now: now) { _ in ["chest"] }
+        XCTAssertTrue(text.contains("- \(day(3)) ("))
+        XCTAssertTrue(text.contains("40 minutes, only chest"))
+        XCTAssertTrue(text.contains("## Already planned, leave as it is\n- \(day(1)): Barbell Bench Press 3 sets"))
+        XCTAssertNil(SessionExchange.parseDays(text), "The request itself holds no plan")
+
+        let answer = "Here:\n{\"amoor\":1,\"days\":[{\"day\":\"\(day(3))\",\"title\":\"Chest\",\"exercises\":[{\"name\":\"Barbell Bench Press\",\"sets\":3,\"reps\":8}]}]}\nEnjoy {it}."
+        let days = try XCTUnwrap(SessionExchange.parseDays(answer))
+        XCTAssertEqual(days[day(3)]?.exercises.first?.reps, 8)
+        XCTAssertNil(SessionExchange.parse(answer), "A plan for days is not today's workout")
+        XCTAssertNil(SessionExchange.parseDays(SessionExchange.example.replacingOccurrences(of: "Chest", with: "Other")))
+        XCTAssertNil(SessionExchange.parseDays(answer.replacingOccurrences(of: day(3), with: "2026-13-40")))
+    }
 }
