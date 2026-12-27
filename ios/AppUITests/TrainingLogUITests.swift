@@ -396,7 +396,8 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(front.waitForExistence(timeout: 5))
         capture("en-library-body")
         tapChest(front)
-        XCTAssertTrue(front.waitForNonExistence(timeout: 5), "The body closes with a choice")
+        // The small figure of the filter's row stays.
+        XCTAssertTrue(waitUntil { !front.exists || front.frame.width < 60 }, "The body closes with a choice")
         XCTAssertTrue(chosen.waitForExistence(timeout: 5))
         XCTAssertEqual(chosen.label, "Chest")
         XCTAssertTrue(app.buttons["exercise-bench"].waitForExistence(timeout: 5))
@@ -428,6 +429,68 @@ final class TrainingLogUITests: XCTestCase {
         routine.tap()
         XCTAssertTrue(app.buttons["planned-exercise"].firstMatch.waitForExistence(timeout: 5))
         capture("en-library-routine")
+        app.buttons["start-routine"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["minimize-workout"].waitForExistence(timeout: 10))
+    }
+
+    func testARoutineIsMadeWithEachCreator() throws {
+        app.launchEnvironment["UI_TEST_AI"] = "1"
+        app.launchEnvironment["UI_TEST_IMPORT"] = #"{"amoor":1,"title":"Push day","exercises":[{"name":"Barbell Bench Press","sets":4,"reps":6}]}"#
+        app.launch()
+        openTab(2)
+        let panes = app.segmentedControls.firstMatch
+        XCTAssertTrue(panes.waitForExistence(timeout: 15))
+        panes.buttons.element(boundBy: 1).tap()
+
+        // Apple's model, and a name after what it trains.
+        app.buttons["new-routine"].tap()
+        let save = app.buttons["save-routine"]
+        XCTAssertTrue(waitUntil { save.exists && save.isEnabled }, "The algorithm fills it at once")
+        capture("en-routine-new")
+        app.buttons["focus-upper"].tap()
+        let apple = app.buttons["Apple AI"]
+        scroll(to: apple)
+        apple.tap()
+        let create = app.buttons["create-with-ai"]
+        scroll(to: create)
+        create.tap()
+        XCTAssertTrue(app.staticTexts["ai-reason"].waitForExistence(timeout: 20))
+        capture("en-routine-apple-ai")
+        XCTAssertTrue(waitUntil { save.isEnabled })
+        save.tap()
+        let routines = app.buttons.matching(identifier: "open-routine")
+        XCTAssertTrue(waitUntil { routines.count == 1 && routines.firstMatch.label.contains("Upper body") })
+
+        // Another AI's answer brings its own name.
+        app.buttons["new-routine"].tap()
+        let other = app.buttons["Other AI"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        scroll(to: other)
+        other.tap()
+        let paste = app.buttons["paste-session"]
+        scroll(to: paste)
+        paste.tap()
+        capture("en-routine-other-ai")
+        XCTAssertTrue(waitUntil { save.isEnabled })
+        save.tap()
+        XCTAssertTrue(waitUntil { routines.count == 2 && routines.firstMatch.label.contains("Push day") })
+        capture("en-routines-own")
+
+        // It can be renamed, started and deleted.
+        routines.firstMatch.tap()
+        app.buttons["edit-routine"].tap()
+        let name = app.textFields["routine-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText(" A\n")
+        save.tap()
+        XCTAssertTrue(app.navigationBars["Push day A"].waitForExistence(timeout: 10))
+        capture("en-routine-own-page")
+        let delete = app.buttons["delete-routine"]
+        scroll(to: delete)
+        delete.tap()
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertTrue(waitUntil { routines.count == 1 })
         app.buttons["start-routine"].firstMatch.tap()
         XCTAssertTrue(app.buttons["minimize-workout"].waitForExistence(timeout: 10))
     }

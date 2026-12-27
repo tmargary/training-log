@@ -29,7 +29,7 @@ extension TrainingLanguage {
     /// A position in Armenian text, such as `1-ին` or `2-րդ`.
     func ordinal(_ value: Int) -> String { value == 1 ? "1-ին" : "\(value)-րդ" }
     /// Sets and target range, such as `3 × 8–12`.
-    func target(sets: Int, low: Double, high: Double) -> String { "\(sets) × \(number(low))–\(number(high))" }
+    func target(sets: Int, low: Double, high: Double) -> String { "\(sets) × \(number(low))" + (low == high ? "" : "–\(number(high))") }
 
     /// Readable form of a stored `yyyy-MM-dd` day. The year appears only when it is not the current one.
     func day(_ stored: String, now: Date = Date()) -> String {

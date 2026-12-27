@@ -167,13 +167,7 @@ struct PlannedDayView: View {
                     DatePicker(language.text("Day", "Օր"), selection: date, in: Calendar.current.startOfDay(for: Date())..., displayedComponents: .date)
                 }
                 Section {
-                    VStack(alignment: .leading, spacing: 16) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(language.text("How long?", "Որքա՞ն")).font(.headline)
-                            MinutesPicker(minutes: choice(planned, \.minutes), language: language)
-                        }
-                        SessionFocusPicker(chosen: choice(planned, \.groups), language: language)
-                    }.padding(.vertical, 6)
+                    WorkoutChoices(minutes: choice(planned, \.minutes), groups: choice(planned, \.groups), language: language)
                 } footer: { Text(language.text("Another choice here picks new exercises.", "Այստեղ այլ ընտրությունը բերում է նոր վարժություններ։")) }
                 Section(language.text("Build it with", "Ինչով կազմել")) {
                     WorkoutBuilder(store: store, creator: $builder.creator, state: builder.state, language: language,
@@ -195,43 +189,17 @@ struct PlannedDayView: View {
         .sheet(isPresented: $isPicking) {
             ExercisePickerSheet(store: store, language: language) { exercise in
                 isPicking = false
-                change { if !$0.exercises.contains(where: { $0.id == exercise.id }) { $0.exercises.append(PlannedDay.Exercise(added: exercise)) } }
+                change { $0.exercises.add(exercise) }
             }
         }
     }
 
     private func exercises(_ planned: PlannedDay) -> some View {
-        Section {
-            ForEach(planned.exercises) { item in
-                let exercise = store.exercise(item.id)
-                VStack(alignment: .leading, spacing: 4) {
-                    if let exercise {
-                        ExerciseButton(store: store, exercise: exercise, language: language, destination: $destination) { EmptyView() }
-                    } else { Text(item.id) }
-                    Stepper(value: Binding(get: { item.sets }, set: { sets in change { planned in
-                        if let index = planned.exercises.firstIndex(where: { $0.id == item.id }) { planned.exercises[index].sets = sets }
-                    } }), in: 1...PlannedDay.Exercise.mostSets) {
-                        Text(language.target(sets: item.sets, low: item.low, high: item.high)).font(.subheadline).foregroundStyle(Color.secondaryText).monospacedDigit()
-                    }
-                }
-                .opacity(isSuggesting || builder.state.isAsking ? 0.5 : 1).accessibilityIdentifier("planned-exercise")
-            }
-            .onMove { from, to in change { $0.exercises.move(fromOffsets: from, toOffset: to) } }
-            .onDelete { rows in change { $0.exercises.remove(atOffsets: rows) } }
-            Button(language.text("Add exercise", "Ավելացնել վարժություն"), systemImage: "plus") { isPicking = true }.accessibilityIdentifier("add-planned-exercise")
-            if builder.creator == .algorithm {
-                Button(language.text("Suggest exercises again", "Կրկին առաջարկել վարժություններ"), systemImage: "arrow.clockwise") { suggest(planned) }.disabled(isSuggesting)
-            }
-        } header: {
-            HStack {
-                Text(language.text("Exercises", "Վարժություններ"))
-                Spacer()
-                PlanFacts(plan: planned.plan, language: language)
-            }
-        } footer: {
-            Text(language.text("Hold and drag to reorder, swipe to remove. Weights are chosen on the day, from what you lift until then.",
-                               "Պահիր և քաշիր՝ դասավորելու, սահեցրու՝ հեռացնելու համար։ Քաշերն ընտրվում են տվյալ օրը՝ ըստ մինչ այդ արված մարզումների։"))
-        }
+        PlannedExercisesSection(store: store, exercises: Binding(get: { planned.exercises }, set: { new in change { $0.exercises = new } }),
+                                destination: $destination, isPicking: $isPicking, isBusy: isSuggesting || builder.state.isAsking,
+                                footer: language.text("Hold and drag to reorder, swipe to remove. Weights are chosen on the day, from what you lift until then.",
+                                                      "Պահիր և քաշիր՝ դասավորելու, սահեցրու՝ հեռացնելու համար։ Քաշերն ընտրվում են տվյալ օրը՝ ըստ մինչ այդ արված մարզումների։"),
+                                language: language, suggest: builder.creator == .algorithm ? { suggest(planned) } : nil)
     }
 
     private var date: Binding<Date> {
@@ -315,13 +283,15 @@ private struct StartPlannedButton: View {
 }
 
 extension WorkoutStore {
-    /// The chosen halves by name, or else the muscles of the exercises.
-    func title(of planned: PlannedDay, _ language: TrainingLanguage) -> String {
-        switch planned.groups {
+    /// The chosen halves by name, or else the chosen groups.
+    func title(of planned: PlannedDay, _ language: TrainingLanguage) -> String { title(training: planned.groups, language) }
+
+    func title(training groups: [TrainingPreferences.Priority], _ language: TrainingLanguage) -> String {
+        switch groups {
         case TrainingPreferences.Priority.upperBody: language.text("Upper body", "Վերին մարմին")
         case TrainingPreferences.Priority.lowerBody: language.text("Lower body", "Ստորին մարմին")
         case []: language.text("Full body", "Ամբողջ մարմին")
-        default: planned.groups.map { $0.title(language) }.joined(separator: ", ")
+        default: groups.map { $0.title(language) }.joined(separator: ", ")
         }
     }
 

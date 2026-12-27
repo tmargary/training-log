@@ -83,7 +83,7 @@ public enum AIWorkout {
     public static let offered = 30
 
     /// `planned` are workouts in the data that are only expected by then: they are told by their number of sets.
-    public static func prompt(plan: WorkoutPlan, data: TrainingData, checkIn: WorkoutCheckIn, planned: Set<UUID> = [], name: (String) -> String, now: Date = Date()) -> String {
+    public static func prompt(plan: WorkoutPlan, data: TrainingData, checkIn: WorkoutCheckIn, planned: Set<UUID> = [], isRoutine: Bool = false, name: (String) -> String, now: Date = Date()) -> String {
         let effort = ["low": "easy", "high": "hard"][checkIn.energy] ?? "normal"
         var lines = ["Goal: \(goal(of: data)). Time: \(checkIn.minutes) minutes. Effort: \(effort)."]
         if checkIn.energy == "high" { lines.append(hardDay) }
@@ -101,8 +101,11 @@ public enum AIWorkout {
 
         let week = data.workouts.filter { $0.status == .completed && now.timeIntervalSince($0.startedAt) < 7 * 86_400 }
             .sorted { $0.startedAt > $1.startedAt }.prefix(7)
-        lines.append("Last 7 days:")
-        if week.isEmpty { lines.append("no workouts") }
+        if isRoutine { lines.append("This is a routine to repeat for weeks: choose lasting main lifts and a balance of movements.") }
+        else {
+            lines.append("Last 7 days:")
+            if week.isEmpty { lines.append("no workouts") }
+        }
         for workout in week {
             let done = workout.exercises.compactMap { exercise -> String? in
                 let sets = planned.contains(workout.id) ? "\(exercise.sets.count) sets" : history(of: exercise)

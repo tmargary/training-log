@@ -77,6 +77,7 @@ extension TrainingData {
         for index in workouts.indices { try workouts[index].rename(id, to: link) }
         moveDefinition(id, to: link.target)
         moveSettings(id, to: link.target.id)
+        try renameKept(id, to: link.target.id)
     }
 
     /// Keeps the notes and media of the merged exercise when the other one has no changes of its own.
