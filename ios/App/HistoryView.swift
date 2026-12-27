@@ -57,7 +57,7 @@ struct HistoryView: View {
                         }.accessibilityElement(children: .combine)
                     }.listRowSeparator(.hidden, edges: .bottom)
                     WorkoutOverview(store: store, workout: workout, language: language, destination: $destination)
-                        .padding(.bottom, 6).id(workout.id)
+                        .padding(.bottom, 6).growsDownward().id(workout.id)
                 }
             } header: {
                 Text(day, format: .dateTime.weekday(.wide).day().month(.wide))

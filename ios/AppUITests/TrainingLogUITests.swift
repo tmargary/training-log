@@ -1946,6 +1946,126 @@ final class TrainingLogUITests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'workout-totals' AND label CONTAINS %@", progress)).firstMatch
     }
 
+    /// Every page with a body to tap: no choice on it or around it may move it.
+    func testTheBodyStaysInPlace() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        let body = BodyWatch(app: app)
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+
+        // The week on Today.
+        body.show()
+        body.checkMuscle("Today")
+
+        openTab(2)
+        let panes = app.segmentedControls.firstMatch
+        XCTAssertTrue(panes.waitForExistence(timeout: 15))
+        panes.buttons.element(boundBy: 1).tap()
+        app.buttons["new-routine"].tap()
+        let save = app.buttons["save-routine"]
+        XCTAssertTrue(waitUntil { save.exists && save.isEnabled })
+        body.checkFocus("Routine")
+        app.buttons["Cancel"].tap()
+
+        panes.buttons.element(boundBy: 0).tap()
+        app.buttons["Add exercise"].tap()
+        let name = app.textFields["exercise-name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Atlas Stone\n")
+        body.show()
+        body.checkMuscle("New exercise", taps: 3)
+        app.buttons["Cancel"].tap()
+
+        openTab(1)
+        let session = app.buttons["history-session"].firstMatch
+        XCTAssertTrue(session.waitForExistence(timeout: 10))
+        body.show()
+        body.checkMuscle("History")
+        session.tap()
+        XCTAssertTrue(app.staticTexts["Muscles trained"].waitForExistence(timeout: 5))
+        body.show()
+        body.checkMuscle("Workout")
+        XCTAssertEqual(body.moved, [])
+    }
+
+    func testTheBodyStaysInPlaceWhilePlanning() {
+        app.launch()
+        let body = BodyWatch(app: app)
+        let suggestion = app.buttons["suggest-workout"].firstMatch
+        XCTAssertTrue(suggestion.waitForExistence(timeout: 20))
+        suggestion.tap()
+        XCTAssertTrue(app.buttons["focus-full"].waitForExistence(timeout: 10))
+        body.checkFocus("Today’s workout")
+        capture("en-steady-focus")
+
+        // The second body of the page, for sore muscles.
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Anything sore?'")).firstMatch.tap()
+        body.index = 1
+        body.show()
+        body.checkMuscle("Sore")
+        capture("en-steady-sore")
+        body.index = 0
+
+        openTab(4)
+        app.buttons["Training preferences"].firstMatch.tap()
+        body.show()
+        body.checkMuscle("Priorities")
+
+        openTab(0)
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["start-workout"].firstMatch.tap()
+        app.buttons["Add exercise"].firstMatch.tap()
+        XCTAssertTrue(body.front.waitForExistence(timeout: 10))
+        body.checkMuscle("Exercise picker")
+        capture("en-steady-picker")
+        XCTAssertEqual(body.moved, [])
+    }
+
+    /// Taps around a body and notes every step after which it stood somewhere else.
+    private final class BodyWatch {
+        let app: XCUIApplication
+        var index = 0
+        private(set) var moved: [String] = []
+
+        init(app: XCUIApplication) { self.app = app }
+
+        var front: XCUIElement { app.descendants(matching: .any).matching(identifier: "body-front").element(boundBy: index) }
+
+        /// Scrolls until the whole figure is between the title and the bars at the bottom.
+        func show() {
+            for _ in 0..<6 where !front.exists || front.frame.maxY > app.frame.maxY - 170 { app.swipeUp(velocity: .slow) }
+            XCTAssertTrue(front.waitForExistence(timeout: 5))
+            if front.frame.minY < 130 { app.swipeDown(velocity: .slow) }
+        }
+
+        func check(_ step: String, _ act: () -> Void) {
+            let before = front.frame
+            act()
+            // Long enough for the rows to settle.
+            sleep(1)
+            let after = front.frame
+            if abs(after.minY - before.minY) > 1 || abs(after.minX - before.minX) > 1 || abs(after.height - before.height) > 1 {
+                moved.append("\(step): \(before) → \(after)")
+            }
+        }
+
+        /// Chooses the chest until it is cleared again.
+        func checkMuscle(_ page: String, taps: Int = 2) {
+            for tap in 1...taps { check("\(page), chest, tap \(tap)") { touch(0.4, 0.24) } }
+        }
+
+        func checkFocus(_ page: String) {
+            for focus in ["stretching", "upper", "stretching", "full"] { check("\(page), \(focus)") { app.buttons["focus-\(focus)"].tap() } }
+            check("\(page), chest") { touch(0.4, 0.24) }
+            check("\(page), chest and quads") { touch(0.42, 0.58) }
+            check("\(page), no quads") { touch(0.42, 0.58) }
+            check("\(page), nothing") { touch(0.4, 0.24) }
+        }
+
+        private func touch(_ x: Double, _ y: Double) { front.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).tap() }
+    }
+
     func testTheBodyKeepsItsSizeWhileMusclesAreChosen() {
         app.launch()
         XCTAssertTrue(app.tabBars.buttons["Settings"].waitForExistence(timeout: 15))

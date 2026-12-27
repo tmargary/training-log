@@ -17,9 +17,9 @@ struct MusclePicker: View {
                 Button { self.muscle = nil } label: { Label(MuscleNames.name(muscle, language), systemImage: "xmark").font(.subheadline.weight(.semibold)) }
                     .buttonStyle(.bordered).buttonBorderShape(.capsule).frame(minHeight: 44)
                     .accessibilityHint(language.text("Shows all muscles", "Ցուցադրում է բոլոր մկանները")).accessibilityIdentifier("chosen-muscle")
-            } else { MuscleHint(language: language) }
+            } else { MuscleHint(language: language).frame(minHeight: 44) }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 4).growsDownward()
         .motion(Motion.enter, value: muscle)
     }
 }
@@ -63,6 +63,7 @@ struct MuscleFilter: View {
                 }
             }
         }
+        .growsDownward()
         .motion(Motion.enter, value: isOpen).motion(Motion.enter, value: muscle)
     }
 }

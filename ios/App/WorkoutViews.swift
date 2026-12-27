@@ -277,12 +277,13 @@ struct CatalogView: View {
         // A search also finds exercises of other muscles, after the ones of the chosen muscle.
         let others = query.isEmpty || filter.muscle == nil ? [] : matching(ExerciseFilter(query: query)).filter { !exercises.contains($0) }
         List {
+            // First, because the suggestions below leave with the choice of a muscle.
+            if query.isEmpty { Section { MusclePicker(muscle: $filter.muscle, trained: roles, language: language) } }
             if query.isEmpty, filter.muscle == nil, let suggestions, !suggestions.list.isEmpty {
                 Section(language.text("Suggested next", "Առաջարկվող հաջորդը") + " · " + title(suggestions.stage)) {
                     ForEach(suggestions.list) { row($0.exercise, prefix: "suggested-", note: note($0.reason)) }
                 }
             }
-            if query.isEmpty { Section { MusclePicker(muscle: $filter.muscle, trained: roles, language: language) } }
             RecentExercisesSection(exercises: store.recent(among: exercises + others), language: language) { row($0, prefix: "recent-exercise-") }
             if !exercises.isEmpty { Section(filter.libraryTitle(language)) { rows(exercises) } }
             if !others.isEmpty { Section(language.text("Other muscles", "Այլ մկաններ")) { rows(others) } }

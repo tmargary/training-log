@@ -61,7 +61,7 @@ struct WorkoutCompletionView: View {
                 if !result.roles.isEmpty {
                     Section(language.text("Muscles trained", "Մարզված մկաններ")) { 
                         // The shared rules count a main muscle as 1 and an assisting one as 0.5.
-                        MuscleExplorer(store: store, values: result.roles.mapValues { $0 * 2 }, workouts: [workout], style: .roles, language: language, destination: $destination).padding(.vertical, 6)
+                        MuscleExplorer(store: store, values: result.roles.mapValues { $0 * 2 }, workouts: [workout], style: .roles, language: language, destination: $destination).padding(.vertical, 6).growsDownward()
                     }
                 }
             }
