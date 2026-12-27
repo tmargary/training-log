@@ -8,8 +8,11 @@ public struct TrainingPreferences: Equatable, Sendable {
     }
 
     /// Muscle groups that change a plan when given priority.
-    public enum Priority: String, CaseIterable, Sendable {
+    public enum Priority: String, CaseIterable, Codable, Sendable {
         case chest, back, shoulders, arms, core, glutes, legs, calves
+
+        public static let upperBody: [Priority] = [.chest, .back, .shoulders, .arms]
+        public static let lowerBody: [Priority] = [.glutes, .legs, .calves]
 
         /// The muscles of this group, by the names plans use.
         public var muscles: [String] {
@@ -42,8 +45,9 @@ public struct TrainingPreferences: Equatable, Sendable {
     }
 
     /// Strength trains the main lifts with fewer repetitions and longer rest. Everything else trains for muscle.
+    /// Gaining trains like muscle, because what a lean person does differently is eat: see `WeightGain`.
     public enum Goal: String, CaseIterable, Sendable {
-        case muscle = "Մկանային զանգված", strength = "Ուժ"
+        case muscle = "Մկանային զանգված", strength = "Ուժ", gain = "Քաշի ավելացում"
     }
 
     /// The outline of the body map.
@@ -77,7 +81,10 @@ public struct TrainingPreferences: Equatable, Sendable {
     }
 
     public var goal: Goal {
-        get { [Goal.strength.rawValue, "strength"].contains { goalText.caseInsensitiveCompare($0) == .orderedSame } ? .strength : .muscle }
+        get {
+            func isAnswer(_ words: String...) -> Bool { words.contains { goalText.caseInsensitiveCompare($0) == .orderedSame } }
+            return isAnswer(Goal.strength.rawValue, "strength") ? .strength : isAnswer(Goal.gain.rawValue, "gain weight") ? .gain : .muscle
+        }
         set { if newValue != goal { goalText = newValue.rawValue } }
     }
 

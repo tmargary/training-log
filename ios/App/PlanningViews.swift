@@ -205,17 +205,7 @@ struct PlanningView: View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 8) {
                 Text(language.text("How much time do you have?", "Որքա՞ն ժամանակ ունես")).font(.headline)
-                ScrollViewReader { scroll in
-                    ScrollView(.horizontal) {
-                        HStack(spacing: 8) {
-                            ForEach(TrainingPreferences.minuteChoices(including: model.checkIn.minutes), id: \.self) { minutes in
-                                ChoiceChip(title: language.minutes(minutes), isSelected: model.checkIn.minutes == minutes) { model.checkIn.minutes = minutes }
-                            }
-                        }
-                    }
-                    .scrollIndicators(.hidden)
-                    .onAppear { scroll.scrollTo(model.checkIn.minutes, anchor: .center) }
-                }
+                MinutesPicker(minutes: $model.checkIn.minutes, language: language)
             }
             VStack(alignment: .leading, spacing: 8) {
                 Text(language.text("How hard today?", "Որքա՞ն ծանր այսօր")).font(.headline)
@@ -230,7 +220,7 @@ struct PlanningView: View {
                         .font(.caption).foregroundStyle(Color.secondaryText)
                 }
             }
-            SessionFocusPicker(model: model, language: language)
+            SessionFocusPicker(chosen: $model.focus, language: language)
             DisclosureGroup {
                 // Sore muscles are orange on the body.
                 BodyPicker(choice: model.checkIn.sore, values: .marked(model.checkIn.sore, 0.5), language: language, select: toggleSore)

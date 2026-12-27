@@ -81,13 +81,20 @@ struct TrainingPreferencesView: View {
             Picker(language.text("Goal", "Նպատակ"), selection: $draft.goal) {
                 Text(language.text("Muscle", "Մկանային զանգված")).tag(TrainingPreferences.Goal.muscle)
                 Text(language.text("Strength", "Ուժ")).tag(TrainingPreferences.Goal.strength)
+                Text(language.text("Gain weight", "Քաշի աճ")).tag(TrainingPreferences.Goal.gain)
             }.pickerStyle(.segmented)
+            if draft.goal == .gain {
+                NavigationLink(language.text("How to build up when you are lean", "Ինչպես զանգված հավաքել, երբ նիհար ես")) { WeightGainGuideView(data: store.data, language: language) }
+                    .accessibilityIdentifier("gain-guide")
+            }
         } header: {
             Text(language.text("Goal", "Նպատակ"))
         } footer: {
-            Text(draft.goal == .strength
-                 ? language.text("Main lifts use 5–8 reps with 3 minutes of rest.", "Հիմնական վարժությունները՝ 5–8 կրկնություն, 3 րոպե հանգիստ։")
-                 : language.text("Most exercises use 8 or more reps with shorter rest.", "Վարժությունների մեծ մասը՝ 8 և ավելի կրկնություն, ավելի կարճ հանգիստ։"))
+            switch draft.goal {
+            case .strength: Text(language.text("Main lifts use 5–8 reps with 3 minutes of rest.", "Հիմնական վարժությունները՝ 5–8 կրկնություն, 3 րոպե հանգիստ։"))
+            case .muscle: Text(language.text("Most exercises use 8 or more reps with shorter rest.", "Վարժությունների մեծ մասը՝ 8 և ավելի կրկնություն, ավելի կարճ հանգիստ։"))
+            case .gain: Text(language.text("For lean people. Trains like Muscle, and Today follows your weight and protein.", "Նիհարների համար։ Մարզումները՝ ինչպես մկանային զանգվածի դեպքում, իսկ «Այսօր» էջը հետևում է քաշիդ և սպիտակուցին։"))
+            }
         }
     }
 

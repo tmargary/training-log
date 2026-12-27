@@ -215,6 +215,17 @@ final class WorkoutStore {
         }
     }
 
+    /// Starts a workout planned for a day, with the weights that suit it now.
+    func start(_ planned: PlannedDay) async -> Bool {
+        let known = planned.exercises.filter { exercise($0.id) != nil }, data = self.data
+        let items = try? await inBackground { try SharedWorkoutPlanner().prescribe(known, data: data) }
+        // Without the shared rules the weights come from the last workout.
+        return start(WorkoutPlan(items: items ?? PlannedDay(day: planned.day, minutes: planned.minutes, exercises: known).plan.items))
+    }
+
+    /// Exercises by identifier, for work away from the main thread.
+    var definitions: [String: ExerciseDefinition] { exercisesByID }
+
     /// Starts a workout with the exercises, set counts and supersets of a finished one. Weights come from the usual suggestions.
     func startRepeating(_ workout: WorkoutSession) -> Bool {
         begin(routineID: workout.routineID) { session in

@@ -17,6 +17,7 @@ struct TodayView: View {
     @State private var weightEditor: MeasurementSelection?
     @State private var destination: TrainingDestination?
     @State private var showingFrequency = false
+    @State private var planningAhead = false
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -28,6 +29,7 @@ struct TodayView: View {
                     else { StartWorkoutCard(store: store, model: planning, language: language, open: start) }
                 }
                 .card(highlighted: true)
+                if store.active == nil, let planned = plannedToday { PlannedTodayCard(store: store, planned: planned, language: language, started: start) }
                 if let dashboard {
                     if let program = dashboard.program { programCard(program) }
                     else {
@@ -43,6 +45,7 @@ struct TodayView: View {
                     }
                     coverageCard(dashboard)
                     weightCard(dashboard)
+                    if store.data.trainingPreferences.goal == .gain { WeightGainCard(data: store.data, language: language) }
                     if let program = dashboard.program { timelineCard(program) }
                 } else if let error { Text(error).foregroundStyle(Color.secondaryText) }
                 else { ProgressView().frame(maxWidth: .infinity) }
@@ -55,6 +58,10 @@ struct TodayView: View {
         .navigationTitle(name).toolbarTitleDisplayMode(.inline).toolbar(removing: .title)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) { Wordmark(name: name, scale: 0.5) }.sharedBackgroundVisibility(.hidden)
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(language.text("Plan ahead", "Պլանավորել առաջիկա օրերը"), systemImage: "calendar") { planningAhead = true }
+                    .accessibilityIdentifier("plan-ahead")
+            }
         }
         .task(id: store.data) { await refreshLoop() }
         .onChange(of: GoalState(week: reachedWeek, isCovered: isCovered), initial: true) { celebrateGoal() }
@@ -63,7 +70,14 @@ struct TodayView: View {
         .navigationDestination(isPresented: $showingFrequency) {
             if let dashboard { TrainingFrequencyView(store: store, dashboard: dashboard, language: language) }
         }
+        .navigationDestination(isPresented: $planningAhead) { PlanAheadView(store: store, language: language, started: start) }
         .sheet(item: $weightEditor) { selection in MeasurementEditor(store: store, kind: .weights, selection: selection, language: language) }
+    }
+
+    /// Today's planned workout, until one is finished today.
+    private var plannedToday: PlannedDay? {
+        let today = MetricService.day(Date())
+        return store.data.plannedDay(on: today).flatMap { $0.exercises.isEmpty || store.data.trained(on: today) ? nil : $0 }
     }
 
     private var name: String { language.text("Amoor", "Ամուր") }

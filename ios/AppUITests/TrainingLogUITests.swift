@@ -69,6 +69,44 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(logged.label.contains("8"))
     }
 
+    func testPlanningTheWeekAndStartingItsFirstDay() {
+        app.launch()
+        let plan = app.buttons["plan-ahead"]
+        XCTAssertTrue(plan.waitForExistence(timeout: 15))
+        plan.tap()
+        let fill = app.buttons["plan-week"]
+        XCTAssertTrue(fill.waitForExistence(timeout: 5))
+        fill.tap()
+        let day = app.buttons["planned-day"].firstMatch
+        XCTAssertTrue(day.waitForExistence(timeout: 20))
+        capture("en-plan-ahead")
+        day.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["focus-upper"].firstMatch.waitForExistence(timeout: 5))
+        capture("en-planned-day")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(fill.waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let start = app.buttons["start-planned-workout"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 5), "Today shows what was planned for it")
+        for _ in 0..<3 where !start.isHittable { app.swipeUp() }
+        capture("en-planned-today")
+        start.tap()
+        XCTAssertTrue(app.buttons["minimize-workout"].waitForExistence(timeout: 10))
+    }
+
+    func testGainingWeightShowsThePaceAndTheGuide() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make(goal: "Քաշի ավելացում")
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        let guide = app.buttons["gain-guide"].firstMatch
+        for _ in 0..<8 where !(guide.exists && guide.isHittable) { app.swipeUp() }
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Too slow'")).firstMatch.exists)
+        capture("en-gaining-weight")
+        guide.tap()
+        XCTAssertTrue(app.navigationBars["How to build up"].waitForExistence(timeout: 5))
+        capture("en-gain-guide")
+    }
+
     func testSwitchLanguageBothDirectionsAndPersist() {
         // Use a persistent initial preference, not an argument-domain override.
         app.launchArguments = ["-ui-test-store-id", storeID]

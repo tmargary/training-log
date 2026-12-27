@@ -14,7 +14,7 @@ enum SampleBackup {
     }
 
     /// Synthetic history relative to today: seven program weeks, weigh-ins and an active workout with a record.
-    static func make(earlierThisWeek: Int = 0) throws -> String {
+    static func make(earlierThisWeek: Int = 0, goal: String = "") throws -> String {
         let calendar = Calendar.current
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -57,7 +57,7 @@ enum SampleBackup {
             body[formatter.string(from: date(day))] = ["date": formatter.string(from: date(day)), "waist": waist]
         }
         let backup: [String: Any] = ["app": "w26", "version": 1, "sessions": sessions, "weights": weights, "body": body,
-            "settings": ["nativeProfile": ["equipment": "gym", "days": "3", "age": "30", "liked": "Barbell Bench Press", "start": formatter.string(from: date(44))]]]
+            "settings": ["nativeProfile": ["equipment": "gym", "days": "3", "age": "30", "goal": goal, "liked": "Barbell Bench Press", "start": formatter.string(from: date(44))]]]
         return String(decoding: try JSONSerialization.data(withJSONObject: backup), as: UTF8.self)
     }
 }

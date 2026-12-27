@@ -63,6 +63,20 @@ public struct WorkoutPlan: Codable, Sendable {
     public let gainsWeightFast: Bool?
     public var candidates: [Candidate]? = nil
 
+    /// Exercises that did not come from the algorithm, with an estimate of their time.
+    public init(items: [PlannedExercise]) {
+        let seconds = items.map { Double($0.sets * ($0.rest + 45)) }.reduce(480, +)
+        self.init(items: items, minutes: Int((seconds / 60).rounded()), credits: [:], gaps: [:], unmapped: [], deferred: [], unknownEffort: false,
+                  alternatives: nil, originals: nil, offersDumbbells: nil, gainsWeightFast: nil)
+    }
+
+    init(items: [PlannedExercise], minutes: Int, credits: [String: Double], gaps: [String: Double], unmapped: [String], deferred: [Deferred],
+         unknownEffort: Bool, alternatives: [String: [String]]?, originals: [String: String]?, offersDumbbells: Bool?, gainsWeightFast: Bool?) {
+        self.items = items; self.minutes = minutes; self.credits = credits; self.gaps = gaps; self.unmapped = unmapped; self.deferred = deferred
+        self.unknownEffort = unknownEffort; self.alternatives = alternatives; self.originals = originals
+        self.offersDumbbells = offersDumbbells; self.gainsWeightFast = gainsWeightFast
+    }
+
     func replacing(items: [PlannedExercise], minutes: Int) -> WorkoutPlan {
         WorkoutPlan(items: items, minutes: minutes, credits: credits, gaps: gaps, unmapped: unmapped, deferred: [], unknownEffort: unknownEffort,
                     alternatives: nil, originals: nil, offersDumbbells: offersDumbbells, gainsWeightFast: gainsWeightFast)
@@ -97,6 +111,14 @@ public struct SharedWorkoutPlanner: WorkoutPlanning {
         let input = try JSONEncoder().encode(Input(backup: backup, checkIn: checkIn, now: now.timeIntervalSince1970 * 1000))
         let bytes = try BundledTrainingRules.call("nativePlan", input: input)
         return try JSONDecoder().decode(WorkoutPlan.self, from: bytes)
+    }
+
+    /// Exercises planned earlier, with the weights that follow from the history up to now.
+    public func prescribe(_ exercises: [PlannedDay.Exercise], data: TrainingData, now: Date = Date()) throws -> [PlannedExercise] {
+        let backup = try JSONDecoder().decode(JSONValue.self, from: BackupService().exportWeb(data))
+        struct Input: Encodable { let backup: JSONValue; let items: [PlannedDay.Exercise]; let now: Double }
+        let input = try JSONEncoder().encode(Input(backup: backup, items: exercises, now: now.timeIntervalSince1970 * 1000))
+        return try JSONDecoder().decode([PlannedExercise].self, from: BundledTrainingRules.call("nativePrescribe", input: input))
     }
 }
 

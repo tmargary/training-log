@@ -1827,6 +1827,25 @@ function withoutBeginnerMoves(catalog,{hard,favorite}){
     return catalog.filter(item => !easy(item.id) || favorite(item.id)
       || !Object.keys(item.roles).filter(id => item.roles[id] === 1).every(id => weighted.has(id)));
   }
+function nativePrescription(id,rx,sets,{s,cur,styles,comparable}){
+    const suggestion = suggest(id,rx,exerciseWorkoutHistory(id,comparable,cur,true),s);
+    const amounts = exInfo(id).unit === 's' ? Array(sets).fill(suggestedHold(id,rx,S.sessions,cur))
+      : Array.from({length:sets},(_,i) => suggestion.reps[Math.min(i,suggestion.reps.length-1)]);
+    return {id,sets,low:rx.lo,high:rx.hi,rest:rx.rest,load:suggestion.load,amount:amounts[0],amounts,reason:suggestion.kind,style:styles[styleKey(id)]};
+  }
+  // Exercises that were planned for a day get their weights on that day. Their sets and ranges stay as planned.
+  function nativePrescribe(inputJSON) {
+    const input = JSON.parse(inputJSON); nativeNow = input.now;
+    const backup = input.backup;
+    S = {settings:{...DEFAULTS,...backup.settings}, sessions:backup.sessions || {}, exercises:backup.exercises || {}};
+    const profile = nativeAnswers();
+    if (profile) applyProfile({complete:true,answers:profile,updatedAt:new Date(nativeNow).toISOString()});
+    const s = personalPlan ? {...S.settings,startDate:personalPlan.start,grouping:false,decision:null} : S.settings;
+    const context = {s,cur:{id:'native-preview',date:today(),startedAt:nativeNow},styles:currentStyles(S.sessions),comparable:comparableSessions(S.sessions)};
+    const flags = isDeload(Math.max(1,weekOf(today(),s.startDate)),s) ? ['deload'] : [];
+    return JSON.stringify(input.items.map(({id,sets,low,high,rir,rest}) => ({
+      ...nativePrescription(id,{sets,coached:true,lo:low,hi:high,rlo:rir ?? null,rhi:rir ?? null,rest,flags,baseRlo:rir ?? null},sets,context),rir})));
+  }
 function nativePlan(inputJSON) {
     const input = JSON.parse(inputJSON); nativeNow = input.now;
     const backup = input.backup;
@@ -1884,12 +1903,9 @@ function nativePlan(inputJSON) {
     const prescribe = item => {
       // The weight follows the usual prescription. A hard day changes only the sets and how close to failure they end.
       const rx = rxFor(item.slot,c.wk,s), sets = rx.sets + (item.extraSet || 0);
-      const history = exerciseWorkoutHistory(item.id,comparable,cur,true);
-      const suggestion = suggest(item.id,rx,history,s);
       const harder = checkIn.energy === 'high' && !rx.flags.includes('deload') && rx.rlo != null;
       const rir = harder ? Math.min(2,Math.max(1,rx.rlo-1)) : rx.rlo;
-      const reps = Array.from({length:sets},(_,i) => suggestion.reps[Math.min(i,suggestion.reps.length-1)]);
-      return {id:item.id,sets,low:rx.lo,high:rx.hi,rir,rest:rx.rest,load:suggestion.load,amount:exInfo(item.id).unit==='s' ? suggestedHold(item.id,rx,S.sessions,cur) : suggestion.reps[0],amounts:exInfo(item.id).unit==='s' ? Array(sets).fill(suggestedHold(item.id,rx,S.sessions,cur)) : reps,reason:suggestion.kind,style:styles[styleKey(item.id)]};
+      return {...nativePrescription(item.id,rx,sets,{s,cur,styles,comparable}),rir};
     };
     const items = plan.items.map(prescribe);
     // What the AI chooses from. On a hard day a movement offers only its three most demanding lifts.
