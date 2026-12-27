@@ -177,7 +177,8 @@ struct ExerciseEditor: View {
                     if !known.isEmpty { knownExercises }
                     if exercise == nil, let closest, !isTaken { Section { filledNote(closest) } }
                     Section {
-                        // An exercise that is being edited is only filled in on request.
+                        MuscleRolePicker(muscles: $muscles, language: language)
+                        // An exercise that is being edited is only filled in on request. Below the body, because the button goes with the first muscle.
                         if exercise != nil, let closest, muscles.isEmpty || (pictures.isEmpty && picturesOf == nil) {
                             Button(language.text("Same as “\(closest.name(language))”", "Ինչպես «\(closest.name(language))»-ը"), systemImage: "wand.and.stars") {
                                 let model = details(of: closest)
@@ -185,7 +186,6 @@ struct ExerciseEditor: View {
                                 if pictures.isEmpty, picturesOf == nil { picturesOf = model.picturesOf }
                             }.accessibilityIdentifier("copy-muscles")
                         }
-                        MuscleRolePicker(muscles: $muscles, language: language)
                     } header: { Text(language.text("Muscles", "Մկաններ")) } footer: {
                         Text(language.text("Tap a muscle once for primary, twice for assisting. They count on the body map and in your weekly goals.",
                                            "Հպիր մկանին մեկ անգամ՝ հիմնական, երկու անգամ՝ օժանդակ։ Դրանք հաշվվում են մարմնի քարտեզում և շաբաթական նպատակներում։"))

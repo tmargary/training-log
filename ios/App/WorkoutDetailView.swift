@@ -26,7 +26,7 @@ struct WorkoutDetailView: View {
                 if let completion, !completion.records.isEmpty || completion.volumeChange != nil { progress(completion, workout) }
                 if !focus.isEmpty {
                     Section(language.text("Muscles trained", "Մարզված մկաններ")) {
-                        MuscleExplorer(store: store, values: focus.roles, workouts: [workout], style: .roles, language: language, destination: $destination).padding(.vertical, 6)
+                        MuscleExplorer(store: store, values: focus.roles, workouts: [workout], style: .roles, language: language, destination: $destination).padding(.vertical, 6).growsDownward()
                     }
                 }
                 ForEach(workout.trainedExercises) { exerciseSection($0, in: workout) }

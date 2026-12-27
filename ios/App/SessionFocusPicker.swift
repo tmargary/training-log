@@ -16,16 +16,20 @@ struct SessionFocusPicker: View {
                     GridRow { preset(.lower); preset(.stretching) }
                 }
             }
-            if focus.isStretching {
-                Text(language.text("Held stretches for the whole body, or only for the muscles you tap. Not counted as a workout of the week.",
-                                   "Ձգումներ ամբողջ մարմնի կամ միայն ընտրածդ մկանների համար։ Չի հաշվվում որպես շաբաթվա մարզում։"))
-                    .font(.caption).foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
-            }
-            MuscleGroupPicker(chosen: focus.groups, language: language, identifier: "chosen-focus") { group in
+            MuscleGroupPicker(chosen: focus.groups, language: language, hint: hint, identifier: "chosen-focus") { group in
                 focus.groups = TrainingPreferences.Priority.allCases.filter { $0 == group ? !focus.groups.contains($0) : focus.groups.contains($0) }
+            }
+            if focus.isStretching {
+                Text(language.text("Not counted as a workout of the week.", "Չի հաշվվում որպես շաբաթվա մարզում։"))
+                    .font(.caption).foregroundStyle(Color.secondaryText).multilineTextAlignment(.center).frame(maxWidth: .infinity)
             }
         }
         .motion(Motion.enter, value: focus.isStretching)
+    }
+
+    private var hint: String {
+        focus.isStretching ? language.text("Tap muscles to stretch only those.", "Հպիր մկաններին՝ միայն դրանք ձգելու համար։")
+            : language.text("Tap muscles to train only those.", "Հպիր մկաններին՝ միայն դրանք մարզելու համար։")
     }
 
     private enum Preset: String, CaseIterable {

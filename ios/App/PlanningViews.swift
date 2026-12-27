@@ -140,6 +140,7 @@ struct PlanningView: View {
     let language: TrainingLanguage
     let started: () -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var showsSore = false
 
     var body: some View {
         ScrollView {
@@ -203,26 +204,31 @@ struct PlanningView: View {
                 Text(language.text("How much time do you have?", "Որքա՞ն ժամանակ ունես")).font(.headline)
                 MinutesPicker(minutes: $model.checkIn.minutes, isStretching: isStretching, language: language)
             }
-            if !isStretching { effort }
             SessionFocusPicker(focus: $model.focus, language: language)
-            DisclosureGroup {
-                // Sore muscles are orange on the body.
-                BodyPicker(choice: model.checkIn.sore, values: .marked(model.checkIn.sore, 0.5), language: language, select: toggleSore)
-                    .padding(.top, 12)
+            DisclosureGroup(isExpanded: $showsSore) {
+                VStack(spacing: 8) {
+                    // Sore muscles are orange on the body.
+                    BodyPicker(choice: model.checkIn.sore, values: .marked(model.checkIn.sore, 0.5), language: language, select: toggleSore)
+                    BodyCaption(names: sore, hint: language.text("Tap the muscles that are sore.", "Հպիր ցավող մկաններին։"), identifier: "chosen-sore")
+                }.padding(.top, 12)
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(language.text("Anything sore?", "Ցավոտ մկաններ կա՞ն")).font(.headline).foregroundStyle(Color.primary)
-                    if !model.checkIn.sore.isEmpty {
-                        Text(model.checkIn.sore.map { MuscleNames.name($0, language) }.joined(separator: ", ")).font(.subheadline).foregroundStyle(Color.secondaryText)
+                    // Below the body while it is open.
+                    if !showsSore, !sore.isEmpty {
+                        Text(sore.joined(separator: ", ")).font(.subheadline).foregroundStyle(Color.secondaryText)
                     }
-                }
-            }.accessibilityIdentifier("sore-muscles")
+                }.accessibilityIdentifier("sore-muscles")
+            }
+            // Below the bodies, because its explanation comes and goes.
+            if !isStretching { effort }
             if !isStretching, model.suggestion?.offersDumbbells == true {
                 Toggle(language.text("I have dumbbells today", "Այսօր հանտելներ ունեմ"), isOn: $model.checkIn.dumbbellsToday).font(.headline).accessibilityIdentifier("dumbbells-today")
             }
         }.card()
     }
 
+    private var sore: [String] { model.checkIn.sore.map { MuscleNames.name($0, language) } }
     private var isStretching: Bool { model.focus.isStretching }
 
     private var effort: some View {

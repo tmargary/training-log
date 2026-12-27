@@ -14,7 +14,7 @@ struct WorkoutChoices: View {
                 MinutesPicker(minutes: $minutes, isStretching: focus.isStretching, language: language)
             }
             SessionFocusPicker(focus: $focus, language: language)
-        }.padding(.vertical, 6)
+        }.padding(.vertical, 6).growsDownward()
     }
 }
 

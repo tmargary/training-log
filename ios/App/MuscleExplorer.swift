@@ -269,7 +269,7 @@ struct MuscleRolePicker: View {
                                "Մեկ հպում՝ հիմնական մկան, երկրորդ՝ օժանդակ, երրորդ՝ հեռացնել։"))
                 .font(.caption).foregroundStyle(Color.secondaryText).multilineTextAlignment(.center)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 4).growsDownward()
         .motion(Motion.enter, value: muscles)
     }
 

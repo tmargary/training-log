@@ -114,12 +114,13 @@ struct TrainingPreferencesView: View {
     private var priorities: some View {
         Section {
             MuscleGroupPicker(chosen: TrainingPreferences.Priority.allCases.filter(draft.priorities.contains), language: language,
+                              hint: language.text("Tap the body to choose muscles.", "Հպիր մարմնին՝ մկաններ ընտրելու համար։"),
                               identifier: "chosen-priorities") { draft.toggle($0) }
-                .padding(.vertical, 4)
+                .padding(.vertical, 4).growsDownward()
         } header: {
             Text(language.text("Priority muscles", "Առաջնահերթ մկաններ"))
         } footer: {
-            Text(language.text("Tap the body. Suggested workouts put these first.", "Հպիր մարմնին։ Առաջարկվող մարզումներում սրանք առաջինն են։"))
+            Text(language.text("Suggested workouts put these first.", "Առաջարկվող մարզումներում սրանք առաջինն են։"))
         }
     }
 
