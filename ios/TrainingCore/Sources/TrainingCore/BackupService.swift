@@ -82,7 +82,7 @@ public struct BackupService: Sendable {
 
     private func decodeWeb(_ root: JSONValue, bytes: Data, catalog: [ExerciseDefinition]) throws -> TrainingData {
         guard let fields = root.object else { throw DataError.invalid("root") }
-        for name in ["settings", "weights", "body", "inbody", "exercises"] {
+        for name in ["settings", "weights", "body", "inbody", "sleep", "exercises"] {
             if let value = fields[name], value.object == nil { throw DataError.invalid(name) }
         }
         var collections = fields

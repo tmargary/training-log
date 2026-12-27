@@ -31,4 +31,25 @@ final class HealthExchangeTests: XCTestCase {
         XCTAssertEqual(HealthExchange.newWeights(samples, in: data, taken: []), [day: 72.4])
         XCTAssertTrue(HealthExchange.newWeights(samples, in: data, taken: [day]).isEmpty)
     }
+
+    func testANightCountsOnceHoweverManyDevicesRecordedIt() {
+        let evening = Calendar.current.date(bySettingHour: 23, minute: 0, second: 0, of: now)!
+        let hour = { (hours: Double) in evening.addingTimeInterval(hours * 3600) }
+        let nights = HealthExchange.nights([(hour(0), hour(3)), (hour(1), hour(4)), (hour(5), hour(7.5)), (hour(2), hour(2.5))])
+        XCTAssertEqual(nights, [MetricService.day(hour(7)): 6.5])
+    }
+
+    func testANightFromHealthIsUpdatedUntilTheUserMakesItTheirs() throws {
+        var data = TrainingData()
+        let day = MetricService.day(now)
+        XCTAssertEqual(HealthExchange.newNights([day: 6], in: data, taken: []), [day: 6])
+        XCTAssertTrue(HealthExchange.newNights([day: 6], in: data, taken: [day]).isEmpty, "Deleted stays deleted")
+        let stored = JSONValue.object(["hours": .numeric(6), "date": .string(day), "src": .string("health")])
+        data.setRecord(stored, id: day, collection: "sleep")
+        XCTAssertEqual(HealthExchange.newNights([day: 7.2], in: data, taken: [day]), [day: 7.2])
+        let edited = try MetricService().record(kind: .sleep, date: day, values: ["hours": "8"], original: stored)
+        data.setRecord(edited, id: day, collection: "sleep")
+        XCTAssertTrue(HealthExchange.newNights([day: 7.2], in: data, taken: [day]).isEmpty)
+    }
+
 }

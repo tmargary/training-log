@@ -11,7 +11,8 @@ struct ProgressDashboard: View {
     var body: some View {
         List {
             Section {
-                ForEach(MetricKind.allCases, id: \.rawValue) { kind in
+                // Sleep is mostly a watch's doing, so it appears once there is some.
+                ForEach(MetricKind.allCases.filter { $0 != .sleep || !store.data.records($0.rawValue).isEmpty }, id: \.rawValue) { kind in
                     NavigationLink { MeasurementsView(store: store, kind: kind, language: language) } label: { LatestMeasurement(data: store.data, kind: kind, language: language) }
                         .accessibilityIdentifier("metric-" + kind.rawValue)
                 }
@@ -73,11 +74,11 @@ private extension MeasurementsView {
             let points = store.data.series(kind, field: field.id)
             if points.count > 1 {
                 Section(field.label(language)) {
-                    if kind == .weights {
+                    if kind == .weights || kind == .sleep {
                         let shown = points.filter { period.includes($0.day) }
                         ChartPeriodPicker(period: $period, language: language)
                         if shown.isEmpty {
-                            Text(language.text("No weigh-ins in this period.", "Այս ժամանակահատվածում կշռումներ չկան։")).foregroundStyle(Color.secondaryText)
+                            Text(language.text("No entries in this period.", "Այս ժամանակահատվածում գրառումներ չկան։")).foregroundStyle(Color.secondaryText)
                         } else { TrendChart(title: field.label(language), points: shown, language: language) }
                     } else { TrendChart(title: field.label(language), points: points, language: language) }
                 }
@@ -107,11 +108,11 @@ private struct LatestMeasurement: View {
             AdaptiveRow {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(kind.title(language))
-                    Text(latest.map { (kind == .weights ? "" : $0.field.label(language) + " · ") + language.day($0.point.day) } ?? language.text("No entries yet", "Դեռ գրառումներ չկան"))
+                    Text(latest.map { (kind == .weights || kind == .sleep ? "" : $0.field.label(language) + " · ") + language.day($0.point.day) } ?? language.text("No entries yet", "Դեռ գրառումներ չկան"))
                         .font(.caption).foregroundStyle(Color.secondaryText)
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 if let latest {
-                    Text(kind == .weights ? language.kilograms(latest.point.value, digits: 1) : language.number(latest.point.value)).font(.title3.bold()).monospacedDigit().lineLimit(1)
+                    Text(kind == .weights ? language.kilograms(latest.point.value, digits: 1) : kind == .sleep ? "\(language.number(latest.point.value)) \(language.text("h", "ժ"))" : language.number(latest.point.value)).font(.title3.bold()).monospacedDigit().lineLimit(1)
                 }
             }
         }.accessibilityElement(children: .combine)
@@ -122,6 +123,7 @@ private struct LatestMeasurement: View {
         case .weights: "scalemass.fill"
         case .body: "ruler.fill"
         case .inbody: "figure"
+        case .sleep: "bed.double.fill"
         }
     }
 }

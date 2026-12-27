@@ -37,4 +37,28 @@ public enum HealthExchange {
         }
         return days
     }
+
+    /// Hours asleep for each night, counted on the day of waking: from six in the evening to six in the next.
+    /// A phone and a watch may both have recorded a night, so overlapping stretches count once.
+    public static func nights(_ asleep: [(start: Date, end: Date)]) -> [String: Double] {
+        var days: [String: Double] = [:], counted = Date.distantPast
+        for stretch in asleep.sorted(by: { $0.start < $1.start }) {
+            let added = stretch.end.timeIntervalSince(max(stretch.start, counted))
+            guard added > 0 else { continue }
+            days[MetricService.day(stretch.end.addingTimeInterval(6 * 3600)), default: 0] += added / 3600
+            counted = stretch.end
+        }
+        return days.mapValues { min(24, ($0 * 10).rounded() / 10) }.filter { $0.value > 0 }
+    }
+
+    /// The nights to store: those the app has not had, and those it took from Health that have changed since, as
+    /// happens when a watch reports late. A night the user deleted or typed in stays as the user left it.
+    public static func newNights(_ nights: [String: Double], in data: TrainingData, taken: Set<String>) -> [String: Double] {
+        let own = data.records(MetricKind.sleep.rawValue)
+        return nights.filter { day, hours in
+            guard let record = own[day] else { return !taken.contains(day) }
+            return record["src"].string == "health" && record["hours"].number != hours
+        }
+    }
+
 }

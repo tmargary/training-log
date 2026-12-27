@@ -59,6 +59,8 @@ public enum AIWorkout {
         var lines = ["Goal: \(goal). Time: \(checkIn.minutes) minutes. Effort: \(effort)."]
         if checkIn.energy == "high" { lines.append(hardDay) }
         if let weight = data.series(.weights, field: "kg").last { lines.append("Body weight: \(number(weight.value)) kg.") }
+        // Only last night says something about today.
+        if let night = data.series(.sleep, field: "hours").last, night.day == MetricService.day(now) { lines.append("Slept \(number(night.value)) hours last night.") }
         if let targets = checkIn.targets, !targets.isEmpty { lines.append("Train only: \(targets.joined(separator: ", ")).") }
         else {
             let priorities = data.trainingPreferences.priorities.flatMap(\.muscles).sorted()
