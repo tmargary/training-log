@@ -31,6 +31,12 @@ extension TrainingLanguage {
     /// Sets and target range, such as `3 × 8–12`.
     func target(sets: Int, low: Double, high: Double) -> String { "\(sets) × \(number(low))" + (low == high ? "" : "–\(number(high))") }
 
+    /// The same with the seconds of a hold, and whether it is done once on each side.
+    func target(sets: Int, low: Double, high: Double, unit: ExerciseUnit?, bothSides: Bool) -> String {
+        guard unit == .s else { return target(sets: sets, low: low, high: high) }
+        return target(sets: sets, low: low, high: high) + text(" s", " վ") + (bothSides ? text(", each side", ", ամեն կողմ") : "")
+    }
+
     /// Readable form of a stored `yyyy-MM-dd` day. The year appears only when it is not the current one.
     func day(_ stored: String, now: Date = Date()) -> String {
         guard let date = MetricService.date(stored) else { return stored }
@@ -75,9 +81,9 @@ extension Error {
 }
 
 extension PlannedExercise {
-    /// Sets, repetitions, weight and effort on one line.
-    func target(_ language: TrainingLanguage) -> String {
-        [language.target(sets: sets, low: low, high: high), load.map { language.kilograms($0) }, rir.map { "RIR \($0)" }].compactMap { $0 }.joined(separator: " · ")
+    /// Sets, repetitions or seconds, weight and effort on one line.
+    func target(_ language: TrainingLanguage, unit: ExerciseUnit? = nil, bothSides: Bool = false) -> String {
+        [language.target(sets: sets, low: low, high: high, unit: unit, bothSides: bothSides), load.map { language.kilograms($0) }, rir.map { "RIR \($0)" }].compactMap { $0 }.joined(separator: " · ")
     }
 
     /// Why this weight and these repetitions were suggested. Nil when there is nothing to add.

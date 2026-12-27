@@ -1,7 +1,7 @@
 import Foundation
 
 /// A workout planned for a coming day. Its weights are left open: they follow from the workouts done until then.
-public struct PlannedDay: Codable, Equatable, Identifiable, Sendable {
+public struct PlannedDay: Codable, Equatable, Identifiable, Sendable, FocusedWorkout {
     public struct Exercise: Codable, Equatable, Identifiable, Sendable {
         public let id: String
         public var sets: Int
@@ -29,6 +29,7 @@ public struct PlannedDay: Codable, Equatable, Identifiable, Sendable {
 
         /// An exercise the user adds: the ranges the planner uses for most.
         public init(added definition: ExerciseDefinition) {
+            if Stretching.isStretch(definition.id), definition.unit == .s { self.init(Stretching.item(definition.id)); return }
             let isTimed = definition.unit == .s
             self.init(id: definition.id, sets: 2, low: isTimed ? 20 : 8, high: isTimed ? 40 : 12, rir: isTimed ? nil : 2, rest: 90)
         }
@@ -40,10 +41,11 @@ public struct PlannedDay: Codable, Equatable, Identifiable, Sendable {
     /// Nothing but these groups. Empty means the whole body.
     public var groups: [TrainingPreferences.Priority]
     public var minutes: Int
+    public var stretching: Bool?
     public var exercises: [Exercise]
 
-    public init(day: String, groups: [TrainingPreferences.Priority] = [], minutes: Int, exercises: [Exercise] = []) {
-        self.day = day; self.groups = groups; self.minutes = minutes; self.exercises = exercises
+    public init(day: String, groups: [TrainingPreferences.Priority] = [], minutes: Int, isStretching: Bool = false, exercises: [Exercise] = []) {
+        self.day = day; self.groups = groups; self.minutes = minutes; stretching = isStretching ? true : nil; self.exercises = exercises
     }
 
     /// The exercises without weights, for showing them.
@@ -68,16 +70,21 @@ public extension TrainingData {
         records(Self.plannedCollection)[day].flatMap { try? JSONDecoder().decode(PlannedDay.self, from: JSONEncoder().encode($0)) }
     }
 
-    /// Whether a workout was finished on that day.
-    func trained(on day: String) -> Bool {
+    /// Whether a workout was finished on that day. Stretching is none.
+    func trained(on day: String) -> Bool { finished(on: day, stretching: false) }
+
+    /// Whether what was planned for a day was done: a stretching day by stretching, another by a workout.
+    func isDone(_ planned: PlannedDay) -> Bool { finished(on: planned.day, stretching: planned.isStretching) }
+
+    private func finished(on day: String, stretching: Bool) -> Bool {
         guard let date = MetricService.date(day) else { return false }
-        return workouts.contains { $0.status == .completed && Calendar.current.isDate($0.startedAt, inSameDayAs: date) }
+        return workouts.contains { $0.status == .completed && $0.isStretching == stretching && Calendar.current.isDate($0.startedAt, inSameDayAs: date) }
     }
 
     /// Planned workouts of the past week that were not done.
     func missedDays(now: Date = Date()) -> [PlannedDay] {
         let today = MetricService.day(now), first = Self.weekBefore(now)
-        return plannedDays.filter { $0.day < today && $0.day >= first && !trained(on: $0.day) }
+        return plannedDays.filter { $0.day < today && $0.day >= first && !isDone($0) }
     }
 
     /// Stores the day and forgets those older than a week.
@@ -126,13 +133,21 @@ public struct WeekPlanner: Sendable {
     /// planned stay as they are and count towards the number.
     public func openDays(_ data: TrainingData, now: Date = Date()) -> [PlannedDay] {
         let preferences = data.trainingPreferences, count = min(6, max(1, preferences.days))
-        let startsToday = !data.workouts.contains { calendar.isDate($0.startedAt, inSameDayAs: now) }
+        let startsToday = !data.workouts.contains { !$0.isStretching && calendar.isDate($0.startedAt, inSameDayAs: now) }
         let week = (0..<7).compactMap { calendar.date(byAdding: .day, value: $0 + (startsToday ? 0 : 1), to: now).map(MetricService.day) }
-        let taken = Set(data.plannedDays.map(\.day)).intersection(week)
+        let planned = data.plannedDays.filter { week.contains($0.day) }
+        let taken = Set(planned.filter { !$0.isStretching }.map(\.day)), stretching = Set(planned.filter(\.isStretching).map(\.day))
         let slots = Self.split(count).enumerated().map { (day: week[$0.offset * 7 / count], groups: $0.element) }
-        return slots.filter { !taken.contains($0.day) }.prefix(max(0, count - taken.count)).map {
-            PlannedDay(day: $0.day, groups: $0.groups, minutes: preferences.minutes)
-        }
+        // Stretching is no workout of the week. One that fell on such a day moves to the next free one.
+        var free = week.filter { day in !taken.contains(day) && !stretching.contains(day) && !slots.contains { $0.day == day } }
+        return slots.filter { !taken.contains($0.day) }.compactMap { slot -> PlannedDay? in
+            var day = slot.day
+            if stretching.contains(day) {
+                guard let next = free.firstIndex(where: { $0 > day }) else { return nil }
+                day = free.remove(at: next)
+            }
+            return PlannedDay(day: day, groups: slot.groups, minutes: preferences.minutes)
+        }.prefix(max(0, count - taken.count)).sorted { $0.day < $1.day }
     }
 
     public func fillWeek(_ data: TrainingData, exercises: [String: ExerciseDefinition], now: Date = Date()) throws -> TrainingData {
@@ -178,6 +193,7 @@ public struct WeekPlanner: Sendable {
             checkIn.targets = planned.groups.flatMap(\.muscles)
             checkIn.onlyTargets = true
         }
+        checkIn.stretching = planned.stretching
         if isRoutine { return (data.withoutLastWeek(now: now), checkIn, now) }
         let moment = planned.day == MetricService.day(now) ? now : Self.evening(planned.day) ?? now
         return (try Self.expecting(data, before: planned.day, exercises: exercises, now: now), checkIn, moment)
@@ -191,7 +207,7 @@ public struct WeekPlanner: Sendable {
     static func expecting(_ data: TrainingData, before day: String, exercises: [String: ExerciseDefinition], now: Date) throws -> TrainingData {
         let today = MetricService.day(now)
         var result = data
-        for planned in data.plannedDays where planned.day >= today && planned.day < day && !data.trained(on: planned.day) {
+        for planned in data.plannedDays where planned.day >= today && planned.day < day && !planned.isStretching && !data.isDone(planned) {
             guard let end = planned.day == today ? now : evening(planned.day) else { continue }
             let start = end.addingTimeInterval(-3600)
             var workout = WorkoutSession(startedAt: start)

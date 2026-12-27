@@ -1772,6 +1772,12 @@ const webRxFor = rxFor;
     const main = COMPOUND_PATTERNS.has(MOVEMENT_BY_ID.get(slot.id)?.pattern) && !ADAPTIVE_BODYWEIGHT.has(slot.id) && exInfo(slot.id).unit !== 's';
     return strength && main ? {...rx,lo:5,hi:8,rest:Math.max(rx.rest,180)} : rx;
   };
+  // A session of nothing but stretches is no workout of the week.
+  const webWeekCount = weekCount;
+  weekCount = (sessions,start,week) => webWeekCount(Object.fromEntries(Object.entries(sessions || {}).filter(([,session]) => {
+    const trained = (session?.exercises || []).filter(exercise => exercise.sets?.some(set => set.done));
+    return !trained.length || trained.some(exercise => repDbExercise(exercise.ex)?.category !== 'stretching');
+  })),start,week);
   // Exercises can be liked or left out before the preferences are saved. Those lists alone do not make a program.
   function nativeAnswers(){
     const profile = S.settings.nativeProfile;

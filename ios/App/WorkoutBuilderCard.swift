@@ -36,7 +36,7 @@ struct WorkoutBuilderCard: View {
                            createTitle: model.ai == nil ? language.text("Create workout", "Կազմել մարզումը") : language.text("Create another", "Կազմել նորը"),
                            ask: .now(model.checkIn),
                            create: { Task { await model.createWithAI(data: store.data) { store.exercise($0)?.name(.en) ?? $0 } } },
-                           receive: { model.receive($0, catalog: store.catalog) })
+                           receive: { model.receive($0, catalog: store.exchangeCatalog) })
         }
         .card()
     }
@@ -154,9 +154,16 @@ extension WorkoutStore {
     /// The app's own exercises, the user's and the ones trained before: enough to choose from, short enough to send.
     func briefing(for ask: SessionExchange.Ask) -> String {
         let trained = Set(completed.flatMap(\.exercises).map(\.definition.id))
-        let listed = catalog.filter { bundledExercises.contains($0) || trained.contains($0.id) || isOwn($0.id) }
+        let stretches = ask.includesStretching ? Set(Stretching.plannedIDs) : []
+        let listed = exchangeCatalog.filter { bundledExercises.contains($0) || trained.contains($0.id) || isOwn($0.id) || stretches.contains($0.id) }
         return SessionExchange.briefing(data: data, exercises: listed, for: ask) { id in
-            MuscleNames.order.filter { profile(for: id)?.roles[$0] == 1 }
+            MuscleNames.order.filter { (profile(for: id)?.roles[$0] ?? 0) == 1 || Stretching.muscles(of: id)[$0] != nil }
         }
+    }
+
+    /// The exercises another AI can name: those of the library that were used, and the stretches.
+    var exchangeCatalog: [ExerciseDefinition] {
+        let listed = Set(catalog.map(\.id))
+        return catalog + Stretching.plannedIDs.filter { !listed.contains($0) }.compactMap(exercise)
     }
 }

@@ -87,6 +87,17 @@ for (const [id, p] of Object.entries(profiles)) {
 }
 fs.writeFileSync(path.join(resourceDir,'ExerciseProfiles.json'),JSON.stringify(profiles,null,2)+'\n');
 fs.writeFileSync(path.join(resourceDir,'ExerciseLibrary.json'),'[\n'+extras.map(entry=>JSON.stringify(entry)).join(',\n')+'\n]\n');
+// Stretching sessions are planned from bodyweight holds, listed in the order to do them: standing first, then on the floor. RepDB's
+// instructions say which are done once on each side. The other stretches are named so that no session of them counts as training.
+const stretches = JSON.parse(read('scripts/stretches.json'));
+for (const {id} of stretches) {
+  const entry = extras.find(extra => extra.id === id);
+  if (entry?.unit !== 's' || !entry.bodyweight || repdb.exercises[id].category !== 'stretching') throw new Error('Not a bodyweight hold in scripts/stretches.json: '+id);
+}
+const plannedStretches = new Set(stretches.map(({id}) => id));
+const otherStretches = Object.keys(repdb.exercises).filter(id => repdb.exercises[id].category === 'stretching' && !plannedStretches.has(id));
+fs.writeFileSync(path.join(root,'ios/TrainingCore/Sources/TrainingCore/Resources/Stretches.json'),
+  JSON.stringify({planned:stretches,others:otherStretches},null,2)+'\n');
 fs.copyFileSync(path.join(root,'exercise-media-sources.json'),path.join(resourceDir,'MediaAttribution.json'));
 const aliases = vm.runInContext(`Object.fromEntries([...EXERCISE_CATALOGUE, ...MUSCLE_IMPORT_ALIASES, ...EQUIPMENT_EXERCISE_ALIASES])`,context);
 fs.writeFileSync(path.join(resourceDir,'ExerciseAliases.json'),JSON.stringify(aliases,null,2)+'\n');
@@ -115,6 +126,12 @@ const rules = [
     const main = COMPOUND_PATTERNS.has(MOVEMENT_BY_ID.get(slot.id)?.pattern) && !ADAPTIVE_BODYWEIGHT.has(slot.id) && exInfo(slot.id).unit !== 's';
     return strength && main ? {...rx,lo:5,hi:8,rest:Math.max(rx.rest,180)} : rx;
   };
+  // A session of nothing but stretches is no workout of the week.
+  const webWeekCount = weekCount;
+  weekCount = (sessions,start,week) => webWeekCount(Object.fromEntries(Object.entries(sessions || {}).filter(([,session]) => {
+    const trained = (session?.exercises || []).filter(exercise => exercise.sets?.some(set => set.done));
+    return !trained.length || trained.some(exercise => repDbExercise(exercise.ex)?.category !== 'stretching');
+  })),start,week);
   // Exercises can be liked or left out before the preferences are saved. Those lists alone do not make a program.
   function nativeAnswers(){
     const profile = S.settings.nativeProfile;

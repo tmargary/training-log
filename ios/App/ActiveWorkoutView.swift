@@ -314,7 +314,7 @@ struct ActiveWorkoutView: View {
         if voiceOver { return AccessibilityNotification.Announcement(language.text("Next: ", "Հաջորդը՝ ") + name).post() }
         let load = next.exercise.definition.unit.load(weight: next.weight, amount: next.amount, language)
         upNext = NextExerciseMoment.Content(finished: finished.definition.name(language), record: model.record(of: finished)?.now, name: name,
-                                            target: next.exercise.prescription?.target(language) ?? [language.sets(next.exercise.sets.count), load].compactMap { $0 }.joined(separator: " · "),
+                                            target: store.target(of: next.exercise, language) ?? [language.sets(next.exercise.sets.count), load].compactMap { $0 }.joined(separator: " · "),
                                             frames: store.profiles[next.exercise.definition.id]?.frames ?? [])
     }
 

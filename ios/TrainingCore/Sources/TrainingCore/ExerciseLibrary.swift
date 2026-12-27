@@ -19,7 +19,7 @@ public struct LibraryExercise: Decodable, Sendable {
     public var definition: ExerciseDefinition { ExerciseDefinition(id: id, en: en, hy: hy, unit: unit) }
 
     public var profile: ExerciseProfile {
-        ExerciseProfile(roles: roles, bodyweight: bodyweight, increment: increment, noEstimate: noEstimate, frames: frames, search: search)
+        ExerciseProfile(roles: roles, bodyweight: bodyweight, increment: increment, noEstimate: noEstimate, frames: frames, search: search, bothSides: Stretching.hasTwoSides(id))
     }
 }
 

@@ -15,6 +15,8 @@ public struct WorkoutCheckIn: Codable, Equatable, Sendable {
     public var onlyTargets: Bool?
     /// Also return every exercise that could be in the plan, for the AI creator to choose from.
     public var pool: Bool?
+    /// Stretches instead of strength exercises.
+    public var stretching: Bool?
     public init(minutes: Int = 60, energy: String = "normal", sore: [String] = [], dumbbellsToday: Bool = false, swaps: [String: String] = [:]) {
         self.minutes = minutes; self.energy = energy; self.sore = sore; self.dumbbellsToday = dumbbellsToday; self.swaps = swaps
     }
@@ -65,7 +67,8 @@ public struct WorkoutPlan: Codable, Sendable {
 
     /// Exercises that did not come from the algorithm, with an estimate of their time.
     public init(items: [PlannedExercise]) {
-        let seconds = items.map { Double($0.sets * ($0.rest + 45)) }.reduce(480, +)
+        // Stretches need no warm-up.
+        let seconds = Stretching.isStretching(items.map(\.id)) ? Stretching.seconds(items) : items.map { Double($0.sets * ($0.rest + 45)) }.reduce(480, +)
         self.init(items: items, minutes: Int((seconds / 60).rounded()), credits: [:], gaps: [:], unmapped: [], deferred: [], unknownEffort: false,
                   alternatives: nil, originals: nil, offersDumbbells: nil, gainsWeightFast: nil)
     }
@@ -106,6 +109,7 @@ public struct SharedWorkoutPlanner: WorkoutPlanning {
     public init() {}
     public func plan(data: TrainingData, checkIn: WorkoutCheckIn, now: Date = Date()) throws -> WorkoutPlan {
         guard (10...180).contains(checkIn.minutes) else { throw DataError.invalid("available time (10–180 minutes)") }
+        if checkIn.stretching == true { return Stretching.plan(data: data, checkIn: checkIn) }
         let backup = try JSONDecoder().decode(JSONValue.self, from: BackupService().exportWeb(data))
         struct Input: Encodable { let backup: JSONValue; let checkIn: WorkoutCheckIn; let now: Double }
         let input = try JSONEncoder().encode(Input(backup: backup, checkIn: checkIn, now: now.timeIntervalSince1970 * 1000))
@@ -114,7 +118,16 @@ public struct SharedWorkoutPlanner: WorkoutPlanning {
     }
 
     /// Exercises planned earlier, with the weights that follow from the history up to now.
+    /// Stretches stay as they were planned.
     public func prescribe(_ exercises: [PlannedDay.Exercise], data: TrainingData, now: Date = Date()) throws -> [PlannedExercise] {
+        var trained = try prescribeTraining(exercises.filter { !Stretching.isStretch($0.id) }, data: data, now: now)[...]
+        return exercises.compactMap {
+            Stretching.isStretch($0.id) ? Stretching.item($0.id, sets: $0.sets, low: $0.low, high: $0.high, rest: $0.rest) : trained.popFirst()
+        }
+    }
+
+    private func prescribeTraining(_ exercises: [PlannedDay.Exercise], data: TrainingData, now: Date) throws -> [PlannedExercise] {
+        guard !exercises.isEmpty else { return [] }
         let backup = try JSONDecoder().decode(JSONValue.self, from: BackupService().exportWeb(data))
         struct Input: Encodable { let backup: JSONValue; let items: [PlannedDay.Exercise]; let now: Double }
         let input = try JSONEncoder().encode(Input(backup: backup, items: exercises, now: now.timeIntervalSince1970 * 1000))

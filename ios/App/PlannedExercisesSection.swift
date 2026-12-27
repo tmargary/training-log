@@ -4,16 +4,16 @@ import TrainingCore
 /// The time and the muscles that a workout is planned for.
 struct WorkoutChoices: View {
     @Binding var minutes: Int
-    @Binding var groups: [TrainingPreferences.Priority]
+    @Binding var focus: WorkoutFocus
     let language: TrainingLanguage
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 8) {
                 Text(language.text("How long?", "Որքա՞ն")).font(.headline)
-                MinutesPicker(minutes: $minutes, language: language)
+                MinutesPicker(minutes: $minutes, isStretching: focus.isStretching, language: language)
             }
-            SessionFocusPicker(chosen: $groups, language: language)
+            SessionFocusPicker(focus: $focus, language: language)
         }.padding(.vertical, 6)
     }
 }
@@ -38,7 +38,7 @@ struct PlannedExercisesSection: View {
                         ExerciseButton(store: store, exercise: exercise, language: language, destination: $destination) { EmptyView() }
                     } else { Text(item.id) }
                     Stepper(value: sets(of: item), in: 1...PlannedDay.Exercise.mostSets) {
-                        Text(language.target(sets: item.sets, low: item.low, high: item.high)).font(.subheadline).foregroundStyle(Color.secondaryText).monospacedDigit()
+                        Text(language.target(sets: item.sets, low: item.low, high: item.high, unit: store.exercise(item.id)?.unit, bothSides: store.profile(for: item.id)?.bothSides == true)).font(.subheadline).foregroundStyle(Color.secondaryText).monospacedDigit()
                     }
                 }
                 .opacity(isBusy ? 0.5 : 1).accessibilityIdentifier("planned-exercise")

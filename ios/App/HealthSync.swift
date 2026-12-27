@@ -89,7 +89,7 @@ enum HealthSync {
         do {
             for session in changes.save {
                 let configuration = HKWorkoutConfiguration()
-                configuration.activityType = .traditionalStrengthTraining
+                configuration.activityType = session.isStretching ? .flexibility : .traditionalStrengthTraining
                 configuration.locationType = .indoor
                 let builder = HKWorkoutBuilder(healthStore: store, configuration: configuration, device: .local())
                 try await builder.beginCollection(at: session.start)

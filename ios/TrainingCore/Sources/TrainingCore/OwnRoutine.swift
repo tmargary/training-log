@@ -1,7 +1,7 @@
 import Foundation
 
 /// A workout the user keeps to repeat. Like a planned day it has no weights: they follow from the workouts done until it starts.
-public struct OwnRoutine: Codable, Equatable, Identifiable, Sendable {
+public struct OwnRoutine: Codable, Equatable, Identifiable, Sendable, FocusedWorkout {
     /// Tells the user's routines from the generated ones, which have a letter.
     public static let prefix = "own-"
 
@@ -10,6 +10,7 @@ public struct OwnRoutine: Codable, Equatable, Identifiable, Sendable {
     /// Nothing but these groups. Empty means the whole body.
     public var groups: [TrainingPreferences.Priority]
     public var minutes: Int
+    public var stretching: Bool?
     public var exercises: [PlannedDay.Exercise]
     /// Seconds since 1970, which order the list.
     public let created: Double

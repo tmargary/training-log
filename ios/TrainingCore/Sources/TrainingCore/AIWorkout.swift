@@ -11,8 +11,10 @@ public enum AIWorkout {
     public static let rulesLimit = 1200
 
     /// What the model is told before the request: its task, then the rules.
-    public static func instructions(rules: String) -> String {
-        """
+    /// The rules are about training, so stretching has its own.
+    public static func instructions(rules: String, isStretching: Bool = false) -> String {
+        if isStretching { return Stretching.instructions }
+        return """
         You are a strength coach who builds one gym session from a numbered exercise list.
         Fill the available time without going over it. Answer with exercise numbers from the list, in the order to do them.
         Past sets read as weight x reps @ reps left in reserve. 0 or 1 left means near failure: give that muscle time to recover. 3 or more left means it has more to give.
@@ -47,7 +49,7 @@ public enum AIWorkout {
     /// A whole-body day is left out: it would ask to spare everything.
     static func plannedNext(_ data: TrainingData, now: Date) -> String? {
         let today = MetricService.day(now), last = MetricService.day(now.addingTimeInterval(2 * 86_400))
-        let days = data.plannedDays.filter { $0.day > today && $0.day <= last && !$0.groups.isEmpty }.map { planned in
+        let days = data.plannedDays.filter { $0.day > today && $0.day <= last && !$0.groups.isEmpty && !$0.isStretching }.map { planned in
             "\(planned.day): " + planned.groups.flatMap(\.muscles).joined(separator: ", ")
         }
         return days.isEmpty ? nil : days.joined(separator: "; ") + ". Today is \(today). Leave the muscles of those days fresh."
@@ -84,6 +86,7 @@ public enum AIWorkout {
 
     /// `planned` are workouts in the data that are only expected by then: they are told by their number of sets.
     public static func prompt(plan: WorkoutPlan, data: TrainingData, checkIn: WorkoutCheckIn, planned: Set<UUID> = [], isRoutine: Bool = false, name: (String) -> String, now: Date = Date()) -> String {
+        if checkIn.stretching == true { return Stretching.prompt(plan: plan, data: data, checkIn: checkIn, isRoutine: isRoutine, name: name, now: now) }
         let effort = ["low": "easy", "high": "hard"][checkIn.energy] ?? "normal"
         var lines = ["Goal: \(goal(of: data)). Time: \(checkIn.minutes) minutes. Effort: \(effort)."]
         if checkIn.energy == "high" { lines.append(hardDay) }
@@ -99,7 +102,7 @@ public enum AIWorkout {
         }
         if !checkIn.sore.isEmpty { lines.append("Sore, avoid: \(checkIn.sore.joined(separator: ", ")).") }
 
-        let week = data.workouts.filter { $0.status == .completed && now.timeIntervalSince($0.startedAt) < 7 * 86_400 }
+        let week = data.workouts.filter { $0.status == .completed && !$0.isStretching && now.timeIntervalSince($0.startedAt) < 7 * 86_400 }
             .sorted { $0.startedAt > $1.startedAt }.prefix(7)
         if isRoutine { lines.append("This is a routine to repeat for weeks: choose lasting main lifts and a balance of movements.") }
         else {
@@ -142,6 +145,7 @@ public enum AIWorkout {
     /// time the model left open. On a hard day the big lifts are placed before any single-joint exercise gets time, and
     /// the algorithm adds the movements the model left out.
     public static func assemble(picks: [Int], from plan: WorkoutPlan, minutes: Int, hard: Bool = false) -> WorkoutPlan {
+        if plan.isStretching { return Stretching.assemble(picks: picks, from: plan, minutes: minutes) }
         let candidates = Array((plan.candidates ?? []).prefix(offered))
         var chosen: [WorkoutPlan.Candidate] = [], sets: [String: Double] = [:], seconds = warmup - transition
         func take(_ candidate: WorkoutPlan.Candidate) {

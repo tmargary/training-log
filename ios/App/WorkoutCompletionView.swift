@@ -29,6 +29,8 @@ struct WorkoutCompletionView: View {
                         Text(language.kilograms(revealed ? record.now : record.prev, digits: 1)).font(.system(size: heroSize, weight: .bold, design: .rounded))
                             .rollingNumber(revealed ? record.now : record.prev)
                         Text("\(workout.name(of: record.ex, language)) · e1RM \(language.percent(record.pct))").foregroundStyle(Color.secondaryText)
+                    } else if workout.isStretching {
+                        Text(language.text("Stretching", "Ձգումներ")).font(.system(.largeTitle, design: .rounded).bold())
                     } else {
                         Text(language.kilograms(volume, digits: 0))
                             .font(.system(.largeTitle, design: .rounded).bold())

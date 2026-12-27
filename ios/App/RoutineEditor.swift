@@ -25,12 +25,13 @@ final class RoutineDraft {
         set { routine.exercises = newValue; revision += 1; isSuggesting = false }
     }
 
-    func suggestedName(_ store: WorkoutStore, _ language: TrainingLanguage) -> String { givenName ?? store.title(training: routine.groups, language) }
+    func suggestedName(_ store: WorkoutStore, _ language: TrainingLanguage) -> String { givenName ?? store.title(for: routine.focus, language) }
 
-    /// A choice that the exercises depend on brings new ones.
-    func choose<Value: Equatable>(_ field: WritableKeyPath<OwnRoutine, Value>, _ value: Value, in store: WorkoutStore) {
-        guard routine[keyPath: field] != value else { return }
-        routine[keyPath: field] = value
+    /// The exercises depend on the time and the focus, so another choice brings new ones.
+    func choose(in store: WorkoutStore, _ change: (inout OwnRoutine) -> Void) {
+        let before = (routine.minutes, routine.focus)
+        change(&routine)
+        guard before != (routine.minutes, routine.focus) else { return }
         givenName = nil
         state = AIBuildState(isAsking: state.isAsking)
         suggest(in: store)
@@ -61,7 +62,7 @@ final class RoutineDraft {
         let outline = outline, data = store.data, definitions = store.definitions
         do {
             let request = try await inBackground { try WeekPlanner().request(for: outline, isRoutine: true, data: data, exercises: definitions) }
-            let answer = try await AIWorkoutModel.choose(request.prompt, rules: data.coachingRules)
+            let answer = try await AIWorkoutModel.choose(request.prompt, rules: data.coachingRules, isStretching: outline.isStretching)
             guard outline == self.outline else { return }
             exercises = request.exercises(picks: answer.picks)
             state.reason = answer.reason
@@ -87,7 +88,7 @@ final class RoutineDraft {
     }
 
     /// What the planner needs to know. A routine has no day.
-    private var outline: PlannedDay { PlannedDay(day: "", groups: routine.groups, minutes: routine.minutes) }
+    private var outline: PlannedDay { PlannedDay(day: "", groups: routine.groups, minutes: routine.minutes, isStretching: routine.isStretching) }
 }
 
 /// Makes a routine with the algorithm, Apple's model or another AI, or changes one.
@@ -113,7 +114,7 @@ struct RoutineEditor: View {
                     TextField(draft.suggestedName(store, language), text: $draft.name).submitLabel(.done).accessibilityIdentifier("routine-name")
                 }
                 Section {
-                    WorkoutChoices(minutes: choice(\.minutes), groups: choice(\.groups), language: language)
+                    WorkoutChoices(minutes: minutes, focus: focus, language: language)
                 } footer: { Text(language.text("Another choice here picks new exercises.", "Այստեղ այլ ընտրությունը բերում է նոր վարժություններ։")) }
                 Section {
                     WorkoutBuilder(store: store, creator: $draft.creator, state: draft.state, language: language,
@@ -149,7 +150,12 @@ struct RoutineEditor: View {
         .task { if draft.exercises.isEmpty { draft.suggest(in: store) } }
     }
 
-    private func choice<Value: Equatable>(_ field: WritableKeyPath<OwnRoutine, Value>) -> Binding<Value> {
-        Binding(get: { draft.routine[keyPath: field] }, set: { draft.choose(field, $0, in: store) })
+    private var minutes: Binding<Int> {
+        Binding(get: { draft.routine.minutes }, set: { new in draft.choose(in: store) { $0.minutes = new } })
+    }
+
+    private var focus: Binding<WorkoutFocus> {
+        let usual = store.data.trainingPreferences.minutes
+        return Binding(get: { draft.routine.focus }, set: { new in draft.choose(in: store) { $0.setFocus(new, usualMinutes: usual) } })
     }
 }

@@ -23,6 +23,15 @@ public enum SessionExchange {
         case days([PlannedDay])
         /// A workout to repeat for weeks: its muscles and time.
         case routine(OwnRoutine)
+
+        /// Whether stretches belong to what can be chosen from.
+        public var includesStretching: Bool {
+            switch self {
+            case .now(let checkIn): checkIn?.stretching == true
+            case .days(let days): days.contains(where: \.isStretching)
+            case .routine(let routine): routine.isStretching
+            }
+        }
     }
 
     private struct Reply: Decodable {
@@ -115,8 +124,12 @@ public enum SessionExchange {
         return (WorkoutPlan(items: items), unknown)
     }
 
-    private static func target(_ groups: [TrainingPreferences.Priority]) -> String {
-        groups.isEmpty ? "full body" : "only \(groups.flatMap(\.muscles).joined(separator: ", "))"
+    private static func target(_ focus: WorkoutFocus) -> String {
+        target(focus.groups.isEmpty ? nil : focus.groups.flatMap(\.muscles), isStretching: focus.isStretching)
+    }
+
+    private static func target(_ muscles: [String]?, isStretching: Bool) -> String {
+        (isStretching ? "stretching without strength exercises, holds of 20–30 seconds and restSeconds 10, " : "") + (muscles.map { "only \($0.joined(separator: ", "))" } ?? "full body")
     }
 
     private static func weekday(_ day: String) -> String {
@@ -156,21 +169,21 @@ public enum SessionExchange {
         ]
         if case .days(let days) = ask {
             lines += ["", "## Days to plan"] + days.map { planned in
-                "- \(planned.day) (\(weekday(planned.day))): \(planned.minutes) minutes, \(target(planned.groups))"
+                "- \(planned.day) (\(weekday(planned.day))): \(planned.minutes) minutes, \(target(planned.focus))"
             }
             lines += ["", "## Always"]
         }
         if case .routine(let routine) = ask {
-            lines += ["", "## Routine", "- Time: \(routine.minutes) minutes", "- Train: \(target(routine.groups))",
+            lines += ["", "## Routine", "- Time: \(routine.minutes) minutes", "- Train: \(target(routine.focus))",
                       "- It is for weeks, so choose by my goal and long-term balance, not by what I trained in the last days", "", "## Always"]
         }
         if case .now(let today?) = ask {
             let effort = ["low": "easy", "high": "hard"][today.energy] ?? "normal"
-            lines += ["", "## Today", "- Time: \(today.minutes) minutes", "- Effort: \(effort)",
-                      "- Train: " + (today.targets.map { "only \($0.joined(separator: ", "))" } ?? "full body")]
+            lines += ["", "## Today", "- Time: \(today.minutes) minutes", "- Train: \(target(today.targets, isStretching: today.stretching == true))"]
+            if today.stretching != true { lines.append("- Effort: \(effort)") }
             if !today.sore.isEmpty { lines.append("- Sore, avoid: \(today.sore.joined(separator: ", "))") }
             if today.dumbbellsToday { lines.append("- Dumbbells are at hand") }
-            if today.energy == "high" { lines.append("- \(AIWorkout.hardDay)") }
+            if today.energy == "high", today.stretching != true { lines.append("- \(AIWorkout.hardDay)") }
             lines += ["", "## Always"]
         }
         let priorities = preferences.priorities.flatMap(\.muscles).sorted()

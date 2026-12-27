@@ -40,7 +40,7 @@ public struct WeeklyReview: Equatable, Sendable {
     public init(data: TrainingData, profiles: [String: ExerciseProfile], aliases: [String: String] = [:], isDeload: Bool = false, now: Date = Date(), calendar: Calendar = .current) {
         let today = calendar.startOfDay(for: now)
         func start(_ daysAgo: Int) -> Date { calendar.date(byAdding: .day, value: -daysAgo, to: today) ?? today }
-        let finished = data.workouts.filter { $0.status == .completed && $0.startedAt <= now }
+        let finished = data.workouts.filter { $0.status == .completed && !$0.isStretching && $0.startedAt <= now }
         // Full days back from now, as on the body map, so that both tell the same.
         func age(_ workout: WorkoutSession) -> Double { now.timeIntervalSince(workout.startedAt) / 86_400 }
         let recent = finished.filter { age($0) < 7 }, earlier = finished.filter { (7..<14).contains(age($0)) }

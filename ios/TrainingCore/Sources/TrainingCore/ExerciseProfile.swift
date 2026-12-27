@@ -24,10 +24,10 @@ public struct ExerciseProfile: Codable, Sendable {
     public let bothSides: Bool?
 
     /// An exercise without technique notes or a place in the planner, from the library or added by the user.
-    init(roles: [String: Double], bodyweight: Bool = false, increment: Double = 2.5, noEstimate: Bool = false, frames: [String] = [], search: String? = nil) {
+    init(roles: [String: Double], bodyweight: Bool = false, increment: Double = 2.5, noEstimate: Bool = false, frames: [String] = [], search: String? = nil, bothSides: Bool? = nil) {
         self.roles = roles; self.bodyweight = bodyweight; self.increment = increment; self.noEstimate = noEstimate; self.frames = frames; self.search = search
         pattern = ""; area = ""; demand = 1; dumbbell = false; bar = nil; range = [8, 12]
-        formHy = ""; formEn = ""; mistakesHy = ""; mistakesEn = ""; video = ""; bothSides = nil
+        formHy = ""; formEn = ""; mistakesHy = ""; mistakesEn = ""; video = ""; self.bothSides = bothSides
     }
 
     /// Muscles the exercise mainly trains, in the given display order.

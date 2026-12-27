@@ -33,12 +33,14 @@ final class PlanningViewModel {
     /// Exercises the user left out.
     var removed = Set<String>()
     var creator = WorkoutCreator.algorithm { didSet { removed = [] } }
-    /// The groups chosen for today. None means the whole body.
-    var focus: [TrainingPreferences.Priority] = [] {
+    /// What today is for. No groups mean the whole body.
+    var focus = WorkoutFocus() {
         didSet {
             var changed = checkIn
-            changed.targets = focus.isEmpty ? nil : focus.flatMap(\.muscles)
-            changed.onlyTargets = focus.isEmpty ? nil : true
+            changed.targets = focus.groups.isEmpty ? nil : focus.groups.flatMap(\.muscles)
+            changed.onlyTargets = focus.groups.isEmpty ? nil : true
+            changed.stretching = focus.isStretching ? true : nil
+            if focus.isStretching != oldValue.isStretching { changed.minutes = focus.isStretching ? Stretching.usualMinutes : usualMinutes ?? changed.minutes }
             checkIn = changed
             removed = []
         }
@@ -78,7 +80,7 @@ final class PlanningViewModel {
         state.importFailed = false
         state.unknown = []
         creator = .algorithm
-        focus = []
+        focus = WorkoutFocus()
     }
 
     func createWithAI(data: TrainingData, name: (String) -> String) async {
@@ -93,7 +95,7 @@ final class PlanningViewModel {
         do {
             let base = try await inBackground { try planner.plan(data: data, checkIn: request, now: Date()) }
             let prompt = AIWorkout.prompt(plan: base, data: data, checkIn: request, name: name)
-            let answer = try await AIWorkoutModel.choose(prompt, rules: data.coachingRules)
+            let answer = try await AIWorkoutModel.choose(prompt, rules: data.coachingRules, isStretching: request.stretching == true)
             removed = []
             ai = (AIWorkout.assemble(picks: answer.picks, from: base, minutes: request.minutes, hard: request.energy == "high"), data)
             state.reason = answer.reason
@@ -109,7 +111,7 @@ final class PlanningViewModel {
     func adoptUsualMinutes(_ minutes: Int) {
         guard minutes != usualMinutes else { return }
         usualMinutes = minutes
-        checkIn.minutes = minutes
+        if !focus.isStretching { checkIn.minutes = minutes }
     }
 
     /// Keeps the previous plan while calculating. A cancelled refresh leaves the state to the one that replaced it.
@@ -152,7 +154,7 @@ struct PlanningView: View {
                     }
                     exercises(plan).opacity(model.isUpdating ? 0.5 : 1)
                     // Only the algorithm can say what it covered and what not.
-                    if model.creator == .algorithm { explanation(plan) }
+                    if model.creator == .algorithm, !plan.isStretching { explanation(plan) }
                 } else if model.creator != .algorithm {
                     Text(language.text("Your workout will appear here.", "Մարզումը կհայտնվի այստեղ։"))
                         .font(.subheadline).foregroundStyle(Color.secondaryText).frame(maxWidth: .infinity).padding(.vertical, 12)
@@ -199,22 +201,10 @@ struct PlanningView: View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 8) {
                 Text(language.text("How much time do you have?", "Որքա՞ն ժամանակ ունես")).font(.headline)
-                MinutesPicker(minutes: $model.checkIn.minutes, language: language)
+                MinutesPicker(minutes: $model.checkIn.minutes, isStretching: isStretching, language: language)
             }
-            VStack(alignment: .leading, spacing: 8) {
-                Text(language.text("How hard today?", "Որքա՞ն ծանր այսօր")).font(.headline)
-                Picker(language.text("Effort", "Ծանրություն"), selection: $model.checkIn.energy) {
-                    Text(language.text("Easy", "Թեթև")).tag("low")
-                    Text(language.text("Normal", "Սովորական")).tag("normal")
-                    Text(language.text("Hard", "Ծանր")).tag("high")
-                }.pickerStyle(.segmented)
-                if model.checkIn.energy == "high" {
-                    Text(language.text("Heavier multi-joint lifts, one more set for each, and sets end 1–2 reps short of failure.",
-                                       "Ավելի ծանր բազային վարժություններ՝ մեկ մոտեցում ավելի, իսկ մոտեցումներն ավարտվում են ձախողումից 1–2 կրկնություն առաջ։"))
-                        .font(.caption).foregroundStyle(Color.secondaryText)
-                }
-            }
-            SessionFocusPicker(chosen: $model.focus, language: language)
+            if !isStretching { effort }
+            SessionFocusPicker(focus: $model.focus, language: language)
             DisclosureGroup {
                 // Sore muscles are orange on the body.
                 BodyPicker(choice: model.checkIn.sore, values: .marked(model.checkIn.sore, 0.5), language: language, select: toggleSore)
@@ -227,14 +217,32 @@ struct PlanningView: View {
                     }
                 }
             }.accessibilityIdentifier("sore-muscles")
-            if model.suggestion?.offersDumbbells == true {
+            if !isStretching, model.suggestion?.offersDumbbells == true {
                 Toggle(language.text("I have dumbbells today", "Այսօր հանտելներ ունեմ"), isOn: $model.checkIn.dumbbellsToday).font(.headline).accessibilityIdentifier("dumbbells-today")
             }
         }.card()
     }
 
+    private var isStretching: Bool { model.focus.isStretching }
+
+    private var effort: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(language.text("How hard today?", "Որքա՞ն ծանր այսօր")).font(.headline)
+            Picker(language.text("Effort", "Ծանրություն"), selection: $model.checkIn.energy) {
+                Text(language.text("Easy", "Թեթև")).tag("low")
+                Text(language.text("Normal", "Սովորական")).tag("normal")
+                Text(language.text("Hard", "Ծանր")).tag("high")
+            }.pickerStyle(.segmented)
+            if model.checkIn.energy == "high" {
+                Text(language.text("Heavier multi-joint lifts, one more set for each, and sets end 1–2 reps short of failure.",
+                                   "Ավելի ծանր բազային վարժություններ՝ մեկ մոտեցում ավելի, իսկ մոտեցումներն ավարտվում են ձախողումից 1–2 կրկնություն առաջ։"))
+                    .font(.caption).foregroundStyle(Color.secondaryText)
+            }
+        }
+    }
+
     private var focusRunsShort: Bool {
-        guard !model.focus.isEmpty, !model.isUpdating, let plan = model.plan else { return false }
+        guard !model.focus.groups.isEmpty, !model.isUpdating, let plan = model.plan else { return false }
         return model.checkIn.minutes - plan.minutes > 10
     }
 
@@ -324,7 +332,7 @@ struct PlannedExerciseRow: View {
                     ExerciseThumbnail(name: store.profiles[item.id]?.frames.first, side: 60)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(name).font(.body.weight(.semibold)).foregroundStyle(Color.primary)
-                        Text(language.target(sets: item.sets, low: item.low, high: item.high) + (item.load.map { " · " + language.kilograms($0) } ?? "")).foregroundStyle(Color.primary)
+                        Text(language.target(sets: item.sets, low: item.low, high: item.high, unit: exercise?.unit, bothSides: store.profile(for: item.id)?.bothSides == true) + (item.load.map { " · " + language.kilograms($0) } ?? "")).foregroundStyle(Color.primary)
                         Text(language.text("Rest", "Հանգիստ") + " " + language.seconds(item.rest) + (item.rir.map { " · RIR \($0)" } ?? "")).foregroundStyle(Color.secondaryText)
                     }.font(.subheadline).multilineTextAlignment(.leading)
                     Spacer(minLength: 0)

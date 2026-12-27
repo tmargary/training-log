@@ -49,7 +49,7 @@ final class PlanAheadBuilder {
     private func ask(for planned: PlannedDay, in store: WorkoutStore) async throws -> String? {
         let exercises = store.definitions, rules = store.data.coachingRules, data = store.data
         let request = try await inBackground { try WeekPlanner().request(for: planned, data: data, exercises: exercises) }
-        let answer = try await AIWorkoutModel.choose(request.prompt, rules: rules)
+        let answer = try await AIWorkoutModel.choose(request.prompt, rules: rules, isStretching: planned.isStretching)
         let found = request.exercises(picks: answer.picks)
         return try await store.fill(planned) { _ in found } ? answer.reason : nil
     }
@@ -100,16 +100,19 @@ final class PlanAheadBuilder {
 extension WorkoutStore {
     /// Another AI's session as a planned day. Nil when none of its exercises is known.
     func planned(_ session: SessionExchange.Session, on day: String, asked: PlannedDay?, unknown: inout [String]) -> PlannedDay? {
-        let made = SessionExchange.plan(session, catalog: catalog)
+        let made = SessionExchange.plan(session, catalog: exchangeCatalog)
         unknown += made.unknown
         guard !made.plan.items.isEmpty else { return nil }
         let exercises = made.plan.items.map(PlannedDay.Exercise.init(imported:))
-        return PlannedDay(day: day, groups: asked?.groups ?? half(trainedBy: exercises), minutes: asked?.minutes ?? data.trainingPreferences.minutes, exercises: exercises)
+        let isStretching = Stretching.isStretching(exercises.map(\.id))
+        return PlannedDay(day: day, groups: asked?.groups ?? half(trainedBy: exercises), minutes: asked?.minutes ?? (isStretching ? Stretching.usualMinutes : data.trainingPreferences.minutes),
+                          isStretching: asked?.isStretching ?? isStretching, exercises: exercises)
     }
 
     /// The half of the body that all exercises mainly train, or none for the whole body.
     private func half(trainedBy exercises: [PlannedDay.Exercise]) -> [TrainingPreferences.Priority] {
         let trained = Set(exercises.flatMap { profile(for: $0.id)?.primaryMuscles(order: MuscleNames.order) ?? [] })
+        guard !trained.isEmpty else { return [] }
         return [TrainingPreferences.Priority.upperBody, TrainingPreferences.Priority.lowerBody].first { trained.isSubset(of: $0.flatMap(\.muscles)) } ?? []
     }
 }

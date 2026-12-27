@@ -132,7 +132,9 @@ final class TrainingLogUITests: XCTestCase {
 
         // And a single day.
         let ai = app.buttons["Apple AI"]
-        XCTAssertTrue(ai.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["start-planned-workout"].firstMatch.waitForExistence(timeout: 10))
+        capture("en-planned-day-top")
+        // Below the screen, where the list has not made it yet.
         scroll(to: ai)
         ai.tap()
         let create = app.buttons["create-with-ai"]
@@ -431,6 +433,67 @@ final class TrainingLogUITests: XCTestCase {
         capture("en-library-routine")
         app.buttons["start-routine"].firstMatch.tap()
         XCTAssertTrue(app.buttons["minimize-workout"].waitForExistence(timeout: 10))
+    }
+
+    func testStretchingIsPlannedStartedAndKeptApart() throws { try checkStretching("en") }
+    func testStretchingInArmenianWithLargeText() throws {
+        app.launchArguments = ["-ui-test-store-id", storeID, "-training.language", "hy", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        try checkStretching("hy-large")
+    }
+
+    private func checkStretching(_ prefix: String) throws {
+        app.launchEnvironment["UI_TEST_AI"] = "1"
+        app.launch()
+        let suggestion = app.buttons["suggest-workout"].firstMatch
+        XCTAssertTrue(suggestion.waitForExistence(timeout: 20))
+        scroll(to: suggestion)
+        suggestion.tap()
+        let stretching = app.buttons["focus-stretching"]
+        XCTAssertTrue(stretching.waitForExistence(timeout: 10))
+        scroll(to: stretching)
+        stretching.tap()
+        XCTAssertTrue(waitUntil { stretching.isSelected })
+        capture("\(prefix)-stretching-choice")
+        let exercise = app.buttons["planned-exercise"].firstMatch
+        scroll(to: exercise)
+        XCTAssertTrue(waitUntil { exercise.label.contains("30") })
+        capture("\(prefix)-stretching-plan")
+        app.buttons["start-suggested-workout"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["minimize-workout"].waitForExistence(timeout: 10))
+        capture("\(prefix)-stretching-session")
+        let log = app.buttons["log-set"].firstMatch
+        centre(log)
+        log.tap()
+        XCTAssertTrue(waitUntil { self.app.buttons["finish-workout"].isEnabled })
+        finishWorkout()
+        capture("\(prefix)-stretching-finished")
+        app.buttons["completion-done"].tap()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 10))
+        XCTAssertTrue(waitUntil { self.app.tabBars.buttons.element(boundBy: 4).exists }, "The tab bar is back, although it shrank on the plan's page")
+
+        // A routine of stretches, which takes its name and its length from the choice.
+        openTab(2)
+        let panes = app.segmentedControls.firstMatch
+        XCTAssertTrue(panes.waitForExistence(timeout: 15))
+        panes.buttons.element(boundBy: 1).tap()
+        app.buttons["new-routine"].tap()
+        let save = app.buttons["save-routine"]
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        scroll(to: stretching)
+        stretching.tap()
+        XCTAssertTrue(waitUntil { stretching.isSelected && save.isEnabled })
+        capture("\(prefix)-stretching-routine")
+        save.tap()
+        let routine = app.buttons["open-routine"].firstMatch
+        XCTAssertTrue(waitUntil { routine.exists && routine.label.contains(prefix == "en" ? "Stretching" : "Ձգումներ") })
+        routine.tap()
+        XCTAssertTrue(app.buttons["planned-exercise"].firstMatch.waitForExistence(timeout: 10))
+        capture("\(prefix)-stretching-routine-page")
+        openTab(1)
+        let entry = app.staticTexts[prefix == "en" ? "Stretching" : "Ձգումներ"].firstMatch
+        scroll(to: entry)
+        XCTAssertTrue(entry.waitForExistence(timeout: 10))
+        capture("\(prefix)-stretching-history")
     }
 
     func testARoutineIsMadeWithEachCreator() throws {

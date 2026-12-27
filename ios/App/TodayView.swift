@@ -72,7 +72,7 @@ struct TodayView: View {
     /// Today's planned workout, until one is finished today.
     private var plannedToday: PlannedDay? {
         let today = MetricService.day(Date())
-        return store.data.plannedDay(on: today).flatMap { $0.exercises.isEmpty || store.data.trained(on: today) ? nil : $0 }
+        return store.data.plannedDay(on: today).flatMap { $0.exercises.isEmpty || store.data.isDone($0) ? nil : $0 }
     }
 
     private var name: String { language.text("Amoor", "Ամուր") }

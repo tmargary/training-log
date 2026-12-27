@@ -114,7 +114,7 @@ struct PlanAheadView: View {
                 PlanFacts(plan: planned.plan, language: language)
             }.multilineTextAlignment(.leading)
             Spacer(minLength: 0)
-            if store.data.trained(on: planned.day) {
+            if store.data.isDone(planned) {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.success).accessibilityLabel(language.text("Done", "Արված է"))
             } else { DisclosureChevron() }
         }.frame(minHeight: 44).contentShape(Rectangle())
@@ -167,7 +167,7 @@ struct PlannedDayView: View {
                     DatePicker(language.text("Day", "Օր"), selection: date, in: Calendar.current.startOfDay(for: Date())..., displayedComponents: .date)
                 }
                 Section {
-                    WorkoutChoices(minutes: choice(planned, \.minutes), groups: choice(planned, \.groups), language: language)
+                    WorkoutChoices(minutes: minutes(planned), focus: focus(planned), language: language)
                 } footer: { Text(language.text("Another choice here picks new exercises.", "Այստեղ այլ ընտրությունը բերում է նոր վարժություններ։")) }
                 Section(language.text("Build it with", "Ինչով կազմել")) {
                     WorkoutBuilder(store: store, creator: $builder.creator, state: builder.state, language: language,
@@ -209,14 +209,20 @@ struct PlannedDayView: View {
         })
     }
 
-    /// A choice that the exercises depend on.
-    private func choice<Value: Equatable>(_ planned: PlannedDay, _ field: WritableKeyPath<PlannedDay, Value>) -> Binding<Value> {
-        Binding(get: { planned[keyPath: field] }, set: { new in
-            guard new != planned[keyPath: field] else { return }
-            change { $0[keyPath: field] = new }
-            builder.forgetAnswer()
-            if let changed = store.data.plannedDay(on: day) { suggest(changed) }
-        })
+    // The exercises depend on these two.
+    private func minutes(_ planned: PlannedDay) -> Binding<Int> {
+        Binding(get: { planned.minutes }, set: { new in if new != planned.minutes { choose { $0.minutes = new } } })
+    }
+
+    private func focus(_ planned: PlannedDay) -> Binding<WorkoutFocus> {
+        let usual = store.data.trainingPreferences.minutes
+        return Binding(get: { planned.focus }, set: { new in if new != planned.focus { choose { $0.setFocus(new, usualMinutes: usual) } } })
+    }
+
+    private func choose(_ mutation: (inout PlannedDay) -> Void) {
+        change(mutation)
+        builder.forgetAnswer()
+        if let changed = store.data.plannedDay(on: day) { suggest(changed) }
     }
 
     private func change(_ mutation: (inout PlannedDay) -> Void) {
@@ -284,14 +290,18 @@ private struct StartPlannedButton: View {
 
 extension WorkoutStore {
     /// The chosen halves by name, or else the chosen groups.
-    func title(of planned: PlannedDay, _ language: TrainingLanguage) -> String { title(training: planned.groups, language) }
+    func title(of planned: PlannedDay, _ language: TrainingLanguage) -> String { title(for: planned.focus, language) }
 
-    func title(training groups: [TrainingPreferences.Priority], _ language: TrainingLanguage) -> String {
-        switch groups {
+    func title(for focus: WorkoutFocus, _ language: TrainingLanguage) -> String {
+        if focus.isStretching {
+            let name = language.text("Stretching", "Ձգումներ")
+            return focus.groups.isEmpty ? name : name + " · " + title(for: WorkoutFocus(groups: focus.groups), language)
+        }
+        return switch focus.groups {
         case TrainingPreferences.Priority.upperBody: language.text("Upper body", "Վերին մարմին")
         case TrainingPreferences.Priority.lowerBody: language.text("Lower body", "Ստորին մարմին")
         case []: language.text("Full body", "Ամբողջ մարմին")
-        default: groups.map { $0.title(language) }.joined(separator: ", ")
+        default: focus.groups.map { $0.title(language) }.joined(separator: ", ")
         }
     }
 
@@ -307,7 +317,7 @@ extension WorkoutStore {
         let data = self.data, before = data.plannedDay(on: planned.day)
         let found = try await find(data)
         let current = self.data.plannedDay(on: planned.day)
-        guard current?.groups == before?.groups, current?.minutes == before?.minutes, (current == nil) == (before == nil) else { return false }
+        guard current?.focus == before?.focus, current?.minutes == before?.minutes, (current == nil) == (before == nil) else { return false }
         var filled = planned
         filled.exercises = found
         return updateData { try $0.setPlannedDay(filled) }

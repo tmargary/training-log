@@ -90,7 +90,8 @@ struct RootView: View {
                 }
             }
         }
-        .tabBarMinimizeBehavior(.onScrollDown)
+        // The bar comes back while the workout covers it. It would stay small when the page it shrank on is gone afterwards.
+        .tabBarMinimizeBehavior(showWorkout ? .never : .onScrollDown)
         .workoutBar(store.active, offer: offer, model: model, language: language) { showWorkout = true }
         .environment(offer)
         .environment(\.bodyFigure, store.data.trainingPreferences.figure)

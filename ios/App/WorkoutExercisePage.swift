@@ -185,7 +185,7 @@ struct WorkoutExercisePage<Banner: View>: View {
         .padding(.horizontal, 20)
     }
 
-    private var target: String? { exercise.prescription?.target(language) }
+    private var target: String? { store.target(of: exercise, language) }
 
     private var menu: some View {
         ExerciseOptionsButton(name: exercise.definition.name(language), language: language, options: menuOptions)

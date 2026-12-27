@@ -7,9 +7,10 @@ public enum HealthExchange {
         public let start, end: Date
         /// Health keeps the highest version of a record, so an edited workout replaces itself.
         public let version: Int
+        public let isStretching: Bool
 
-        public init(id: UUID, start: Date, end: Date, version: Int) {
-            self.id = id; self.start = start; self.end = end; self.version = version
+        public init(id: UUID, start: Date, end: Date, version: Int, isStretching: Bool = false) {
+            self.id = id; self.start = start; self.end = end; self.version = version; self.isStretching = isStretching
         }
     }
 
@@ -20,7 +21,7 @@ public enum HealthExchange {
         let save = finished.compactMap { workout -> Session? in
             guard let end = workout.finishedAt, workout.startedAt >= since, end > workout.startedAt else { return nil }
             let version = workout.revision + 1
-            return sent[workout.id.uuidString] == version ? nil : Session(id: workout.id, start: workout.startedAt, end: end, version: version)
+            return sent[workout.id.uuidString] == version ? nil : Session(id: workout.id, start: workout.startedAt, end: end, version: version, isStretching: workout.isStretching)
         }
         let kept = Set(finished.map(\.id.uuidString))
         return (save.sorted { $0.start < $1.start }, sent.keys.filter { !kept.contains($0) }.sorted())

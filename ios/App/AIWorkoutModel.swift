@@ -19,10 +19,10 @@ enum AIWorkoutModel {
         var reason: String
     }
 
-    static func choose(_ prompt: String, rules: String) async throws -> Answer {
+    static func choose(_ prompt: String, rules: String, isStretching: Bool = false) async throws -> Answer {
         if UITestSupport.standsInForModel { return Answer(picks: [2, 1], reason: "Chosen for the test.") }
         // A new session each time: one request must not colour the next.
-        let content = try await session(AIWorkout.instructions(rules: rules)).respond(to: prompt, generating: Session.self).content
+        let content = try await session(AIWorkout.instructions(rules: rules, isStretching: isStretching)).respond(to: prompt, generating: Session.self).content
         return Answer(picks: content.exercises, reason: content.reason)
     }
 

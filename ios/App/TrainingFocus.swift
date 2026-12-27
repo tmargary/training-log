@@ -6,13 +6,24 @@ struct TrainingFocus {
     /// 2 for muscles that some exercise mainly trains, 1 for assisting ones.
     let roles: [String: Double]
     private let isFullBody: Bool
+    /// Stretched instead of trained.
+    private let isStretching: Bool
     private let main: [String]
 
     init(_ exercises: [(profile: ExerciseProfile, sets: Int)]) {
+        self.init(exercises.map { ($0.profile.roles, $0.profile.area, $0.sets) }, isStretching: false)
+    }
+
+    init(stretching plan: WorkoutPlan) {
+        self.init(plan.items.map { (Stretching.muscles(of: $0.id), "", $0.sets) }, isStretching: true)
+    }
+
+    private init(_ exercises: [(roles: [String: Double], area: String, sets: Int)], isStretching: Bool) {
+        self.isStretching = isStretching
         var sets: [String: Int] = [:], roles: [String: Double] = [:], areas = Set<String>()
         for exercise in exercises {
-            areas.insert(exercise.profile.area)
-            for (muscle, share) in exercise.profile.roles where share > 0 {
+            areas.insert(exercise.area)
+            for (muscle, share) in exercise.roles where share > 0 {
                 roles[muscle] = max(roles[muscle, default: 0], share >= 1 ? 2 : 1)
                 if share >= 1 { sets[muscle, default: 0] += exercise.sets }
             }
@@ -27,12 +38,19 @@ struct TrainingFocus {
     var isEmpty: Bool { roles.isEmpty }
 
     func title(_ language: TrainingLanguage) -> String {
+        if isStretching { return language.text("Stretching", "Ձգումներ") }
         if isFullBody || main.isEmpty { return language.text("Full body", "Ամբողջ մարմին") }
         return names(3, language)
     }
 
+    private static let wholeBody: Set<String> = ["chest", "lats", "quads", "hamstrings", "glutes"]
+
     /// The most trained muscles, when the title does not name them.
-    func focus(_ language: TrainingLanguage) -> String? { isFullBody && !main.isEmpty ? names(4, language) : nil }
+    func focus(_ language: TrainingLanguage) -> String? {
+        // A list of a few muscles would hide that a stretching session reaches them all.
+        if isStretching, Self.wholeBody.isSubset(of: roles.keys) { return language.text("Full body", "Ամբողջ մարմին") }
+        return (isFullBody || isStretching) && !main.isEmpty ? names(4, language) : nil
+    }
 
     private func names(_ count: Int, _ language: TrainingLanguage) -> String {
         main.prefix(count).map { MuscleNames.name($0, language) }.formatted(.list(type: .and, width: .narrow).locale(language.locale))
@@ -45,8 +63,14 @@ extension WorkoutStore {
         profiles[exerciseID] ?? profiles[ExerciseHistory(aliases: aliases).canonical(exerciseID)]
     }
 
+    /// What was planned for an exercise of a workout, on one line.
+    func target(of exercise: WorkoutExercise, _ language: TrainingLanguage) -> String? {
+        exercise.prescription?.target(language, unit: exercise.definition.unit, bothSides: profile(for: exercise.definition.id)?.bothSides == true)
+    }
+
     func focus(of plan: WorkoutPlan) -> TrainingFocus {
-        TrainingFocus(plan.items.compactMap { item in profile(for: item.id).map { ($0, item.sets) } })
+        if plan.isStretching { return TrainingFocus(stretching: plan) }
+        return TrainingFocus(plan.items.compactMap { item in profile(for: item.id).map { ($0, item.sets) } })
     }
 
     /// Counts working sets only, like the muscle coverage.
@@ -58,6 +82,7 @@ extension WorkoutStore {
 
     /// Muscles trained, or the exercise names when none of them is classified.
     func title(of workout: WorkoutSession, _ language: TrainingLanguage) -> String {
+        if workout.isStretching { return language.text("Stretching", "Ձգումներ") }
         let focus = focus(of: workout)
         return focus.isEmpty ? workout.exerciseNames(language) : focus.title(language)
     }
