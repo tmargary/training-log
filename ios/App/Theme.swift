@@ -17,6 +17,8 @@ extension Color {
     static let screen = Color(uiColor: .systemGroupedBackground)
     static let cardSurface = Color(uiColor: .secondarySystemGroupedBackground)
     static let imageBackground = Color(uiColor: .tertiarySystemFill)
+    /// The background of the clips, the same in light and dark, so that a clip does not flash while it loads.
+    static let clipBackground = Color(red: 0.106, green: 0.125, blue: 0.161)
 
     /// Competition plate colours, matching the web app.
     static func plate(_ kilograms: Double) -> Color {

@@ -258,6 +258,13 @@ Not ported: the waist-to-height ratio. Cloud synchronization is a separate miles
 - `TrainingFrequencyView` (Today › Training frequency) charts `TrainingDashboard.daily`: muscles in rows, days in columns. Choosing a muscle on Today's body map shows the same squares for that muscle (`MuscleWeek`).
 - `TrainingDashboard.days` has an eighth day when part of the same weekday of last week is still within the 168 hours, so the days always add up to the credits.
 
+## Milestone 24: the app's own animations
+
+- `App/Clips` holds a clip per exercise, named after its identifier: one silent repetition, drawn from code in `exercise-animations`. `make.py --app` draws and adds them. Xcode picks up the folder itself, so a new clip needs no code. `ExerciseClips.json` in the same folder lists exercises that share another one's clip.
+- `WorkoutStore.clip(for:)` finds the clip. The exercise page and the page between two exercises play it with `LoopingClip`. Exercises without one, and the small pictures in lists, keep their pictures.
+- Before a clip plays, the audio session becomes ambient, because the default one would stop the user's music.
+- The credits of the body model (MHR) and the muscle map (BodyParts3D) are on the page of every exercise with a clip and must stay with the clips.
+
 ## Design references
 
 Reviewed on 2026-12-22 as inspiration, not copied code:

@@ -14,6 +14,12 @@ enum SoundEffect: String, CaseIterable, Sendable {
     static func prepare() { if isOn { Task { await SoundPlayer.shared.prepare() } } }
     func play() { if Self.isOn { Task { await SoundPlayer.shared.play(self) } } }
 
+    /// The default category would stop the user's music, even for a clip without sound. Away from the main thread, because it can take a moment.
+    static func keepMusicPlaying() async {
+        guard !isTesting else { return }
+        try? AVAudioSession.sharedInstance().setCategory(.ambient)
+    }
+
     private static var isOn: Bool { !isTesting && WorkoutPreference.isOn(WorkoutPreference.playsSound) }
     /// Test machines have no audio device, and waiting for one takes seconds.
     private static let isTesting = UITestSupport.storeID != nil || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil

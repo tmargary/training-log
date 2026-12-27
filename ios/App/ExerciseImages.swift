@@ -100,9 +100,7 @@ struct ExerciseTechniqueImage: View {
             }
             .accessibilityElement(children: .ignore).accessibilityLabel(title).accessibilityAddTraits(.isImage)
             if frames.count > 1 {
-                Button(playing ? pauseLabel : playLabel, systemImage: playing ? "pause.fill" : "play.fill") { playing.toggle() }
-                    .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44).buttonStyle(.glass)
-                    .contentTransition(.symbolEffect(.replace))
+                PlaybackButton(playing: $playing, playLabel: playLabel, pauseLabel: pauseLabel)
             }
         }
         .motion(.easeInOut(duration: 0.35), value: index)

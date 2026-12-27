@@ -1863,7 +1863,8 @@ final class TrainingLogUITests: XCTestCase {
         scroll(to: bench)
         bench.tap()
         let pause = app.buttons["Pause movement"]
-        XCTAssertTrue(pause.waitForExistence(timeout: 5), "The technique picture plays by itself")
+        XCTAssertTrue(pause.waitForExistence(timeout: 5), "The clip of the exercise plays by itself")
+        XCTAssertTrue(app.descendants(matching: .any)["exercise-clip"].exists, "The bench press has its own clip")
         pause.tap()
         XCTAssertTrue(app.buttons["Play movement"].waitForExistence(timeout: 5))
         capture("en-technique")

@@ -12,6 +12,8 @@ struct NextExerciseMoment: View {
         let record: Double?
         let name: String
         let target: String
+        let clip: URL?
+        /// Shown when there is no clip.
         let frames: [String]
     }
 
@@ -36,14 +38,16 @@ struct NextExerciseMoment: View {
                     }
                 }
                 .opacity(phase == .shown ? 1 : 0)
-                MovingPicture(names: content.frames)
-                    .frame(width: side, height: side)
-                    .clipShape(RoundedRectangle(cornerRadius: side / 8, style: .continuous))
-                    .shadow(color: .black.opacity(0.25), radius: 24, y: 12)
-                    // It comes from the side of the later exercises and leaves towards the strip of pictures at the top.
-                    .scaleEffect(reduceMotion || phase != .leaving ? 1 : 0.2)
-                    .offset(x: reduceMotion || phase != .waiting ? 0 : page.size.width,
-                            y: reduceMotion || phase != .leaving ? 0 : -page.size.height / 2)
+                Group {
+                    if let clip = content.clip { LoopingClip(url: clip, isPlaying: !reduceMotion) } else { MovingPicture(names: content.frames) }
+                }
+                .frame(width: side, height: side)
+                .clipShape(RoundedRectangle(cornerRadius: side / 8, style: .continuous))
+                .shadow(color: .black.opacity(0.25), radius: 24, y: 12)
+                // It comes from the side of the later exercises and leaves towards the strip of pictures at the top.
+                .scaleEffect(reduceMotion || phase != .leaving ? 1 : 0.2)
+                .offset(x: reduceMotion || phase != .waiting ? 0 : page.size.width,
+                        y: reduceMotion || phase != .leaving ? 0 : -page.size.height / 2)
                 VStack(spacing: 8) {
                     Text(language.text("Next", "Հաջորդը")).font(.title3.weight(.semibold)).foregroundStyle(Color.brand)
                     Text(content.name).font(.system(.largeTitle, design: .rounded).bold()).lineLimit(3).minimumScaleFactor(0.5)

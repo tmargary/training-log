@@ -21,10 +21,13 @@ struct ExercisePicturesEditor: View {
             let shown = borrowed.flatMap { store.profiles[$0.id]?.frames } ?? pictures
             if shown.count > 1 {
                 // A new list of pictures starts the animation again.
-                ExerciseTechniqueImage(title: language.text("Animation", "Անիմացիա"), names: shown,
-                                       playLabel: language.text("Play movement", "Ցուցադրել շարժումը"), pauseLabel: language.text("Pause movement", "Դադարեցնել շարժումը"))
-                    .id(shown)
-                    .frame(maxHeight: 260)
+                let title = language.text("Animation", "Անիմացիա")
+                let play = language.text("Play movement", "Ցուցադրել շարժումը"), pause = language.text("Pause movement", "Դադարեցնել շարժումը")
+                Group {
+                    if let clip = borrowed.flatMap({ ExerciseClips.url(for: $0.id) }) { ExerciseClipPlayer(title: title, url: clip, playLabel: play, pauseLabel: pause).id(clip) }
+                    else { ExerciseTechniqueImage(title: title, names: shown, playLabel: play, pauseLabel: pause).id(shown) }
+                }
+                .frame(maxHeight: 260)
             }
             if let borrowed {
                 BorrowedPicturesNote(exercise: borrowed, language: language)

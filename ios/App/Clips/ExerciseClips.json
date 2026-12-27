@@ -1,0 +1,20 @@
+{
+ "repdb-goblet-squat": "goblet",
+ "repdb-lunge": "lunge",
+ "repdb-preacher-curl": "preacher_curl",
+ "repdb-v-bar-lat-pulldown": "neutral_pd",
+ "repdb-kettlebell-upright-row": "kettlebell_upright_row",
+ "repdb-lying-tricep-extension": "ez_skullcrusher",
+ "repdb-smith-machine-shoulder-press": "repdb-seated-smith-machine-shoulder-press",
+ "repdb-dumbbell-shoulder-press": "standing_db_ohp",
+ "repdb-negative-pull-ups": "pull_up",
+ "repdb-captains-chair-leg-raise": "captain",
+ "repdb-pause-pull-up": "pull_up",
+ "repdb-barbell-curl": "barbell_curl",
+ "repdb-machine-bicep-curl": "preacher_curl",
+ "repdb-overhead-tricep-extension": "db_oh_ext",
+ "repdb-dumbbell-tricep-extension": "db_oh_ext",
+ "repdb-dumbbell-calf-raise": "calf",
+ "repdb-wrist-curl": "db_wrist_curl",
+ "repdb-db-lunge": "lunge"
+}

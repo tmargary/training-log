@@ -41,12 +41,17 @@ struct ExerciseDetailView: View {
     var body: some View {
         let current = store.exercise(exercise.id) ?? exercise
         let custom = store.data.records("exercises")[exercise.id] ?? .null
+        let clip = store.clip(for: exercise.id)
         List {
             Section {
-                if let frames = store.profiles[exercise.id]?.frames, !frames.isEmpty {
-                    ExerciseTechniqueImage(title: current.name(language), names: frames,
-                                           playLabel: language.text("Play movement", "Ցուցադրել շարժումը"), pauseLabel: language.text("Pause movement", "Դադարեցնել շարժումը"))
-                        .listRowInsets(EdgeInsets())
+                let frames = store.profiles[exercise.id]?.frames ?? []
+                if clip != nil || !frames.isEmpty {
+                    let play = language.text("Play movement", "Ցուցադրել շարժումը"), pause = language.text("Pause movement", "Դադարեցնել շարժումը")
+                    Group {
+                        if let clip { ExerciseClipPlayer(title: current.name(language), url: clip, playLabel: play, pauseLabel: pause).id(clip) }
+                        else { ExerciseTechniqueImage(title: current.name(language), names: frames, playLabel: play, pauseLabel: pause) }
+                    }
+                    .listRowInsets(EdgeInsets())
                     if let source = store.data.pictureSource(of: exercise.id).flatMap(store.exercise) { BorrowedPicturesNote(exercise: source, language: language) }
                 }
                 if current.unit != .reps { LabeledContent(language.text("Counted in", "Չափվում է"), value: current.unit.label(language)) }
@@ -71,6 +76,12 @@ struct ExerciseDetailView: View {
                         Link("Open Exercise Illustrations · source and license", destination: URL(string: "https://github.com/hitmanrepo/open-exercise-illustrations/tree/2786aefa4b36a08faeca8114e0d1eb0af3ef6732")!)
                     }.font(.caption)
                 }
+            }
+            if clip != nil {
+                Section(language.text("Animation credits", "Անիմացիայի աղբյուրներ")) {
+                    Link("Body: MHR · Meta · Apache License 2.0", destination: URL(string: "https://github.com/facebookresearch/MHR")!)
+                    Link("Muscles: BodyParts3D, © The Database Center for Life Science · CC BY-SA 2.1 Japan", destination: URL(string: "https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en")!)
+                }.font(.caption)
             }
             if let note = custom["note"].string, !note.isEmpty { Section(language.text("Notes", "Նշումներ")) { Text(note) } }
             if let media = custom["media"].string, let url = URL(string: media), url.scheme == "https" { Link(language.text("Exercise media", "Վարժության մեդիա"), destination: url) }

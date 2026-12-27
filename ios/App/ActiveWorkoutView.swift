@@ -315,7 +315,7 @@ struct ActiveWorkoutView: View {
         let load = next.exercise.definition.unit.load(weight: next.weight, amount: next.amount, language)
         upNext = NextExerciseMoment.Content(finished: finished.definition.name(language), record: model.record(of: finished)?.now, name: name,
                                             target: store.target(of: next.exercise, language) ?? [language.sets(next.exercise.sets.count), load].compactMap { $0 }.joined(separator: " · "),
-                                            frames: store.profiles[next.exercise.definition.id]?.frames ?? [])
+                                            clip: store.clip(for: next.exercise.definition.id), frames: store.profiles[next.exercise.definition.id]?.frames ?? [])
     }
 
     private func advance() {
