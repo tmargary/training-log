@@ -116,7 +116,8 @@ struct MuscleFigures: View {
             // The names next to an interactive map offer the same choices to VoiceOver.
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(language.text("Body map", "Մարմնի քարտեզ") + ", " + side)
-            .accessibilityIdentifier(back ? "body-back" : "body-front")
+            // Only the body to tap has a name for UI tests, which would also find the small ones.
+            .accessibilityIdentifier(select == nil ? "" : back ? "body-back" : "body-front")
             .accessibilityHidden(select == nil)
             .accessibilityActions {
                 if let select {
