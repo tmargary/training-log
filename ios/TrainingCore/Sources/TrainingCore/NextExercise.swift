@@ -193,7 +193,7 @@ public struct NextExerciseSuggester: Sendable {
     }
 
     /// Working sets per muscle, an assisting muscle counting for its share.
-    private func credits(_ workouts: [WorkoutSession]) -> [String: Double] {
+    func credits(_ workouts: [WorkoutSession]) -> [String: Double] {
         add(workouts.flatMap(\.exercises).map { ($0, $0.sets.filter(\.isWorkingSet).count) })
     }
 

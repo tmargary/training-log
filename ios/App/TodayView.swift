@@ -12,6 +12,7 @@ struct TodayView: View {
     @AppStorage("training.celebratedWeek") private var celebratedWeek = ""
     @State private var celebrations = 0
     @State private var dashboard: TrainingDashboard?
+    @State private var review: WeeklyReview?
     @State private var error: String?
     @State private var planning = PlanningViewModel()
     @State private var weightEditor: MeasurementSelection?
@@ -21,7 +22,6 @@ struct TodayView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        let summary = WorkoutSummary(sessions: store.workouts)
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Group {
@@ -32,14 +32,9 @@ struct TodayView: View {
                 if store.active == nil, let planned = plannedToday { PlannedTodayCard(store: store, planned: planned, language: language, started: start) }
                 if let dashboard {
                     if let program = dashboard.program { programCard(program) }
-                    else {
+                    if let review { WeeklyReviewCard(review: review, goal: store.data.goalForModel, language: language, destination: $destination) }
+                    if dashboard.program == nil {
                         card {
-                            Text(language.text("Past 7 days", "Վերջին 7 օրը")).font(.headline)
-                            HStack {
-                                metric(summary.completed, language.text("Workouts", "Մարզումներ"))
-                                Divider()
-                                metric(summary.loggedSets, language.text("Sets", "Մոտեցումներ"))
-                            }
                             NavigationLink { TrainingPreferencesView(store: store, language: language) } label: { linkLabel(language.text("Set up training preferences", "Կարգավորել մարզման նախընտրությունները")) }
                         }
                     }
@@ -111,11 +106,14 @@ struct TodayView: View {
     }
 
     private func refresh() async {
-        let snapshot = store.data
+        let snapshot = store.data, profiles = store.profiles, aliases = store.aliases
         do {
-            let result = try await inBackground { try SharedTrainingDashboard().dashboard(data: snapshot) }
+            let (result, week) = try await inBackground {
+                let dashboard = try SharedTrainingDashboard().dashboard(data: snapshot)
+                return (dashboard, WeeklyReview(data: snapshot, profiles: profiles, aliases: aliases, isDeload: dashboard.program?.deload == true))
+            }
             guard !Task.isCancelled, snapshot == store.data else { return }
-            dashboard = result; error = nil
+            dashboard = result; review = week; error = nil
         } catch { if !Task.isCancelled { self.error = error.userMessage } }
     }
 
@@ -256,12 +254,5 @@ struct TodayView: View {
         case "inbody": "InBody"
         default: language.text("Program ends", "Ծրագրի ավարտ")
         }
-    }
-
-    private func metric(_ value: Int, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(value, format: .number).font(.system(.largeTitle, design: .rounded).bold()).rollingNumber(Double(value))
-            Text(label).font(.subheadline).foregroundStyle(Color.secondaryText)
-        }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }

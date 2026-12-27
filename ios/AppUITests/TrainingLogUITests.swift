@@ -836,6 +836,33 @@ final class TrainingLogUITests: XCTestCase {
         capture("en-new-card")
     }
 
+    func testTheWeekIsReviewedOnToday() throws {
+        app.launchArguments = ["-ui-test-store-id", storeID, "-training.language", "en"]
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make(earlierThisWeek: 1)
+        app.launchEnvironment["UI_TEST_AI"] = "1"
+        app.launch()
+        let words = app.descendants(matching: .any)["weekly-words"].firstMatch, insight = app.descendants(matching: .any).matching(identifier: "weekly-insight")
+        XCTAssertTrue(words.waitForExistence(timeout: 20))
+        XCTAssertTrue(words.label.contains("Written for the test"))
+        scroll(to: insight.element(boundBy: 2))
+        XCTAssertEqual(insight.count, 3)
+        capture("en-weekly-review")
+        // A record opens its exercise.
+        let record = app.buttons["weekly-insight"].firstMatch
+        XCTAssertTrue(record.label.contains("New record"))
+        record.tap()
+        XCTAssertTrue(waitUntil { !record.exists || !record.isHittable })
+
+        // The model does not write Armenian, so the insights stand alone.
+        app.terminate()
+        app.launchArguments = ["-ui-test-store-id", storeID, "-training.language", "hy", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        app.launch()
+        XCTAssertTrue(insight.firstMatch.waitForExistence(timeout: 20))
+        XCTAssertFalse(words.exists)
+        scroll(to: insight.firstMatch)
+        capture("hy-weekly-review")
+    }
+
     func testChoosingByMuscleInArmenianWithLargeText() throws {
         app.launchArguments = ["-ui-test-store-id", storeID, "-training.language", "hy", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
         app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
