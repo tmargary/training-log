@@ -1,15 +1,31 @@
 """An exercise says where things should be (Goals). This finds the joint settings, always inside human joint limits.
-Written for the left side; the right side mirrors it."""
+Written for the left side; the right side mirrors it. With one_sided=True the two sides move on their own:
+g.… describes the left side and g.r.… the right side, both with x pointing outwards."""
 import numpy as np
 from body import qmul,qrot,euler
 unit=lambda v:v/np.maximum(np.linalg.norm(v,axis=-1,keepdims=True),1e-9);arr=lambda *a:np.array(a,float)
 MID='root_ty root_tz root_rx spine_bend0 spine_bend1 neck_bend head_bend'.split()
+MORE='root_tx root_ry root_rz spine_twist0 spine_lean0 spine_twist1 spine_lean1'.split()
 SIDE='clavicle_ry clavicle_rz uparm_twist uparm_ry uparm_rz elbow_bend lowarm_twist wrist_ry wrist_rz upleg_twist upleg_ry upleg_rz knee_bend foot_bend foot_lean0'.split()
 class Goals:
-    def __init__(s,b,t,q):s.b,s.t,s.q,s.r,s.w=b,t,q,[],[]
-    def P(s,n):return s.t[...,s.b.id[n],:]/100
+    def __init__(s,b,t,q,left=None):
+        s.b,s.t,s.q,s.left=b,t,q,left;s.res,s.w=([],[]) if left is None else(left.res,left.w)
+        if left is None:s.r=Goals(b,t,q,s)
+    def W(s,n):
+        """Place of a joint in the room, the same for both sides."""
+        return s.t[...,s.b.id[n],:]/100
+    def P(s,n):
+        """Place of a joint. Seen from the right side (g.r) everything is mirrored, so 'l_foot' there is the right foot."""
+        if s.left is None:return s.W(n)
+        n={'l_':'r_','r_':'l_'}.get(n[:2],n[:2])+n[2:];return s.W(n)*np.array([-1.,1,1])
     def add(s,d,w):
-        s.r.append(np.asarray(d,float)*w);s.w.append(w)
+        s.res.append(np.asarray(d,float)*w);s.w.append(w)
+    def pelvis(s,x=0.,yaw=0.,roll=0.,w=15,wx=25):
+        """One-sided exercises: middle of the hips sideways, and which way they face (yaw > 0 turns the left hip back, roll > 0 lifts it)."""
+        l,r=s.W('l_upleg'),s.W('r_upleg');s.add((l+r)[...,:1]/2-x,wx);s.add(unit(l-r)-arr(np.cos(yaw)*np.cos(roll),np.sin(roll),-np.sin(yaw)*np.cos(roll)),w*.6)
+    def spine(s,*to,w=14):s.add(unit(s.W('c_neck')-(s.W('l_upleg')+s.W('r_upleg'))/2)-unit(arr(*to)),w)
+    def look(s,*to,w=2.5):s.add(unit(s.W('c_head_null')-s.W('c_neck'))-unit(arr(*to)),w)
+    def at(s,n,x,y,z,w=25):s.add(s.P(n)-arr(x,y,z),w)
     def hips(s,y,z,w=25):s.add((s.P('l_upleg')-[0,y,z])[...,1:],w)
     def trunk(s,back,w=14):s.add((unit(s.P('c_neck')-(s.P('l_upleg')+s.P('r_upleg'))/2)-[0,np.cos(back),-np.sin(back)])[...,1:],w)
     def head(s,back,w=2.5):s.add((unit(s.P('c_head_null')-s.P('c_neck'))-[0,np.cos(back),-np.sin(back)])[...,1:],w)
@@ -46,13 +62,18 @@ def joints(b,p):
     for l in b.levels[1:]:
         a=b.par[l];t[:,l]=t[:,a]+qrot(q[:,a],t[:,l]);q[:,l]=qmul(q[:,a],q[:,l])
     return t,q
-def solve(b,goals,start,ref=None,steps=40,cost=False):
-    ref=ref or {};I=[b.pid[n] for n in MID];L=[b.pid['l_'+n] for n in SIDE];R=[b.pid['r_'+n] for n in SIDE];lo=np.r_[b.lo[I],b.lo[L]];hi=np.r_[b.hi[I],b.hi[L]];n=len(lo);names=MID+SIDE
-    keep=np.array([.02 if 'root' in x else .5*6 if 'spine' in x else .9 if 'neck' in x or 'head' in x else 3. if 'clav' in x else .35 if x in('foot_lean0','wrist_ry') else .12 for x in names]);want=np.array([ref.get(x,0.) for x in names])
-    def full(x):p=np.repeat(start[None],len(x),0);p[:,I]=x[:,:len(I)];p[:,L]=x[:,len(I):];p[:,R]=x[:,len(I):];return p
+def solve(b,goals,start,ref=None,steps=40,cost=False,two=False):
+    ref=ref or {};names=MID+SIDE;I=[b.pid[n] for n in MID];L=[b.pid['l_'+n] for n in SIDE];R=[b.pid['r_'+n] for n in SIDE]
+    if two:I=I+[b.pid[n] for n in MORE]+L+R;L=R=[];names=MID+MORE+SIDE+SIDE
+    J_=np.array(I+L,int);lo,hi=b.lo[J_].copy(),b.hi[J_].copy();n=len(lo)
+    keep=np.array([.02 if 'root' in x else .5*6 if 'spine' in x else .9 if 'neck' in x or 'head' in x else 3. if 'clav' in x else .35 if x in('foot_lean0','wrist_ry') else .12 for x in names]);want=np.array([ref.get(x,0.) for x in names]) if not two else np.array([ref.get(b.params[j],ref.get(x,0.)) for j,x in zip(J_,names)])
+    def full(x):
+        p=np.repeat(start[None],len(x),0);p[:,I]=x[:,:len(I)]
+        if L:p[:,L]=x[:,len(I):];p[:,R]=x[:,len(I):]
+        return p
     def res(x):
-        t,q=joints(b,full(x));g=Goals(b,t,q);goals(g);return np.concatenate([r.reshape(len(x),-1) for r in g.r]+[(x-want)*keep],1)
-    x=np.clip(np.r_[start[I],start[L]],lo,hi);mu=1e-2;e=1e-4;r=res(x[None])[0]
+        t,q=joints(b,full(x));g=Goals(b,t,q);goals(g);return np.concatenate([r.reshape(len(x),-1) for r in g.res]+[(x-want)*keep],1)
+    x=np.clip(start[J_],lo,hi);mu=1e-2;e=1e-4;r=res(x[None])[0]
     for _ in range(steps):
         J=((res(x+np.eye(n)*e)-r)/e).T;free=~(((x<=lo+1e-9)&(J.T@r>0))|((x>=hi-1e-9)&(J.T@r<0)));Jf=J[:,free];H=Jf.T@Jf;ok=False
         for _ in range(6):
@@ -67,17 +88,18 @@ STARTS=({},{'uparm_ry':1.,'uparm_rz':1.2,'elbow_bend':1.},{'uparm_ry':.6,'uparm_
 def times(n):
     """Poses evenly spaced in time: close together at both ends, where the movement is slow."""
     t=np.linspace(0,1,n);return t*t*(3-2*t)
-def path(b,goals,n,ref=None,lying=0.,sit=False,flat=False):
+def path(b,goals,n,ref=None,lying=0.,sit=False,flat=False,two=False,start=None):
     """All poses of an exercise, k from 0 to 1. The first pose is tried from several starting points and the best one kept."""
     ks=times(n);best=None;r=lambda k:ref(k) if ref else {}
     for S in STARTS:
         s=b.zero.copy();s[b.pid['root_rx']]=lying
-        if flat:s[b.fingers]=0
+        if flat:s[[i for i in b.fingers if flat is True or b.params[i][:2]==flat+'_']]=0
         for a,v in {**({'upleg_rz':-1.4,'knee_bend':1.4} if sit else {}),**S}.items():s[[b.pid['l_'+a],b.pid['r_'+a]]]=v
-        m=n//2;x,c=solve(b,lambda g:goals(g,ks[m]),s,r(ks[m]),60,True)
+        for a,v in(start or {}).items():s[b.pid[a]]=v
+        m=n//2;x,c=solve(b,lambda g:goals(g,ks[m]),s,r(ks[m]),60,True,two)
         if best is None or c<best[1]*.98:best=x,c
-    m=n//2;out=[None]*n;out[m]=best[0]
+    out=[None]*n;out[m]=best[0]
     for rng in(range(m+1,n),range(m-1,-1,-1)):
         x=out[m]
-        for i in rng:x=out[i]=solve(b,lambda g:goals(g,ks[i]),x,r(ks[i]))
+        for i in rng:x=out[i]=solve(b,lambda g:goals(g,ks[i]),x,r(ks[i]),two=two)
     return np.array(out)

@@ -2,7 +2,7 @@
 import sys;from pathlib import Path;sys.path.insert(0,str(Path(__file__).parent))
 import numpy as np
 from body import Body
-import solve as so,exercises
+import solve as so,exercises,library
 from fine import normals
 ROOT=Path(__file__).resolve().parent.parent
 def figure():
@@ -14,11 +14,11 @@ def figure():
         for n,a in(('thumb0_ry',.28),('thumb0_rz',-.05),('thumb1_rz',.28),('thumb2_rz',.85),('thumb3_rz',1.05)):n=b.pid[f'{q}_{n}'];p[n]=np.clip(a,b.lo[n],b.hi[n])
     b.fingers=[i for i,n in enumerate(b.params[:204]) if n[:2] in('l_','r_') and any(f in n for f in('index','middle','ring','pinky','thumb'))and 'scale' not in n]
     W=np.zeros((len(b.rest),127));np.add.at(W,(np.arange(len(W))[:,None],b.si),b.sw);b.part=lambda *k:W[:,[i for i,x in enumerate(b.names) if any(s in x for s in k)]].sum(1);return b
-def at(b,p,V):
+def at(b,p,V,two=False):
     t,q=so.joints(b,p[None]);g=so.Goals(b,t,q);N=np.array([1,1,-1])
     def get(n):
         if n.startswith('fist_'):
-            c,a,f=g.fist();m=np.array([1,1,1]) if n[-1]=='l' else np.array([-1,1,1]);return c[0]*m,a[0]*m
+            c,a,f=(g if n[-1]=='l' or not two else g.r).fist();m=np.array([1,1,1]) if n[-1]=='l' else np.array([-1,1,1]);return c[0]*m,a[0]*m
         if n=='seat':k=(b.part('upleg','root')>.7)&(np.abs(V[:,0])<.2)&(V[:,2]<.14);return float(V[k,1].min())+.012
         if n=='under':k=b.part('spine')>.8;return float(V[k,1].min())+.006
         if n=='back':k=b.part('spine')>.8;return float(V[k,2].min())+.01
@@ -30,28 +30,28 @@ def at(b,p,V):
         return g.P(n)[0]
     return get
 def movement(b,name,n=31):
-    x=exercises.E[name];P=so.path(b,x['fn'],n,x.get('ref'),x.get('lying',0.),x.get('sit',False),x.get('flat',False));V=[b.pose(p) for p in P];first=at(b,P[0],V[0]);fixed={}
+    x=exercises.E[name];P=so.path(b,x['fn'],n,x.get('ref'),x.get('lying',0.),x.get('sit',False),x.get('flat',False),x.get('one_sided',False),x.get('start'));V=[b.pose(p) for p in P];two=x.get('one_sided',False);first=at(b,P[0],V[0],two);fixed={}
     gear=[]
     for i,(p,v) in enumerate(zip(P,V)):
-        now=at(b,p,v)
+        now=at(b,p,v,two)
         def look(n):
             if n in('seat','under','back','knee') or n.startswith(('back:','chest:')):return fixed.setdefault(n,first(n))
             return now(n[5:] if n.startswith('live:') else n)
-        gear.append(getattr(exercises,name+'_gear')(so.times(n)[i],look))
+        gear.append(library.gear_of(name)(so.times(n)[i],look))
     return dict(name=name,x=x,P=P,V=np.array(V,'f4'),gear=gear)
 def check(b,m):
     """What the eye would complain about, measured."""
     out=[];n=len(m['P']);t,q=so.joints(b,m['P']);g=so.Goals(b,t,q);x=m['x'];V=m['V']
     miss=[]
     for i in range(0,n,max(1,n//12)):      # places (as opposed to directions) are the goals with a weight of 15 or more
-        G=so.Goals(b,t[i:i+1],q[i:i+1]);x['fn'](G,so.times(n)[i]);miss.append((max([float(np.linalg.norm(r_/w)) for r_,w in zip(G.r,G.w) if w>=15] or [0])*1000,so.times(n)[i]))
+        G=so.Goals(b,t[i:i+1],q[i:i+1]);x['fn'](G,so.times(n)[i]);miss.append((max([float(np.linalg.norm(r_/w)) for r_,w in zip(G.res,G.w) if w>=15] or [0])*1000,so.times(n)[i]))
     if max(miss)[0]>20:out.append('hand, foot or hip misses its place by %.0f mm at %.0f%%'%(max(miss)[0],max(miss)[1]*100))
     for i in range(0,n,max(1,n//6)):
         k=so.times(n)[i];rr=x['ref'](k) if x.get('ref') else {};s_=sum(m['P'][i][b.pid['spine_bend'+j]]-rr.get('spine_bend'+j,0.) for j in '01')
         if abs(s_)>.35:out.append(f'back bent by {np.degrees(s_):.0f} degrees at {k:.0%}');break
     r=x['ref'] if x.get('ref') else (lambda k:{})
     for i in(0,n//2,n-1):
-        k=so.times(n)[i];up=m['P'][i][b.pid['l_clavicle_ry']]-r(k).get('clavicle_ry',0.)
+        k=so.times(n)[i];up=max((m['P'][i][b.pid[q+'clavicle_ry']]-r(k).get(q+'clavicle_ry',r(k).get('clavicle_ry',0.)) for q in('l_','r_')),key=abs)
         if abs(up)>.16:out.append(f'shoulders shrugged ({up:+.2f}) at {k:.0%}')
     c=g.fist()[0];step=np.linalg.norm(np.diff(V,axis=0),axis=2).max(1)*1000;j=np.abs(np.diff(step)).max() if n>2 else 0
     if step.max()>75:out.append(f'jumps {step.max():.0f} mm between two poses')
@@ -63,7 +63,9 @@ def check(b,m):
         nv=normals(V[i],b.faces)
         for o in m['gear'][i]:
             if o[0]!='rod' or o[4]=='cable' and False:continue
-            p0,p1=np.array(o[1]),np.array(o[2]);d=p1-p0;L=np.linalg.norm(d);u=d/L;w=V[i][body]-p0;s=w@u;ok=(s>0)&(s<L);dist=np.linalg.norm(w-s[:,None]*u,axis=1);deep=(o[3]-dist)[ok]
+            p0,p1=np.array(o[1]),np.array(o[2]);d=p1-p0;L=np.linalg.norm(d)
+            if o[4]=='pad' and L<.065:continue      # a strap goes around the leg
+            u=d/L;w=V[i][body]-p0;s=w@u;ok=(s>0)&(s<L);dist=np.linalg.norm(w-s[:,None]*u,axis=1);deep=(o[3]-dist)[ok]
             if len(deep) and deep.max()>.012+(.012 if o[4]=='pad' else 0):out.append(f'{o[4]} is {deep.max()*1000:.0f} mm inside the body at {so.times(n)[i]:.0%}');break
         low=V[i][:,1].min()
         if low<-.012:out.append(f'{-low*1000:.0f} mm below the floor at {so.times(n)[i]:.0%}')
