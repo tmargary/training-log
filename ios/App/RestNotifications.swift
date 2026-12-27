@@ -6,6 +6,7 @@ import UserNotifications
 final class RestNotifications: NSObject, UNUserNotificationCenterDelegate {
     static let shared = RestNotifications()
     nonisolated static let setKey = "setID"
+    nonisolated static let holdKey = "hold"
     /// Alerts for a set whose values are known can log it directly.
     nonisolated static let loggable = "rest.loggable"
     nonisolated static let plain = "rest.plain"
@@ -26,6 +27,7 @@ final class RestNotifications: NSObject, UNUserNotificationCenterDelegate {
     /// The timer is already on screen while the app is open, so only the sound is needed.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                             withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        if notification.request.content.userInfo[Self.holdKey] != nil { return completionHandler([]) }
         completionHandler(notification.request.identifier == Self.test ? [.banner, .sound] : [.sound])
     }
 

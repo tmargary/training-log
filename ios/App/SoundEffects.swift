@@ -1,8 +1,14 @@
 import AVFoundation
+import UserNotifications
 
-/// Short, quiet sounds for moments when nobody looks at the screen. They play along with music and follow the silent switch.
+/// The app's own sounds, drawn by scripts/make-sounds.py: loud ones that call the user back and short quiet ones that
+/// answer a tap. They play along with music and follow the silent switch.
 enum SoundEffect: String, CaseIterable, Sendable {
-    case countdownTick = "countdown-tick", setLogged = "set-logged", exerciseDone = "exercise-done", workoutDone = "workout-done", timerDone = "timer-done", workoutStarted = "workout-start"
+    case countdownTick = "countdown-tick", setLogged = "set-logged", exerciseDone = "exercise-done", workoutDone = "workout-done", timerDone = "timer-done", workoutStarted = "workout-start",
+         switchSides = "switch-sides", holdDone = "hold-done"
+
+    /// For an alert that may arrive while the app is closed, so that it does not sound like any other message.
+    var alert: UNNotificationSound { UNNotificationSound(named: UNNotificationSoundName(rawValue + ".wav")) }
 
     /// Loads the sounds before they are needed, because the first one would come late.
     static func prepare() { if isOn { Task { await SoundPlayer.shared.prepare() } } }
