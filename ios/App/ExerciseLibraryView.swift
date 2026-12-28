@@ -25,7 +25,7 @@ struct ExerciseLibrarySections: View {
         NavigationLink {
             ExerciseDetailView(store: store, exercise: exercise, language: language).zoomDestination(prefix + exercise.id, in: zoom)
         } label: {
-            ExerciseRow(exercise: exercise, profile: store.profiles[exercise.id], language: language, zoom: zoom, zoomID: prefix + exercise.id)
+            ExerciseRow(store: store, exercise: exercise, language: language, zoom: zoom, zoomID: prefix + exercise.id)
         }.accessibilityIdentifier(prefix + exercise.id)
     }
 }
@@ -243,9 +243,9 @@ struct ExerciseEditor: View {
             ForEach(known) { known in
                 if let chosen {
                     Button { dismiss(); chosen(known) } label: {
-                        ExerciseRow(exercise: known, profile: store.profiles[known.id], language: language)
+                        ExerciseRow(store: store, exercise: known, language: language)
                     }.accessibilityIdentifier("known-exercise")
-                } else { ExerciseRow(exercise: known, profile: store.profiles[known.id], language: language) }
+                } else { ExerciseRow(store: store, exercise: known, language: language) }
             }
         } header: {
             Text(isTaken || same != nil ? language.text("Already in the app", "Արդեն կա հավելվածում") : language.text("Similar exercises", "Նման վարժություններ"))

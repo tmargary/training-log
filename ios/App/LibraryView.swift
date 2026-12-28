@@ -162,7 +162,7 @@ private struct RoutineLibrarySections: View {
     private func pictures(_ plan: WorkoutPlan) -> some View {
         let shown = plan.items.count > 6 ? 5 : 6
         return HStack(spacing: 5) {
-            ForEach(plan.items.prefix(shown)) { ExerciseThumbnail(name: store.profile(for: $0.id)?.frames.first, side: 34) }
+            ForEach(plan.items.prefix(shown)) { ExerciseThumbnail(name: store.picture(of: $0.id), side: 34) }
             if plan.items.count > shown {
                 Text("+\(plan.items.count - shown)").font(.caption.weight(.semibold)).foregroundStyle(Color.secondaryText).fixedSize()
             }

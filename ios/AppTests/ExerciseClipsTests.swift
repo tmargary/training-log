@@ -29,6 +29,18 @@ struct ExerciseClipsTests {
         #expect(store.clip(for: "custom-bench") != nil && store.clip(for: "custom-bench") == store.clip(for: "bench"))
     }
 
+    @Test func `a small picture comes from the clip`() async throws {
+        let name = try #require(store.picture(of: "bench"))
+        #expect(name == "bench.mp4")
+        #expect(await ExerciseImages.image(named: name) != nil)
+    }
+
+    @Test func `the user's own picture comes before the clip`() {
+        let own = ExerciseLibraryService.picturePrefix + "AA=="
+        #expect(store.updateData { $0.setRecord(.object(["name": .string("My bench"), "frames": .array([.string(own)])]), id: "custom-bench", collection: "exercises") })
+        #expect(store.clip(for: "custom-bench") == nil && store.picture(of: "custom-bench") == own)
+    }
+
     @Test(arguments: ["", "custom-stone", "../bench", "a/bench"])
     func `other exercises keep their pictures`(id: String) { #expect(store.clip(for: id) == nil) }
 }

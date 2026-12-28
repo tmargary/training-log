@@ -48,7 +48,7 @@ struct StartWorkoutCard: View {
                 }.multilineTextAlignment(.leading)
                 HStack(spacing: -10) {
                     ForEach(plan.items.prefix(Self.pictures)) { item in
-                        ExerciseThumbnail(name: store.profiles[item.id]?.frames.first, side: 52)
+                        ExerciseThumbnail(name: store.picture(of: item.id), side: 52)
                             .background(Color.cardSurface, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
                             .overlay { RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Color.cardSurface, lineWidth: 2) }
                     }

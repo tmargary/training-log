@@ -93,7 +93,7 @@ struct TrainedExercisesView: View {
     private func row(_ exercise: ExerciseDefinition, counts: [(exercise: ExerciseDefinition, sessions: Int)]) -> some View {
         NavigationLink { ExerciseDetailView(store: store, exercise: exercise, language: language) } label: {
             HStack(spacing: 14) {
-                ExerciseThumbnail(name: store.profile(for: exercise.id)?.frames.first, side: 44)
+                ExerciseThumbnail(name: store.picture(of: exercise.id), side: 44)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(exercise.name(language)).font(.subheadline.weight(.semibold))
                     Text(language.workouts(counts.first { $0.exercise == exercise }?.sessions ?? 0)).font(.caption).foregroundStyle(Color.secondaryText)

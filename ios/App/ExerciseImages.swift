@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 import TrainingCore
 import UIKit
@@ -21,11 +22,19 @@ enum ExerciseImages {
         if name.hasPrefix(ExerciseLibraryService.picturePrefix) {
             return Data(base64Encoded: String(name.dropFirst(ExerciseLibraryService.picturePrefix.count))).flatMap(UIImage.init(data:))
         }
-        if let file = url(for: name) { return UIImage(contentsOfFile: file.path) }
+        if let file = url(for: name) { return file.pathExtension == "mp4" ? await still(of: file) : UIImage(contentsOfFile: file.path) }
         guard let source = URL(string: name), source.scheme == "https", source.host() == "raw.githubusercontent.com",
               let (data, response) = try? await session.data(from: source), (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         guard let image = UIImage(data: data) else { return nil }
         return crop(in: source).flatMap { image.cgImage?.cropping(to: $0) }.map { UIImage(cgImage: $0) } ?? image
+    }
+
+    /// A moment of a clip in the middle of the movement, which tells similar exercises apart better than the start.
+    private static func still(of clip: URL) async -> UIImage? {
+        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: clip))
+        generator.requestedTimeToleranceBefore = .zero
+        generator.requestedTimeToleranceAfter = CMTime(value: 1, timescale: 10)
+        return (try? await generator.image(at: CMTime(value: 12, timescale: 10)).image).map { UIImage(cgImage: $0) }
     }
 
     /// The part of a picture that an address asks for in pixels, as in `picture.webp#xywh=10,20,300,300`.

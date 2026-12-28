@@ -83,7 +83,7 @@ struct ActiveWorkoutView: View {
                         .id(exercise.id)
                         .transition(.asymmetric(insertion: .offset(x: movesForward ? 60 : -60).combined(with: .opacity), removal: .opacity))
                         .safeAreaBar(edge: .top) {
-                            ExerciseStrip(exercises: session.exercises, profiles: store.profiles, selected: exercise.id, language: language,
+                            ExerciseStrip(exercises: session.exercises, picture: store.picture(of:), selected: exercise.id, language: language,
                                           select: { if $0 == exercise.id { info = exercise } else { open($0) } }, add: { picker = .add }, arrange: { arranging = true }, move: { id, target in
                                 store.change { try $0.moveExercise(id, to: target) }
                             }, remove: { remove($0) }, zoom: zoom) { pictureOptions(of: $0, in: session) }

@@ -19,10 +19,15 @@ enum ExerciseClips {
 }
 
 extension WorkoutStore {
-    /// The clip of an exercise, or of the one whose pictures it borrows. The user's own pictures come first.
+    /// The clip of an exercise, or of the one whose pictures it borrows, also when older records use another name for it.
+    /// The user's own pictures come first.
     func clip(for id: String) -> URL? {
-        data.chosenPictures(of: id).isEmpty ? ExerciseClips.url(for: data.pictureSource(of: id) ?? id) : nil
+        guard data.chosenPictures(of: id).isEmpty else { return nil }
+        return ExerciseClips.url(for: data.pictureSource(of: id) ?? id) ?? ExerciseClips.url(for: ExerciseHistory(aliases: aliases).canonical(id))
     }
+
+    /// What a small picture of an exercise shows: a moment of its clip, or its first picture.
+    func picture(of id: String) -> String? { clip(for: id)?.lastPathComponent ?? profile(for: id)?.frames.first }
 }
 
 /// Repeats a clip without a gap. While it is paused, it shows the position it stopped in, at first the start of the exercise.

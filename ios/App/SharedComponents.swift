@@ -109,7 +109,7 @@ struct ExerciseHeader: View {
     var body: some View {
         NavigationLink { ExerciseDetailView(store: store, exercise: exercise, language: language) } label: {
             HStack(spacing: 12) {
-                ExerciseThumbnail(name: store.profile(for: exercise.id)?.frames.first, side: 44)
+                ExerciseThumbnail(name: store.picture(of: exercise.id), side: 44)
                 Text(exercise.name(language)).font(.headline).foregroundStyle(Color.primary).multilineTextAlignment(.leading)
                 DisclosureChevron()
             }.contentShape(Rectangle())
@@ -131,7 +131,7 @@ struct ExerciseButton<Detail: View>: View {
     var body: some View {
         Button { destination = .exercise(exercise) } label: {
             HStack(spacing: 12) {
-                ExerciseThumbnail(name: store.profile(for: exercise.id)?.frames.first, side: 44)
+                ExerciseThumbnail(name: store.picture(of: exercise.id), side: 44)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(exercise.name(language)).font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary)
                     detail

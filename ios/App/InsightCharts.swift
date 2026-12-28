@@ -96,7 +96,7 @@ struct InsightCharts: View {
 
     private func row(_ item: TrainingInsights.Strength, name: String) -> some View {
         HStack(spacing: 12) {
-            ExerciseThumbnail(name: store.profile(for: item.id)?.frames.first, side: 44)
+            ExerciseThumbnail(name: store.picture(of: item.id), side: 44)
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).font(.subheadline.weight(.semibold))
                 Text(language.text("Best ", "Լավագույնը՝ ") + language.kilograms(item.best.v, digits: 1)).font(.caption).monospacedDigit().foregroundStyle(Color.secondaryText)

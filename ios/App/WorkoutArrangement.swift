@@ -20,7 +20,7 @@ struct ArrangeExercisesSheet: View {
                 Section {
                     ForEach(exercises) { exercise in
                         HStack(spacing: 14) {
-                            ExerciseThumbnail(name: store.profile(for: exercise.definition.id)?.frames.first, side: 44)
+                            ExerciseThumbnail(name: store.picture(of: exercise.definition.id), side: 44)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(exercise.definition.name(language)).font(.subheadline.weight(.semibold))
                                 Text(language.sets(exercise.sets.count) + (exercise.groupID == nil ? "" : " · " + language.text("Superset", "Սուպերսեթ")))

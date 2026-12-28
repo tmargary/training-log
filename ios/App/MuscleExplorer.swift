@@ -177,7 +177,7 @@ struct MuscleExercisesView: View {
     var body: some View {
         List(store.exercises(matching: ExerciseFilter(muscle: muscle), includingLibrary: false, language)) { exercise in
             NavigationLink { ExerciseDetailView(store: store, exercise: exercise, language: language) } label: {
-                ExerciseRow(exercise: exercise, profile: store.profiles[exercise.id], language: language)
+                ExerciseRow(store: store, exercise: exercise, language: language)
             }
         }
         .navigationTitle(MuscleNames.name(muscle, language))

@@ -341,7 +341,7 @@ struct CatalogView: View {
     private func row(_ exercise: ExerciseDefinition, prefix: String, note: String? = nil) -> some View {
         HStack(spacing: 4) {
             Button { choose(exercise) } label: {
-                ExerciseRow(exercise: exercise, profile: store.profiles[exercise.id], language: language, note: note)
+                ExerciseRow(store: store, exercise: exercise, language: language, note: note)
                     .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityIdentifier(prefix + exercise.id)
             Button(language.text("About ", "Մանրամասն՝ ") + exercise.name(language), systemImage: "info.circle") { destination = .exercise(exercise) }
@@ -357,8 +357,8 @@ private extension ExerciseDefinition {
 }
 
 struct ExerciseRow: View {
+    let store: WorkoutStore
     let exercise: ExerciseDefinition
-    let profile: ExerciseProfile?
     let language: TrainingLanguage
 
     /// Set where opening the exercise should grow from its picture.
@@ -369,14 +369,14 @@ struct ExerciseRow: View {
 
     /// Main muscles, plus the unit when it is not plain repetitions.
     private var detail: String {
-        let muscles = profile?.primaryMuscles(order: MuscleNames.order).map { MuscleNames.name($0, language) } ?? []
+        let muscles = store.profiles[exercise.id]?.primaryMuscles(order: MuscleNames.order).map { MuscleNames.name($0, language) } ?? []
         let unit = exercise.unit == .reps && !muscles.isEmpty ? [] : [exercise.unit.label(language)]
         return ((muscles.isEmpty ? [] : [muscles.joined(separator: ", ")]) + unit).joined(separator: " · ")
     }
 
     var body: some View {
         HStack(spacing: 14) {
-            ExerciseThumbnail(name: profile?.frames.first).zoomSource(zoomID ?? exercise.id, in: zoom)
+            ExerciseThumbnail(name: store.picture(of: exercise.id)).zoomSource(zoomID ?? exercise.id, in: zoom)
             VStack(alignment: .leading, spacing: 3) {
                 Text(exercise.name(language)).font(.body.weight(.medium)).foregroundStyle(Color.primary)
                 Text(note ?? detail).font(.caption).foregroundStyle(Color.secondaryText)

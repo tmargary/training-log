@@ -47,7 +47,8 @@ private struct PictureButtonStyle: ButtonStyle {
 /// below the strip to drop it into.
 struct ExerciseStrip: View {
     let exercises: [WorkoutExercise]
-    let profiles: [String: ExerciseProfile]
+    /// The small picture of an exercise.
+    let picture: (String) -> String?
     let selected: UUID?
     let language: TrainingLanguage
     let select: (UUID) -> Void
@@ -285,7 +286,7 @@ struct ExerciseStrip: View {
     private func item(_ exercise: WorkoutExercise) -> some View {
         let isSelected = exercise.id == selected
         return VStack(spacing: 4) {
-            ExerciseThumbnail(name: profiles[exercise.definition.id]?.frames.first, side: Self.side)
+            ExerciseThumbnail(name: picture(exercise.definition.id), side: Self.side)
                 .zoomSource(exercise.id, in: zoom)
                 .overlay {
                     // One ring, which moves from picture to picture.

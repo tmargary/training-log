@@ -78,7 +78,7 @@ struct ExerciseMatchRows: View {
 
     private func row(_ item: ExerciseMatchingModel.Item) -> some View {
         AdaptiveRow {
-            let picture = item.choice.flatMap { store.profiles[$0.target.id]?.frames.first }
+            let picture = item.choice.flatMap { store.picture(of: $0.target.id) }
             ExerciseThumbnail(name: picture, side: 44).id(picture)
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.exercise.name(language)).font(.subheadline).foregroundStyle(Color.secondaryText)

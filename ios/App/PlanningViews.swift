@@ -335,7 +335,7 @@ struct PlannedExerciseRow: View {
                 if let exercise { ExerciseDetailView(store: store, exercise: exercise, language: language) }
             } label: {
                 HStack(spacing: 14) {
-                    ExerciseThumbnail(name: store.profiles[item.id]?.frames.first, side: 60)
+                    ExerciseThumbnail(name: store.picture(of: item.id), side: 60)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(name).font(.body.weight(.semibold)).foregroundStyle(Color.primary)
                         Text(language.target(sets: item.sets, low: item.low, high: item.high, unit: exercise?.unit, bothSides: store.profile(for: item.id)?.bothSides == true) + (item.load.map { " · " + language.kilograms($0) } ?? "")).foregroundStyle(Color.primary)
