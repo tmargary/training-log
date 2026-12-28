@@ -16,5 +16,6 @@
  "repdb-dumbbell-tricep-extension": "db_oh_ext",
  "repdb-dumbbell-calf-raise": "calf",
  "repdb-wrist-curl": "db_wrist_curl",
- "repdb-db-lunge": "lunge"
+ "repdb-db-lunge": "lunge",
+ "repdb-machine-chest-fly": "pec_deck"
 }
