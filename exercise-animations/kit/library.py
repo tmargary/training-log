@@ -3,6 +3,7 @@
     mod(movement, hand=…, foot=…)        a movement in which some of the instructions are replaced
 SAME maps an id to the exercise whose animation shows exactly the same thing."""
 from exercises import *
+import balls
 import exercises as X
 SAME={'repdb-goblet-squat': 'goblet', 'repdb-lunge': 'lunge', 'repdb-preacher-curl': 'preacher_curl', 'repdb-v-bar-lat-pulldown': 'neutral_pd', 'repdb-kettlebell-upright-row': 'kettlebell_upright_row'}
 def like(id,base,gear=None,fn=None,**kw):
@@ -248,8 +249,8 @@ like('banded-glute-bridge','glute_bridge',knees,main=['glutes','side_glutes'],he
 like('barbell-glute-bridge','glute_bridge',bb,lambda g,k:(GB(With(g,k,dict(palm=0,add=0)),k),g.hand(.34,.145+.215*k+.165,.0,IN,w=22,straight=.4),g.elbow(1,-.3,-.2,w=.6)))
 like('balance-dome-glute-bridge','glute_bridge',lambda k,at:dome(at,.17,.42),lambda g,k:GB(With(g,k,dict(foot=lambda g,_,x,z,y=0.,**kw:g.foot(x,.38,y=.175,**kw))),k))
 def ball(z,y=.275,r=.275,x=0.):
-    """An exercise ball, built from rings."""
-    n=9;return [('rod',(x-r*cos(pi*i/n),y,z),(x-r*cos(pi*(i+1)/n),y,z),r*sin(pi*(i+.5)/n),'frame') for i in range(n)]
+    """An exercise ball."""
+    return balls.ball((x,y,z),r,'frame')
 like('stability-ball-hip-bridge','glute_bridge',lambda k,at:ball(.54),lambda g,k:(g.hips(.150+.18*k,0),g.trunk(pi/2+.0+.33*k),g.head(pi/2-.14,w=8),g.at('l_foot',.10,.635,.52),g.toes(0,.5,1,w=2),g.kneex(.11,4),g.palm(.32,-.05,y=.040,w=20),g.add(g.P('l_lowarm')[...,1:2]-.060,15)))
 
 # ---------------- curls

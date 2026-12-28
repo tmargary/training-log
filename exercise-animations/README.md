@@ -29,6 +29,7 @@ A graphics card (also Apple's) is used when Blender finds one.
 | Which muscle is where | `assets/muscles.npz`, made by `prepare/align.py` and `prepare/label.py` | all exercises |
 | Movement, equipment, camera, muscles, tempo | one function in `kit/exercises.py` | that exercise and its variants |
 | Variants with another weight, grip or stance | one line in `kit/library.py` | that exercise |
+| Yoga, stretches, floor work, Olympic lifts, bands, balls, cardio | one line in `kit/more.py` | that exercise |
 | Which ids share a clip | `SAME` in `kit/library.py` | |
 
 ## Add an exercise
@@ -40,10 +41,21 @@ It does not judge technique: that needs a person's eye.
 For one side at a time add `one_sided=True`: `g` is then the left side and `g.r` the right side. `side='l'` colours only the working side.
 Movements that go round, such as walking, use `cycle=` (seconds) and `even(k)` as their clock.
 
+### Positions from directions
+`kit/more.py` describes a body by where its parts point, which is easier than places for stretches and floor work:
+
+    pose('some-id', dict(up=(0,1,0), l=dict(T=(0,-1,0), S=(0,-1,0))), to=dict(...))
+
+The start comes first, `to` says what is different at the end, `via` adds positions on the way and `loop` makes a movement that goes round.
+Without `to` the figure holds the position and breathes. All words are explained at the top of `kit/pose.py`.
+A few movements have wider limits because they were checked by eye: `near` (mm a hand, foot or hip may be from its place), `touch` (mm something may press into the body).
+`quick=100` allows faster movement before the kit smooths it (62 mm from one pose to the next is normal).
+`kit/pace.json` gives long ways more time than short ones. After changing the positions of an exercise a lot, measure it again: `.venv/bin/python prepare/pace.py some-id`.
+`room=1.2` puts the camera further away, for large machines.
+
 ## What is there
-All 100 exercises of the main catalogue and 250 of the 620 of the extended list (`repdb-...`).
+All 100 exercises of the main catalogue and all 620 of the extended list (`repdb-...`). Some share a clip.
 Every run writes `out/ids.json`, which says for each app id which file shows it.
-Still missing: stretches and yoga, Olympic lifts, cardio, rings and TRX, more abdominal exercises, most band exercises.
 
 ## Credits (must stay with the clips)
 - Body: MHR, Momentum Human Rig, Meta Platforms, Apache License 2.0 (`assets/LICENSE-MHR.txt`). Changed: athletic build, only a hint of a face.

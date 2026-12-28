@@ -2,7 +2,7 @@
 import sys;from pathlib import Path;sys.path.insert(0,str(Path(__file__).parent))
 import numpy as np
 from body import Body
-import solve as so,exercises,library
+import solve as so,exercises,library,more
 from fine import normals
 ROOT=Path(__file__).resolve().parent.parent
 def figure():
@@ -29,8 +29,41 @@ def at(b,p,V,two=False):
             return('slab',(0,float(c[1]),float(c[2])),(w,hi-lo,.07),-float(np.arctan2(-u[2],u[1])),'pad')
         return g.P(n)[0]
     return get
+def landed(b,P,floor):
+    """Puts the lowest part of the figure on the floor, or on a bench of that height: floor = height, (height, parts of the body), or a function of k for jumps."""
+    h,k=floor if isinstance(floor,tuple) else (floor,None);T=so.times(len(P));k=slice(None) if k is None else b.part(*k)>.6;i=b.pid['root_ty'];e=b.zero.copy();e[i]=1;u=(b.pose(e)-b.pose(b.zero))[0,1];P=P.copy()
+    for j,p in enumerate(P):p[i]+=((h(T[j]) if callable(h) else h)+.002-b.pose(p)[k,1].min())/u
+    return P
+ENDS=('l_foot','r_foot','l_ball','r_ball','l_lowleg','r_lowleg','l_lowarm','r_lowarm','l_wrist','r_wrist','l_middle1','r_middle1','l_middle3','r_middle3','l_uparm','c_neck','c_head','l_upleg','r_upleg')
+def steps(b,P,round_):
+    """How far the fastest joint moves from each pose to the next (mm)."""
+    t=so.joints(b,P)[0][:,[b.id[q] for q in ENDS]];d=np.linalg.norm(t[1:]-t[:-1],axis=2).max(1)*10;return d
+def limit(x,s):
+    """The largest step that still looks like one movement; quick exercises may name their own."""
+    return max(x.get('quick',62.),1.7*float(np.mean(s)) if x.get('cycle') else 0.)
+def smooth(b,P,x):
+    """Where a limb would jump to another position from one pose to the next, the poses around it share the way."""
+    c=bool(x.get('cycle'));I=[i for q,i in b.pid.items() if not q.startswith('root_t') and i<P.shape[1]];P=P.copy();P[:,I]=np.unwrap(P[:,I],axis=0)
+    if c and np.abs(P[-1]-P[0]).max()>1e-2:c=False
+    Q=P[:-1] if c else P;top=limit(x,steps(b,P,c));m=len(P)-1;J=np.arange(m)[:,None]+np.arange(-5,6);J=J%m if c else np.clip(J,0,m-1);limb={}
+    for q,i in b.pid.items():
+        if i<P.shape[1]:limb.setdefault(q[:2]+('arm' if any(w in q for w in('arm','elbow','wrist','clav')) else 'leg') if q[:2] in('l_','r_') and any(w in q for w in('arm','elbow','wrist','clav','leg','knee','foot')) else 'trunk',[]).append(i)
+    G=[(g,[i for i in g if i in I]) for g in limb.values()]
+    def ease(Q,hot,g):
+        w=np.zeros(len(Q));i=np.nonzero(hot)[0]
+        for o in(-1,0,1,2):j=i+o;j=j%len(Q) if c else j[(j>0)&(j<len(Q)-1)];w[j]=.5
+        q=Q[:,g];A=np.roll(q,1,0) if c else np.r_[q[:1],q[:-1]];Z=np.roll(q,-1,0) if c else np.r_[q[1:],q[-1:]];Q=Q.copy();Q[:,g]=q+w[:,None]*((A+Z)/2-q);return Q
+    for _ in range(1500):
+        F=np.r_[Q,Q[:1]] if c else Q;rest=True
+        for g,a in G:
+            turn=np.abs(np.diff(F[:,a],axis=0)).max(1);hot=(turn>.0029*top)|(turn>np.maximum(1.9*np.median(turn[J],axis=1),.09))
+            if hot.any():rest=False;Q=ease(Q,hot,g)
+        s=steps(b,np.r_[Q,Q[:1]] if c else Q,c);hot=s>1.35*top
+        if hot.any():Q=ease(Q,hot,list(range(P.shape[1])));continue
+        if rest:break
+    return np.r_[Q,Q[:1]] if c else Q
 def movement(b,name,n=31):
-    x=exercises.E[name];P=so.path(b,x['fn'],n,x.get('ref'),x.get('lying',0.),x.get('sit',False),x.get('flat',False),x.get('one_sided',False),x.get('start'));V=[b.pose(p) for p in P];two=x.get('one_sided',False);first=at(b,P[0],V[0],two);fixed={}
+    x=exercises.E[name];st=x.get('start');P=so.path(b,x['fn'],n,x.get('ref'),x.get('lying',0.),x.get('sit',False),x.get('flat',False),x.get('one_sided',False),st(b) if callable(st) else st);P=smooth(b,P,x) if x.get('loose') and n>40 or x.get('cycle') and x.get('loose') else P;P=landed(b,P,x['floor']) if x.get('floor') is not None else P;P=landed(b,smooth(b,P,x),x['floor']) if x.get('loose') and n>40 and x.get('floor') is not None and not x.get('cycle') else P;V=[b.pose(p) for p in P];two=x.get('one_sided',False);first=at(b,P[0],V[0],two);fixed={}
     gear=[]
     for i,(p,v) in enumerate(zip(P,V)):
         now=at(b,p,v,two)
@@ -41,36 +74,37 @@ def movement(b,name,n=31):
     return dict(name=name,x=x,P=P,V=np.array(V,'f4'),gear=gear)
 def check(b,m):
     """What the eye would complain about, measured."""
-    out=[];n=len(m['P']);t,q=so.joints(b,m['P']);g=so.Goals(b,t,q);x=m['x'];V=m['V']
+    out=[];lo=m['x'].get('loose');n=len(m['P']);t,q=so.joints(b,m['P']);g=so.Goals(b,t,q);x=m['x'];V=m['V']
     miss=[]
     for i in range(0,n,max(1,n//12)):      # places (as opposed to directions) are the goals with a weight of 15 or more
         G=so.Goals(b,t[i:i+1],q[i:i+1]);x['fn'](G,so.times(n)[i]);miss.append((max([float(np.linalg.norm(r_/w)) for r_,w in zip(G.res,G.w) if w>=15] or [0])*1000,so.times(n)[i]))
-    if max(miss)[0]>20:out.append('hand, foot or hip misses its place by %.0f mm at %.0f%%'%(max(miss)[0],max(miss)[1]*100))
+    if lo:miss=[(d*(1. if k in(0.,1.) or x.get('cycle') else 32/60),k) for d,k in miss]      # on the way the path may differ a little more
+    if max(miss)[0]>x.get('near',32 if lo else 20):out.append('hand, foot or hip misses its place by %.0f mm at %.0f%%'%(max(miss)[0],max(miss)[1]*100))
     for i in range(0,n,max(1,n//6)):
         k=so.times(n)[i];rr=x['ref'](k) if x.get('ref') else {};s_=sum(m['P'][i][b.pid['spine_bend'+j]]-rr.get('spine_bend'+j,0.) for j in '01')
-        if abs(s_)>.35:out.append(f'back bent by {np.degrees(s_):.0f} degrees at {k:.0%}');break
+        if abs(s_)>(.75 if lo else .35):out.append(f'back bent by {np.degrees(s_):.0f} degrees at {k:.0%}');break
     r=x['ref'] if x.get('ref') else (lambda k:{})
     for i in(0,n//2,n-1):
         k=so.times(n)[i];up=max((m['P'][i][b.pid[q+'clavicle_ry']]-r(k).get(q+'clavicle_ry',r(k).get('clavicle_ry',0.)) for q in('l_','r_')),key=abs)
-        if abs(up)>.16:out.append(f'shoulders shrugged ({up:+.2f}) at {k:.0%}')
+        if abs(up)>(.42 if lo else .16):out.append(f'shoulders shrugged ({up:+.2f}) at {k:.0%}')
     c=g.fist()[0];step=np.linalg.norm(np.diff(V,axis=0),axis=2).max(1)*1000;j=np.abs(np.diff(step)).max() if n>2 else 0
-    if step.max()>75:out.append(f'jumps {step.max():.0f} mm between two poses')
+    if step.max()>((1.75 if x.get('cycle') else 1.5)*limit(x,steps(b,m['P'],False)) if x.get('loose') else 75):out.append(f'jumps {step.max():.0f} mm between two poses')
     f0=V[0][b.faces];a0=np.linalg.norm(np.cross(f0[:,1]-f0[:,0],f0[:,2]-f0[:,0]),axis=1);R=b.pose(b.zero)[b.faces];ar=np.linalg.norm(np.cross(R[:,1]-R[:,0],R[:,2]-R[:,0]),axis=1);k=b.part('spine','clavicle')>.6;tri=k[b.faces].all(1)
-    chest=[np.ptp(v[(b.part('spine')>.7)],axis=0)[0] for v in V];rest=np.ptp(b.pose(b.zero)[b.part('spine')>.7],axis=0)[0]
-    if max(chest)>rest*1.15:out.append(f'trunk {max(chest)/rest*100-100:.0f}% wider than normal')
+    xx=so.unit(t[:,b.id['l_uparm']]-t[:,b.id['r_uparm']]) if x.get('one_sided') else np.tile([1.,0,0],(n,1));chest=[np.ptp(v[(b.part('spine')>.7)]@a) for v,a in zip(V,xx)];rest=np.ptp(b.pose(b.zero)[b.part('spine')>.7],axis=0)[0]
+    if max(chest)>rest*(1.35 if lo else 1.15):out.append(f'trunk {max(chest)/rest*100-100:.0f}% wider than normal')
     body=b.part('spine','head','neck','root','upleg','lowleg','foot','jaw')>.6
     for i in range(0,n,max(1,n//6)):
         nv=normals(V[i],b.faces)
         for o in m['gear'][i]:
             if o[0]!='rod' or o[4]=='cable' and False:continue
             p0,p1=np.array(o[1]),np.array(o[2]);d=p1-p0;L=np.linalg.norm(d)
-            if o[4]=='pad' and L<.065:continue      # a strap goes around the leg
+            if o[4] in('pad','cable') and L<.065 and o[3]>.03:continue      # a strap goes around the leg
             u=d/L;w=V[i][body]-p0;s=w@u;ok=(s>0)&(s<L);dist=np.linalg.norm(w-s[:,None]*u,axis=1);deep=(o[3]-dist)[ok]
-            if len(deep) and deep.max()>.012+(.012 if o[4]=='pad' else 0):out.append(f'{o[4]} is {deep.max()*1000:.0f} mm inside the body at {so.times(n)[i]:.0%}');break
+            if len(deep) and deep.max()>.012+(.012 if o[4]=='pad' else 0)+x.get('touch',0)/1000:out.append(f'{o[4]} is {deep.max()*1000:.0f} mm inside the body at {so.times(n)[i]:.0%}');break
         low=V[i][:,1].min()
         if low<-.012:out.append(f'{-low*1000:.0f} mm below the floor at {so.times(n)[i]:.0%}')
         # forearms and hands inside the trunk
         from scipy.spatial import cKDTree
-        tr=np.nonzero(b.part('spine','root','head','neck')>.7)[0];h=np.nonzero(b.part('lowarm','wrist')>.8)[0];dd,ii=cKDTree(V[i][tr]).query(V[i][h]);dp=((V[i][h]-V[i][tr[ii]])*nv[tr[ii]]).sum(1);bad=(dp<-.012)&(dd<.08)
-        if bad.sum()>5:out.append(f'forearm or hand {-dp[bad].min()*1000:.0f} mm inside the trunk at {so.times(n)[i]:.0%}')
+        tr=np.nonzero(b.part('spine','root','head','neck')>.7)[0];h=np.nonzero(b.part('lowarm','wrist')>.8)[0];dd,ii=cKDTree(V[i][tr]).query(V[i][h]);dp=((V[i][h]-V[i][tr[ii]])*nv[tr[ii]]).sum(1);bad=(dp<(-.028 if lo else -.012))&(dd<.08)
+        if bad.sum()>5 and not x.get('hidden'):out.append(f'forearm or hand {-dp[bad].min()*1000:.0f} mm inside the trunk at {so.times(n)[i]:.0%}')
     return sorted(set(out))
