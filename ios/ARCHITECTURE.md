@@ -189,6 +189,7 @@ Not ported: the waist-to-height ratio. Cloud synchronization is a separate miles
 
 - A set can be wide, narrow or one-sided (`SetStyle`), stored in the set's record as `style`. Backups keep it. The web app ignores the field and compares all sets of an exercise together.
 - `WorkoutLogging.style` offers the pattern of the last session, so alternating sets come back in the same order. Weights, "last time", records, trends and charts compare one style. Muscle work and volume count every set.
+- A muscle below the weekly goal is left out of a suggested workout only when it is sore, still recovering, left out by the user or without equipment. If time has run out, it takes the place of an exercise for muscles that reached the goal (`missed` in `adaptive-planner.js`). Heavy hinges are never suggested; back extensions are. Sets without RIR count as moderately tiring, and nothing is left out because of them.
 - The planner suggests a weight for the most frequent style of the latest session (`currentStyles` in `build-native-resources.mjs`) and names it in `PlannedExercise.style`.
 
 ## Milestone 20: matching and merging exercises

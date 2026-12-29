@@ -188,12 +188,43 @@ test('suggested workouts repeat recovered lifts, fill direct lateral work and pr
   const press = prepared.find(item=>item.id==='machine_press');
   assert.equal(press.recentlyTrained,false);
   assert.ok(press.continuity > 0);
-  assert.ok(!prepared.some(item=>['back_ext','rdl'].includes(item.id)));
+  assert.ok(!prepared.some(item=>item.id==='rdl'),'no heavy hinges');
+  assert.ok(prepared.some(item=>item.id==='back_ext'),'light direct work for the lower back stays');
   const plan = compute(coverage,{minutes:30},prepared);
   assert.ok(plan.items.some(item=>item.id==='db_lat_raise'));
   assert.ok(plan.items.every(item=>item.id!=='bent_barbell_row'));
   assert.ok(plan.minutes<=30);
   assert.ok(compute(coverage,{sore:['shoulders']},prepared).items.every(item=>item.id!=='db_lat_raise'));
+});
+
+test('a muscle under the weekly goal takes the place of one that reached it',()=>{
+  const {suggestedWorkoutPolicy,adjustSuggestedCandidates} = vm.runInContext(
+    '({suggestedWorkoutPolicy,adjustSuggestedCandidates})',context);
+  const empty = domain.muscleCoverage({},null,now);
+  const older = session('older',80,{bench:[set(stamp(80))]});
+  const credits = Object.fromEntries(Object.keys(empty.credits).map(id=>[id,id==='lowerBack' ? 1 : 3]));
+  const gaps = Object.fromEntries(Object.entries(credits).map(([id,value])=>[id,Math.max(0,2-value)]));
+  const coverage = {...domain.muscleCoverage({older},null,now),credits,gaps};
+  vm.runInContext("personalPlan = {gym:true, answers:{equipment:'gym'},isExcluded:()=>false};",context);
+  const policy = suggestedWorkoutPolicy(coverage.evidence,now);
+  const options = recent => adjustSuggestedCandidates(domain.adaptiveCatalogue({s:{},wk:1},coverage,false,{},policy),policy,now,recent);
+  const plan = (minutes,extra = {}) => domain.adaptiveWorkout({now,coverage,catalog:options(extra.recent || new Set()),
+    checkIn:{minutes,sore:extra.sore || []},targets:['chest','calves','glutes'],fill:true,preferGym:true});
+  const back = result => result.items.some(item => item.roles.lowerBack === 1);
+  for (const minutes of [30,45,60]) {
+    const result = plan(minutes);
+    assert.ok(back(result),minutes+' minutes: '+result.items.map(item=>item.id));
+    assert.ok(result.minutes <= minutes);
+    assert.deepEqual(plain(result.deferred),[]);
+  }
+  // Having done the exercise lately is no reason to leave the muscle out. Soreness is.
+  const key = vm.runInContext('exerciseNameKey',context);
+  assert.ok(options(new Set([key('back_ext')])).some(item => item.id === 'back_ext' && item.recentlyTrained));
+  assert.ok(back(plan(60,{recent:new Set([key('back_ext')])})));
+  const sore = plan(60,{sore:['lowerBack']});
+  assert.ok(!back(sore));
+  assert.deepEqual(plain(sore.deferred),[{id:'lowerBack',reason:'sore'}]);
+  vm.runInContext('personalPlan = null;',context);
 });
 
 test('suggested load increases require two visits at the rep ceiling with reserve',()=>{
