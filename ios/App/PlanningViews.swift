@@ -295,9 +295,6 @@ struct PlanningView: View {
                 if plan.gainsWeightFast == true {
                     Text(language.text("Your weight is rising faster than the 100–200 g a week meant for building muscle.", "Քաշդ աճում է ավելի արագ, քան մկանային զանգվածի համար նախատեսված շաբաթական 100–200 գ-ը։"))
                 }
-                if plan.unknownEffort {
-                    Text(language.text("Some sets have no RIR, so the plan used their date and number.", "Որոշ մոտեցումներ RIR չունեն, ուստի պլանը հաշվի է առել դրանց ամսաթիվն ու քանակը։")).foregroundStyle(Color.secondaryText)
-                }
                 if !plan.unmapped.isEmpty { Text(language.text("Unclassified exercises", "Չդասակարգված վարժություններ") + ": " + plan.unmapped.joined(separator: ", ")) }
             }.font(.subheadline).padding(.top, 10)
         } label: {
@@ -311,6 +308,7 @@ struct PlanningView: View {
         case "recent": language.text("Recently trained", "Վերջերս մարզված")
         case "equipment": language.text("Equipment", "Սարքավորումներ")
         case "recovery": language.text("Recovery", "Վերականգնում")
+        case "excluded": language.text("Left out by you", "Բացառված է քո կողմից")
         default: language.text("Available time", "Հասանելի ժամանակ")
         }
     }

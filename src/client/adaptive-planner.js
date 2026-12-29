@@ -53,9 +53,8 @@ const GYM_ALTERNATIVES = {
 const COMPOUND_PATTERNS = new Set(['push','pull','row','knee','hinge','press']);
 
 const LATERAL_RAISES = new Set(['db_lat_raise','lat_raise','lateral_raise_machine']);
-const SUGGESTED_BACK_EXCLUSIONS = new Set([
-  'rdl','db_rdl','trap_dl','conv_dl','back_ext','prone_back_extension','heel_dig_bridge','kettlebell_swing'
-]);
+// Heavy hinges are not suggested. Light back extensions are: they are the only other direct work for the lower back.
+const SUGGESTED_BACK_EXCLUSIONS = new Set(['rdl','db_rdl','trap_dl','conv_dl','heel_dig_bridge','kettlebell_swing']);
 const BACK_SENSITIVE_LIFTS = new Set(['bent_barbell_row','plate_tbar','squat','smith_squat','goblet','carry','farmer']);
 const REPEATABLE_PATTERNS = new Set(['push','pull','row','knee','quads','hamstrings','calves']);
 
@@ -264,6 +263,32 @@ function adaptiveWorkout({coverage, catalog, now, checkIn, priorities = [], pref
     const choice = big || lateral || directGap || balanced || gaps[0] || followUps[0];
     if (!choice) break;
     record(choice.item);
+  }
+  // A muscle below the week's goal is left out only when it is sore, still recovering or has no exercise at all. When time or
+  // places have run out, it takes those of an exercise for muscles that have reached the goal.
+  const spare = item => !targets.some(id => trains(item,id))
+    && !Object.entries(item.roles).some(([id,credit]) => credit === 1 && coverage.gaps[id] > 0);
+  const missed = starter ? [] : Object.keys(coverage.gaps).filter(id => coverage.gaps[id] > 0 && !projected[id])
+    .sort((a,b) => coverage.gaps[b] - coverage.gaps[a] || (volume[a] || 0) - (volume[b] || 0));
+  // Whoever fills the whole time may repeat an exercise after two days, sooner than for variety alone.
+  const rested = item => item.blocked !== 'recent' || (fill && now - Math.max(0,...coverage.evidence
+    .filter(set => exerciseNameKey(set.id) === exerciseNameKey(item.id)).map(set => set.stamp)) >= PLANNER.fatigueHours*3600000);
+  for (const muscle of missed) {
+    if (projected[muscle]) continue;
+    const options = assessed.filter(item => trains(item,muscle) && allowed(item) && rested(item) && item.load < PLANNER.followUpLoadLimit)
+      .sort((a,b) => Number(!!a.blocked) - Number(!!b.blocked) || rank(a,b) || a.seconds - b.seconds);
+    const room = (item,without) => adaptiveSeconds([...selected.filter(other => other !== without),item]) <= prefs.minutes*60
+      && selected.length - (without ? 1 : 0) < PLANNER.maxExercises;
+    let next = options.find(item => room(item));
+    if (!next) for (const without of selected.filter(spare).reverse()) {
+      next = options.find(item => room(item,without));
+      if (!next) continue;
+      selected.splice(selected.indexOf(without),1);
+      for (const id of Object.keys(projected)) delete projected[id];
+      for (const item of selected) for (const [id,role] of Object.entries(item.roles)) projected[id] = Math.max(projected[id] || 0,role);
+      break;
+    }
+    if (next) record(next);
   }
   // Time left after the week's gaps still gets exercises: the freshest and least repeated ones.
   const most = Math.max(PLANNER.maxExercises,Math.ceil(prefs.minutes/4));

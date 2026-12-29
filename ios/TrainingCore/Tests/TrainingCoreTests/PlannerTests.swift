@@ -89,6 +89,25 @@ final class PlannerTests: XCTestCase {
         XCTAssertTrue(plan.items.allSatisfy { allowed.contains($0.id) })
     }
 
+    func testLowerBackBelowTheGoalIsNeverLeftOutForEquipment() throws {
+        // Everything but the lower back and the adductors was trained three times this week, without RIR.
+        let lifts = ["bench", "seated_row", "lat_pd", "leg_press", "leg_curl", "calf", "ab_crunch_machine", "db_shrug", "hammer_curl", "pushdown", "machine_ohp", "hip_thrust"]
+        let sessions = [6, 5, 4].map { day -> String in
+            let at = Int(now.timeIntervalSince1970 * 1000) - day * 86_400_000
+            let exercises = lifts.map { #"{"ex":"\#($0)","sets":[{"done":true,"w":20,"r":10,"at":\#(at)}]}"# }.joined(separator: ",")
+            return #""s\#(day)":{"id":"s\#(day)","date":"2026-11-\#(30 - day + 1)","status":"done","startedAt":\#(at),"finishedAt":\#(at),"exercises":[\#(exercises)]}"#
+        }.joined(separator: ",")
+        let backup = Data(#"{"app":"w26","version":1,"settings":{"nativeProfile":{"equipment":"gym","days":"3","start":"2026-11-20","priorities":"chest, calves, glutes"}},"sessions":{\#(sessions)}}"#.utf8)
+        let data = try BackupService().preview(backup, existing: TrainingData(), catalog: []).after
+        for minutes in [30, 60] {
+            let plan = try SharedWorkoutPlanner().plan(data: data, checkIn: WorkoutCheckIn(minutes: minutes), now: now)
+            XCTAssertLessThan(try XCTUnwrap(plan.credits["lowerBack"]), 2)
+            XCTAssertTrue(plan.items.contains { $0.id == "back_ext" }, "\(plan.items.map(\.id))")
+            XCTAssertFalse(plan.deferred.contains { $0.id == "lowerBack" })
+            XCTAssertLessThanOrEqual(plan.minutes, minutes)
+        }
+    }
+
     func testPrescriptionsSurviveSessionPersistenceWithoutMarkingSetsLogged() throws {
         let plan = try SharedWorkoutPlanner().plan(data: TrainingData(), checkIn: WorkoutCheckIn(), now: now)
         let item = try XCTUnwrap(plan.items.first)

@@ -230,7 +230,9 @@ const rules = [
     const targets = checkIn.targets?.length ? checkIn.targets : plannerPriorities();
     const favorite = nativeListed('liked');
     const available = adaptiveCatalogue(c,coverage,!!checkIn.dumbbellsToday,S.sessions,policy).filter(item => !excluded(item.id));
-    const catalog = adjustSuggestedCandidates(withoutBeginnerMoves(available,{hard:checkIn.energy === 'high',favorite})
+    // Judged after the lifts that are never suggested are gone, so that a muscle keeps its beginner version when nothing else is left.
+    const suggestable = available.filter(item => !SUGGESTED_BACK_EXCLUSIONS.has(item.id));
+    const catalog = adjustSuggestedCandidates(withoutBeginnerMoves(suggestable,{hard:checkIn.energy === 'high',favorite})
       .filter(item => !checkIn.onlyTargets || targets.some(id => item.roles[id] === 1)),policy,nativeNow,recent.ids);
     // A hard day gives every multi-joint lift one more set, before the time is shared out. It is added to what the
     // week prescribes, so an easing-in week keeps it. A deload week does not.
@@ -256,6 +258,11 @@ const rules = [
     if (new Set(chosen.map(item => item.id)).size !== chosen.length || adaptiveSeconds(chosen) > prefs.minutes*60)
       chosen = suggested.items.map(item => ({...item,original:item.id}));
     const plan = describeAdaptivePlan(orderAdaptiveItems(chosen,targets),coverage,assessed,prefs);
+    // Muscles that were not asked for today are not missing from the plan.
+    if (checkIn.onlyTargets) plan.deferred = plan.deferred.filter(({id}) => targets.includes(id));
+    // Say so when the user's own list of exercises to leave out is why nothing is left for a muscle.
+    for (const entry of plan.deferred) if (entry.reason === 'equipment'
+      && [...MOVEMENT_BY_ID.keys()].some(id => muscleRoles(id)[entry.id] === 1 && excluded(id))) entry.reason = 'excluded';
     const planned = new Set(plan.items.map(item => item.id));
     const alternatives = Object.fromEntries(plan.items.map((item,index) => [item.id,assessed.filter(other => !other.blocked && other.penalty < 3
       && !planned.has(other.id) && other.area === item.area && !plan.items.some(entry => entry !== item && entry.pattern === other.pattern)
