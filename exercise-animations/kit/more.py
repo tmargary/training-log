@@ -321,6 +321,7 @@ def rings(top=2.95,drop=1.):
     return h
 mu('ring-muscle-up',rings(),.22,(-.5,0,.9))
 for n_ in('muscle-ups','ring-muscle-up'):X.E['repdb-'+n_]['near']=60
+X.E['repdb-muscle-ups']['hang']=(BARY,.10)
 P('ring-dead-hang',merge(HNG,dict(y=1.08,b=dict(fist=(.22,BARY,.08),N=(-.5,0,.9)))),gear=rings(),view=30,**air)
 SUPP=dict(y=1.30,z=0,up=(0,1,.05),look=(0,1,.1),b=dict(fist=(.25,1.235,.03),A=(.10,-1,-.05),N=(0,0,1),T=(.04,-1,.06),S=(0,-1,.02),F=(.05,-.8,.6)))
 P('ring-support-hold',SUPP,gear=rings(2.6),view=36,**air)
@@ -455,12 +456,14 @@ LOWA=dict(A=(.08,-1,.02),B=(-.05,-1,.05),N=(0,0,1),back=.15)
 P('dumbbell-reverse-fly',merge(BENT,dict(b=LOWA)),dict(b=dict(A=(1,.10,-.05),B=(.98,.05,.2),N=(0,-.2,1),back=-.2)),gear=db,view=30,flat=False,hold=.4)
 P('rear-delt-fly',merge(BENT,dict(up=(0,.52,.85),b=LOWA)),dict(b=dict(A=(.94,.12,-.25),B=(.95,.06,.05),N=(0,-.2,1),back=-.2)),gear=db,view=38,flat=False,hold=.4,main=['rear_delts','mid_traps'],help=['rotator_cuff'])
 P('dumbbell-face-pull',merge(BENT,dict(b=dict(LOWA,N=(-1,0,0)))),dict(b=dict(A=(.96,.20,.02),B=(-.10,.10,.98),N=(-1,.2,0),back=-.2)),gear=db,view=36,flat=False,hold=.4)
-def on_bench(h,y0=.80):
-    """High bench for a figure that lies on its front."""
-    return [('box',(0,h-.035,.10),(.26,.07,1.25),'pad')]+[('box',(0,(h-.07)/2,z),(.07,h-.07,.07),'frame') for z in(-.40,.55)]+[('box',(0,.02,z),(.46,.04,.07),'frame') for z in(-.40,.55)]
-BP=dict(up=(0,.03,1),look=(0,.45,.9),b=dict(T=(.05,-.02,-1),S=(0,.06,-1),F=(0,-.3,-.95),A=(.20,-1,.0),B=(.0,-1,.0),N=(-1,0,0),back=.12))
+def on_bench(h):
+    """High bench for a figure that lies on its front, from the chin to the shins. Its legs stand at both ends, so that a bar has room under it."""
+    T=machines.T;o=[('box',(0,h-.030,-.13),(.27,.06,1.80),'pad'),T((0,h-.071,.74),(0,h-.071,-1.00),w=.12,h=.022)]
+    for z in(.72,-.94):o+=[T((0,.05,z),(0,h-.07,z),w=.08,h=.08)]+machines.cross(z,.30)
+    return o+[T((0,.045,.72),(0,.045,-.94),w=.07,h=.06)]
+BP=dict(up=(0,.03,1),look=(0,.45,.9),b=dict(T=(.02,-.05,-1),S=(-.01,-.05,-1),F=(0,-.45,-.90),A=(.20,-1,.0),B=(.0,-1,.0),N=(-1,0,0),back=.12))
 PB=dict(floor=(.72,('spine',)),flat=False,view=52,hold=.4)
-P('bench-pull',BP,dict(b=dict(A=(.72,.36,-.60),B=(.0,-1,.02),back=-.2)),gear=lambda k,at:bb(k,at)+on_bench(.72),**PB)
+P('bench-pull',BP,dict(b=dict(A=(.72,.22,-.60),B=(.0,-1,.02),back=-.2)),gear=lambda k,at:bb(k,at)+on_bench(.72),**PB)
 P('dumbbell-bench-pull',merge(BP,dict(b=dict(N=(-.4,0,.9)))),dict(b=dict(A=(.55,.42,-.72),B=(.0,-1,.02),back=-.2)),gear=lambda k,at:db(k,at)+on_bench(.72),**PB)
 CH=lambda d,dy=-.13,x=.03,**k:dict(A=(.75,-.70,.25) if d<.3 else (.45,-.50,.74),fist=(x,1.405+dy,d),N=(0,1,0),H=(-.15,0,1),B=None,**k)
 def squeeze(id,g,x):P(id,merge(STAND,dict(b=CH(.27,x=x))),dict(b=CH(.42,-.09,x=x)),gear=g,view=32,hold=.4,near=40)
@@ -547,12 +550,13 @@ P('renegade-row',merge(PLANKD,dict(b=dict(T=(.18,-.33,-.94),H=(0,-1,.15),N=(0,0,
 SLB=merge(STL,dict(l=dict(A=(.55,-.25,.80),B=(.50,-.65,.55),N=(-.2,.3,1),H=None)))
 P('side-lying-lateral-raise',SLB,dict(l=dict(A=(.42,.90,.10),B=(.45,.89,.0),N=(-.3,0,1))),gear=lambda k,at:one_dumb(k,at)+[('box',(-.10,.465,.0),(1.75,.07,.34),'pad')]+[('box',(x_,.215,0),(.07,.43,.07),'frame') for x_ in(-.70,.50)]+[('box',(x_,.02,0),(.07,.04,.5),'frame') for x_ in(-.70,.50)],floor=.50,view=16,tilt=.18,flat='r')
 # ---- landmine, medicine ball, roller
-def land(k,at,both_=False):
-    c=mid(at) if both_ else at('fist_l')[0];p=A_([0,.06,1.75]);d=c-p;d=d/np.linalg.norm(d);e=c+d*.06;return[('rod',pt(p),pt(e),.014,'steel'),('rod',pt(c-d*.34),pt(c-d*.10),.025,'steel'),('rod',pt(c-d*.30),pt(c-d*.25),.17,'plate'),('box',(0,.03,1.78),(.30,.06,.30),'frame'),('rod',(0,.02,1.75),(0,.09,1.75),.035,'frame')]
+def land(k,at,both_=False,L=None):
+    """L = length of the bar where the hand holds its end."""
+    c=mid(at) if both_ else at('fist_l')[0];p=A_([0,.06,1.75]);d=c-p;d=d/np.linalg.norm(d);e=p+d*(L+.06) if L else c+d*.06;return[('rod',pt(p),pt(e),.014,'steel'),('rod',pt(c-d*.34),pt(c-d*.10),.025,'steel'),('rod',pt(c-d*.30),pt(c-d*.25),.17,'plate'),('box',(0,.03,1.78),(.30,.06,.30),'frame'),('rod',(0,.02,1.75),(0,.09,1.75),.035,'frame')]
 LMS=dict(firm=True,y=.87,z=-.02,up=(0,1,.08),l=dict(foot=(.13,.08,-.16),F=(.15,-.40,.9),fist=(.17,1.30,.22),A=(.30,-1,.10),N=(-1,0,0)),r=dict(foot=(.12,.08,.20),F=(.1,-.36,.92),A=(.4,-.9,.05),B=(.2,-.75,.6)))
-LME=dict(y=.88,z=.03,up=(0,1,.18),l=dict(fist=(.16,1.77,.55),A=(.1,.65,.75),lift=.25))
-P('landmine-press',merge(LMS,dict(l=dict(fist=(.035,1.26,.32),A=(.55,-.85,.1)),r=dict(fist=(.035,1.26,.32),A=(.55,-.85,.1),B=None,N=(-1,0,0)))),merge(LME,dict(b=dict(lift=.25),l=dict(fist=(.035,1.72,.58)),r=dict(fist=(.035,1.72,.58),A=(.1,.65,.75)))),gear=lambda k,at:land(k,at,True),view=48,flat=False,near=40)
-P('one-arm-landmine-press',LMS,LME,gear=land,view=48,flat='r');P('landmine-single-arm-overhead-hold',merge(LMS,LME),gear=land,view=48,flat='r')
+LME=dict(y=.88,z=.05,up=(0,1,.25),l=dict(fist=(.16,1.70,.655),A=(.1,.5,.85),lift=.25))
+P('landmine-press',merge(LMS,dict(l=dict(fist=(.035,1.26,.30),A=(.3,-.9,.3)),r=dict(fist=(.035,1.26,.30),A=(.3,-.9,.3),B=None,N=(-1,0,0)))),merge(LME,dict(b=dict(lift=.25),l=dict(fist=(.035,1.60,.668),A=(-.05,.12,1)),r=dict(fist=(.035,1.60,.668),A=(-.05,.12,1)))),gear=lambda k,at:land(k,at,True,1.882),view=48,flat=False,near=40)
+P('one-arm-landmine-press',LMS,LME,gear=lambda k,at:land(k,at,False,1.977),view=48,flat='r');P('landmine-single-arm-overhead-hold',merge(LMS,LME),gear=lambda k,at:land(k,at,False,1.977),view=48,flat='r')
 def globe(c,r=.13):
     return balls.ball(c,r,'pad',7)
 MB=dict(H=(-.1,.2,1),N=(0,1,0))
@@ -752,7 +756,8 @@ like('high-foot-leg-press','leg_press',lambda k,at:lpg(k,lambda n:at(n)-A_([0,co
 def hlp(g,k):
     a=.22;d=A_([0,sin(a),cos(a)]);L=.80-.40*k;c=A_([.14,.46,0])+d*L;g.hips(.44,0);g.trunk(.50);g.head(.25);g.foot(.14,c[2],c[1]-.074,turn=.12,pitch=pi/2+a);g.kneex(.15+.03*k,6);g.hand(.29,.46,.06,FWD,w=20,turn=2,straight=.6);g.elbow(.6,-.4,-.7,w=.6)
 def hlp_gear(k,at):
-    a=.22;d=A_([0,sin(a),cos(a)]);t=A_([0,cos(a),-sin(a)]);c=at('l_foot')*[0,1,1]+d*.10+t*.03;z=float(c[2]);o=[at('back:-.02:.66:.40'),('slab',pt(c),(.50,.035,.38),-(pi/2+a),'frame'),('box',(0,.335,.10),(.40,.07,.34),'pad'),('box',(0,.16,.05),(.08,.30,.08),'frame'),('box',(0,.05,.45),(.16,.10,1.9),'frame'),('box',(0,.02,-.45),(.6,.04,.07),'frame'),('box',(0,.02,1.38),(.6,.04,.07),'frame'),('rod',pt(c,d*.02),(0,.10,z+.10),.03,'frame'),('box',(0,.13,z+.10),(.22,.07,.26),'frame')]
+    a=.22;d=A_([0,sin(a),cos(a)]);t=A_([0,cos(a),-sin(a)]);c=at('l_foot')*[0,1,1]+d*.10+t*.03;z=float(c[2]);o=[at('back:-.02:.66:.40'),('slab',pt(c),(.50,.035,.38),-(pi/2+a),'frame'),('box',(0,.335,.10),(.40,.07,.34),'pad'),('box',(0,.16,.05),(.08,.30,.08),'frame'),('box',(0,.05,.45),(.16,.10,1.9),'frame'),('box',(0,.02,-.45),(.6,.04,.07),'frame'),('box',(0,.02,1.38),(.6,.04,.07),'frame')]
+    q=c-t*.30+d*.05;q0=q-d*float((q-[0,0,.38])@d);T=machines.T;o+=[('rod',pt(q0,d*-.02),pt(q0,d*.98),.024,'steel'),T(q-d*.13,q+d*.13,w=.09,h=.09),T(c+d*.03+t*.10,q+t*.02,w=.10,h=.07),T(q0*[1,0,1]+[0,.05,0],q0+d*0,w=.07,h=.07),T((0,.05,float((q0+d*.96)[2])),q0+d*.96,w=.07,h=.07)]
     e=c+d*.10;o+=[('rod',pt(e,(-.40,0,0)),pt(e,(.40,0,0)),.02,'steel')]+[('rod',pt(e,(s_*.33,0,0)),pt(e,(s_*.39,0,0)),.16,'plate') for s_ in(1,-1)]
     return o+[('rod',(s_*.29,.46,-.04),(s_*.29,.46,.16),.014,'steel') for s_ in(1,-1)]+[('rod',(s_*.29,.46,.0),(s_*.05,.30,.05),.014,'frame') for s_ in(1,-1)]
 like('horizontal-leg-press','leg_press',hlp_gear,hlp,lying=-.5)
@@ -760,10 +765,10 @@ like('decline-bench-press','decline_bench',lambda k,at:decl(k,at)+db(k,at),mod(f
 like('smith-machine-decline-bench-press','decline_bench',lambda k,at:[o for o in decl(k,at) if not(o[0]=='box' and abs(o[1][2]+.66)<.02)]+smith(at,-.36),mod(f('decline_bench'),hand=lambda g,k,x,y,z,t=IN,**kw:g.hand(.40,y,-.36,t,**kw)))
 def front_cable(y,z,x=0.):return lambda k,at:handles(at,(0,1,0),.055)+[strap(mid(at)+A_([0,0,.05]),(x,y,z),.004)]+[strap(grip(at,q),mid(at)+A_([0,0,.05]),.006) for q in 'lr']+pulley((x,y,z))+stack(x,z+.14,.40*k)
 P('kneeling-cable-row',merge(KNEEL,dict(up=(0,.97,.22),b=dict(T=(.12,-.93,.36),S=(0,0,-1),F=(0,-.25,-1),A=(.05,-.45,.90),B=(-.12,-.15,1),N=(0,1,0),back=.15,lift=.0))),dict(up=(0,1,-.04),b=dict(A=(.22,-.88,-.46),B=(-.18,.0,1),back=-.25)),gear=front_cable(.80,1.10),view=110,flat=False)
-like('wide-grip-seated-cable-row','seated_row',lambda k,at:(lambda c:[bar((0,*c[1:]),.52),strap((0,float(c[1]),float(c[2])),(0,.72,1.22),.004)])(at('fist_l')[0])+gear_of('seated_row')(k,at)[4:],mod(f('seated_row'),hand=lambda g,k,x,y,z,t,**kw:g.hand(.40,y+.03,z-.02+.05*k,IN,**kw),elbow=el(.8,-.5,-.6)))
+like('wide-grip-seated-cable-row','seated_row',lambda k,at:(lambda c:[bar((0,*c[1:]),.52),strap((0,float(c[1]),float(c[2])),(0,.72,1.14),.004)])(at('fist_l')[0])+gear_of('seated_row')(k,at)[4:],mod(f('seated_row'),hand=lambda g,k,x,y,z,t,**kw:g.hand(.40,y+.03,z-.02+.05*k,IN,**kw),elbow=el(.8,-.5,-.6)))
 def sitm(y=.545,**b):return dict(firm=True,y=y,z=0,up=UPR,b=dict(dict(T=(.16,-.04,1),foot=(.18,.08,.40),F=(.15,-.36,.92)),**b))
 def back_pad(k,at):
-    h=(at('l_upleg')+at('r_upleg'))/2;n=(at('l_uparm')+at('r_uparm'))/2;u=(n-h)/np.linalg.norm(n-h);f_=np.cross(A_([1.,0,0]),u);c=h+u*.36-f_*.185;o=[('rod',pt(c,(-.22,0,0)),pt(c,(.22,0,0)),.06,'pad')]
+    h=(at('l_upleg')+at('r_upleg'))/2;n=(at('l_uparm')+at('r_uparm'))/2;u=(n-h)/np.linalg.norm(n-h);f_=np.cross(A_([1.,0,0]),u);e=h*[0,1,1]+[0,0,-.04];w=h-f_*.185-e;w=w*[0,1,1];c=e+w+u*(-(w@u)+((w@u)**2-w@w+.38**2)**.5);o=[('rod',pt(c,(-.22,0,0)),pt(c,(.22,0,0)),.06,'pad')]
     for s_ in(1,-1):o+=[('rod',pt(c,(s_*.22,0,0)),(s_*.30,float(h[1]),float(h[2])-.04),.02,'frame'),('box',(s_*.33,.28,-.04),(.06,.56,.07),'frame'),('box',(s_*.33,.03,.0),(.06,.06,.7),'frame')]
     return seat_at(.412,-.16,.20)+o+machines.cabinet(0,-.70,.28*k,1.45,back=-1)
 seat_at=lambda y,z0=-.16,z1=.24:machines.seat(None,z0,z1,y=y)
@@ -773,13 +778,14 @@ def mte(g,k):preach(g,1.-.96*k,.13,(-.2,1,.3))
 mte_gear=machines.triceps_machine
 like('machine-triceps-extension','preacher_curl',mte_gear,mte,**ST('triceps'))
 def donkey(k,at):
-    h=(at('l_upleg')+at('r_upleg'))/2;y=float(h[1])+.175;z=float(h[2])+.02;p=(0,.62,-.95);o=X.E['repdb-donkey-calf-raise']['gear'](k,at)+[('rod',(-.17,y,z),(.17,y,z),.055,'pad')]
-    for s_ in(1,-1):o+=[('rod',(s_*.17,y,z),(s_*.34,y,z),.018,'steel'),('rod',(s_*.34,y,z),(s_*.34,p[1],p[2]),.024,'frame'),('box',(s_*.34,.31,p[2]),(.07,.62,.07),'frame'),('box',(s_*.34,.03,-.1),(.07,.06,1.9),'frame'),('rod',(s_*.36,(y+p[1])/2,(z+p[2])/2),(s_*.43,(y+p[1])/2,(z+p[2])/2),.17,'plate')]
+    h=(at('l_upleg')+at('r_upleg'))/2;y=float(h[1])+.175;z=float(h[2])+.02;p=(0,1.12,-.95);o=X.E['repdb-donkey-calf-raise']['gear'](k,at)+[('rod',(-.17,y,z),(.17,y,z),.055,'pad')]
+    d=A_([y-p[1],z-p[2]]);d=d/np.linalg.norm(d)*.905
+    for s_ in(1,-1):o+=[('rod',(s_*.17,y,z),(s_*.36,y,z),.018,'steel'),machines.T((s_*.34,p[1],p[2]),(s_*.34,p[1]+d[0],p[2]+d[1]),w=.045,h=.06),('box',(s_*.34,p[1]/2,p[2]),(.07,p[1],.07),'frame'),('box',(s_*.34,.03,-.1),(.07,.06,1.9),'frame'),('rod',(s_*.36,(y+p[1])/2,(z+p[2])/2),(s_*.43,(y+p[1])/2,(z+p[2])/2),.17,'plate')]
     return o+[('box',(0,.03,p[2]),(.75,.06,.07),'frame')]
 like('plate-loaded-donkey-calf-raise','repdb-donkey-calf-raise',donkey)
 def dip_plates(k,at):
     o=gear_of('repdb-seated-dip-machine')(k,at)
-    for q,s_ in(('l',1),('r',-1)):c=grip(at,q);m=c*.45+A_([s_*.29,1.,-.62])*.55;o+=[('rod',pt(m),pt(m,(s_*.09,0,0)),.016,'steel'),('rod',pt(m,(s_*.03,0,0)),pt(m,(s_*.08,0,0)),.15,'plate')]
+    for q,s_ in(('l',1),('r',-1)):m=machines.ARMS['dip_machine'].put(grip(at,q),s_)((.42,.86,-.30));o+=[('rod',pt(m),pt(m,(s_*.09,0,0)),.016,'steel'),('rod',pt(m,(s_*.03,0,0)),pt(m,(s_*.08,0,0)),.15,'plate')]
     return o
 like('plate-loaded-seated-dip-machine','repdb-seated-dip-machine',dip_plates)
 def half(fn):
@@ -789,7 +795,8 @@ def half(fn):
 like('single-arm-machine-shoulder-press','machine_ohp',None,half(f('machine_ohp')),**L1)
 def lat_plates(k,at):
     o=gear_of('lateral_raise_machine')(k,at)
-    for q,s_ in(('l',1),('r',-1)):h,e=at(q+'_uparm'),at(q+'_lowarm');u=(e-h)/np.linalg.norm(e-h);c=A_([s_*.18,1.33,-.34])-u*.30;o+=[('rod',(s_*.18,1.33,-.34),pt(c),.02,'frame'),('rod',pt(c,(0,0,-.05)),pt(c,(0,0,.0)),.13,'plate')]
+    a=machines.ARMS['lateral_raise'];d=(a.start-a.axle)*[1,1,0];d=d/np.linalg.norm(d);n=A_([-d[1],d[0],0])
+    for q,s_ in(('l',1),('r',-1)):c,e=a.put(at(q+'_lowarm'),s_)(a.axle,a.axle+n*.25);o+=[machines.T(c,e,w=.04,h=.05),('rod',pt(e,(0,0,-.09)),pt(e,(0,0,0)),.016,'steel'),('rod',pt(e,(0,0,-.07)),pt(e,(0,0,-.03)),.12,'plate')]
     return o
 like('single-arm-plate-loaded-lateral-raise','lateral_raise_machine',lat_plates,half(f('lateral_raise_machine')),**L1)
 like('single-leg-lying-leg-curl','lying_curl',None,half(f('lying_curl')),loose=True,**L1)
@@ -835,7 +842,7 @@ def on_bike(id,C,R,hy,hz,up,hand,g,cyc=.85,arms=None,look=(0,1,.2),view=68,room=
 def saddle(y,z,post_=None):return [('box',(0,y-.03,z-.03),(.17,.06,.17),'pad'),('box',(0,y-.03,z+.10),(.07,.05,.14),'pad')]+([('rod',(0,y-.06,z),post_,.022,'frame')] if post_ else [])
 def road(k,at):
     y,z=grip(at)[1:];rb,cb=(0,.35,-.42),(0,.30,.06);h=(0,.86,.50);fw=(0,.35,.66);o=ring(.35,-.42,.33,.016,'plate')+ring(.35,.66,.33,.016,'plate')+saddle(.875,-.20,cb)
-    st=(0,.80,-.165);o+=[('rod',cb,h,.022,'frame'),('rod',st,h,.018,'frame'),('rod',cb,rb,.012,'frame'),('rod',st,rb,.010,'frame'),('rod',h,fw,.016,'frame'),('rod',h,(0,.93,.49),.018,'frame'),('rod',(0,.93,.49),(0,float(y)+.01,.53),.016,'steel'),('rod',(-.17,float(y)+.01,.53),(.17,float(y)+.01,.53),.014,'steel')]+[('rod',(s_*.17,float(y)+.01,.53),(s_*.17,float(y),float(z)+.05),.017,'pad') for s_ in(1,-1)]
+    st=(0,.80,-.165);o+=[('rod',cb,h,.022,'frame'),('rod',st,h,.018,'frame'),*[('rod',(s_*.012,*a[1:]),(s_*.045,*z[1:]),r_,'frame') for s_ in(1,-1) for a,z,r_ in((cb,rb,.010),(st,rb,.008),(h,fw,.012))],('rod',h,(0,.93,.49),.018,'frame'),('rod',(0,.93,.49),(0,float(y)+.01,.53),.016,'steel'),('rod',(-.17,float(y)+.01,.53),(.17,float(y)+.01,.53),.014,'steel')]+[('rod',(s_*.17,float(y)+.01,.53),(s_*.17,float(y),float(z)+.05),.017,'pad') for s_ in(1,-1)]
     for c in(rb,fw):
         for i in range(9):a=2*pi*(i/9+k);o.append(('rod',c,(0,c[1]+.32*cos(a),c[2]-.32*sin(a) if 0 else c[2]+.32*sin(a)),.0025,'steel'))
     return o
@@ -843,20 +850,28 @@ on_bike('cycling',(.30,.06),.165,.945,-.20,(0,.70,.71),dict(fist=(.17,1.00,.56),
 def spin(k,at):
     y,z=grip(at)[1:];return saddle(.875,-.20,(0,.12,-.06))+ring(.36,.42,.21,.03,'plate')+[('rod',(-.025,.36,.42),(.025,.36,.42),.19,'steel'),('box',(0,.03,.12),(.12,.06,1.0),'frame'),('box',(0,.03,-.36),(.50,.06,.07),'frame'),('box',(0,.03,.60),(.50,.06,.07),'frame'),('rod',(0,.05,.10),(0,.34,.08),.045,'frame'),('rod',(0,.30,.08),(0,1.06,.48),.03,'frame'),('box',(0,1.22,.56),(.20,.14,.03),'plate'),('rod',(0,1.06,.48),(0,1.18,.55),.02,'frame'),('rod',(-.20,1.06,.48),(.20,1.06,.48),.014,'steel')]+[('rod',(s_*.20,1.06,.48),pt(grip(at,q),(0,.02,.03)),.016,'pad') for q,s_ in(('l',1),('r',-1))]
 on_bike('stationary-bike',(.30,.06),.165,.945,-.20,(0,.95,.31),dict(fist=(.20,1.09,.40),A=(.25,-.85,.5),N=(-.2,1,.1)),spin,room=1.12)
-AIR=lambda p,q:dict(fist=(.24,1.17+.02*cos(2*pi*(p+(0 if q=='l' else .5))),.345-.12*cos(2*pi*(p+(0 if q=='l' else .5)))),A=(.35,-.9,.05))
+AIR=lambda p,q:dict(fist=(lambda z:(.24,.34+(.85**2-(z-.22)**2)**.5,z))(.345-.12*cos(2*pi*(p+(0 if q=='l' else .5)))),A=(.35,-.9,.05))
 def fan(k,at):
-    o=saddle(.875,-.20,(0,.12,-.14))+ring(.46,.62,.36,.022,'frame')+ring(.46,.62,.20,.012,'frame')+[('box',(0,.03,.15),(.12,.06,1.3),'frame'),('box',(0,.03,-.46),(.55,.06,.07),'frame'),('box',(0,.03,.78),(.55,.06,.07),'frame'),('rod',(0,.05,.12),(0,.36,.06),.045,'frame'),('rod',(-.03,.46,.62),(.03,.46,.62),.06,'plate'),('rod',(0,.06,.62),(0,.12,.62),.04,'frame')]
-    for i in range(8):a=2*pi*(i/8+k*.5);o.append(('box',(0,.46+.24*cos(a),.62+.24*sin(a)),(.05,.05,.05),'plate'))
-    for q,s_ in(('l',1),('r',-1)):c=grip(at,q);b_=A_([s_*.19,.34,.22]);o+=[('rod',pt(c,(0,-.05,0)),pt(c,(0,.09,.0)),.017,'pad'),('rod',pt(c,(0,-.05,0)),(s_*.19,.62,.24-.25*(float(c[2])-.36)*.4),.016,'steel'),('rod',(s_*.19,.62,.24-.25*(float(c[2])-.36)*.4),pt(b_),.016,'steel')]
+    o=saddle(.875,-.20,(0,.12,-.14))+ring(.46,.62,.36,.022,'frame')+[('box',(0,.03,.15),(.12,.06,1.3),'frame'),('box',(0,.03,-.46),(.55,.06,.07),'frame'),('box',(0,.03,.78),(.55,.06,.07),'frame'),('rod',(0,.05,.12),(0,.36,.06),.045,'frame'),('rod',(-.03,.46,.62),(.03,.46,.62),.06,'plate'),('rod',(0,.06,.62),(0,.12,.62),.04,'frame')]
+    for i in range(8):a=2*pi*(i/8+k*.5);o.append(('rod',(0,.46+.05*cos(a),.62+.05*sin(a)),(0,.46+.325*cos(a),.62+.325*sin(a)),.007,'plate'))
+    for q,s_ in(('l',1),('r',-1)):c=grip(at,q);b_=A_([s_*.19,.34,.22]);o+=[('rod',pt(c,(0,-.05,0)),pt(c,(0,.09,.0)),.017,'pad'),('rod',pt(b_),pt(b_+(c-b_)/np.linalg.norm(c-b_)*.80),.016,'steel')]
     return o+[('box',(0,1.22,.44),(.20,.13,.03),'plate'),('rod',(0,.80,.55),(0,1.16,.45),.02,'frame')]
 on_bike('air-bike',(.30,.06),.165,.945,-.20,(0,.97,.24),dict(N=(-.1,1,0)),fan,arms=AIR,room=1.15)
-def ellip(p,q):a=2*pi*(p+(0 if q=='l' else .5));return leg_to(1.13,0,dict(foot=(.13,.36-.07*sin(a),.10+.21*cos(a)),F=(.03,-.36-.18*max(0,-cos(a)),.92))),dict(fist=(.27,1.36,.42-.14*cos(a)),A=(.35,-.85,.2),N=(-.1,1,0))
+def cross_trainer(p,q):
+    """Where the parts of one side are at the moment p of a turn: crank, back wheel and pedal of the long bar, and the foot, axle and top of the swinging handle, which a link of fixed length moves. All (height, depth)."""
+    a=2*pi*(p+(0 if q=='l' else .5));C=A_([.42,.82]);c=C+A_([-sin(a),cos(a)])*.21;w=A_([.1875,c[1]-(1.08**2-(c[0]-.1875)**2)**.5]);v=A_([.92,.56]);b=w+(c-w)*.55
+    e=b-v;d=np.linalg.norm(e);e=e/d;m=(d*d+.68**2-.424**2)/(2*d);s=(.68**2-m*m)**.5;n=v+e*m+A_([-e[1],e[0]])*s*SIDE;return dict(C=C,c=c,w=w,f=w+(c-w)/3,b=b,n=n,v=v,h=v+(v-n)*.47/.68)
+SIDE=-1.
+def ellip(p,q):m=cross_trainer(p,q);a=2*pi*(p+(0 if q=='l' else .5));f_,h=m['f'],m['h'];return leg_to(1.13,0,dict(foot=(.13,float(f_[0])+.095,float(f_[1])-.02),F=(.03,-.36-.18*max(0,-cos(a)),.92))),dict(fist=(.27,float(h[0]),float(h[1])),A=(.35,-.85,.2),N=(-.1,1,0))
 EL=[(j/12,{q:{**ellip(j/12,q)[0],**ellip(j/12,q)[1]} for q in 'lr'}) for j in range(12)]
 def ell(k,at):
-    o=[('box',(0,.03,.15),(.12,.06,1.7),'frame'),('box',(0,.03,-.62),(.60,.06,.08),'frame'),('box',(0,.03,.92),(.60,.06,.08),'frame'),('rod',(-.06,.34,.82),(.06,.34,.82),.25,'frame'),('rod',(-.075,.34,.82),(.075,.34,.82),.08,'steel'),('rod',(0,.5,.80),(0,1.50,.62),.035,'frame'),('box',(0,1.55,.60),(.26,.18,.04),'plate')]
+    T=machines.T;o=[T((0,.045,-.72),(0,.045,1.00),w=.10,h=.07),T((0,.05,.84),(0,.45,.82),w=.05,h=.10),('rod',(-.05,.42,.82),(.05,.42,.82),.25,'plate'),('rod',(-.152,.42,.82),(.152,.42,.82),.022,'steel'),T((0,.05,.62),(0,.92,.56),(0,1.50,.66),w=.06,h=.08,bend=.2),('box',(0,1.55,.64),(.26,.18,.04),'plate'),('rod',(-.29,.92,.56),(.29,.92,.56),.018,'steel')]+machines.cross(-.62,.30)+machines.cross(.96,.30)
     for q,s_ in(('l',1),('r',-1)):
-        f_=at(q+'_foot');c=grip(at,q);y,z=float(f_[1])-.095,float(f_[2])+.07;o+=[('box',(s_*.13,y,z),(.14,.03,.36),'plate'),('rod',(s_*.19,y-.02,z-.10),(s_*.19,.34+(.1*(f_[2]-.10)/.21),.80),.018,'steel'),('rod',(s_*.13,y-.02,z-.12),(s_*.13,.07,-.55),.018,'steel'),('rod',pt(c,(0,-.06,0)),pt(c,(0,.10,-.01)),.018,'pad'),('rod',pt(c,(0,-.06,0)),(s_*.26,.92,.56),.016,'steel'),('rod',(s_*.26,.92,.56),(s_*.23,.38,.70-.25*(float(c[2])-.42)),.016,'steel')]
-    return o+[('rod',(-.26,.92,.56),(.26,.92,.56),.016,'steel')]
+        m=cross_trainer(k,q);P_=lambda n,x:(s_*x,float(m[n][0]),float(m[n][1]));f_=P_('f',.13);h=at('fist_'+q)[0];u=A_([0,*(m['h']-m['v'])])/.47
+        o+=[('rod',(s_*.205,.1375,-.62),(s_*.205,.1375,.14),.018,'steel'),T((s_*.205,.05,-.62),(s_*.205,.1375,-.62),w=.04,h=.05),T((s_*.205,.05,.12),(s_*.205,.1375,.12),w=.04,h=.05),T((0,.045,.12),(s_*.205,.045,.12),w=.06,h=.05)]
+        o+=[('rod',P_('w',.19),P_('w',.22),.034,'iron'),T(P_('w',.205),P_('c',.205),w=.03,h=.05),('rod',P_('c',.19),P_('c',.23),.03,'iron'),T(P_('C',.165),P_('c',.165),w=.025,h=.05),('rod',P_('c',.15),P_('c',.205),.014,'steel'),('box',(f_[0],f_[1]+.02,f_[2]+.05),(.14,.03,.36),'grip')]
+        o+=[('rod',P_('b',.21),P_('b',.265),.012,'steel'),T(P_('b',.245),P_('n',.245),w=.02,h=.035),('rod',P_('n',.235),P_('n',.29),.012,'steel'),T(P_('n',.275),P_('v',.275),P_('h',.275),w=.03,h=.045),('rod',pt(A_(P_('h',.27)),u*-.06),pt(A_(P_('h',.27)),u*.10),.018,'grip')]
+    return o
 P('elliptical-trainer',dict(firm=True,y=1.13,z=.0,up=(0,1,.10),look=(0,1,.1)),loop=EL,even=True,gear=ell,floor=None,cycle=1.2,poses=37,view=64,flat=False,main=['quads','glutes'],help=['hamstrings','calves','lats'],room=1.15)
 RISE,RUNS=.19,.24
 def stairs(p,q):

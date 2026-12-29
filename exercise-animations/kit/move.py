@@ -2,7 +2,7 @@
 import sys;from pathlib import Path;sys.path.insert(0,str(Path(__file__).parent))
 import numpy as np
 from body import Body
-import solve as so,exercises,library,more,human,shapes
+import solve as so,exercises,library,more,human,shapes,touch
 from fine import normals
 ROOT=Path(__file__).resolve().parent.parent;NO_HUMAN=bool(__import__('os').environ.get('NO_HUMAN'))
 def figure():
@@ -33,6 +33,12 @@ def landed(b,P,floor):
     """Puts the lowest part of the figure on the floor, or on a bench of that height: floor = height, (height, parts of the body), or a function of k for jumps."""
     h,k=floor if isinstance(floor,tuple) else (floor,None);T=so.times(len(P));k=slice(None) if k is None else b.part(*k)>.6;i=b.pid['root_ty'];e=b.zero.copy();e[i]=1;u=(b.pose(e)-b.pose(b.zero))[0,1];P=P.copy()
     for j,p in enumerate(P):p[i]+=((h(T[j]) if callable(h) else h)+.002-b.pose(p)[k,1].min())/u
+    return P
+def hung(b,P,place):
+    """Moves the whole figure so that both hands stay at a bar: place = its height and depth. Making a movement smoother may have let them drift."""
+    P=P.copy();g=so.Goals(b,*so.joints(b,P));c=g.fist()[0]
+    for k,q in((1,'root_ty'),(2,'root_tz')):
+        i=b.pid[q];e=b.zero.copy();e[i]=1;u=(b.pose(e)-b.pose(b.zero))[0,k];P[:,i]+=(place[k-1]-c[:,k])/u
     return P
 ENDS=('l_foot','r_foot','l_ball','r_ball','l_lowleg','r_lowleg','l_lowarm','r_lowarm','l_wrist','r_wrist','l_middle1','r_middle1','l_middle3','r_middle3','l_uparm','c_neck','c_head','l_upleg','r_upleg')
 def steps(b,P,round_):
@@ -74,6 +80,7 @@ def movement(b,name,n=31):
     base=P
     if x.get('human',1.) and n>2 and not NO_HUMAN:P,ref=human.livelier(b,P,x,not supported(b,name,P,x));x=dict(x,ref=ref)
     elif n>40 and not x.get('loose') and not x.get('cycle') and not NO_HUMAN:P=human.settle(b,P)
+    if x.get('hang'):P=hung(b,P,x['hang'])
     V=[b.pose(p) for p in P];two=x.get('one_sided',False);first=at(b,P[0],V[0],two);fixed={}
     gear=[]
     for i,(p,v) in enumerate(zip(P,V)):
@@ -129,4 +136,5 @@ def check(b,m):
         from scipy.spatial import cKDTree
         tr=np.nonzero(b.part('spine','root','head','neck')>.7)[0];h=np.nonzero(b.part('lowarm','wrist')>.8)[0];dd,ii=cKDTree(V[i][tr]).query(V[i][h]);dp=((V[i][h]-V[i][tr[ii]])*nv[tr[ii]]).sum(1);bad=(dp<(-.028 if lo else -.012))&(dd<.08)
         if bad.sum()>5 and not x.get('hidden'):out.append(f'forearm or hand {-dp[bad].min()*1000:.0f} mm inside the trunk at {so.times(n)[i]:.0%}')
+    j=[round(q*(n-1)) for q in np.linspace(0,1,13)];out+=touch.clashes([m['gear'][i] for i in j],[so.times(n)[i] for i in j])      # equipment against equipment
     return sorted(set(out))

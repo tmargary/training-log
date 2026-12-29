@@ -3,6 +3,7 @@ x = to the side, y = up, z = forward. Only the left side is described; the right
     g.hips g.trunk g.head g.foot g.hand g.elbow   where the body should be
     gear(k,at)                                    what stands around it, placed with at('l_wrist') and friends"""
 import numpy as np
+from levers import ARMS
 from math import sin,cos,pi
 IN,OUT,FWD,UP=(-1,0,0),(1,0,0),(0,0,1),(0,1,0)      # where the thumb points: overhand, underhand, neutral
 E={}
@@ -170,32 +171,32 @@ def leg_curl_gear(k,at):
 
 @exercise(['lower_chest','upper_chest'],['front_delts','triceps'],view=60,lying=-pi/2,sit=True,ref=lambda k:{'clavicle_rz':-.12})
 def iso_lateral_press(g,k):
-    g.hips(.52,0);g.trunk(pi/2);g.head(pi/2-.05);g.foot(.24,.36,turn=.3);g.hand(.40-.08*k,.80+.29*k,-.38-.08*k,IN);g.elbow(.75,-.2,.65,w=1.2)
+    g.hips(.52,0);g.trunk(pi/2);g.head(pi/2-.05);g.foot(.24,.36,turn=.3);g.hand(*ARMS['iso_press'].hold(k),IN);g.elbow(.75,-.2,.65,w=1.2)
 iso_lateral_press_gear=lambda k,at:flat_bench(at('under'),.10,-.86)+levers(at,(.56,.72,-1.18),.14,plates=.17)+post(.56,-1.18,.74)+base(.56,-1.18)
 
 @exercise(['lower_chest','upper_chest'],['front_delts','triceps'],view=48,sit=True,ref=lambda k:{'clavicle_rz':-.12+.15*k})
 def machine_press(g,k):
-    g.hips(.55,0);g.trunk(.10);g.foot(.18,.42);g.hand(.37-.10*k,.93+.02*k,.16+.34*k,IN);g.elbow(.9,-.45,-.1,w=1.)
+    g.hips(.55,0);g.trunk(.10);g.foot(.18,.42);g.hand(*ARMS['machine_press'].hold(k),IN);g.elbow(.9,-.45,-.1,w=1.)
 machine_press_gear=lambda k,at:seat(at)+[at('back:.02:.70:.34')]+levers(at,(.50,1.86,.02),.12)+[('box',(0,1.88,.0),(1.07,.07,.07),'frame')]+post(0,-.28,1.92)+[('box',(0,1.88,-.14),(.07,.07,.30),'frame')]
 
 @exercise(['upper_chest'],['lower_chest','front_delts','triceps'],view=48,tilt=.25,sit=True,ref=lambda k:{'clavicle_rz':-.12+.12*k})
 def incline_machine(g,k):
-    g.hips(.50,0);g.trunk(.62);g.head(.45);g.foot(.20,.44);b=np.array([.38,.97,-.03]);c=b+np.array([-.10,.27,.20])*k;g.hand(*c,IN);g.elbow(.9,-.6,.1,w=1.)
+    g.hips(.50,0);g.trunk(.62);g.head(.45);g.foot(.20,.44);g.hand(*ARMS['incline_machine'].hold(k),IN);g.elbow(.9,-.6,.1,w=1.)
 incline_machine_gear=lambda k,at:seat(at,-.12,.26)+[at('back:.05:.74:.34')]+levers(at,(.56,1.18,-.80),.16,plates=.17)+post(.56,-.80,1.2)+base(.56,-.80)+[('box',(0,.32,-.34),(.07,.64,.07),'frame'),('box',(0,.03,-.40),(.07,.06,.8),'frame')]
 
 @exercise(['lats','mid_traps'],['rear_delts','biceps','rotator_cuff','lower_traps'],view=140,sit=True,ref=lambda k:{'clavicle_rz':.2-.45*k})
 def machine_row(g,k):
-    g.hips(.55,0);g.trunk(-.05);g.foot(.20,.40);g.hand(.21+.05*k,.95-.04*k,.58-.36*k,(0,1,.1));g.elbow(.35,-1,-.2,w=1.)
+    g.hips(.55,0);g.trunk(-.05);g.foot(.20,.40);a=ARMS['machine_row'];g.hand(*a.hold(k),a.along((0,1,.19),k));g.elbow(.35,-1,-.2,w=1.)
 machine_row_gear=lambda k,at:seat(at,-.2,.18)+[at('chest:.17:.48:.26'),('rod',(0,.90,.20),(0,.90,.66),.02,'frame')]+post(0,.66,.95)+handles(at,(0,1,.1))+levers(at,(.36,.16,.62),.0)+[('box',(0,.10,.64),(.79,.07,.07),'frame')]
 
 @exercise(['front_delts','side_delts'],['triceps','upper_traps','upper_chest'],view=35,sit=True,ref=lambda k:{'clavicle_ry':.05+.3*k})
 def machine_ohp(g,k):
-    g.hips(.55,0);g.trunk(.08);g.foot(.20,.42);g.hand(.36-.08*k,1.17+.42*k,.08-.05*k,IN);g.elbow(.9,-.6,.2,w=1.)
+    g.hips(.55,0);g.trunk(.08);g.foot(.20,.42);g.hand(*ARMS['machine_ohp'].hold(k),IN);g.elbow(.9,-.6,.2,w=1.)
 machine_ohp_gear=lambda k,at:seat(at)+[at('back:.02:.72:.34')]+levers(at,(.50,1.10,-.62),.12)+post(.50,-.62,1.12)+base(.50,-.62)+[('box',(0,1.08,-.62),(1.0,.07,.07),'frame'),('box',(0,.55,-.36),(.07,1.1,.07),'frame')]
 
 @exercise(['quads','glutes'],['hamstrings','adductors'],view=62,work=1.2,starts_up=True)
-def hack_squat(g,k):
-    a=.50;A=np.array([.15,.26,.42]);h=A-F_(a)*.20+U(a)*(.775-.40*k);g.hips(h[1],h[2]);g.trunk(a);g.head(a-.15);g.foot(.15,A[2],A[1]-.074,turn=.25,pitch=.30);g.kneex(.19+.06*k,6);g.fistat(g.P('l_uparm')+np.array([.09,.02,.17]),25);g.thumb(0,.7,-.4,w=1.5,straight=.4);g.elbow(.5,-1,.1,w=.8)
+def hack_squat(g,k,arc=0.):
+    a=.50;A=np.array([.15,.26,.42]);w=(.5-k)*2*arc;h=A-F_(a)*(.20+(1-cos(w))*(1. if arc else 0.))+U(a)*(.575+(sin(w) if arc else .20-.40*k));g.hips(h[1],h[2]);g.trunk(a);g.head(a-.15);g.foot(.15,A[2],A[1]-.074,turn=.25,pitch=.30);g.kneex(.19+.06*k,6);g.fistat(g.P('l_uparm')+np.array([.09,.02,.17]),25);g.thumb(0,.7,-.4,w=1.5,straight=.4);g.elbow(.5,-1,.1,w=.8)
 def hack_squat_gear(k,at):
     a=.50;o=[at('live:back:.0:.66:.36'),('slab',(0,.17,.50),(.62,.035,.42),-.30,'frame'),('box',(0,.08,.52),(.10,.16,.10),'frame')];f=F_(a);u=U(a);b=np.array([0,.30,.18])-f*.30
     for q,s in(('l',1),('r',-1)):
@@ -390,15 +391,15 @@ def trap_dl_gear(k,at):
     for s in(1,-1):
         x=s*.32;o+=[('rod',(x,y,z-.075),(x,y,z+.075),.015,'steel')]+[('rod',(x,y,z+t*.075),(x,h,z+t*.075),.012,'steel') for t in(1,-1)]+[('rod',(x,h,z+t*.075),(x,h,z+t*.20),.016,'steel') for t in(1,-1)]+[('rod',(x,h,z-.20),(x,h,z+.20),.012,'steel')]+[('rod',(x,h,z+t*.20),(s*.17,h,z+t*.37),.016,'steel') for t in(1,-1)]+[('rod',(x,h,z+t*.20),(s*.52,h,z),.016,'steel') for t in(1,-1)]+[('rod',(s*.52,h,z),(s*.80,h,z),.02,'steel'),('rod',(s*.62,h,z),(s*.665,h,z),.225,'plate'),('rod',(s*.67,h,z),(s*.71,h,z),.18,'plate')]
     return o+[('rod',(-.17,h,z+t*.37),(.17,h,z+t*.37),.016,'steel') for t in(1,-1)]
-def prone_incline(g,k,x0,x1,thumb,a=.95,up=.30,back=.12):
-    g.hips(.68,-.30);g.trunk(-a);g.head(-a*.8);g.at('l_ball',.15,.03,-.66);g.toes(0,-.75,.66,w=3);u,f=U(-a),F_(-a);s=A_([0,.68,-.30])+u*.48;lo=s-A_([0,.565,-.02]);hi=lo+A_([0,up,-back]);c=lo+(hi-lo)*k;g.hand(x0+(x1-x0)*k,c[1],c[2],thumb,w=30);g.elbow(.5,.5,-1,w=.9)
+def prone_incline(g,k,x0,x1,thumb,a=.95,up=.30,back=.12,path=None):
+    g.hips(.68,-.30);g.trunk(-a);g.head(-a*.8);g.at('l_ball',.15,.03,-.66);g.toes(0,-.75,.66,w=3);u,f=U(-a),F_(-a);s=A_([0,.68,-.30])+u*.48;lo=s-A_([0,.565,-.02]);hi=lo+A_([0,up,-back]);c=lo+(hi-lo)*k;g.hand(*((x0+(x1-x0)*k,c[1],c[2]) if path is None else path),thumb,w=30);g.elbow(.5,.5,-1,w=.9)
 def prone_bench(at,a=.95):
     p=at('chest:-.02:.52:.28');c=A_(p[1]);return[p,('box',(0,float(c[1])/2-.03,float(c[2])-.02),(.07,float(c[1])-.06,.07),'frame'),('box',(0,.02,float(c[2])-.02),(.46,.04,.07),'frame'),('box',(0,.02,float(c[2])-.28),(.07,.04,.6),'frame')]
 @exercise(['lats','mid_traps'],['rear_delts','biceps','rotator_cuff'],view=128,start={'root_rx':.9},ref=lambda k:{'clavicle_rz':.2-.45*k})
 def cs_row(g,k):prone_incline(g,k,.20,.27,(-.3,0,1))
 cs_row_gear=lambda k,at:prone_bench(at)+dumbbells(at)
 @exercise(['lats','mid_traps'],['rear_delts','biceps','rotator_cuff'],view=128,start={'root_rx':.9},ref=lambda k:{'clavicle_rz':.2-.45*k})
-def plate_tbar(g,k):prone_incline(g,k,.22,.25,(-.15,0,1),up=.27,back=.05)
+def plate_tbar(g,k):a=ARMS['plate_tbar'];prone_incline(g,k,.22,.25,a.along((-.15,-.13,1),k),path=a.hold(k))
 def plate_tbar_gear(k,at):
     l,r=at('fist_l')[0],at('fist_r')[0];m=(l+r)/2;e=m+A_([0,-.05,.10]);p=A_([0,.16,-.95]);d=(e-p)/np.linalg.norm(e-p);w=e+d*.10;o=prone_bench(at)+handles(at,(0,0,1),.065)
     for s in(1,-1):x=A_([s*.30,0,0]);o+=[('rod',pt(p,x),pt(e,x),.02,'frame'),('rod',pt(e,x),pt(l if s>0 else r,(0,0,.065)),.013,'steel')]
@@ -462,7 +463,7 @@ repdb_barbell_wrist_curl_gear=lambda k,at:barbell((0,*at('fist_l')[0][1:]),.11,.
 def dip(g,k):g.hips(1.11-.29*k,-.04-.04*k);g.trunk(-.12-.30*k);g.head(-.05-.1*k);g.hand(.27,1.10,.0,FWD);g.elbow(.35,.2,-1,w=1.);g.thigh(.06,-1,.0);g.shin(0,-.55,-.85);g.toes(0,-.8,-.5,w=2)
 dip_gear=lambda k,at:[('rod',(s*float(at('fist_l')[0][0]),1.10,-.38),(s*float(at('fist_l')[0][0]),1.10,.38),.018,'steel') for s in(1,-1)]+[('box',(s*.275,.53,z),(.06,1.09,.06),'frame') for s in(1,-1) for z in(-.36,.36)]+[('box',(s*.275,.03,0),(.07,.06,1.0),'frame') for s in(1,-1)]
 @exercise(['triceps','lower_chest'],['front_delts'],view=52,sit=True)
-def repdb_seated_dip_machine(g,k):g.hips(.55,0);g.trunk(-.04-.05*k);g.foot(.18,.42);g.hand(.29,.90-.31*k,.02+.06*k,FWD);g.elbow(.3,.2,-1,w=1.)
+def repdb_seated_dip_machine(g,k):g.hips(.55,0);g.trunk(-.04-.05*k);g.foot(.18,.42);a=ARMS['dip_machine'];g.hand(*a.hold(k),a.along((0,.18,1),k));g.elbow(.3,.2,-1,w=1.)
 def repdb_seated_dip_machine_gear(k,at):
     o=seat(at)+[at('back:.12:.66:.32')]+post(0,-.34,1.2)+handles(at,(0,0,1));p=A_([.29,1.0,-.62])
     for q,s in(('l',1),('r',-1)):c=at('fist_'+q)[0];e=pt(c,(0,0,-.07));o+=[('rod',e,(s*.29,1.0,-.62),.02,'frame')]
@@ -527,7 +528,7 @@ def pallof(g,k):stand(g,.17,-.04,.87,-.03,.1);g.hand(.045,1.18+.03*k,.24+.32*k,U
 def pallof_gear(k,at):
     l,r=at('fist_l')[0],at('fist_r')[0];return[('rod',pt(l,(0,-.06,0)),pt(l,(0,.06,0)),.015,'steel'),('rod',pt(r,(0,-.06,0)),pt(r,(0,.06,0)),.015,'steel'),('rod',pt(l,(0,.0,0)),pt(r),.012,'steel'),('rod',pt(l,(.02,0,0)),(1.05,1.18,.20),.004,'cable'),('rod',(1.05,1.18,.18),(1.05,1.18,.22),.04,'steel'),('box',(1.12,1.0,.20),(.08,2.0,.08),'frame'),('box',(1.12,.03,.20),(.5,.06,.5),'frame')]+[('box',(1.12,.14+.032*i+(.10*k if i>7 else 0),.33),(.20,.028,.11),'plate') for i in range(12)]
 @exercise(['quads','glutes'],['hamstrings','adductors'],view=62,work=1.2,starts_up=True)
-def pendulum_squat(g,k):hack_squat(g,k)
+def pendulum_squat(g,k):hack_squat(g,k,.2014)
 def pendulum_squat_gear(k,at):
     o=hack_squat_gear(k,at);u,f=U(.5),F_(.5);o=[q for q in o if not(q[0]=='rod' and q[4]=='steel' and np.linalg.norm(A_(q[1])-A_(q[2]))>1) and not(q[0]=='box' and q[2][1]>1)];p=A_([0,1.62,-1.02]);c=(at('l_uparm')+at('r_uparm'))/2-f*.15+u*.05;o=[q for q in o if not(q[0]=='box' and q[2][2]>1.2)]
     for s in(1,-1):x=A_([s*.30,0,0]);o+=[('rod',pt(p,x),pt(c,x),.026,'frame'),('rod',pt(p,x),pt(p,x,(p-c)*.42),.026,'frame'),('box',(s*.38,.83,-1.02),(.07,1.66,.07),'frame'),('box',(s*.38,.03,-.34),(.07,.06,1.6),'frame')]
