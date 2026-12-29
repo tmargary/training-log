@@ -137,7 +137,7 @@ def leg_press_gear(k,at):
         e=h-t*.12+d*1.3+x;o+=[('box',(s*.36,float(e[1])/2,float(e[2])),(.06,float(e[1]),.06),'frame'),('box',(s*.36,.03,.42),(.07,.06,1.5),'frame')]
     return o+[('box',(0,.03,-.28),(.79,.06,.07),'frame'),('box',(0,.17,-.10),(.08,.34,.08),'frame')]
 
-@exercise(['calves'],[],view=70,sit=True)
+@exercise(['calves'],[],view=70,sit=True,room=1.1)
 def seated_calf(g,k):
     p=.30-.85*k;g.hips(.56,0);g.trunk(-.03);g.add(g.P('l_ball')-[.11,.121,.47],25);d=g.P('l_foot')-g.P('l_ball');g.add(d/np.linalg.norm(d,axis=-1,keepdims=True)-np.array([0,.36*cos(p)-.93*sin(p),-(.93*cos(p)+.36*sin(p))]),8);g.kneex(.12);g.fistat(g.P('l_lowleg')+np.array([.02,.165,-.05]),20);g.thumb(*IN,w=2);g.elbow(.5,-1,-.3,w=.6)
 def seated_calf_gear(k,at):
@@ -239,9 +239,10 @@ def face_pull_gear(k,at):
     for q in 'lr':c=at('fist_'+q)[0];o+=[('rod',pt(a),pt(c),.010,'pad'),('rod',pt(c),pt(c,(c-a)/np.linalg.norm(c-a)*.06),.017,'pad')]
     return o
 
-@exercise(['triceps'],['forearm_extensors'],view=108,ref=lambda k:{'clavicle_ry':.3})
+@exercise(['triceps'],['forearm_extensors'],view=35,one_sided=True,ref=lambda k:{'l_clavicle_ry':.25,'r_clavicle_ry':.25})
 def oh_ext(g,k):
-    b=2.95-1.85*k;g.hips(.89,-.02);g.trunk(-.22);g.head(-.12);g.foot(.13,-.04);g.upperarm(.22,.90,.42);g.forearm(-.10,sin(b),cos(b));g.thumb(-.3,sin(b-pi/2)*-1,cos(b-pi/2)*-1,w=1.5)
+    b=3.02-2.02*k;one_leg(g,.835,-.03,-.40,-.16);g.foot(.11,.26,turn=.05);g.r.foot(.11,-.40,y=.085,turn=.05,pitch=-.55)
+    for s in both(g):s.upperarm(.17,.86,.56);s.forearm(-.10,sin(b),cos(b));s.thumb(-.3,sin(b-pi/2)*-1,cos(b-pi/2)*-1,w=1.5)
 def oh_ext_gear(k,at):
     l,r=at('fist_l')[0],at('fist_r')[0];m=(l+r)/2;p=np.array([0,1.15,-1.05]);d=(p-m)/np.linalg.norm(p-m);a=m+d*.14;return[('rod',pt(a),pt(p),.004,'cable')]+pulley(p)+[('rod',pt(a),pt(l),.010,'pad'),('rod',pt(a),pt(r),.010,'pad')]+stack(0,-1.18,.38*k)
 

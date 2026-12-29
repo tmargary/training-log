@@ -2,7 +2,7 @@
 import sys;from pathlib import Path;sys.path.insert(0,str(Path(__file__).parent))
 import numpy as np
 from body import Body
-import solve as so,exercises,library,more,human
+import solve as so,exercises,library,more,human,shapes
 from fine import normals
 ROOT=Path(__file__).resolve().parent.parent;NO_HUMAN=bool(__import__('os').environ.get('NO_HUMAN'))
 def figure():
@@ -70,7 +70,7 @@ def supported(b,name,P,x):
     return bool(asked&{'back','chest','under'}) or any(q[0] in('slab','box') and q[-1]=='pad' and np.linalg.norm(np.maximum(np.abs(np.array(q[1],float)-c)-np.array(q[2],float)[[0,1,2]]/2,0))<.22 for q in G)
 CALM=__import__('json').loads(Path(__file__).with_name('calm.json').read_text()) if Path(__file__).with_name('calm.json').exists() else {}      # how much the body joins in where all of it would be too much
 def movement(b,name,n=31):
-    x=exercises.E[name];x=dict(x,human=x.get('human',1.)*CALM.get(name,1.));st=x.get('start');P=so.path(b,x['fn'],n,x.get('ref'),x.get('lying',0.),x.get('sit',False),x.get('flat',False),x.get('one_sided',False),st(b) if callable(st) else st);P=smooth(b,P,x) if x.get('loose') and n>40 or x.get('cycle') and x.get('loose') else P;P=landed(b,P,x['floor']) if x.get('floor') is not None else P;P=landed(b,smooth(b,P,x),x['floor']) if x.get('loose') and n>40 and x.get('floor') is not None and not x.get('cycle') else P
+    x=exercises.E[name];exercises.VIEW=x['view'];x=dict(x,human=x.get('human',1.)*CALM.get(name,1.));st=x.get('start');P=so.path(b,x['fn'],n,x.get('ref'),x.get('lying',0.),x.get('sit',False),x.get('flat',False),x.get('one_sided',False),st(b) if callable(st) else st);P=smooth(b,P,x) if x.get('loose') and n>40 or x.get('cycle') and x.get('loose') else P;P=landed(b,P,x['floor']) if x.get('floor') is not None else P;P=landed(b,smooth(b,P,x),x['floor']) if x.get('loose') and n>40 and x.get('floor') is not None and not x.get('cycle') else P
     base=P
     if x.get('human',1.) and n>2 and not NO_HUMAN:P,ref=human.livelier(b,P,x,not supported(b,name,P,x));x=dict(x,ref=ref)
     elif n>40 and not x.get('loose') and not x.get('cycle') and not NO_HUMAN:P=human.settle(b,P)
@@ -108,7 +108,7 @@ def check(b,m):
     body=b.part('spine','head','neck','root','upleg','lowleg','foot','jaw')>.6
     for i in range(0,n,max(1,n//6)):
         nv=normals(V[i],b.faces)
-        for o in m['gear'][i]:
+        for o in [z for q_ in m['gear'][i] for z in(shapes.segments(q_) if q_[0]=='pipe' else [q_])]:
             if o[0]!='rod' or o[4]=='cable' and False:continue
             p0,p1=np.array(o[1]),np.array(o[2]);d=p1-p0;L=np.linalg.norm(d)
             if o[4] in('pad','cable') and L<.065 and o[3]>.03:continue      # a strap goes around the leg

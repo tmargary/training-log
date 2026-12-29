@@ -31,6 +31,8 @@ A graphics card (also Apple's) is used when Blender finds one.
 | How the hands close around a handle | `figure` in `kit/move.py` | all exercises |
 | Build of the body (45 numbers) | `shape.npy`, made by `prepare/shape.py` from body measurements | all exercises |
 | Which muscle is where | `assets/muscles.npz`, made by `prepare/align.py`, `prepare/label.py` and `prepare/back.py` | all exercises |
+| How machines are built: frame, weight tower, cable column, seat, pads | `kit/machines.py` | every exercise on that machine |
+| How a tube, pad, roller or plate looks | `kit/shapes.py`; colours `frame`, `iron`, `cover`, `grip`, `pad`, `steel` in `look.json` | all equipment |
 | Movement, equipment, camera, muscles, tempo | one function in `kit/exercises.py` | that exercise and its variants |
 | Variants with another weight, grip or stance | one line in `kit/library.py` | that exercise |
 | Yoga, stretches, floor work, Olympic lifts, bands, balls, cardio | one line in `kit/more.py` | that exercise |
@@ -40,7 +42,7 @@ A graphics card (also Apple's) is used when Blender finds one.
 Copy the most similar function in `kit/exercises.py`, change the numbers, run `make.py --check <name>`.
 The check reports hands or feet that miss their place, equipment or arms inside the body, feet below the floor,
 a rounded back, shrugged shoulders, a trunk that gets too wide, and jumps. Then look at `--still 0 0.5 1`.
-Names are the exercise ids of the app, except `standing_db_ohp` and `barbell_curl`, which stand for ids in the extended list (see `SAME`). Ready-made parts for machines: `seat`, `levers`, `handles`, `post`, `stack`, `at('back:lo:hi:width')` for a pad that fits the back.
+Names are the exercise ids of the app, except `standing_db_ohp` and `barbell_curl`, which stand for ids in the extended list (see `SAME`). Ready-made parts for machines are in `kit/machines.py`: `seat`, `backed`, `cabinet` (weight tower), `stack` and `pulley` (cable station), `T` and `R` (bent square and round tubes); `at('back:lo:hi:width')` is a pad that fits the back. A gear function there replaces the one of the same name in `kit/exercises.py`.
 An exercise says where hands, feet and hips go. `kit/human.py` then lets the body join in: on a free pull the hands may reach further than written, and a hanging body hangs lower; the check compares places before that.
 It does not judge technique: that needs a person's eye.
 For one side at a time add `one_sided=True`: `g` is then the left side and `g.r` the right side. `side='l'` colours only the working side.

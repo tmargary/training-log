@@ -742,11 +742,7 @@ def low_cable(q,z,y=.16):
     def g(k,at):c,a=at('fist_'+q);x=float(at('l_uparm')[0]);p=(x*.8,y,z);return [('rod',pt(c,-a*.06),pt(c,a*.06),.015,'steel'),strap(c,p,.004)]+pulley(p)+stack(x*.8,z-.14,.45*k)
     return g
 P('cable-front-raise',merge(STAND,dict(z=.0,l=dict(A=(.10,-1,-.18),B=(.03,-1,-.05),N=(-1,0,0)))),dict(l=dict(A=(.06,.04,1),B=(.0,.08,1))),gear=low_cable('l',-.62),view=62,flat='r')
-def crossed(k,at):
-    o=base(.98,.42)
-    for q,s_ in(('l',1),('r',-1)):
-        c,a=at('fist_'+q);p=(-s_*.94,1.86,.42);o+=[('rod',pt(c,-a*.05),pt(c,a*.05),.014,'steel'),strap(c,p,.004)]+pulley(p)+[('box',(s_*.98,.98,.42),(.07,1.96,.07),'frame'),('box',(s_*.98,.03,.42),(.07,.06,.7),'frame')]
-    return o
+crossed=lambda k,at:machines.crossover(at,k,.42,1.86,True)
 P('cable-reverse-fly',merge(STAND,dict(l=dict(A=(-.10,.02,1),B=(-.12,.05,1)),r=dict(A=(-.10,-.06,1),B=(-.12,-.10,1)),b=dict(N=(0,1,0),back=.15))),dict(b=dict(A=(1,-.06,.12),B=(1,-.04,.22),N=(0,.8,.5),back=-.25)),gear=crossed,view=152,flat=False)
 like('chest-supported-smith-machine-row','cs_row',lambda k,at:prone_bench(at)+smith(at,.06),mod(f('cs_row'),hand=lambda g,k,x,y,z,t=IN,**kw:g.hand(.36,y,.06,IN,**kw)))
 LP=f('leg_press');lpg=gear_of('leg_press')
@@ -769,15 +765,12 @@ def sitm(y=.545,**b):return dict(firm=True,y=y,z=0,up=UPR,b=dict(dict(T=(.16,-.0
 def back_pad(k,at):
     h=(at('l_upleg')+at('r_upleg'))/2;n=(at('l_uparm')+at('r_uparm'))/2;u=(n-h)/np.linalg.norm(n-h);f_=np.cross(A_([1.,0,0]),u);c=h+u*.36-f_*.185;o=[('rod',pt(c,(-.22,0,0)),pt(c,(.22,0,0)),.06,'pad')]
     for s_ in(1,-1):o+=[('rod',pt(c,(s_*.22,0,0)),(s_*.30,float(h[1]),float(h[2])-.04),.02,'frame'),('box',(s_*.33,.28,-.04),(.06,.56,.07),'frame'),('box',(s_*.33,.03,.0),(.06,.06,.7),'frame')]
-    return seat_at(.455)+o+stack(0,-.62,.30*k)
-def seat_at(y,z0=-.16,z1=.24):return [('box',(0,y-.035,(z0+z1)/2),(.40,.07,z1-z0),'pad'),('box',(0,(y-.07)/2,.02),(.08,y-.07,.08),'frame'),('box',(0,.02,0),(.46,.04,.60),'frame')]
+    return seat_at(.455)+o+machines.cabinet(0,-.70,.28*k,1.45,back=-1)
+seat_at=lambda y,z0=-.16,z1=.24:machines.seat(None,z0,z1,y=y)
 P('machine-back-extension',merge(sitm(own=1,A=(.30,-.80,.52),B=(-.86,.42,.28),H=(-.9,.3,.1),N=(0,1,.2)),dict(up=(0,.72,.70),bend=.15,look=(0,.85,.55))),dict(up=(0,.95,-.30),bend=0.,look=(0,1,-.1)),gear=back_pad,floor=None,view=70,main=['erectors'],help=['glutes'])
 SAME['repdb-machine-chest-fly']='pec_deck'
 def mte(g,k):preach(g,1.-.96*k,.13,(-.2,1,.3))
-def mte_gear(k,at):
-    e=(at('l_lowarm')+at('r_lowarm'))/2;o=seat(at,-.18,.16)+preach_pad(at)+handles(at,(0,1,0),.05)
-    for q,s_ in(('l',1),('r',-1)):c=grip(at,q);o+=[('rod',pt(c),(s_*.24,float(c[1]),float(c[2])),.013,'steel'),('rod',(s_*.24,float(c[1]),float(c[2])),(s_*.32,float(e[1]),float(e[2])),.018,'frame'),('rod',(s_*.27,float(e[1]),float(e[2])),(s_*.38,float(e[1]),float(e[2])),.028,'steel'),('rod',(s_*.36,float(e[1]),float(e[2])),(s_*.36,.05,float(e[2])),.022,'frame')]
-    return o
+mte_gear=machines.triceps_machine
 like('machine-triceps-extension','preacher_curl',mte_gear,mte,**ST('triceps'))
 def donkey(k,at):
     h=(at('l_upleg')+at('r_upleg'))/2;y=float(h[1])+.175;z=float(h[2])+.02;p=(0,.62,-.95);o=X.E['repdb-donkey-calf-raise']['gear'](k,at)+[('rod',(-.17,y,z),(.17,y,z),.055,'pad')]

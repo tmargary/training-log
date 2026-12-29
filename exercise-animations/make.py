@@ -14,14 +14,7 @@ def one_side(s,side):
     for o in(s.body,s.short):
         for a in('main','help','seam'):v=np.empty(len(w),'f4');d=o.data.attributes[a].data;d.foreach_get('value',v);d.foreach_set('value',v*w)
     s.belly=s.belly*w
-def framing(m,every=5):
-    p=[v[::20] for v in m['V'][::every]]
-    for g in m['gear'][::every]:
-        for q in g:
-            if q[-1] in('steel','pad','plate') and q[0]=='rod' and max(abs(q[1][0]),abs(q[2][0]))<1.05 and max(q[1][1],q[2][1])<2:
-                    p.append(np.array([q[1],q[2]],'f4'))
-                    if q[-1]=='plate':p.append(np.array([np.add(q[1],(0,a,c)) for a,c in((q[3],0),(-q[3],0),(0,q[3]),(0,-q[3]))],'f4'))
-    return np.concatenate(p)
+from fine import framing
 def wide(m):
     """How much wider the picture must be so that no part of the figure is cut off (1 = it already fits). Near parts look bigger than the plain framing expects."""
     x=m['x'];y,t=np.radians(x['view']),x.get('tilt',.12);d=np.array([np.sin(y)*np.cos(t),np.sin(t),np.cos(y)*np.cos(t)]);r=np.array([np.cos(y),0,-np.sin(y)]);u=np.cross(d,r)
@@ -48,7 +41,7 @@ def main():
         if o.part[0]==0:pr=move.check(b,m);problems+=bool(pr);print(f'{name:26s}',' ; '.join(pr) or 'ok',flush=True)
         if o.check:continue
         import stage
-        x=m['x'];w=wide(m);key=hashlib.sha256(code('kit/stage.py','kit/fine.py','kit/body.py','assets/muscles.npz','assets/sculpt.npz','shape.npy')+json.dumps(look,sort_keys=True).encode()+m['P'].round(5).tobytes()+repr((m['gear'],x['main'],x['help'],x['view'],x.get('tilt'))+((x['side'],) if x.get('side') else ())+((w,) if w!=1 else ())+(('ball',) if balls.has(m['gear']) else ())).encode()).hexdigest()[:12];d=R/'cache'/f'{name}-{key}';d.mkdir(parents=True,exist_ok=True)
+        x=m['x'];w=wide(m);key=hashlib.sha256(code('kit/stage.py','kit/fine.py','kit/shapes.py','kit/body.py','assets/muscles.npz','assets/sculpt.npz','shape.npy')+json.dumps(look,sort_keys=True).encode()+m['P'].round(5).tobytes()+repr((m['gear'],x['main'],x['help'],x['view'],x.get('tilt'))+((x['side'],) if x.get('side') else ())+((w,) if w!=1 else ())+(('ball',) if balls.has(m['gear']) else ())).encode()).hexdigest()[:12];d=R/'cache'/f'{name}-{key}';d.mkdir(parents=True,exist_ok=True)
         need=sorted({round(k*(N-1)) for k in o.still}) if o.still is not None else sorted(set(timeline(x)));todo=[i for i in need if not (d/f'{i:03d}.png').exists()][o.part[0]::o.part[1]]
         if todo:
             s=stage.Stage(look);s.muscles(x['main'],x['help']);x.get('side') and one_side(s,x['side']);s.aim(x['view'],stage.framing(m),x.get('tilt',.12));a=s.cam.data;a.angle=2*np.arctan(np.tan(a.angle/2)*w)

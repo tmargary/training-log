@@ -4,7 +4,7 @@ import numpy as np,bpy
 from mathutils import Vector,Matrix
 from PIL import Image
 from body import Body,qrot,qmul
-import fine as fi
+import fine as fi,shapes as sh
 ROOT=Path(__file__).resolve().parent.parent
 def col(h):c=np.array([int(h[i:i+2],16) for i in(1,3,5)])/255;return tuple(np.where(c<=.04045,c/12.92,((c+.055)/1.055)**2.4))+(1.,)
 B=lambda v:np.stack([v[...,0],-v[...,2],v[...,1]],-1)
@@ -22,8 +22,8 @@ class Stage:
         # a plain head without a face
         c=J[b.id['c_head']]+np.array([0,.075,.018]);h=smooth((part('head','jaw','eye','teeth','tongue')-.35)/.5);v=P-c;r=np.linalg.norm(v,axis=1);s.head=h
         s.plainhead(R);bpy.ops.wm.read_factory_settings(use_empty=True);s.scene=bpy.context.scene;s.setup();s.mats={}
-        for k in('steel','plate','pad','frame','cable'):s.mats[k]=s.plain(k,col(look[k]),{'steel':.28,'cable':.4}.get(k,.55),1. if k in('steel','cable') else 0.)
-        s.discs(s.mats['plate']);s.leather(s.mats['pad']);s.body=s.mesh('body',s.F,s.skin());s.short=s.mesh('shorts',s.sF,s.cloth());s.objs=[]
+        for k in('steel','plate','pad','frame','cable','iron','grip','cover'):s.mats[k]=s.plain(k,col(look[k]),{'steel':.28,'cable':.4,'plate':.46,'iron':.40,'frame':.38,'grip':.75}.get(k,.55),1. if k in('steel','cable') else .35 if k=='iron' else 0.)
+        s.leather(s.mats['pad']);s.body=s.mesh('body',s.F,s.skin());s.short=s.mesh('shorts',s.sF,s.cloth());s.objs=[]
     def bulge(s,P):
         """Which joint shortens which muscle, for each side."""
         d=np.load(ROOT/'assets/sculpt.npz');H=[str(x) for x in d['heads']];h=d['head'];R=P[:,0]<0;G=dict(elbow=('bi_long','bi_short','brach','br'),straight=('tri_long','tri_lat','tri_med'),raised=('rear','side','front'),across=('pec','pec_up'),down=('lat','teres'),back=('infra','rhom'),knee=('ham_o','ham_i'),stand=('rf','vl','vm'),toes=('gas_m','gas_l','sol'),hip=('glute',),shrug=('traps',));s.muscle=[]
@@ -65,13 +65,6 @@ class Stage:
             a=bpy.data.lights.new('l','AREA');a.energy=e;a.size=z;a.color=k;o=bpy.data.objects.new('l',a);c.collection.objects.link(o);s.lights.append(o)
     def plain(s,n,c,rough,metal=0.):
         m=bpy.data.materials.new(n);m.use_nodes=True;b=m.node_tree.nodes['Principled BSDF'];b.inputs['Base Color'].default_value=c;b.inputs['Roughness'].default_value=rough;b.inputs['Metallic'].default_value=metal;return m
-    def discs(s,m):
-        """Raised rim, hub and two rings on every round weight, drawn from the distance to its middle."""
-        t=m.node_tree;N=t.nodes;K=t.links.new;p=N['Principled BSDF'];c=N.new('ShaderNodeTexCoord');q=N.new('ShaderNodeSeparateXYZ');K(c.outputs['Generated'],q.inputs[0]);w=N.new('ShaderNodeCombineXYZ')
-        for i in(0,1):K(q.outputs[i],w.inputs[i])
-        d=N.new('ShaderNodeVectorMath');d.operation='DISTANCE';d.inputs[1].default_value=(.5,.5,0);K(w.outputs[0],d.inputs[0]);r=N.new('ShaderNodeValToRGB');e=r.color_ramp.elements;e[0].position=0.;e[0].color=(1,1,1,1);e[1].position=.5;e[1].color=(1,1,1,1)
-        for x,v in((.09,1),(.105,.35),(.28,.35),(.29,.0),(.305,.0),(.315,.35),(.40,.35),(.42,1)):z=e.new(x);z.color=(v,v,v,1)
-        K(d.outputs['Value'],r.inputs[0]);b=N.new('ShaderNodeBump');b.inputs['Distance'].default_value=.012;b.inputs['Strength'].default_value=.8;K(r.outputs[0],b.inputs['Height']);K(b.outputs[0],p.inputs['Normal']);p.inputs['Roughness'].default_value=.42
     def leather(s,m):
         t=m.node_tree;N=t.nodes;c=N.new('ShaderNodeTexCoord');v=N.new('ShaderNodeTexVoronoi');v.inputs['Scale'].default_value=260.;t.links.new(c.outputs['Object'],v.inputs['Vector']);b=N.new('ShaderNodeBump');b.inputs['Distance'].default_value=.0008;b.inputs['Strength'].default_value=.4;t.links.new(v.outputs['Distance'],b.inputs['Height']);t.links.new(b.outputs[0],N['Principled BSDF'].inputs['Normal']);N['Principled BSDF'].inputs['Roughness'].default_value=.42
     def mesh(s,n,F,mat):
@@ -141,20 +134,20 @@ class Stage:
         P=P-n*(.006*s.cover)[:,None];s.level.outputs[0].default_value=level
         for o,q in((s.body,P),(s.short,C)):o.data.vertices.foreach_set('co',B(q).astype('f4').ravel());o.data.update()
     def gear(s,parts):
-        while len(s.objs)<len(parts):
-            k=parts[len(s.objs)][0]
-            if k=='rod':bpy.ops.mesh.primitive_cylinder_add(vertices=48,radius=1,depth=1)
-            else:bpy.ops.mesh.primitive_cube_add(size=1)
-            o=bpy.context.object;o.data.materials.append(s.mats[parts[len(s.objs)][-1]]);o.data.shade_smooth() if k=='rod' else None;v=o.modifiers.new('b','BEVEL');v.width=.016 if parts[len(s.objs)][-1]=='pad' else .006;v.segments=4;v.limit_method='ANGLE'
-            if k=='rod':v.width=.0025
-            o['kind']=k;s.objs.append(o);s.solid(o,parts[len(s.objs)-1])
+        while len(s.objs)<len(parts):s.objs.append(s.part(parts[len(s.objs)]))
         for o,q in zip(s.objs,parts):s.place(o,q)
-    def solid(s,o,q):
-        """Real size goes into the mesh, so that bevels stay round."""
-        S=Matrix.Diagonal((q[3],q[3],1,1)) if q[0]=='rod' else Matrix.Diagonal((q[2][0],q[2][2],q[2][1],1));o.data.transform(S)
+    def part(s,q):
+        """One piece of equipment in its real size, so that edges stay round."""
+        k=q[0];L=1.
+        if k=='pipe':V,F=sh.pipe(*q[1:4]);V=B(V)
+        elif k=='rod':L=max(float(np.linalg.norm(np.subtract(q[2],q[1]))),1e-4);V,F=sh.turned(q[3],L,q[-1])
+        elif q[-1]=='pad':V,F=sh.pad(q[2][0],q[2][2],q[2][1])
+        else:V,F=sh.block(q[2][0],q[2][2],q[2][1],.012 if q[-1]=='frame' else .005)
+        m=bpy.data.meshes.new(k);m.from_pydata(V.tolist(),[],F);m.update();m.shade_smooth();m.materials.append(s.mats[q[-1]]);o=bpy.data.objects.new(k,m);o['long']=L;s.scene.collection.objects.link(o);w=o.modifiers.new('n','WEIGHTED_NORMAL');w.weight=100;w.keep_sharp=False;return o
     def place(s,o,q):
-        if q[0]=='rod':
-            a,b=Vector(B(np.array(q[1],float))),Vector(B(np.array(q[2],float)));d=b-a;o.matrix_world=Matrix.Translation((a+b)/2)@d.to_track_quat('Z','Y').to_matrix().to_4x4()@Matrix.Diagonal((1,1,d.length,1))
+        if q[0]=='pipe':o.data.vertices.foreach_set('co',B(sh.pipe(*q[1:4])[0]).astype('f4').ravel());o.data.update()
+        elif q[0]=='rod':
+            a,b=Vector(B(np.array(q[1],float))),Vector(B(np.array(q[2],float)));d=b-a;o.matrix_world=Matrix.Translation((a+b)/2)@d.to_track_quat('Z','Y').to_matrix().to_4x4()@Matrix.Diagonal((1,1,d.length/o['long'],1))
         else:o.matrix_world=Matrix.Translation(Vector(B(np.array(q[1],float))))@(Matrix.Rotation(q[3],4,'X') if q[0]=='slab' else Matrix.Identity(4))
     def aim(s,yaw,pts,tilt=.12):
         """Camera on a circle around the figure, framed so that everything important stays in the picture."""
@@ -170,14 +163,7 @@ class Stage:
         a=np.asarray(im,float)/255;hi,lo=a.max(2),a.min(2);w=a*np.clip((hi-lo-.16)/.3,0,1)[...,None]*hi[...,None];g=Image.fromarray(np.clip(w*255,0,255).astype('u1'));z=im.width;o=a
         for r,k in((.006,.55),(.018,.40),(.045,.30)):o=1-(1-o)*(1-np.clip(np.asarray(g.filter(ImageFilter.GaussianBlur(r*z)),float)/255*k*s.look['glow'],0,1))
         return Image.fromarray(np.clip(o*255+.5,0,255).astype('u1'))
-def framing(m,every=5):
-    p=[v[::20] for v in m['V'][::every]]
-    for g in m['gear'][::every]:
-        for q in g:
-            if q[-1] in('steel','pad','plate') and q[0]=='rod' and max(abs(q[1][0]),abs(q[2][0]))<1.05 and max(q[1][1],q[2][1])<2:
-                    p.append(np.array([q[1],q[2]],'f4'))
-                    if q[-1]=='plate':p.append(np.array([np.add(q[1],(0,a,c)) for a,c in((q[3],0),(-q[3],0),(0,q[3]),(0,-q[3]))],'f4'))
-    return np.concatenate(p)
+framing=fi.framing
 if __name__=='__main__':
     import time;look=json.load(open(ROOT/'look.json'));look['size']=int(sys.argv[1]);look['quality']=int(sys.argv[2]);out=ROOT/'img';st=None
     for a in sys.argv[3:]:
