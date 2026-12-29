@@ -32,6 +32,16 @@ final class HealthExchangeTests: XCTestCase {
         XCTAssertTrue(HealthExchange.newWeights(samples, in: data, taken: [day]).isEmpty)
     }
 
+    func testALaterWeightOfTheSameDayReplacesOnlyOneFromHealth() throws {
+        var data = TrainingData()
+        let day = MetricService.day(now), samples = [(date: now, kg: 71.0), (date: now.addingTimeInterval(1), kg: 72.4)]
+        let stored = JSONValue.object(["kg": .numeric(71), "date": .string(day), "src": .string("health")])
+        data.setRecord(stored, id: day, collection: "weights")
+        XCTAssertEqual(HealthExchange.newWeights(samples, in: data, taken: [day]), [day: 72.4])
+        data.setRecord(try MetricService().record(kind: .weights, date: day, values: ["kg": "71"], original: stored), id: day, collection: "weights")
+        XCTAssertTrue(HealthExchange.newWeights(samples, in: data, taken: [day]).isEmpty, "A weight the user saved is theirs")
+    }
+
     func testANightCountsOnceHoweverManyDevicesRecordedIt() {
         let evening = Calendar.current.date(bySettingHour: 23, minute: 0, second: 0, of: now)!
         let hour = { (hours: Double) in evening.addingTimeInterval(hours * 3600) }
