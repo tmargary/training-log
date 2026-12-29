@@ -220,7 +220,7 @@ like('kettlebell-sumo-deadlift','conv_dl',lambda k,at:kettlebell(at),lambda g,k:
 like('kettlebell-deadlift','conv_dl',lambda k,at:kettlebell(at),lambda g,k:X.pulled(With(g,k,dict(foot=lambda g,_,x,z,y=0.,**kw:g.foot(x,z,y=.016,**kw),hand=lambda g,_,x,y,z,t:g.hand(x,y,z+.17*k*k,t,straight=.3),trunk=lambda g,_,a,**kw:g.trunk(a-.16*sin(pi*k*.93),**kw))),k,.06,.10,IN,y0=.29,y1=.865,feet=.15),view=62)
 like('dumbbell-deadlift','conv_dl',db,lambda g,k:X.pulled(g,k,.29,.06,(-.25,0,1),hy=.55,y0=.27,y1=.835,feet=.13),view=62)
 like('pause-deadlift','conv_dl');like('rack-pull','conv_dl',lambda k,at:barbell(yz(at))+[('box',(s*.55,.235,.15),(.10,.47,.30),'frame') for s in(1,-1)],lambda g,k:DL(g,.42+.58*k),main=['glutes','erectors','upper_traps'],help=['hamstrings','lats','forearm_flexors'])
-like('deficit-deadlift','conv_dl',lambda k,at:barbell(yz(at))+[('box',(0,.03,.04),(.52,.06,.42),'frame')],lambda g,k:X.pulled(With(g,k,dict(foot=lambda g,_,x,z,y=0.,**kw:g.foot(x,z,y=.06,**kw))),k,.26,.15,IN,hy=.60,hz=-.28,y0=.235,y1=.895))
+like('deficit-deadlift','conv_dl',lambda k,at:barbell(yz(at))+[('box',(0,.03,.04),(.52,.06,.42),'frame')],lambda g,k:X.pulled(With(g,k,dict(foot=lambda g,_,x,z,y=0.,**kw:g.foot(x,z,y=.06,**kw))),k,.26,.15,IN,hy=.60,hz=-.28,y0=.235,y1=.84))
 RD=f('rdl');like('stiff-leg-deadlift','rdl',None,mod(RD,hips=lambda g,k,y,z:g.hips(.90-.025*k,-.02-.17*k),trunk=lambda g,k,a:g.trunk(a*1.05)))
 like('ez-bar-romanian-deadlift','rdl',ezbig);like('banded-romanian-deadlift','rdl',under_feet)
 like('smith-machine-rdl','rdl',lambda k,at:smith(at,.13),lambda g,k:g.add(g.fist()[0][...,2:]-.13,30) or RD(With(g,k,dict(hips=lambda g,_,y,z:g.hips(y,z-.02*k))),k))
@@ -324,7 +324,7 @@ like('db-reverse-wrist-curl','db_wrist_curl',None,rwrist,main=['forearm_extensor
 like('cable-wrist-curl','repdb-barbell-wrist-curl',lambda k,at:cable((0,.10,1.05))(k,at)+flat_bench(at('seat'),-.45,.22))
 # ---------------- push-ups and planks
 PU=f('push_up');PL=f('plank');pal=lambda x,e=(.75,.5,-.65),z=.04,y=.048:dict(palm=lambda g,k,_,z0,**kw:g.palm(x,z,y=y),elbow=el(*e))
-like('close-grip-push-ups','push_up',None,mod(PU,**pal(.17,(.25,.4,-1))),main=['triceps','lower_chest'],help=['front_delts','upper_chest']);like('diamond-push-ups','push_up',None,mod(lambda g,k:PU(g,.66*k),**pal(.09,(1,.3,-.6),.03)),main=['triceps','lower_chest'],help=['front_delts','upper_chest']);like('wide-grip-push-ups','push_up',None,mod(PU,**pal(.40,(1,.5,-.2))))
+like('close-grip-push-ups','push_up',None,mod(PU,**pal(.20,(.45,.4,-1))),main=['triceps','lower_chest'],help=['front_delts','upper_chest']);like('diamond-push-ups','push_up',None,mod(lambda g,k:PU(g,.66*k),**pal(.09,(1,.3,-.6),.03)),main=['triceps','lower_chest'],help=['front_delts','upper_chest']);like('wide-grip-push-ups','push_up',None,mod(PU,**pal(.40,(1,.5,-.2))))
 like('high-plank','plank',none,fixed(PU,.02),starts_up=False,flat=True,**{k:v for k,v in HOLD.items() if k!='starts_up'})
 def raised(h,top=0.,z=-1.26):
     """Push-up with the feet on something of height h or the hands on something of height top."""

@@ -319,7 +319,7 @@ def rel(g,up,front,x):
     u,f=g.body();return g.P('c_neck')*[0,1,1]+u*up+f*front+A_([x,0,0])
 def even(k):
     """Clock that runs evenly, for movements that go round (poses are otherwise closer together at both ends)."""
-    return .5-sin(np.arcsin(np.clip(1-2*k,-1,1))/3)
+    from solve import SKEW as c;w=.5-sin(np.arcsin(np.clip(1-2*k,-1,1))/3);return ((1+c)-np.sqrt((1+c)**2-4*c*w))/(2*c)
 def stand(g,x=.13,lean=0.,y=.90,z=0.,turn=.2):g.hips(y,z);g.trunk(lean);g.head(lean*.6);g.foot(x,0.,turn=turn)
 def fists(g,dirn,w=6):
     """Which way the knuckles point, for movements of the wrist."""

@@ -85,9 +85,10 @@ def solve(b,goals,start,ref=None,steps=40,cost=False,two=False):
         if gain<1e-6:break
     return (full(x[None])[0],float(r@r)) if cost else full(x[None])[0]
 STARTS=({},{'uparm_ry':1.,'uparm_rz':1.2,'elbow_bend':1.},{'uparm_ry':.6,'uparm_rz':1.8,'clavicle_ry':.3},{'uparm_rz':-.8,'elbow_bend':1.2},{'uparm_twist':1.,'uparm_rz':.8,'elbow_bend':1.5},{'uparm_ry':-.6,'elbow_bend':.4},{'uparm_twist':-1.,'uparm_ry':.8,'elbow_bend':1.6})
+SKEW=.22
 def times(n):
-    """Poses evenly spaced in time: close together at both ends, where the movement is slow."""
-    t=np.linspace(0,1,n);return t*t*(3-2*t)
+    """Poses evenly spaced in time: close together at both ends, where the movement is slow. It gets going quickly and becomes slower towards the end, as with a real weight."""
+    t=np.linspace(0,1,n);t=t+SKEW*t*(1-t);return t*t*(3-2*t)
 def path(b,goals,n,ref=None,lying=0.,sit=False,flat=False,two=False,start=None):
     """All poses of an exercise, k from 0 to 1. The first pose is tried from several starting points and the best one kept."""
     ks=times(n);best=None;r=lambda k:ref(k) if ref else {}
