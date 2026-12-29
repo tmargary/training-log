@@ -83,6 +83,11 @@ def movement(b,name,n=31):
             return now(n[5:] if n.startswith('live:') else n)
         gear.append(library.gear_of(name)(so.times(n)[i],look))
     return dict(name=name,x=x,P=P,V=np.array(V,'f4'),gear=gear,base=base)
+def inside(V,o):
+    """How deep each point lies inside a block or a tilted pad (negative = outside)."""
+    p=V-np.array(o[1],float);h=np.array(o[2],float)/2
+    if o[0]=='slab':c,s=np.cos(o[3]),np.sin(o[3]);p=np.c_[p[:,0],c*p[:,1]+s*p[:,2],-s*p[:,1]+c*p[:,2]]
+    return -(np.abs(p)-h).max(1)
 def check(b,m):
     """What the eye would complain about, measured."""
     out=[];lo=m['x'].get('loose');n=len(m['P']);t,q=so.joints(b,m['P']);g=so.Goals(b,t,q);x=m['x'];V=m['V']
@@ -114,6 +119,10 @@ def check(b,m):
             if o[4] in('pad','cable') and L<.065 and o[3]>.03:continue      # a strap goes around the leg
             u=d/L;w=V[i][body]-p0;s=w@u;ok=(s>0)&(s<L);dist=np.linalg.norm(w-s[:,None]*u,axis=1);deep=(o[3]-dist)[ok]
             if len(deep) and deep.max()>.014+(.012 if o[4]=='pad' else 0)+x.get('touch',0)/1000:out.append(f'{o[4]} is {deep.max()*1000:.0f} mm inside the body at {so.times(n)[i]:.0%}');break
+        for o in m['gear'][i]:      # benches, seats, boxes and plates: soft ones give way a little
+            if o[0] in('box','slab'):
+                d=inside(V[i],o).max()
+                if d>max(.024 if o[-1]!='pad' else .038,x.get('touch',0)/1000):out.append(f'{o[-1]} is {d*1000:.0f} mm inside the body at {so.times(n)[i]:.0%}');break
         low=V[i][:,1].min()
         if low<-.014:out.append(f'{-low*1000:.0f} mm below the floor at {so.times(n)[i]:.0%}')
         # forearms and hands inside the trunk

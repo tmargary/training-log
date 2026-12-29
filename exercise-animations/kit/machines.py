@@ -103,9 +103,9 @@ def machine_row_gear(k,at):
     return o
 def butterfly(k,at,back):
     """Pec deck, forwards or backwards: both arms turn on an axle above the head."""
-    z=-.64 if back else .74;o=seat(at) if back else seat(at,-.2,.16);y=1.86;o+=cabinet(0,z,.30*k,y+.10,back=-1 if back else 1)+beam(z,y,-.02)+[('box',(0,y-.02,-.02),(.44,.10,.12),'frame')]
+    z=-.64 if back else .84;o=seat(at) if back else seat(at,-.2,.16);y=1.86;o+=cabinet(0,z,.30*k,y+.10,back=-1 if back else 1)+beam(z,y,-.02)+[('box',(0,y-.02,-.02),(.44,.10,.12),'frame')]
     if back:o+=backed(at,'back:.02:.64:.32')
-    else:p=at('chest:.18:.50:.24');q=A(p[1]);o+=[p,T((0,.05,.26),(0,.05,.52),(0,float(q[1])-.16,.50),q+[0,0,.05],w=.07,h=.08,bend=.14),T((0,.05,.45),(0,.05,.72),w=.08,h=.07)]
+    else:p=at('chest:.18:.50:.24');q=A(p[1]);o+=[p,T((0,.05,.26),(0,.05,.52),(0,float(q[1])-.16,.50),q+[0,0,.05],w=.07,h=.08,bend=.14),T((0,.05,.45),(0,.05,.82),w=.08,h=.07)]
     for s in S2:c=H(at,s);x,yh,zh=map(float,c);p=A([s*.17,y-.06,-.02]);o+=[rod(p+[0,-.05,0],p+[0,.07,0],.05,'iron'),T(p-[0,.03,0],(x,y-.09,zh),(x,yh+.10,zh),w=.045,h=.06,bend=.13)]+grip_on(c,(0,1,0),-.07,.08)
     return o
 pec_deck_gear=lambda k,at:butterfly(k,at,True)
@@ -170,7 +170,7 @@ def hip_machine_gear(at,side,k=0.):
 hip_adduction_gear=lambda k,at:hip_machine_gear(at,-1,k)
 hip_abduction_gear=lambda k,at:hip_machine_gear(at,1,k)
 def hip_thrust_machine_gear(k,at):
-    c=at('fist_l')[0];y,z=float(c[1])+.040,float(c[2])+.012;v=A([.46,.30,-.95]);o=[('slab',(0,.315,-.42),(.80,.20,.16),0.,'pad'),T((-.34,.05,-.46),(-.34,.24,-.46),(.34,.24,-.46),(.34,.05,-.46),w=.08,h=.06),rod((-.24,y,z),(.24,y,z),.055,'pad'),rod((-.50,y,z),(.50,y,z),.016,'steel')]
+    c=at('fist_l')[0];y,z=float(c[1])+.040,float(c[2])+.012;v=A([.46,.30,-.95]);o=[('slab',(0,.295,-.42),(.80,.20,.16),0.,'pad'),T((-.34,.05,-.46),(-.34,.24,-.46),(.34,.24,-.46),(.34,.05,-.46),w=.08,h=.06),rod((-.24,y,z),(.24,y,z),.055,'pad'),rod((-.50,y,z),(.50,y,z),.016,'steel')]
     for s in S2:p=v*[s,1,1];e=A([s*.50,y,z]);o+=hub(p,r=.06)+[T(p,p*.45+e*.55+[0,.05,0],e,w=.045,h=.07,bend=.2)]+discs(p*.30+e*.70+[s*.03,.05,0],s,.20)
     return o+yoke(.46,-.95,.30,.0,.62)+cross(.62,.46)[:1]+[T((-.46,.045,-.46),(.46,.045,-.46),w=.08,h=.06),('box',(0,.012,.52),(.80,.024,.36),'grip')]
 def ab_crunch_machine_gear(k,at):
