@@ -26,7 +26,7 @@ struct RecentExercisesSection<Row: View>: View {
 extension ExerciseFilter {
     /// Heading of the list below the recent exercises.
     func libraryTitle(_ language: TrainingLanguage) -> String {
-        ([language.text("Entire library", "Ամբողջ գրադարանը")] + (muscle.map { [MuscleNames.name($0, language)] } ?? [])).joined(separator: " · ")
+        ([language.text("Entire library", "Ամբողջ գրադարանը")] + (muscles.isEmpty ? [] : [muscles.map { MuscleNames.name($0, language) }.joined(separator: ", ")])).joined(separator: " · ")
     }
 }
 

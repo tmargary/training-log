@@ -71,7 +71,7 @@ struct MuscleExplorer<Idle: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            BodyPicker(choice: selected, values: values, target: 2, selected: selected, height: height, language: language, select: toggle)
+            BodyPicker(choice: selected, values: values, target: 2, selected: Set([selected].compactMap { $0 }), height: height, language: language, select: toggle)
             switch style {
             case .roles: names
             case .coverage: CoverageLegend(language: language).frame(maxWidth: .infinity)
@@ -175,7 +175,7 @@ struct MuscleExercisesView: View {
     let language: TrainingLanguage
 
     var body: some View {
-        List(store.exercises(matching: ExerciseFilter(muscle: muscle), includingLibrary: false, language)) { exercise in
+        List(store.exercises(matching: ExerciseFilter(muscles: [muscle]), includingLibrary: false, language)) { exercise in
             NavigationLink { ExerciseDetailView(store: store, exercise: exercise, language: language) } label: {
                 ExerciseRow(store: store, exercise: exercise, language: language)
             }

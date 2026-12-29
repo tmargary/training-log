@@ -244,7 +244,7 @@ extension WorkoutSet {
     var isJustLogged: Bool { loggedAt.map { Date().timeIntervalSince($0) < 0.7 } ?? false }
 }
 
-/// Exercises to choose from, by name or by tapping a muscle. A new one can only be added when its name is unknown.
+/// Exercises to choose from, by name or by tapping muscles. A new one can only be added when its name is unknown.
 struct CatalogView: View {
     let store: WorkoutStore
     let language: TrainingLanguage
@@ -267,19 +267,19 @@ struct CatalogView: View {
         self.suggestsNext = suggestsNext
         self.choose = choose
         let muscle = replaced.flatMap { store.profile(for: $0.id) }?.primaryMuscles(order: MuscleNames.order).first
-        _filter = State(initialValue: ExerciseFilter(muscle: muscle))
+        _filter = State(initialValue: ExerciseFilter(muscles: muscle.map { [$0] } ?? []))
     }
 
     private var query: String { filter.query.trimmingCharacters(in: .whitespaces) }
 
     var body: some View {
         let exercises = matching(filter)
-        // A search also finds exercises of other muscles, after the ones of the chosen muscle.
-        let others = query.isEmpty || filter.muscle == nil ? [] : matching(ExerciseFilter(query: query)).filter { !exercises.contains($0) }
+        // A search also finds exercises of other muscles, after the ones of the chosen muscles.
+        let others = query.isEmpty || filter.muscles.isEmpty ? [] : matching(ExerciseFilter(query: query)).filter { !exercises.contains($0) }
         List {
             // First, because the suggestions below leave with the choice of a muscle.
-            if query.isEmpty { Section { MusclePicker(muscle: $filter.muscle, trained: roles, language: language) } }
-            if query.isEmpty, filter.muscle == nil, let suggestions, !suggestions.list.isEmpty {
+            if query.isEmpty { Section { MusclePicker(muscles: $filter.muscles, trained: roles, language: language) } }
+            if query.isEmpty, filter.muscles.isEmpty, let suggestions, !suggestions.list.isEmpty {
                 Section(language.text("Suggested next", "Առաջարկվող հաջորդը") + " · " + title(suggestions.stage)) {
                     ForEach(suggestions.list) { row($0.exercise, prefix: "suggested-", note: note($0.reason)) }
                 }

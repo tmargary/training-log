@@ -84,8 +84,10 @@ final class WebParityTests: XCTestCase {
         }
         let catalog = [("a_bench", "A Bench"), ("pushdown", "Pushdown"), ("squat", "Squat")].map { ExerciseDefinition(id: $0.0, en: $0.1, hy: $0.1, unit: .reps) }
         let profiles = ["a_bench": try profile(["chest": 1, "triceps": 0.5]), "pushdown": try profile(["triceps": 1]), "squat": try profile(["quads": 1])]
-        XCTAssertEqual(ExerciseFilter(muscle: "triceps").apply(to: catalog, profiles: profiles, language: .en).map(\.id), ["pushdown", "a_bench"])
-        XCTAssertEqual(ExerciseFilter(query: "bench", muscle: "triceps").apply(to: catalog, profiles: profiles, language: .en).map(\.id), ["a_bench"])
+        XCTAssertEqual(ExerciseFilter(muscles: ["triceps"]).apply(to: catalog, profiles: profiles, language: .en).map(\.id), ["pushdown", "a_bench"])
+        XCTAssertEqual(ExerciseFilter(query: "bench", muscles: ["triceps"]).apply(to: catalog, profiles: profiles, language: .en).map(\.id), ["a_bench"])
+        XCTAssertEqual(ExerciseFilter(muscles: ["triceps", "chest"]).apply(to: catalog, profiles: profiles, language: .en).map(\.id), ["a_bench", "pushdown"], "An exercise for both comes first")
+        XCTAssertEqual(ExerciseFilter(muscles: ["triceps", "quads"]).apply(to: catalog, profiles: profiles, language: .en).map(\.id), ["pushdown", "squat", "a_bench"], "One of the muscles is enough")
         XCTAssertEqual(ExerciseFilter().apply(to: catalog, profiles: [:], language: .en).count, 3)
     }
 

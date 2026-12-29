@@ -74,7 +74,7 @@ struct MuscleFigures: View {
     let target: Double
     let language: TrainingLanguage
     var isLabelled = true
-    var selected: String? = nil
+    var selected: Set<String> = []
     var select: ((String) -> Void)? = nil
     @Environment(\.bodyFigure) private var bodyFigure
 
@@ -98,8 +98,8 @@ struct MuscleFigures: View {
                 ForEach(Array(regions.enumerated()), id: \.offset) { _, region in
                     let value = values[region.id, default: 0], shape = MuscleShape(commands: region.commands, mirrored: region.mirror)
                     shape.fill(value >= target ? Color.mint : value > 0 ? .orange : .secondary.opacity(0.22))
-                        .opacity(selected == nil || selected == region.id ? 1 : 0.35)
-                    if selected == region.id { shape.stroke(Color.primary, lineWidth: 1.5) }
+                        .opacity(selected.isEmpty || selected.contains(region.id) ? 1 : 0.35)
+                    if selected.contains(region.id) { shape.stroke(Color.primary, lineWidth: 1.5) }
                 }
             }
             .motion(Motion.reveal, value: values)

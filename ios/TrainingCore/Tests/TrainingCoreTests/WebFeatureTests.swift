@@ -206,7 +206,7 @@ struct WebFeatureTests {
         for exercise in library { profiles[exercise.id] = exercise.profile }
         let extras = library.filter { $0.twin == nil }.map(\.definition)
         func search(_ query: String, muscle: String? = nil) -> [ExerciseDefinition] {
-            ExerciseFilter(query: query, muscle: muscle).apply(to: catalog, library: extras, profiles: profiles, language: .en)
+            ExerciseFilter(query: query, muscles: muscle.map { [$0] } ?? []).apply(to: catalog, library: extras, profiles: profiles, language: .en)
         }
         #expect(search("").count == catalog.count)
         #expect(search("kettlebell").contains { $0.id.hasPrefix("repdb-") })

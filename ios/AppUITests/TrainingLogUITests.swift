@@ -331,14 +331,15 @@ final class TrainingLogUITests: XCTestCase {
         app.buttons["minimize-workout"].tap()
 
         app.tabBars.buttons["Library"].tap()
-        let front = app.descendants(matching: .any)["body-front"].firstMatch, filter = app.buttons["filter-muscle"]
-        XCTAssertTrue(filter.waitForExistence(timeout: 5))
-        capture("en-library")
-        filter.tap()
+        let front = app.descendants(matching: .any)["body-front"].firstMatch
         XCTAssertTrue(front.waitForExistence(timeout: 5))
+        capture("en-library")
         tapChest(front)
         XCTAssertTrue(app.buttons["chosen-muscle"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["exercise-bench"].waitForExistence(timeout: 5))
+        capture("en-library-filtered")
+        let bench = app.buttons["exercise-bench"]
+        scroll(to: bench)
+        XCTAssertTrue(bench.exists)
         XCTAssertFalse(app.buttons["exercise-calf"].exists)
         capture("en-filter")
     }
@@ -389,27 +390,25 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(app.buttons["workout-exercise"].firstMatch.waitForExistence(timeout: 10), "The imported session is running")
     }
 
-    func testChoosingAMuscleOnTheBodyFiltersTheLibrary() {
+    func testChoosingMusclesOnTheBodyFiltersTheLibrary() {
         app.launch()
         openTab(2)
-        let front = app.descendants(matching: .any)["body-front"].firstMatch, chosen = app.buttons["chosen-muscle"], filter = app.buttons["filter-muscle"]
-        XCTAssertTrue(filter.waitForExistence(timeout: 15))
-        filter.tap()
-        XCTAssertTrue(front.waitForExistence(timeout: 5))
+        let front = app.descendants(matching: .any)["body-front"].firstMatch, chosen = app.buttons["chosen-muscle"]
+        XCTAssertTrue(front.waitForExistence(timeout: 15))
         capture("en-library-body")
         tapChest(front)
-        // The small figure of the filter's row stays.
-        XCTAssertTrue(waitUntil { !front.exists || front.frame.width < 60 }, "The body closes with a choice")
         XCTAssertTrue(chosen.waitForExistence(timeout: 5))
         XCTAssertEqual(chosen.label, "Chest")
-        XCTAssertTrue(app.buttons["exercise-bench"].waitForExistence(timeout: 5))
         capture("en-library-chest")
+        front.coordinate(withNormalizedOffset: CGVector(dx: 0.42, dy: 0.58)).tap()
+        XCTAssertTrue(waitUntil { chosen.label.hasPrefix("Chest, ") }, "A second muscle is added to the first")
+        capture("en-library-two-muscles")
         chosen.tap()
         XCTAssertTrue(chosen.waitForNonExistence(timeout: 5))
         let search = app.searchFields.firstMatch
         search.tap()
         search.typeText("squat")
-        XCTAssertTrue(filter.waitForNonExistence(timeout: 5), "Results take the place of the filter")
+        XCTAssertTrue(front.waitForNonExistence(timeout: 5), "Results take the place of the body")
     }
 
     func testTheLibraryStaysInPlaceAndARoutineStartsFromItsPage() throws {
