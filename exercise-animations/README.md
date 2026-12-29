@@ -40,7 +40,7 @@ A graphics card (also Apple's) is used when Blender finds one.
 
 ## Add an exercise
 Copy the most similar function in `kit/exercises.py`, change the numbers, run `make.py --check <name>`.
-The check reports hands or feet that miss their place, equipment or arms inside the body, feet below the floor,
+The check reports hands or feet that miss their place, equipment (bars, pads, benches, boxes) or arms inside the body, feet below the floor,
 a rounded back, shrugged shoulders, a trunk that gets too wide, and jumps. Then look at `--still 0 0.5 1`.
 Names are the exercise ids of the app, except `standing_db_ohp` and `barbell_curl`, which stand for ids in the extended list (see `SAME`). Ready-made parts for machines are in `kit/machines.py`: `seat`, `backed`, `cabinet` (weight tower), `stack` and `pulley` (cable station), `T` and `R` (bent square and round tubes); `at('back:lo:hi:width')` is a pad that fits the back. A gear function there replaces the one of the same name in `kit/exercises.py`.
 An exercise says where hands, feet and hips go. `kit/human.py` then lets the body join in: on a free pull the hands may reach further than written, and a hanging body hangs lower; the check compares places before that.

@@ -221,7 +221,7 @@ like('kettlebell-sumo-deadlift','conv_dl',lambda k,at:kettlebell(at),lambda g,k:
 like('kettlebell-deadlift','conv_dl',lambda k,at:kettlebell(at),lambda g,k:X.pulled(With(g,k,dict(foot=lambda g,_,x,z,y=0.,**kw:g.foot(x,z,y=.016,**kw),hand=lambda g,_,x,y,z,t:g.hand(x,y,z+.17*k*k,t,straight=.3),trunk=lambda g,_,a,**kw:g.trunk(a-.16*sin(pi*k*.93),**kw))),k,.06,.10,IN,y0=.29,y1=.865,feet=.15),view=62)
 like('dumbbell-deadlift','conv_dl',db,lambda g,k:X.pulled(g,k,.29,.06,(-.25,0,1),hy=.55,y0=.27,y1=.835,feet=.13),view=62)
 like('pause-deadlift','conv_dl');like('rack-pull','conv_dl',lambda k,at:barbell(yz(at))+[('box',(s*.55,.235,.15),(.10,.47,.30),'frame') for s in(1,-1)],lambda g,k:DL(g,.42+.58*k),main=['glutes','erectors','upper_traps'],help=['hamstrings','lats','forearm_flexors'])
-like('deficit-deadlift','conv_dl',lambda k,at:barbell(yz(at))+[('box',(0,.03,.04),(.52,.06,.42),'frame')],lambda g,k:X.pulled(With(g,k,dict(foot=lambda g,_,x,z,y=0.,**kw:g.foot(x,z,y=.06,**kw))),k,.26,.15,IN,hy=.60,hz=-.28,y0=.235,y1=.84))
+like('deficit-deadlift','conv_dl',lambda k,at:barbell(yz(at))+[('box',(0,.024,.04),(.52,.048,.42),'frame')],lambda g,k:X.pulled(With(g,k,dict(foot=lambda g,_,x,z,y=0.,**kw:g.foot(x,z,y=.06,**kw))),k,.26,.15,IN,hy=.60,hz=-.28,y0=.235,y1=.84))
 RD=f('rdl');like('stiff-leg-deadlift','rdl',None,mod(RD,hips=lambda g,k,y,z:g.hips(.90-.025*k,-.02-.17*k),trunk=lambda g,k,a:g.trunk(a*1.05)))
 like('ez-bar-romanian-deadlift','rdl',ezbig);like('banded-romanian-deadlift','rdl',under_feet)
 like('smith-machine-rdl','rdl',lambda k,at:smith(at,.13),lambda g,k:g.add(g.fist()[0][...,2:]-.13,30) or RD(With(g,k,dict(hips=lambda g,_,y,z:g.hips(y,z-.02*k))),k))
@@ -240,12 +240,12 @@ def thr_gear(st):
     return fn
 like('cable-pull-through','rdl',thr_gear(1),pull_thr(0),main=['glutes','hamstrings'],help=['erectors'],starts_up=False,view=75);like('band-pull-through','rdl',thr_gear(0),pull_thr(0),main=['glutes','hamstrings'],help=['erectors'],starts_up=False,view=75)
 # ---------------- bridges and thrusts
-HT=f('hip_thrust');GB=f('glute_bridge');shoulder_bench=[('box',(0,.21,-.50),(1.1,.42,.34),'pad')]
+HT=f('hip_thrust');GB=f('glute_bridge');shoulder_bench=[('box',(0,.1975,-.50),(1.1,.395,.34),'pad')]
 def on_hips(g,y,x,thumb,w=22):g.hand(x,y,.03,thumb,w=w,straight=.4);g.elbow(.8,-.1,-.5,w=.6)
 HTx=lambda x,th,up=0.:mod(HT,hand=lambda g,k,_,y,z,t,**kw:g.hand(x,y+up+.025*(1-k),z,th,**kw))
 like('dumbbell-hip-thrust','hip_thrust',lambda k,at:one_db((at('fist_l')[0]+at('fist_r')[0])/2,(1,0,0),.065,.105)+shoulder_bench,HTx(.17,IN,.035));like('kettlebell-hip-thrust','hip_thrust',lambda k,at:kettlebell(at,down=(0,-.05,1))+shoulder_bench,mod(HT,hand=lambda g,k,_,y,z,t,**kw:g.hand(.10,y+.06+.03*(1-k),-.09,IN,**kw)))
 like('smith-machine-hip-thrust','hip_thrust',lambda k,at:smith(at,.03)+shoulder_bench);knees=lambda k,at:[('rod',pt(at(q+'_lowleg'),(0,0,-.10)),pt(at(q+'_lowleg'),(0,.0,-.055)),.090,'pad') for q in 'lr']+[strap(pt(at('l_lowleg'),(0,.08,-.08)),pt(at('r_lowleg'),(0,.08,-.08)),.012)]
-like('banded-hip-thrust','hip_thrust',plus(knees,lambda k,at:shoulder_bench),lambda g,k:(HT(With(g,k,dict(hand=0,elbow=0)),k),g.at('l_wrist',.42,.455,-.40,w=12),g.elbow(1,.0,-.2,w=.6)),main=['glutes','side_glutes'],help=['hamstrings','quads'])
+like('banded-hip-thrust','hip_thrust',plus(knees,lambda k,at:shoulder_bench),lambda g,k:(HT(With(g,k,dict(hand=0,elbow=0)),k),g.at('l_wrist',.42,.475,-.40,w=12),g.elbow(1,.35,-.1,w=1.5)),main=['glutes','side_glutes'],help=['hamstrings','quads'])
 like('banded-glute-bridge','glute_bridge',knees,main=['glutes','side_glutes'],help=['hamstrings']);like('glute-bridge-hold','glute_bridge',None,fixed(GB,.97),**HOLD)
 like('barbell-glute-bridge','glute_bridge',bb,lambda g,k:(GB(With(g,k,dict(palm=0,add=0)),k),g.hand(.34,.145+.215*k+.165,.0,IN,w=22,straight=.4),g.elbow(1,-.3,-.2,w=.6)))
 like('balance-dome-glute-bridge','glute_bridge',lambda k,at:dome(at,.17,.42),lambda g,k:GB(With(g,k,dict(foot=lambda g,_,x,z,y=0.,**kw:g.foot(x,.38,y=.175,**kw))),k))
@@ -438,6 +438,6 @@ def gb1(g,k):bridge1(GB,0)(g,k);r=g.r;r.add(r.P('l_lowarm')[...,1:2]-.060,10)
 like('single-leg-glute-bridge','glute_bridge',none,gb1,**L1);like('single-leg-glute-bridge-hold','glute_bridge',none,fixed(gb1,.97),**dict(HOLD,**L1))
 def ht1(g,k):
     y=.27+.24*k;t=.95+.62*k
-    for s in both(g):s.hips(y,0);s.trunk(t);s.head(t-.75-.05*k);s.at('l_wrist',.42,.455,-.40,w=12);s.elbow(1,.0,-.2,w=.6)
+    for s in both(g):s.hips(y,0);s.trunk(t);s.head(t-.75-.05*k);s.at('l_wrist',.42,.485,-.40,w=20);s.upperarm(.80,.05+.30*(1-k),-.60,w=4);s.forearm(.10,-.05,.99,w=.01+4*k**4)
     g.pelvis();g.foot(.12,.47,y=.014,turn=.1);g.kneex(.13);r=g.r;r.thigh(.03,.45+.0*k,.85,w=12);r.shin(0,-.55,.75,w=8);r.toes(0,.3,.9,w=1)
 like('single-leg-hip-thrust','hip_thrust',lambda k,at:list(shoulder_bench),ht1,**L1);like('single-leg-hip-thrust-hold','hip_thrust',lambda k,at:list(shoulder_bench),fixed(ht1,.97),**dict(HOLD,**L1))

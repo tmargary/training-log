@@ -107,7 +107,7 @@ def incline_db_gear(k,at):
 @exercise(['glutes'],['hamstrings','quads','adductors'],view=70,lying=-pi/2,sit=True)
 def hip_thrust(g,k):
     y=.27+.24*k;g.hips(y,-.0);t=.95+.62*k;g.trunk(t);g.head(t-.75-.05*k);g.foot(.17,.47,y=.014,turn=.25);g.kneex(.19);g.hand(.33,y+.152,.03,IN,w=25,straight=.4);g.elbow(.8,-.1,-.5,w=.6)
-hip_thrust_gear=lambda k,at:barbell((0,*at('fist_l')[0][1:]))+[('box',(0,.21,-.50),(1.1,.42,.34),'pad')]
+hip_thrust_gear=lambda k,at:barbell((0,*at('fist_l')[0][1:]))+[('box',(0,.1975,-.50),(1.1,.395,.34),'pad')]
 
 # ---- machines
 U=lambda a:np.array([0,cos(a),-sin(a)])            # up along a trunk that leans back by a
@@ -556,7 +556,7 @@ def wallhand(g,x,y,z):
 @exercise(['lower_chest','upper_chest'],['triceps','front_delts'],view=98,flat=True,starts_up=True)
 def wall_push(g,k):
     a=.30+.12*k;A=A_([.12,.10+.03*k,-.30]);h=A+A_([0,cos(a),sin(a)])*.835;g.hips(h[1],h[2]);g.trunk(-a);g.head(-a*.9);g.at('l_foot',*A);g.at('l_ball',.13,.030,-.17);wallhand(g,.27,1.27,.62);g.elbow(.8,-.7,-.3,w=1.)
-wall_push_gear=lambda k,at:[('box',(0,1.05,.66),(1.5,2.1,.06),'frame')]
+wall_push_gear=lambda k,at:[('box',(0,1.05,.674),(1.5,2.1,.06),'frame')]
 @exercise(['biceps'],['brachialis','forearm_flexors'],view=42,tilt=.25,sit=True,lying=-.7,ref=lambda k:{'clavicle_rz':-.12})
 def incline_db_curl(g,k):
     a=.10+2.0*k;g.hips(.50,0);g.trunk(.72);g.head(.55);g.foot(.20,.42,turn=.2);g.upperarm(.30,-1,-.08+.10*k);g.forearm(.26,-cos(a),sin(a));g.thumb(1,sin(a)*.2,cos(a)*.2,w=3)
@@ -586,13 +586,13 @@ LEG=(['quads','glutes'],['hamstrings','adductors'])
 def ssquat(g,k,rear):
     """Split squat: left foot in front; rear = how the back foot stands."""
     one_leg(g,.83-.33*k,.0-.07*k,-.10-.16*k);g.foot(.09,.30,turn=.05);g.kneex(.10,6);rear(g.r)
-def rear_bench(s):s.at('l_foot',.10,.505,-.60,w=20);s.toes(0,-.42,-1,w=4);s.kneex(.11,4)
+def rear_bench(s):s.at('l_foot',.10,.515,-.60,w=20);s.toes(0,-.26,-1,w=5);s.kneex(.11,4)
 def rear_floor(s):onto_toes(s,.10,-.42,1.);s.kneex(.11,4)
 @exercise(*LEG,view=60,**ONE)
 def bss(g,k):
     ssquat(g,k,rear_bench)
     for s in both(g):hang(s,.18)
-BENCH_X=[('box',(0,.405,-.66),(.80,.07,.30),'pad')]+[('box',(s*.32,.18,-.66),(.06,.37,.06),'frame') for s in(1,-1)]+[('box',(s*.32,.02,-.66),(.06,.04,.40),'frame') for s in(1,-1)]
+BENCH_X=[('box',(0,.405,-.755),(.80,.07,.30),'pad')]+[('box',(s*.32,.18,-.755),(.06,.37,.06),'frame') for s in(1,-1)]+[('box',(s*.32,.02,-.755),(.06,.04,.40),'frame') for s in(1,-1)]
 bss_gear=lambda k,at:dumbbells(at)+BENCH_X
 def lunge_back(g,k):
     p=smo(k/.62);one_leg(g,.90-.39*smo(k*.9+.05)-.02*k,-.02-.27*k,-.03-.12*k);g.foot(.09,.0,turn=.05);g.kneex(.10,6);step(g.r,.09,-.70*p,.09*sin(pi*p),p);g.r.kneex(.10,4)

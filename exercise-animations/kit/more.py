@@ -267,7 +267,7 @@ SQD=dict(z=-.22,up=(0,.72,.70),look=(0,.9,.45),b=dict(T=(.25,-.18,.95),S=(.0,-.9
 JMP=merge(STAND,dict(b=dict(T=(.08,-1,.04),F=(.03,-.95,.3),A=(.12,-.55,.83),B=(0,-.1,1))))
 P('jump-squat',merge(JMP,SQD),JMP,via=[(.55,dict(b=dict(F=(.12,-.6,.8),A=(.12,-.95,.3),B=(0,-.8,.6))))],floor=hop(.30),work=.55,back=.65,hold=0.,rest=.35,view=55)
 BOX=.50
-P('box-jump',merge(JMP,dict(SQD,z=-.62)),merge(STAND,dict(z=.10)),via=[(.5,merge(JMP,dict(z=-.42,b=dict(A=(.12,.2,1),B=(0,.3,1))))),(.78,dict(z=.0,up=(0,.80,.6),b=dict(T=(.2,.25,.95),S=(0,-1,-.3),F=(.1,-.36,.92),A=(.2,-.3,.9),B=(0,.0,1))))],floor=lambda k:0. if k<.42 else .0+(BOX+.06)*min(1,(k-.42)/.36)-(.06*max(0,min(1,(k-.78)/.08))),gear=lambda k,at:[('box',(0,BOX/2,.20),(.70,BOX,.55),'frame')],work=1.1,back=1.3,hold=.5,view=66)
+P('box-jump',merge(JMP,dict(SQD,z=-.62)),merge(STAND,dict(z=.10)),via=[(.5,merge(JMP,dict(z=-.42,b=dict(A=(.12,.2,1),B=(0,.3,1))))),(.64,dict(z=-.36,up=(0,.88,.48),b=dict(T=(.16,.10,.99),S=(0,-1,-.25),F=(.08,-.2,.98),A=(.2,-.1,1),B=(0,.1,1)))),(.80,dict(z=.0,up=(0,.80,.6),b=dict(T=(.2,.25,.95),S=(0,-1,-.3),F=(.1,-.36,.92),A=(.2,-.3,.9),B=(0,.0,1))))],floor=lambda k:0. if k<.42 else .0+(BOX+.08)*smo((k-.42)/.24)-.08*smo((k-.74)/.10),gear=lambda k,at:[('box',(0,BOX/2,.20),(.70,BOX,.55),'frame')],work=1.1,back=1.3,hold=.5,view=66)
 LJ=lunge(.42,.36,-.44,b={});LJ=dict(up=(0,1,.12),l=dict(T=(.05,-.25,.97),S=(0,-1,-.05),F=(.1,-.36,.92),A=(.12,-.85,-.5),B=(0,-.3,.95)),r=dict(T=(.05,-.95,-.32),S=(0,-.42,-.91),F=(0,-.90,.42),A=(.12,-.75,.66),B=(0,.6,.8)))
 MIDJ=dict(up=UPR,b=dict(T=(.05,-1,0),S=(0,-1,-.1),F=(.03,-.92,.4),A=(.12,-1,0),B=(0,-.1,1)))
 P('plyo-lunge',LJ,loop=[(0,{}),(.10,{}),(.34,merge(LJ,MIDJ)),(.5,swap(LJ)),(.60,swap(LJ)),(.84,merge(LJ,MIDJ))],floor=lambda p:.22*max(0.,sin(pi*min(1,max(0,((p%.5)-.17)/.30)))),cycle=2.6,poses=79,view=62)
@@ -681,7 +681,7 @@ P('stability-ball-wall-squat',BWS,dict(y=.46,z=0,b=dict(T=(.12,-.02,1),A=(.18,-1
 P('bodyweight-overhead-press',merge(STAND,dict(b=dict(A=(.62,-.78,.12),B=(-.02,1,.10),N=(-1,0,0)))),dict(b=dict(A=(.18,1,.05),B=(.0,1,.0),lift=.35)),view=24,flat=False)
 P('doorway-chest-stretch',merge(STAND,dict(l=dict(foot=(.12,.08,.10),F=(.1,-.36,.92)),r=dict(foot=(.12,.08,-.18),F=(.15,-.36,.92)),b=dict(T=None,S=None,A=(1,-.05,-.02),B=(.02,1,.0),H=(0,1,.05),N=(-1,0,0)),firm=True,y=.868,z=-.05)),dict(y=.865,z=.01,up=(0,1,.06),b=dict(A=(.93,-.02,-.30),back=-.3)),gear=lambda k,at:[('box',(s_*(abs(float(at('l_wrist')[0]))+.055),1.05,float(at('l_wrist')[2])+.095),(.10,2.1,.09),'frame') for s_ in(1,-1)]+[('box',(0,2.13,float(at('l_wrist')[2])+.085),(1.15,.10,.09),'frame')],view=26,**ST('lower_chest','front_delts'))
 P('wall-hamstring-stretch',merge(FLOOR,dict(l=dict(T=(.02,.93,.36),S=(.0,.93,.36),F=(.05,.35,-.94)),b=SIDEA)),gear=lambda k,at:[('box',(.17,.75,float(at('l_foot')[2])+.10),(.20,1.5,.07),'frame')],view=100,**ST('hamstrings'))
-P('legs-up-the-wall',merge(FLOOR,dict(b=dict(LEGF(1.50),F=(.05,.35,-.94)),l=SIDEA,r=SIDEA)),gear=lambda k,at:[('box',(0,.70,float(at('l_foot')[2])+.09),(1.1,1.4,.05),'frame')],view=102,**ST('hamstrings'))
+P('legs-up-the-wall',merge(FLOOR,dict(b=dict(LEGF(1.50),F=(.05,.35,-.94)),l=SIDEA,r=SIDEA)),gear=lambda k,at:[('box',(0,.70,float(at('l_foot')[2])+.105),(1.1,1.4,.05),'frame')],view=102,**ST('hamstrings'))
 def palm_wall(k,at):return [('box',(0,1.05,float(at('l_wrist')[2])+.065),(1.2,2.1,.05),'frame')]
 P('standing-calf-stretch',dict(y=.86,z=-.12,up=(0,1,.12),l=flat_(.10,.22),r=dict(foot=(.10,.085,-.42),F=(.05,-.36,.93)),b=dict(lift=.2,wrist=(.18,1.30,.58),H=(0,1,.05),N=(-1,0,0),A=(.3,-.6,.7))),dict(y=.80,z=.02,up=(0,.96,.28),b=dict(A=(.45,-.75,.5))),gear=palm_wall,view=100,**ST('calves'))
 def gait(p,z,a,h):
@@ -765,7 +765,7 @@ def sitm(y=.545,**b):return dict(firm=True,y=y,z=0,up=UPR,b=dict(dict(T=(.16,-.0
 def back_pad(k,at):
     h=(at('l_upleg')+at('r_upleg'))/2;n=(at('l_uparm')+at('r_uparm'))/2;u=(n-h)/np.linalg.norm(n-h);f_=np.cross(A_([1.,0,0]),u);c=h+u*.36-f_*.185;o=[('rod',pt(c,(-.22,0,0)),pt(c,(.22,0,0)),.06,'pad')]
     for s_ in(1,-1):o+=[('rod',pt(c,(s_*.22,0,0)),(s_*.30,float(h[1]),float(h[2])-.04),.02,'frame'),('box',(s_*.33,.28,-.04),(.06,.56,.07),'frame'),('box',(s_*.33,.03,.0),(.06,.06,.7),'frame')]
-    return seat_at(.455)+o+machines.cabinet(0,-.70,.28*k,1.45,back=-1)
+    return seat_at(.412,-.16,.20)+o+machines.cabinet(0,-.70,.28*k,1.45,back=-1)
 seat_at=lambda y,z0=-.16,z1=.24:machines.seat(None,z0,z1,y=y)
 P('machine-back-extension',merge(sitm(own=1,A=(.30,-.80,.52),B=(-.86,.42,.28),H=(-.9,.3,.1),N=(0,1,.2)),dict(up=(0,.72,.70),bend=.15,look=(0,.85,.55))),dict(up=(0,.95,-.30),bend=0.,look=(0,1,-.1)),gear=back_pad,floor=None,view=70,main=['erectors'],help=['glutes'])
 SAME['repdb-machine-chest-fly']='pec_deck'
