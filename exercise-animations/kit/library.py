@@ -2,6 +2,7 @@
     like(id, base, gear, **changes)      a copy of base with other things in the hands or around the figure
     mod(movement, hand=…, foot=…)        a movement in which some of the instructions are replaced
 SAME maps an id to the exercise whose animation shows exactly the same thing."""
+import machines      # first: its machines take the place of the plain ones
 from exercises import *
 import balls
 import exercises as X
@@ -52,7 +53,7 @@ strap=lambda a,b,r=.007:('rod',pt(a),pt(b),r,'cable')
 under_feet=lambda k,at:[strap(at('fist_'+q)[0],at(q+'_ball')*[1,0,1]+A_([0,.012,-.02])) for q in 'lr']+[strap(at('l_ball')*[1,0,1]+A_([0,.012,-.02]),at('r_ball')*[1,0,1]+A_([0,.012,-.02]))]
 def cable(p,x=0.):
     """A straight bar on a cable from the point p."""
-    b=p[2]+(.10 if p[2]>0 else -.10);return lambda k,at:[bar(yz(at),.26),('rod',yz(at),p,.004,'cable')]+pulley(p)+[('box',(p[0],.50,b),(.09,1.0,.07),'frame'),('box',(p[0],.03,b),(.44,.06,.36),'frame')]
+    b=p[2]+(.14 if p[2]>0 else -.14);return lambda k,at:[bar(yz(at),.26),('rod',yz(at),p,.004,'cable')]+pulley(p)+stack(p[0],b,.40*k)
 
 # ---------------- lying presses
 like('floor-press','db_floor_press',bb,mod(f('db_floor_press'),hand=lambda g,k,x,y,z,t=IN:g.hand(.38,y,z,t)))
@@ -220,7 +221,7 @@ like('kettlebell-sumo-deadlift','conv_dl',lambda k,at:kettlebell(at),lambda g,k:
 like('kettlebell-deadlift','conv_dl',lambda k,at:kettlebell(at),lambda g,k:X.pulled(With(g,k,dict(foot=lambda g,_,x,z,y=0.,**kw:g.foot(x,z,y=.016,**kw),hand=lambda g,_,x,y,z,t:g.hand(x,y,z+.17*k*k,t,straight=.3),trunk=lambda g,_,a,**kw:g.trunk(a-.16*sin(pi*k*.93),**kw))),k,.06,.10,IN,y0=.29,y1=.865,feet=.15),view=62)
 like('dumbbell-deadlift','conv_dl',db,lambda g,k:X.pulled(g,k,.29,.06,(-.25,0,1),hy=.55,y0=.27,y1=.835,feet=.13),view=62)
 like('pause-deadlift','conv_dl');like('rack-pull','conv_dl',lambda k,at:barbell(yz(at))+[('box',(s*.55,.235,.15),(.10,.47,.30),'frame') for s in(1,-1)],lambda g,k:DL(g,.42+.58*k),main=['glutes','erectors','upper_traps'],help=['hamstrings','lats','forearm_flexors'])
-like('deficit-deadlift','conv_dl',lambda k,at:barbell(yz(at))+[('box',(0,.03,.04),(.52,.06,.42),'frame')],lambda g,k:X.pulled(With(g,k,dict(foot=lambda g,_,x,z,y=0.,**kw:g.foot(x,z,y=.06,**kw))),k,.26,.15,IN,hy=.60,hz=-.28,y0=.235,y1=.895))
+like('deficit-deadlift','conv_dl',lambda k,at:barbell(yz(at))+[('box',(0,.03,.04),(.52,.06,.42),'frame')],lambda g,k:X.pulled(With(g,k,dict(foot=lambda g,_,x,z,y=0.,**kw:g.foot(x,z,y=.06,**kw))),k,.26,.15,IN,hy=.60,hz=-.28,y0=.235,y1=.84))
 RD=f('rdl');like('stiff-leg-deadlift','rdl',None,mod(RD,hips=lambda g,k,y,z:g.hips(.90-.025*k,-.02-.17*k),trunk=lambda g,k,a:g.trunk(a*1.05)))
 like('ez-bar-romanian-deadlift','rdl',ezbig);like('banded-romanian-deadlift','rdl',under_feet)
 like('smith-machine-rdl','rdl',lambda k,at:smith(at,.13),lambda g,k:g.add(g.fist()[0][...,2:]-.13,30) or RD(With(g,k,dict(hips=lambda g,_,y,z:g.hips(y,z-.02*k))),k))
@@ -297,7 +298,7 @@ like('bench-dips','dip',main=['triceps'],help=['lower_chest','front_delts'],gear
 like('straight-bar-dips','dip',lambda k,at:[('rod',(-.62,1.10,.10),(.62,1.10,.10),.018,'steel')]+[('box',(s*.62,.55,.10),(.07,1.12,.07),'frame') for s in(1,-1)]+[('box',(s*.62,.03,.10),(.07,.06,.8),'frame') for s in(1,-1)],mod(f('dip'),hips=lambda g,k,y,z:g.hips(1.11-.24*k,-.12-.15*k),trunk=lambda g,k,a:g.trunk(-.10-.50*k),hand=lambda g,k,x,y,z,t:g.hand(.25,y,.10,IN)),main=['triceps','lower_chest'])
 like('triceps-dip-hold-bars','dip',None,fixed(f('dip'),.06),**HOLD);like('triceps-dip-hold-bench','dip',gear_of('repdb-bench-dips'),fixed(bench_dips,.10),view=62,main=['triceps'],help=['lower_chest','front_delts'],**HOLD)
 def assist(k,at):
-    y=float(at('l_lowleg')[1])-.075;z=float(at('l_lowleg')[2]);return [('box',(0,y,z-.10),(.36,.05,.42),'pad'),('box',(0,.03,-.30),(.6,.06,.9),'frame'),('rod',(0,y,z-.28),(0,.62,-.92),.022,'frame'),('box',(0,1.0,-.95),(.08,2.0,.08),'frame')]
+    y=float(at('l_lowleg')[1])-.075;z=float(at('l_lowleg')[2]);T=machines.T;return [('box',(0,y,z-.10),(.38,.07,.44),'pad'),T((0,y-.05,z+.04),(0,y-.05,z-.26),(0,.62,-.86),w=.06,h=.07,bend=.12),*machines.hub((0,.62,-.88),r=.06),T((0,.05,-.92),(0,.66,-.90),w=.09,h=.09),T((0,.045,-.42),(0,.045,-1.16),w=.08,h=.06)]+machines.cabinet(0,-1.16,.30*(1-k),1.55)
 KN=dict(thigh=lambda g,k,*a,**kw:g.thigh(.06,-1,.03),shin=lambda g,k,*a,**kw:g.shin(0,-.02,-1),toes=lambda g,k,*a,**kw:g.toes(0,-.35,-1,w=2))
 like('assisted-dips','dip',lambda k,at:gear_of('dip')(k,at)+assist(k,at),mod(f('dip'),hips=lambda g,k,y,z:g.hips(y+.0,z),**KN))
 like('assisted-pull-ups','pull_up',lambda k,at:pull_up_gear(k,at)+assist(k,at),mod(f('pull_up'),foot=lambda g,k,*a,**kw:(g.thigh(.06,-1,.03),g.shin(0,-.02,-1),g.toes(0,-.35,-1,w=2))))
@@ -310,9 +311,7 @@ like('barbell-calf-raise','calf',plus(bb,step_),bar_calf);like('smith-machine-ca
 like('calf-raise-hold','calf',step_,fixed(CA,.97),**HOLD)
 def mcalf(g,k):CA(With(g,k,dict(upperarm=0,forearm=0,thumb=0)),k);g.fistat(g.P('l_uparm')+A_([.03,.03,.17]),25);g.thumb(0,.3,1,w=1,straight=.4);g.elbow(.5,-1,.1,w=.8)
 def mcalf_gear(k,at):
-    o=step_(k,at)+post(.0,-.42,2.05)
-    for q,s in(('l',1),('r',-1)):c=at(q+'_uparm')+A_([-s*.03,.10,0]);o+=[('rod',pt(c,(0,0,-.10)),pt(c,(0,0,.10)),.042,'pad'),('rod',pt(c,(s*.02,.03,-.10)),(s*.12,float(c[1])+.03,-.42),.02,'frame'),('rod',pt(c,(s*.06,-.02,.12)),pt(c,(s*.06,-.02,.24)),.014,'steel')]
-    return o+[('rod',(-.14,float(at('l_uparm')[1])+.13,-.42),(.14,float(at('l_uparm')[1])+.13,-.42),.02,'frame'),('box',(0,.03,-.2),(.10,.06,.7),'frame')]
+    return machines.mcalf(k,at,step_(k,at))
 like('machine-calf-raise','calf',mcalf_gear,mcalf)
 # ---------------- wrists
 SAME['repdb-wrist-curl']='db_wrist_curl'
@@ -324,7 +323,7 @@ like('db-reverse-wrist-curl','db_wrist_curl',None,rwrist,main=['forearm_extensor
 like('cable-wrist-curl','repdb-barbell-wrist-curl',lambda k,at:cable((0,.10,1.05))(k,at)+flat_bench(at('seat'),-.45,.22))
 # ---------------- push-ups and planks
 PU=f('push_up');PL=f('plank');pal=lambda x,e=(.75,.5,-.65),z=.04,y=.048:dict(palm=lambda g,k,_,z0,**kw:g.palm(x,z,y=y),elbow=el(*e))
-like('close-grip-push-ups','push_up',None,mod(PU,**pal(.17,(.25,.4,-1))),main=['triceps','lower_chest'],help=['front_delts','upper_chest']);like('diamond-push-ups','push_up',None,mod(lambda g,k:PU(g,.66*k),**pal(.09,(1,.3,-.6),.03)),main=['triceps','lower_chest'],help=['front_delts','upper_chest']);like('wide-grip-push-ups','push_up',None,mod(PU,**pal(.40,(1,.5,-.2))))
+like('close-grip-push-ups','push_up',None,mod(PU,**pal(.20,(.45,.4,-1))),main=['triceps','lower_chest'],help=['front_delts','upper_chest']);like('diamond-push-ups','push_up',None,mod(lambda g,k:PU(g,.66*k),**pal(.09,(1,.3,-.6),.03)),main=['triceps','lower_chest'],help=['front_delts','upper_chest']);like('wide-grip-push-ups','push_up',None,mod(PU,**pal(.40,(1,.5,-.2))))
 like('high-plank','plank',none,fixed(PU,.02),starts_up=False,flat=True,**{k:v for k,v in HOLD.items() if k!='starts_up'})
 def raised(h,top=0.,z=-1.26):
     """Push-up with the feet on something of height h or the hands on something of height top."""
@@ -372,7 +371,7 @@ like('one-arm-kettlebell-row','bent_barbell_row',kb1,supp(mod(row,hand=lambda g,
 like('single-arm-chest-supported-dumbbell-row','cs_row',lambda k,at:db1(k,at)+prone_bench(at),one(f('cs_row'),lambda s:s.upperarm(.20,-1,.08) or s.forearm(.10,-1,.1)),**L1)
 def lat1(g,k):
     f('lat_pd')(With(g,k,dict(hand=lambda g,_,x,y,z,t:g.hand(.22+.04*k,y,z,(-1+k,0,.2+k)),elbow=el(.35,-1,-.1))),k);f('lat_pd')(With(g.r,k,NOARM),k);g.pelvis();s=g.r;s.upperarm(.3,-1,.2);s.forearm(-.1,-.35,1);s.thumb(-.7,.1,.4,w=1)
-def lat1_gear(k,at):c,a=at('fist_l');y=float(c[1]);return [('rod',pt(c,-a*.06),pt(c,a*.06),.015,'steel'),('rod',pt(c),(.10,2.2,.16),.004,'cable'),('rod',(-.22,at('knee')+.055,.33),(.22,at('knee')+.055,.33),.05,'pad')]+flat_bench(at('seat'),-.16,.24)+stack(0,.80,1.62-y)
+def lat1_gear(k,at):c,a=at('fist_l');y=float(c[1]);return [('rod',pt(c,-a*.06),pt(c,a*.06),.015,'steel'),('rod',pt(c),(0,2.16,.16),.004,'cable')]+machines.pulldown(k,at,1.62-y)
 like('one-arm-lat-pulldown','lat_pd',lat1_gear,lat1,ref=lambda k:{'l_clavicle_ry':.35*(1-k),'l_clavicle_rz':-.1*k},**L1)
 SR=f('seated_row')
 def sr1(g,k):SR(g,k);SR(With(g.r,k,NOARM),k);g.pelvis();s=g.r;s.upperarm(.15,-1,.35);s.forearm(-.05,-.45,1);s.thumb(-.7,.3,.3,w=1)

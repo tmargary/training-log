@@ -4,7 +4,7 @@ import os
 for v in('OMP_NUM_THREADS','OPENBLAS_NUM_THREADS'):os.environ[v]='1'
 os.environ['NO_PACE']='1'
 import sys,json;from pathlib import Path;R=Path(__file__).resolve().parents[1];sys.path.insert(0,str(R/'kit'))
-import numpy as np,move,exercises
+import numpy as np,move,exercises,solve as so
 from multiprocessing import Pool
 b=move.figure();FILE=R/'kit'/'pace.json'
 def one(id):
@@ -14,7 +14,7 @@ def one(id):
     s=move.steps(b,P,False)/1000;far=float(s.sum())
     if s.max()<.03 and far<2.3:return id,None      # even enough as it is
     w=.35/(n-1)*far+.65*s;w=np.convolve(np.pad(w,3,'edge'),np.ones(7)/7,'valid');c=np.r_[0,np.cumsum(w)];c/=c[-1];g=np.linspace(0,1,41);k=np.interp(g,c,K);k[0],k[-1]=0,1
-    return id,dict(poses=int(np.clip(np.ceil(1.7*far/.055),61,181))|1,k=k.round(4).tolist())
+    return id,dict(poses=int(np.clip(np.ceil(1.7*(1+so.SKEW)*far/.055),61,181))|1,k=k.round(4).tolist())
 if __name__=='__main__':
     names=['repdb-'+n.removeprefix('repdb-') for n in sys.argv[1:]] or [n for n,x in exercises.E.items() if x.get('loose') and 'at' in x and not x.get('cycle')];o=json.loads(FILE.read_text()) if FILE.exists() else {}
     with Pool(max(1,(os.cpu_count() or 2))) as p:

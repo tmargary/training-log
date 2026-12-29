@@ -1,2 +1,4 @@
-{"mannequin":"#9c9b99","main_muscle":"#f0520f","main_dark":"#8f2408","helping_muscle":"#e8a27c","edge_glow":"#9db8ff","shorts":"#15171a","helping_strength":0.6,"muscle_relief_mm":5.5,"swell_mm":2.5,"groove_shade":0.28,"face":0.45,"shorts_leg":0.42,"shorts_waist":0.10,
-"steel":"#b9bec6","plate":"#2b2e34","pad":"#24262b","frame":"#565b66","cable":"#8a8f98","background":"#1b2029","background_glow":"#2c323d","size":1080,"quality":24}
+{"mannequin":"#8f9093","main_muscle":"#ff5a0a","main_core":"#ff8a00","main_dark":"#8a1f02","helping_muscle":"#ee7410","edge_glow":"#6fb6ff","edge_light":4.0,"muscle_light":0.30,"rim_colour":"#7f9dff","rim_light":2.6,"rim_width":5.5,"glow":1.0,"shorts":"#15171a","helping_strength":0.72,"muscle_relief":1.0,"swell_mm":3,"bulge":0.9,"core_strength":0.42,"groove_shade":0.28,"face":0.12,"shorts_leg":0.42,"shorts_waist":0.10,
+"fill":0.16,"lights":[[78,0.9,[1,0.97,0.94]],[10,2.4,[0.85,0.92,1]],[150,1.0,[0.50,0.62,1]],[95,0.9,[0.55,0.66,1]]],
+"light_places":[[-0.95,0.95,3.2],[1.0,0.2,3.2],[2.6,0.75,2.8],[-2.4,0.6,2.8]],
+"steel":"#b9bec6","plate":"#2b2e34","pad":"#24262b","frame":"#3a3e47","cable":"#8a8f98","iron":"#24262b","grip":"#141518","cover":"#1d2026","background":"#1b2029","background_glow":"#2c323d","size":1080,"quality":24}
