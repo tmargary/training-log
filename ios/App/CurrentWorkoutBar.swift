@@ -37,85 +37,46 @@ private extension View {
     func fitsBar() -> some View { dynamicTypeSize(...DynamicTypeSize.xLarge).accessibilityShowsLargeContentViewer() }
 }
 
-/// The plan on screen, which the bar above the tab bar offers to start.
-@MainActor
-@Observable
-final class PlanOffer {
-    fileprivate var model: PlanningViewModel?
-    fileprivate var start: (WorkoutPlan) -> Void = { _ in }
-    fileprivate var plan: WorkoutPlan? { model?.startablePlan }
-}
-
-private struct StartPlanBar: View {
-    let plan: WorkoutPlan
-    let offer: PlanOffer
-    let language: TrainingLanguage
-
-    var body: some View {
-        Button { offer.start(plan) } label: {
-            StartPlanLabel(plan: plan, language: language)
-                .lineLimit(1).minimumScaleFactor(0.7)
-                .padding(.horizontal, 18)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .foregroundStyle(.white)
-                .background(Color.prominentFill, in: Capsule())
-                .contentShape(Capsule())
-        }
-        .buttonStyle(PunchButtonStyle(isFilled: false))
-        .fitsBar()
-        .disabled(offer.model?.isUpdating ?? true)
-        .accessibilityIdentifier("start-suggested-workout")
-    }
-}
-
-private struct StartPlanLabel: View {
-    let plan: WorkoutPlan
-    let language: TrainingLanguage
-
-    var body: some View {
-        Label(language.text("Start · ", "Սկսել · ") + language.minutes(plan.minutes), systemImage: "play.fill").font(.headline)
-    }
-}
-
-/// Offers the plan while its page is on screen.
+/// The button that starts the plan, floating over the end of its page.
 private struct PlanStartModifier: ViewModifier {
     let model: PlanningViewModel
+    let isAvailable: Bool
     let language: TrainingLanguage
     let start: (WorkoutPlan) -> Void
-    @Environment(PlanOffer.self) private var offer
 
     func body(content: Content) -> some View {
-        if #available(iOS 26.1, *) {
-            content
-                .onAppear { offer.start = start; offer.model = model }
-                .onDisappear { offer.model = nil }
-        } else {
-            // Adding the shared bar there rebuilds the tabs, which would close the page.
-            content.safeAreaBar(edge: .bottom) {
-                if let plan = model.startablePlan {
-                    Button { start(plan) } label: { StartPlanLabel(plan: plan, language: language).frame(maxWidth: .infinity).padding(.vertical, 8) }
-                        .buttonStyle(.glassProminent).tint(.prominentFill).disabled(model.isUpdating)
-                        .accessibilityIdentifier("start-suggested-workout")
-                        .padding(.horizontal, 16).padding(.bottom, 8)
+        let plan = isAvailable ? model.startablePlan : nil
+        // Part of the page, so it comes and goes with it. The bar above the tab bar would appear and vanish at once.
+        content.safeAreaBar(edge: .bottom) {
+            ZStack {
+                if let plan {
+                    Button { start(plan) } label: {
+                        Label(language.text("Start · ", "Սկսել · ") + language.minutes(plan.minutes), systemImage: "play.fill")
+                            .font(.headline).lineLimit(1).minimumScaleFactor(0.7).rollingNumber(Double(plan.minutes))
+                            .frame(maxWidth: .infinity).padding(.vertical, 8)
+                    }
+                    .buttonStyle(.punch).disabled(model.isUpdating)
+                    .accessibilityIdentifier("start-suggested-workout")
+                    .padding(.horizontal, 16).padding(.bottom, 8)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
-            }
+            }.motion(Motion.value, value: plan == nil)
         }
     }
 }
 
 extension View {
-    /// Shows a button that starts the plan above the tab bar. It moves beside the tab bar when that shrinks.
-    func startsPlan(_ model: PlanningViewModel, language: TrainingLanguage, start: @escaping (WorkoutPlan) -> Void) -> some View {
-        modifier(PlanStartModifier(model: model, language: language, start: start))
+    /// Shows a button that starts the plan above the tab bar.
+    func startsPlan(_ model: PlanningViewModel, isAvailable: Bool, language: TrainingLanguage, start: @escaping (WorkoutPlan) -> Void) -> some View {
+        modifier(PlanStartModifier(model: model, isAvailable: isAvailable, language: language, start: start))
     }
 
-    /// Adds the running workout above the tab bar, or else the plan on screen.
+    /// Adds the running workout above the tab bar.
     @ViewBuilder
-    func workoutBar(_ session: WorkoutSession?, offer: PlanOffer, model: WorkoutSessionModel, language: TrainingLanguage, open: @escaping () -> Void) -> some View {
+    func workoutBar(_ session: WorkoutSession?, model: WorkoutSessionModel, language: TrainingLanguage, open: @escaping () -> Void) -> some View {
         if #available(iOS 26.1, *) {
-            tabViewBottomAccessory(isEnabled: session != nil || offer.plan != nil) {
+            tabViewBottomAccessory(isEnabled: session != nil) {
                 if let session { CurrentWorkoutBar(session: session, model: model, language: language, open: open) }
-                else if let plan = offer.plan { StartPlanBar(plan: plan, offer: offer, language: language) }
             }
         } else if let session {
             tabViewBottomAccessory { CurrentWorkoutBar(session: session, model: model, language: language, open: open) }

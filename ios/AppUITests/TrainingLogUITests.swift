@@ -191,15 +191,17 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(begin.waitForExistence(timeout: 10))
         XCTAssertTrue(begin.isHittable, "Start is in view without scrolling")
         capture("en-plan")
-        // Measured at the top of the page, where the tab bar is full.
-        let raised = begin.frame
+        XCTAssertLessThanOrEqual(begin.frame.maxY, app.tabBars.buttons["Today"].frame.minY + 1, "Start is above the tab bar")
         app.swipeUp()
-        XCTAssertTrue(waitUntil { begin.isHittable && begin.frame.minY > raised.minY + 20 && begin.frame.width < raised.width }, "Start moves beside the small tab bar")
-        capture("en-plan-start-lowered")
-        // The system restores the full tab bar at the top of the page.
-        for _ in 0..<4 where abs(begin.frame.minY - raised.minY) >= 2 { app.swipeDown() }
-        XCTAssertTrue(waitUntil { begin.isHittable && abs(begin.frame.minY - raised.minY) < 2 }, "Start returns above the full tab bar")
-        capture("en-plan-start-raised")
+        XCTAssertTrue(waitUntil { begin.isHittable }, "Start stays in view while scrolling")
+        capture("en-plan-start-scrolled")
+        // The button belongs to the page and leaves with it.
+        app.navigationBars["Today’s workout"].buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(suggest.waitForExistence(timeout: 10))
+        XCTAssertTrue(waitUntil { self.app.buttons.matching(identifier: "start-suggested-workout").count == 1 }, "Only the card's button is left")
+        suggest.tap()
+        XCTAssertTrue(app.navigationBars["Today’s workout"].waitForExistence(timeout: 10))
+        XCTAssertTrue(waitUntil { begin.isHittable })
         // The exercises are below the choices.
         let first = app.buttons["planned-exercise"].firstMatch
         let remove = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remove '")).firstMatch

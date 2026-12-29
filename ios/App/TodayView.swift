@@ -47,6 +47,7 @@ struct TodayView: View {
             }
             .padding(16)
             .motion(Motion.enter, value: dashboard == nil)
+            .motion(Motion.enter, value: store.active == nil)
         }
         .background(Color.screen)
         // The wordmark stands where other pages have their title, which stays for VoiceOver and the back button.
