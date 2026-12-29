@@ -1,7 +1,7 @@
 import SwiftUI
 import TrainingCore
 
-/// The exercises of the library: a muscle to filter by, the recent ones and then all of them.
+/// The exercises of the library: the body to filter by muscles, the recent ones and then all of them.
 @MainActor
 struct ExerciseLibrarySections: View {
     let store: WorkoutStore
@@ -11,7 +11,7 @@ struct ExerciseLibrarySections: View {
 
     var body: some View {
         // Results of a search take the place of the filter.
-        if filter.query.isEmpty { Section { MuscleFilter(muscle: $filter.muscle, language: language) } }
+        if filter.query.isEmpty { Section { MusclePicker(muscles: $filter.muscles, language: language) } }
         let exercises = store.exercises(matching: filter, language)
         RecentExercisesSection(exercises: store.recent(among: exercises), language: language) { row($0, prefix: "recent-exercise-") }
         Section(filter.libraryTitle(language)) {

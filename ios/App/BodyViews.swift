@@ -11,7 +11,7 @@ struct BodyPicker<Choice: Equatable>: View {
     let choice: Choice
     let values: [String: Double]
     var target: Double = 1
-    var selected: String? = nil
+    var selected: Set<String> = []
     var height: CGFloat = 230
     let language: TrainingLanguage
     let select: (String) -> Void

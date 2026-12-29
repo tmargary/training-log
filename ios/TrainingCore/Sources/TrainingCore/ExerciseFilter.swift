@@ -1,16 +1,17 @@
 import Foundation
 
-/// Finds exercises by name, equipment and muscle. Exercises that mainly train the muscle come first.
+/// Finds exercises by name, equipment and muscles. With several muscles an exercise needs only one of them, and those that
+/// train most of the chosen ones come first.
 public struct ExerciseFilter: Equatable, Sendable {
     public var query: String
-    public var muscle: String?
+    public var muscles: [String]
 
-    public init(query: String = "", muscle: String? = nil) {
+    public init(query: String = "", muscles: [String] = []) {
         self.query = query
-        self.muscle = muscle
+        self.muscles = muscles
     }
 
-    public var isActive: Bool { muscle != nil || !query.trimmingCharacters(in: .whitespaces).isEmpty }
+    public var isActive: Bool { !muscles.isEmpty || !query.trimmingCharacters(in: .whitespaces).isEmpty }
 
     /// `library` holds exercises that are only listed while filtering, after the ones from the catalog.
     public func apply(to catalog: [ExerciseDefinition], library: [ExerciseDefinition] = [], profiles: [String: ExerciseProfile],
@@ -19,7 +20,7 @@ public struct ExerciseFilter: Equatable, Sendable {
         func matching(_ exercises: [ExerciseDefinition]) -> [ExerciseDefinition] {
             exercises.compactMap { exercise -> (exercise: ExerciseDefinition, role: Double)? in
                 let profile = profiles[exercise.id]
-                let role = muscle.map { profile?.roles[$0] ?? 0 } ?? 1
+                let role = muscles.isEmpty ? 1 : muscles.reduce(0) { $0 + (profile?.roles[$1] ?? 0) }
                 guard role > 0 else { return nil }
                 if !words.isEmpty {
                     let text = Self.key([exercise.id, exercise.en, exercise.hy, profile?.search ?? ""].joined(separator: " "))

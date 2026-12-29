@@ -1,69 +1,30 @@
 import SwiftUI
 import TrainingCore
 
-/// The body to tap for a muscle.
+/// The body to tap for muscles, as many as wanted. A second tap takes one back.
 struct MusclePicker: View {
-    @Binding var muscle: String?
+    @Binding var muscles: [String]
     /// Muscles of the exercise that is being replaced.
     var trained: [String: Double] = [:]
     let language: TrainingLanguage
 
+    private var names: String { muscles.map { MuscleNames.name($0, language) }.joined(separator: ", ") }
+
     var body: some View {
         VStack(spacing: 10) {
-            BodyPicker(choice: muscle, values: muscle.map { trained.merging([$0: 2]) { $1 } } ?? trained, target: 2, selected: muscle, height: 210, language: language) { tapped in
-                muscle = muscle == tapped ? nil : tapped
+            BodyPicker(choice: muscles, values: trained.merging([String: Double].marked(muscles, 2)) { $1 }, target: 2, selected: Set(muscles), height: 210, language: language) { tapped in
+                if muscles.contains(tapped) { muscles.removeAll { $0 == tapped } } else { muscles.append(tapped) }
             }
-            if let muscle {
-                Button { self.muscle = nil } label: { Label(MuscleNames.name(muscle, language), systemImage: "xmark").font(.subheadline.weight(.semibold)) }
+            if muscles.isEmpty {
+                Text(language.text("Tap the muscles you want to train.", "Հպիր այն մկաններին, որոնք ուզում ես մարզել։"))
+                    .font(.caption).foregroundStyle(Color.secondaryText).frame(minHeight: 44)
+            } else {
+                Button { muscles = [] } label: { Label(names, systemImage: "xmark").font(.subheadline.weight(.semibold)) }
                     .buttonStyle(.bordered).buttonBorderShape(.capsule).frame(minHeight: 44)
                     .accessibilityHint(language.text("Shows all muscles", "Ցուցադրում է բոլոր մկանները")).accessibilityIdentifier("chosen-muscle")
-            } else { MuscleHint(language: language).frame(minHeight: 44) }
+            }
         }
         .padding(.vertical, 4).growsDownward()
-        .motion(Motion.enter, value: muscle)
-    }
-}
-
-/// One row with the chosen muscle. The body to tap opens below it and closes with a choice, so the list stays in view.
-struct MuscleFilter: View {
-    @Binding var muscle: String?
-    let language: TrainingLanguage
-    @State private var isOpen = false
-
-    private var marked: [String: Double] { muscle.map { [$0: 2] } ?? [:] }
-
-    var body: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 8) {
-                Button { isOpen.toggle() } label: {
-                    HStack(spacing: 14) {
-                        BodyThumbnail(roles: marked, width: 56, language: language)
-                        Text(muscle.map { MuscleNames.name($0, language) } ?? language.text("All muscles", "Բոլոր մկանները")).font(.body.weight(.semibold))
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.down").font(.footnote.bold()).foregroundStyle(Color.secondaryText)
-                            .rotationEffect(.degrees(isOpen ? 180 : 0)).accessibilityHidden(true)
-                    }.frame(minHeight: 44).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint(isOpen ? language.text("Closes the body", "Փակում է մարմինը") : language.text("Opens the body to choose a muscle", "Բացում է մարմինը՝ մկան ընտրելու համար"))
-                .accessibilityIdentifier("filter-muscle")
-                if let muscle {
-                    Button { self.muscle = nil } label: {
-                        Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(Color.secondaryText)
-                            .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain).accessibilityLabel(MuscleNames.name(muscle, language))
-                    .accessibilityHint(language.text("Shows all muscles", "Ցուցադրում է բոլոր մկանները")).accessibilityIdentifier("chosen-muscle")
-                }
-            }
-            if isOpen {
-                BodyPicker(choice: muscle, values: marked, target: 2, selected: muscle, language: language) { tapped in
-                    muscle = muscle == tapped ? nil : tapped
-                    isOpen = false
-                }
-            }
-        }
-        .growsDownward()
-        .motion(Motion.enter, value: isOpen).motion(Motion.enter, value: muscle)
+        .motion(Motion.enter, value: muscles)
     }
 }
