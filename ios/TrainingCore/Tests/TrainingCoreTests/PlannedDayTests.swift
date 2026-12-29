@@ -49,6 +49,26 @@ final class PlannedDayTests: XCTestCase {
         XCTAssertEqual(data.missedDays(now: now).map(\.day), [day(-1)])
     }
 
+    func testAMissedDayMovesToTheNextFreeDay() throws {
+        var data = TrainingData()
+        try data.setPlannedDay(PlannedDay(day: day(-2), groups: [.legs], minutes: 30), now: now)
+        XCTAssertEqual(data.nextFreeDay(now: now), day(0))
+        try data.setPlannedDay(PlannedDay(day: day(0), groups: [.chest], minutes: 30), now: now)
+        XCTAssertEqual(data.nextFreeDay(now: now), day(1), "Today has a workout already")
+        try data.movePlannedDay(day(-2), to: day(1), now: now)
+        XCTAssertEqual(data.plannedDay(on: day(1))?.groups, [.legs])
+        XCTAssertEqual(data.plannedDay(on: day(0))?.groups, [.chest], "Today's plan stays")
+        XCTAssertTrue(data.missedDays(now: now).isEmpty)
+        for offset in 2..<14 { try data.setPlannedDay(PlannedDay(day: day(offset), minutes: 30), now: now) }
+        XCTAssertNil(data.nextFreeDay(now: now))
+    }
+
+    func testAStartedWorkoutTakesToday() {
+        var data = TrainingData()
+        data.workouts = [WorkoutSession(startedAt: now)]
+        XCTAssertEqual(data.nextFreeDay(now: now), day(1))
+    }
+
     func testAWeekIsFilledAroundOwnDays() throws {
         var data = training(days: 3)
         let exercises = try definitions(data)

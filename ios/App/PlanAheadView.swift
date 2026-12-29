@@ -13,7 +13,7 @@ struct PlanAheadView: View {
 
     var body: some View {
         let today = MetricService.day(Date()), planned = Dictionary(uniqueKeysWithValues: store.data.plannedDays.map { ($0.day, $0) })
-        let missed = store.data.missedDays(), days = Self.days(from: Date())
+        let missed = store.data.missedDays(), days = Self.days(from: Date()), free = store.data.nextFreeDay()
         List {
             week
             if !missed.isEmpty {
@@ -24,8 +24,10 @@ struct PlanAheadView: View {
                                 Text(title(day)).font(.body.weight(.semibold))
                                 Text(language.day(day.day)).font(.subheadline).foregroundStyle(Color.secondaryText)
                             }.frame(maxWidth: .infinity, alignment: .leading)
-                            Button(language.text("Do it today", "Անել այսօր")) { store.updateData { try $0.movePlannedDay(day.day, to: today) } }
-                                .buttonStyle(.bordered).disabled(planned[today] != nil || store.data.trained(on: today))
+                            if let free {
+                                Button(doIt(on: free)) { store.updateData { try $0.movePlannedDay(day.day, to: free) } }
+                                    .buttonStyle(.bordered).accessibilityIdentifier("do-missed-workout")
+                            }
                         }
                         .rowActions(language, delete: { store.updateData { $0.removePlannedDay(day.day) } })
                     }
@@ -126,6 +128,14 @@ struct PlanAheadView: View {
             Text(date, format: .dateTime.day()).font(.title3.bold()).monospacedDigit()
                 .foregroundStyle(Calendar.current.isDateInToday(date) ? Color.brand : .primary)
         }.frame(minWidth: 40).accessibilityElement(children: .combine)
+    }
+
+    /// Names the day a missed workout would move to.
+    private func doIt(on day: String) -> String {
+        guard let date = MetricService.date(day) else { return language.day(day) }
+        if Calendar.current.isDateInToday(date) { return language.text("Do it today", "Անել այսօր") }
+        if Calendar.current.isDateInTomorrow(date) { return language.text("Do it tomorrow", "Անել վաղը") }
+        return language.text("Do it on \(language.day(day))", "Տեղափոխել՝ \(language.day(day))")
     }
 
     private func title(_ planned: PlannedDay) -> String { store.title(of: planned, language) }

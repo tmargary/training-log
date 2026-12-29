@@ -53,7 +53,7 @@ struct SettingsView: View {
                     .accessibilityAddTraits(languageCode == option.rawValue ? .isSelected : [])
                 }
             }
-            HealthSettingsSection(language: language)
+            HealthSettingsSection(store: store, language: language)
         }
         .navigationTitle(language.text("Settings", "Կարգավորումներ")).compactLargeTitle()
     }

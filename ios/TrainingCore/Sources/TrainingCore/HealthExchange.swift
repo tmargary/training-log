@@ -27,16 +27,14 @@ public enum HealthExchange {
         return (save.sorted { $0.start < $1.start }, sent.keys.filter { !kept.contains($0) }.sorted())
     }
 
-    /// The weights from Health for days that have none in the app: the day's last one. A day is taken over once,
-    /// so a weight the user deletes does not come back.
+    /// The weights to store, the day's last one each: for days the app has not had, and for days it took from Health
+    /// that have a later weight there since. A weight the user deleted or typed in stays as the user left it.
     public static func newWeights(_ samples: [(date: Date, kg: Double)], in data: TrainingData, taken: Set<String>) -> [String: Double] {
         var days: [String: Double] = [:]
-        let own = data.records(MetricKind.weights.rawValue)
-        for sample in samples.sorted(by: { $0.date < $1.date }) {
-            let day = MetricService.day(sample.date)
-            if own[day] == nil, !taken.contains(day), sample.kg > 0 { days[day] = (sample.kg * 10).rounded() / 10 }
+        for sample in samples.sorted(by: { $0.date < $1.date }) where sample.kg > 0 {
+            days[MetricService.day(sample.date)] = (sample.kg * 10).rounded() / 10
         }
-        return days
+        return new(days, field: "kg", in: data.records(MetricKind.weights.rawValue), taken: taken)
     }
 
     /// Hours asleep for each night, counted on the day of waking: from six in the evening to six in the next.
@@ -55,11 +53,13 @@ public enum HealthExchange {
     /// The nights to store: those the app has not had, and those it took from Health that have changed since, as
     /// happens when a watch reports late. A night the user deleted or typed in stays as the user left it.
     public static func newNights(_ nights: [String: Double], in data: TrainingData, taken: Set<String>) -> [String: Double] {
-        let own = data.records(MetricKind.sleep.rawValue)
-        return nights.filter { day, hours in
-            guard let record = own[day] else { return !taken.contains(day) }
-            return record["src"].string == "health" && record["hours"].number != hours
-        }
+        new(nights, field: "hours", in: data.records(MetricKind.sleep.rawValue), taken: taken)
     }
 
+    private static func new(_ days: [String: Double], field: String, in own: [String: JSONValue], taken: Set<String>) -> [String: Double] {
+        days.filter { day, value in
+            guard let record = own[day] else { return !taken.contains(day) }
+            return record["src"].string == "health" && record[field].number != value
+        }
+    }
 }

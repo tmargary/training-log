@@ -87,6 +87,15 @@ public extension TrainingData {
         return plannedDays.filter { $0.day < today && $0.day >= first && !isDone($0) }
     }
 
+    /// The first of the coming two weeks' days with nothing planned. Today counts until a workout starts.
+    func nextFreeDay(now: Date = Date()) -> String? {
+        let hasWorkout = workouts.contains { !$0.isStretching && ($0.status == .active || Calendar.current.isDate($0.startedAt, inSameDayAs: now)) }
+        let planned = Set(plannedDays.map(\.day))
+        return ((hasWorkout ? 1 : 0)..<14).lazy
+            .compactMap { Calendar.current.date(byAdding: .day, value: $0, to: now).map { MetricService.day($0) } }
+            .first { !planned.contains($0) }
+    }
+
     /// Stores the day and forgets those older than a week.
     mutating func setPlannedDay(_ planned: PlannedDay, now: Date = Date()) throws {
         let record = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(planned))
