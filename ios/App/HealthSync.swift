@@ -8,6 +8,8 @@ import os
 enum HealthSync {
     /// When the user turned syncing on, as seconds since 1970. Zero while it is off.
     static let sinceKey = "health.since"
+    /// What the last look into Health brought, for Settings: when it was, how many days with a weight and with sleep it showed, and what went wrong.
+    static let checkedKey = "health.checked", seenWeightsKey = "health.seenWeights", seenNightsKey = "health.seenNights", errorKey = "health.error"
     private static let sentKey = "health.sentWorkouts", takenKey = "health.takenWeights"
     private static let takenNightsKey = "health.takenNights", filledKey = "health.sleptWorkouts"
     private static let store = HKHealthStore()
@@ -39,13 +41,64 @@ enum HealthSync {
     /// What Health has that the app should store: weights and nights of sleep, by day.
     struct Incoming { var weights: [String: Double] = [:], nights: [String: Double] = [:] }
 
-    /// Sends the workouts Health lacks and returns what it has that the app does not.
-    static func sync(_ data: TrainingData) async -> Incoming {
-        guard isAvailable, let since else { return Incoming() }
-        // Asks only about a kind of data added since syncing was turned on.
-        try? await requestAccess()
+    /// Sends the workouts Health lacks.
+    static func send(_ data: TrainingData) async {
+        guard isAvailable, let since else { return }
         await sendWorkouts(data, since: since)
-        return Incoming(weights: await newWeights(data), nights: await newNights(data))
+    }
+
+    /// Brings in what Health has now, and again whenever something is added there, until the task ends.
+    @MainActor
+    static func follow(into store: WorkoutStore) async {
+        guard isAvailable, since != nil else { return }
+        // Asks only about a kind of data added since syncing was turned on.
+        do { try await requestAccess() } catch { return failed(error) }
+        await receive(into: store)
+        for await _ in additions() { await receive(into: store) }
+    }
+
+    /// Reads once and stores what is new.
+    @MainActor
+    static func receive(into store: WorkoutStore) async {
+        guard isAvailable, since != nil else { return }
+        do {
+            let start = Date().addingTimeInterval(-90 * 86_400)
+            let samples = try await weights(from: start), nights = HealthExchange.nights(try await asleep(from: start))
+            guard !Task.isCancelled else { return }
+            let incoming = Incoming(weights: HealthExchange.newWeights(samples, in: store.data, taken: taken(takenKey)),
+                                    nights: HealthExchange.newNights(nights, in: store.data, taken: taken(takenNightsKey)))
+            keep(incoming, in: store)
+            let defaults = UserDefaults.standard
+            defaults.set(Date().timeIntervalSince1970, forKey: checkedKey)
+            defaults.set(Set(samples.map { MetricService.day($0.date) }).count, forKey: seenWeightsKey)
+            defaults.set(nights.count, forKey: seenNightsKey)
+            defaults.removeObject(forKey: errorKey)
+        } catch { failed(error) }
+    }
+
+    /// Takes everything in Health as new again, for a fresh start of syncing.
+    static func forgetTaken() {
+        for key in [takenKey, takenNightsKey] { UserDefaults.standard.removeObject(forKey: key) }
+    }
+
+    private static func failed(_ error: any Error) {
+        guard !Task.isCancelled, !(error is CancellationError) else { return }
+        logger.error("Health was not read: \(error.localizedDescription, privacy: .public)")
+        UserDefaults.standard.set(error.localizedDescription, forKey: errorKey)
+    }
+
+    /// A signal each time a weight or a night of sleep is added to Health or removed.
+    private static func additions() -> AsyncStream<Void> {
+        AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
+            let task = Task {
+                let recent = HKQuery.predicateForSamples(withStart: Date().addingTimeInterval(-3 * 86_400), end: nil)
+                let query = HKAnchoredObjectQueryDescriptor(predicates: [.sample(type: weight, predicate: recent), .sample(type: sleep, predicate: recent)], anchor: nil)
+                do { for try await _ in query.results(for: store) { continuation.yield() } }
+                catch { logger.error("Health is not followed: \(error.localizedDescription, privacy: .public)") }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
     }
 
     /// Stores what came in. The workout under way also gets last night's sleep, once, if none was typed in.
@@ -61,8 +114,8 @@ enum HealthSync {
         guard !incoming.weights.isEmpty || !incoming.nights.isEmpty || slept != nil else { return }
         let stored = store.updateData { data in
             for (day, kg) in incoming.weights {
-                let record = try MetricService().record(kind: .weights, date: day, values: ["kg": String(kg)])
-                data.setRecord(record, id: day, collection: MetricKind.weights.rawValue)
+                data.setRecord(.object(["date": .string(day), "kg": .numeric(kg), "src": .string("health")]),
+                               id: day, collection: MetricKind.weights.rawValue)
             }
             for (day, hours) in incoming.nights {
                 data.setRecord(.object(["date": .string(day), "hours": .numeric(hours), "src": .string("health")]),
@@ -78,9 +131,11 @@ enum HealthSync {
         if let slept { took([slept.id.uuidString], key: filledKey) }
     }
 
+    private static func taken(_ key: String) -> Set<String> { Set(UserDefaults.standard.stringArray(forKey: key) ?? []) }
+
     private static func took(_ values: some Sequence<String>, key: String) {
         let defaults = UserDefaults.standard
-        defaults.set(Set(defaults.stringArray(forKey: key) ?? []).union(values).sorted(), forKey: key)
+        defaults.set(taken(key).union(values).sorted(), forKey: key)
     }
 
     private static func sendWorkouts(_ data: TrainingData, since: Date) async {
@@ -109,8 +164,8 @@ enum HealthSync {
     }
 
     /// The stretches of sleep recorded in Health.
-    private static func asleep(from start: Date, to end: Date) async throws -> [(start: Date, end: Date)] {
-        let query = HKSampleQueryDescriptor(predicates: [.categorySample(type: sleep, predicate: HKQuery.predicateForSamples(withStart: start, end: end))],
+    private static func asleep(from start: Date) async throws -> [(start: Date, end: Date)] {
+        let query = HKSampleQueryDescriptor(predicates: [.categorySample(type: sleep, predicate: HKQuery.predicateForSamples(withStart: start, end: nil))],
                                             sortDescriptors: [SortDescriptor(\.startDate)])
         let values = Set(HKCategoryValueSleepAnalysis.allAsleepValues.map(\.rawValue))
         return try await query.result(for: store)
@@ -118,23 +173,8 @@ enum HealthSync {
             .map { ($0.startDate, $0.endDate) }
     }
 
-    private static func newWeights(_ data: TrainingData) async -> [String: Double] {
-        let now = Date()
-        guard let samples = try? await weights(from: now.addingTimeInterval(-90 * 86_400), to: now) else { return [:] }
-        let taken = Set(UserDefaults.standard.stringArray(forKey: takenKey) ?? [])
-        return HealthExchange.newWeights(samples, in: data, taken: taken)
-    }
-
-    private static func newNights(_ data: TrainingData) async -> [String: Double] {
-        let now = Date()
-        guard let stretches = try? await asleep(from: now.addingTimeInterval(-90 * 86_400), to: now) else { return [:] }
-        let nights = HealthExchange.nights(stretches)
-        let taken = Set(UserDefaults.standard.stringArray(forKey: takenNightsKey) ?? [])
-        return HealthExchange.newNights(nights, in: data, taken: taken)
-    }
-
-    private static func weights(from start: Date, to end: Date) async throws -> [(date: Date, kg: Double)] {
-        let query = HKSampleQueryDescriptor(predicates: [.quantitySample(type: weight, predicate: HKQuery.predicateForSamples(withStart: start, end: end))],
+    private static func weights(from start: Date) async throws -> [(date: Date, kg: Double)] {
+        let query = HKSampleQueryDescriptor(predicates: [.quantitySample(type: weight, predicate: HKQuery.predicateForSamples(withStart: start, end: nil))],
                                             sortDescriptors: [SortDescriptor(\.startDate)])
         return try await query.result(for: store).map {
             ($0.startDate, $0.quantity.doubleValue(for: .gramUnit(with: .kilo)))
@@ -142,30 +182,40 @@ enum HealthSync {
     }
 }
 
-/// Syncs after a change and when the app comes to the front, which is when a watch may have added something.
+/// While the app is in front, what Health gets comes in at once. Workouts go out after a change.
 struct HealthSyncing: ViewModifier {
     let store: WorkoutStore?
     @Environment(\.scenePhase) private var phase
     @AppStorage(HealthSync.sinceKey) private var since = 0.0
 
-    private struct Trigger: Equatable { let data: TrainingData?; let isActive: Bool; let since: Double }
+    private struct Arrival: Equatable { let isReady: Bool; let isActive: Bool; let since: Double; let workout: UUID? }
+    private struct Departure: Equatable { let data: TrainingData?; let isActive: Bool; let since: Double }
 
     func body(content: Content) -> some View {
-        content.task(id: Trigger(data: store?.data, isActive: phase == .active, since: since)) {
-            // Waits for a pause, so logging several sets sends once.
-            try? await Task.sleep(for: .seconds(3))
-            guard !Task.isCancelled, phase == .active, since > 0, let store else { return }
-            let incoming = await HealthSync.sync(store.data)
-            guard !Task.isCancelled else { return }
-            HealthSync.keep(incoming, in: store)
-        }
+        content
+            // A workout that starts asks again, as it gets last night's sleep.
+            .task(id: Arrival(isReady: store != nil, isActive: phase == .active, since: since, workout: store?.active?.id)) {
+                guard phase == .active, since > 0, let store else { return }
+                await HealthSync.follow(into: store)
+            }
+            .task(id: Departure(data: store?.data, isActive: phase == .active, since: since)) {
+                // Waits for a pause, so logging several sets sends once.
+                try? await Task.sleep(for: .seconds(3))
+                guard !Task.isCancelled, phase == .active, since > 0, let store else { return }
+                await HealthSync.send(store.data)
+            }
     }
 }
 
 /// The switch in Settings.
 struct HealthSettingsSection: View {
+    let store: WorkoutStore
     let language: TrainingLanguage
     @AppStorage(HealthSync.sinceKey) private var since = 0.0
+    @AppStorage(HealthSync.checkedKey) private var checked = 0.0
+    @AppStorage(HealthSync.seenWeightsKey) private var weights = 0
+    @AppStorage(HealthSync.seenNightsKey) private var nights = 0
+    @AppStorage(HealthSync.errorKey) private var problem: String?
     @State private var error: String?
 
     var body: some View {
@@ -174,7 +224,17 @@ struct HealthSettingsSection: View {
                 Toggle(isOn: Binding(get: { since > 0 }, set: { turn($0) })) {
                     IconLabel(language.text("Sync with Apple Health", "Համաժամել Apple Health-ի հետ"), systemImage: "heart.fill")
                 }.accessibilityIdentifier("sync-health")
-                if let error { Text(error).font(.footnote).foregroundStyle(Color.secondaryText) }
+                if since > 0 {
+                    AdaptiveRow {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(checkedText)
+                            Text(foundText).font(.footnote).foregroundStyle(Color.secondaryText)
+                        }.frame(maxWidth: .infinity, alignment: .leading)
+                        Button(language.text("Check now", "Ստուգել հիմա")) { Task { await HealthSync.receive(into: store) } }
+                            .buttonStyle(.bordered).accessibilityIdentifier("check-health")
+                    }
+                }
+                if let error = error ?? (since > 0 ? problem : nil) { Text(error).font(.footnote).foregroundStyle(.red) }
             } header: {
                 Text("Apple Health")
             } footer: {
@@ -184,11 +244,25 @@ struct HealthSettingsSection: View {
         }
     }
 
+    private var checkedText: String {
+        guard checked > 0 else { return language.text("Not checked yet", "Դեռ չի ստուգվել") }
+        let time = Date(timeIntervalSince1970: checked).formatted(Date.FormatStyle(locale: language.locale).day().month(.abbreviated).hour().minute())
+        return language.text("Checked \(time)", "Ստուգվել է՝ \(time)")
+    }
+
+    /// Health does not say when it may not share something. It only shows nothing, so that is what is explained.
+    private var foundText: String {
+        guard checked > 0 else { return language.text("Weight and sleep come in while the app is open.", "Քաշն ու քունը գալիս են, երբ հավելվածը բաց է։") }
+        let found = language.text("In the last 90 days: weight on \(weights) days, sleep on \(nights).", "Վերջին 90 օրում՝ քաշ \(weights) օր, քուն \(nights) օր։")
+        guard weights == 0 || nights == 0 else { return found }
+        return found + " " + language.text("If Health has more, allow it there: your picture, Apps, Amoor.", "Եթե Health-ում ավելին կա, թույլատրիր այնտեղ՝ քո նկարը, Apps, Amoor։")
+    }
+
     private func turn(_ on: Bool) {
         error = nil
         guard on else { since = 0; return }
         Task {
-            do { try await HealthSync.requestAccess(); since = Date().timeIntervalSince1970 }
+            do { try await HealthSync.requestAccess(); HealthSync.forgetTaken(); since = Date().timeIntervalSince1970 }
             catch { self.error = error.localizedDescription }
         }
     }
