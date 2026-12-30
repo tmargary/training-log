@@ -53,6 +53,8 @@ final class PlanningViewModel {
     private(set) var error: String?
     private(set) var isUpdating = false
     private var usualMinutes: Int?
+    /// What the suggestion was calculated for.
+    private var answered: (data: TrainingData, checkIn: WorkoutCheckIn)?
     private let planner: any WorkoutPlanning
     init(planner: any WorkoutPlanning = SharedWorkoutPlanner()) { self.planner = planner }
 
@@ -117,14 +119,15 @@ final class PlanningViewModel {
     /// Keeps the previous plan while calculating. A cancelled refresh leaves the state to the one that replaced it.
     func refresh(data: TrainingData) async {
         if let ai, ai.data != data { self.ai = nil; state.reason = nil }
-        isUpdating = true
+        // Every visit to the page asks again. The buttons stay as they are when nothing has changed since.
+        isUpdating = suggestion == nil || answered?.checkIn != checkIn || answered?.data != data
         do {
             // Several choices can change quickly one after another.
             if suggestion != nil { try await Task.sleep(for: .milliseconds(150)) }
             let planner = planner, checkIn = checkIn
             let result = try await inBackground { try planner.plan(data: data, checkIn: checkIn, now: Date()) }
             try Task.checkCancellation()
-            suggestion = result; error = nil
+            suggestion = result; error = nil; answered = (data, checkIn)
         } catch {
             guard !Task.isCancelled else { return }
             suggestion = nil; self.error = error.userMessage
@@ -167,7 +170,7 @@ struct PlanningView: View {
             .motion(Motion.enter, value: model.isUpdating)
         }
         .background(Color.screen)
-        .startsPlan(model, language: language) { plan in
+        .startsPlan(model, isAvailable: store.active == nil, language: language) { plan in
             guard store.start(plan) else { return }
             model.reset()
             // Minimizing the workout later returns to Today instead of the used plan.

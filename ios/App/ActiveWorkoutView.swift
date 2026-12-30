@@ -28,6 +28,10 @@ struct ActiveWorkoutView: View {
     @State private var editingVitals = false
     @State private var editingNote = false
     @State private var completedWorkoutID: UUID?
+    /// The workout as it was when it was finished. Its page stays until something has covered it.
+    @State private var finished: WorkoutSession?
+    /// The ring of the finished workout, while it is being shown.
+    @State private var finishMoment: FinishMoment.Content?
     @State private var keepsOpen = false
     @State private var isTimerCollapsed = false
     /// The exercise that follows the one just finished, while it is being shown.
@@ -67,16 +71,30 @@ struct ActiveWorkoutView: View {
     }
 
     var body: some View {
-        if let completedWorkoutID, let workout = store.completed.first(where: { $0.id == completedWorkoutID }) {
-            WorkoutCompletionView(store: store, workout: workout, language: language, done: close)
-        } else {
-            logger
+        ZStack {
+            if let completedWorkoutID, let workout = store.completed.first(where: { $0.id == completedWorkoutID }) {
+                WorkoutCompletionView(store: store, workout: workout, isCovered: finishMoment != nil, language: language, done: close).transition(.opacity)
+            } else {
+                logger.transition(.opacity)
+            }
+        }
+        .overlay {
+            if let finishMoment, let seconds = FinishMoment.usualSeconds {
+                FinishMoment(content: finishMoment, seconds: seconds, language: language) {
+                    showSummary()
+                    self.finishMoment = nil
+                }.transition(.opacity)
+            }
         }
     }
 
+    /// The running workout, or the one that was just finished.
+    private var shown: WorkoutSession? { store.active ?? finished }
+    private var isFinishing: Bool { finishMoment != nil || completedWorkoutID != nil }
+
     private var logger: some View {
         Group {
-            if let session = store.active {
+            if let session = shown {
                 if let exercise = session.exercises.first(where: { $0.id == selected }) ?? session.exercises.first {
                     WorkoutExercisePage(store: store, model: model, session: session, exercise: exercise, language: language, isTimerCollapsed: $isTimerCollapsed,
                                         replace: { replacesAlways = false; picker = .replace(exercise.id) }, arrange: { arranging = true }, removeExercise: { remove(exercise.id) }, advance: advance) { staleSection(session) }
@@ -180,12 +198,17 @@ struct ActiveWorkoutView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
-            Button(language.text("Minimize", "Փոքրացնել"), systemImage: "chevron.down", action: close).labelStyle(.iconOnly)
-                .accessibilityIdentifier("minimize-workout")
+        if let session = shown {
+            // Keeps its place while the ring covers the page. An empty bar would take no space, and the page would move.
+            ToolbarItem(placement: .principal) { WorkoutTitle(session: session, language: language).opacity(isFinishing ? 0 : 1) }
         }
-        if let session = store.active {
-            ToolbarItem(placement: .principal) { WorkoutTitle(session: session, language: language) }
+        if !isFinishing {
+            ToolbarItem(placement: .topBarLeading) {
+                Button(language.text("Minimize", "Փոքրացնել"), systemImage: "chevron.down", action: close).labelStyle(.iconOnly)
+                    .accessibilityIdentifier("minimize-workout")
+            }
+        }
+        if let session = shown, !isFinishing {
             ToolbarSpacer(.fixed, placement: .topBarLeading)
             ToolbarItem(placement: .topBarLeading) {
                 OptionsPopover(title: language.text("Workout options", "Մարզման ընտրանքներ"), options: options(for: session))
@@ -322,8 +345,22 @@ struct ActiveWorkoutView: View {
         if let next = model.nextSet { open(next.exercise.id) } else { confirming = true }
     }
 
+    private func showSummary() { completedWorkoutID = finished?.id }
+
     private func finish(at date: Date = Date()) {
-        if let id = store.finishActiveWorkout(at: date) { timer.cancel(); withAnimation(Motion.enter) { completedWorkoutID = id } }
+        // Kept first, so that the page never stands empty.
+        finished = store.active
+        guard let id = store.finishActiveWorkout(at: date), let workout = store.completed.first(where: { $0.id == id }) else {
+            finished = nil
+            return
+        }
+        timer.cancel()
+        guard FinishMoment.usualSeconds != nil else {
+            withAnimation(.easeInOut(duration: 0.3)) { completedWorkoutID = id }
+            return
+        }
+        // The ring fades in over the sets, and the summary takes their place once it hides them.
+        withAnimation(.easeOut(duration: 0.35)) { finishMoment = FinishMoment.Content(workout) } completion: { showSummary() }
     }
 }
 

@@ -22,6 +22,7 @@ struct PunchButtonStyle: ButtonStyle {
                 .background(isFilled ? Color.prominentFill : .clear, in: Capsule())
                 .brightness(isDown ? 0.12 : 0)
                 .opacity(isEnabled ? 1 : 0.5)
+                .animation(reduceMotion ? nil : Motion.enter, value: isEnabled)
                 .contentShape(Capsule())
                 .scaleEffect(isDown && !reduceMotion ? 0.93 : 1)
                 // Down at once, and back with a bounce.

@@ -9,6 +9,18 @@ struct FinishMoment: View {
         let sets: [Int]
         let volume: Double
         let minutes: Int
+
+        init(_ workout: WorkoutSession) {
+            sets = workout.trainedExercises.map { $0.sets.count(where: \.isLogged) }
+            volume = WorkoutLogging().volume(workout)
+            minutes = workout.durationMinutes ?? 0
+        }
+    }
+
+    /// Left out with Reduce Motion, for VoiceOver, which reads the summary at once, and in UI tests that do not ask for it.
+    static var usualSeconds: Double? {
+        if UITestSupport.isActive { return UITestSupport.finishSeconds }
+        return UIAccessibility.isReduceMotionEnabled || UIAccessibility.isVoiceOverRunning ? nil : 1.2
     }
 
     let content: Content
@@ -42,7 +54,6 @@ struct FinishMoment: View {
             }
         }
         .background { HeroBackground().background(Color.screen).ignoresSafeArea() }
-        // Covers the summary from the first frame on, so that it does not flash.
         .opacity(isLeaving ? 0 : 1)
         .contentShape(Rectangle())
         // The second tap of a double tap on the finish button lands here and must not skip the ring.
