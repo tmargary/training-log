@@ -13,6 +13,7 @@ Needs Python 3.13 (Blender's Python package asks for exactly that version). On a
     .venv/bin/python make.py                         the loop: draws every exercise to out/<name>.mp4
     .venv/bin/python make.py squat                   one exercise
     .venv/bin/python make.py --app                   the loop for the app: draws at 720 pixels and puts every clip into ios/App/Clips
+    .venv/bin/python make.py --app --mistakes        the common mistakes for the app; lat_pd--lean is one of them
     .venv/bin/python make.py --still 0 1 --size 480  start and end pictures only
 
 After `--app`, run the app from Xcode: it shows the clips that are there and pictures for the rest.
@@ -37,6 +38,7 @@ A graphics card (also Apple's) is used when Blender finds one.
 | Movement, equipment, camera, muscles, tempo | one function in `kit/exercises.py` | that exercise and its variants |
 | Variants with another weight, grip or stance | one line in `kit/library.py` | that exercise |
 | Yoga, stretches, floor work, Olympic lifts, bands, balls, cardio | one line in `kit/more.py` | that exercise |
+| Common mistakes: movement, muscles that take over, red rings, and their colours (`LOOK`) | `kit/mistakes.py`; the texts are in `ios/App/Resources/ExerciseMistakes.json` | that mistake |
 | Which ids share a clip | `SAME` in `kit/library.py` | |
 
 ## Add an exercise

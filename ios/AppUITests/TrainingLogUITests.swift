@@ -1869,6 +1869,14 @@ final class TrainingLogUITests: XCTestCase {
         pause.tap()
         XCTAssertTrue(app.buttons["Play movement"].waitForExistence(timeout: 5))
         capture("en-technique")
+        let mistake = app.buttons["mistake-bench--shoulders"]
+        scroll(to: mistake)
+        mistake.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["mistake-clip"].waitForExistence(timeout: 5), "The mistake plays next to the right movement")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Do this instead'")).firstMatch.exists)
+        capture("en-mistake")
+        app.buttons["close-mistake"].tap()
+        XCTAssertTrue(mistake.waitForExistence(timeout: 5))
 
         openTab(3)
         XCTAssertTrue(app.staticTexts["Weight trend"].waitForExistence(timeout: 10))

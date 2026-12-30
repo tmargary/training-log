@@ -1,7 +1,7 @@
 """python make.py                    every exercise: solve, check, draw, save out/<name>.mp4
 python make.py lat_pd              only this one
 python make.py --check             only solve and check (seconds per exercise, no drawing)
-python make.py --mistakes         the common mistakes of kit/mistakes.py (lat_pd--lean is one of them)
+python make.py --mistakes          the common mistakes of kit/mistakes.py (lat_pd--lean is one of them)
 python make.py --still 0 1         only pictures: 0 = start, 1 = end of the lift
   --size 480 --quality 10          quick preview
   --app                            also put one repetition of each into the app, ios/App/Clips (720 pixels and quality 12 unless --size and --quality say otherwise)
@@ -43,12 +43,14 @@ def main():
         if o.part[0]==0:pr=move.check(b,m);problems+=bool(pr);print(f'{name:26s}',' ; '.join(pr) or 'ok',flush=True)
         if o.check:continue
         import stage
-        x=m['x'];w=wide(m);key=hashlib.sha256(code('kit/stage.py','kit/fine.py','kit/shapes.py','kit/body.py','assets/muscles.npz','assets/sculpt.npz','shape.npy')+json.dumps(look,sort_keys=True).encode()+m['P'].round(5).tobytes()+repr((m['gear'],x['main'],x['help'],x['view'],x.get('tilt'))+((x['side'],) if x.get('side') else ())+((w,) if w!=1 else ())+(('ball',) if balls.has(m['gear']) else ())).encode()).hexdigest()[:12];d=R/'cache'/f'{name}-{key}';d.mkdir(parents=True,exist_ok=True)
+        x=m['x'];w=wide(m);key=hashlib.sha256(code('kit/stage.py','kit/fine.py','kit/shapes.py','kit/body.py','assets/muscles.npz','assets/sculpt.npz','shape.npy')+json.dumps(look,sort_keys=True).encode()+m['P'].round(5).tobytes()+repr((m['gear'],x['main'],x['help'],x['view'],x.get('tilt'))+((x['side'],) if x.get('side') else ())+((w,) if w!=1 else ())+(('ball',) if balls.has(m['gear']) else ())+((x['mark'],) if x.get('mark') else ())).encode()).hexdigest()[:12];d=R/'cache'/f'{name}-{key}';d.mkdir(parents=True,exist_ok=True)
         need=sorted({round(k*(N-1)) for k in o.still}) if o.still is not None else sorted(set(timeline(x)));todo=[i for i in need if not (d/f'{i:03d}.png').exists()][o.part[0]::o.part[1]]
         if todo:
             s=stage.Stage(look);s.muscles(x['main'],x['help']);x.get('side') and one_side(s,x['side']);s.aim(x['view'],stage.framing(m),x.get('tilt',.12));a=s.cam.data;a.angle=2*np.arctan(np.tan(a.angle/2)*w)
             for i in todo:
-                k=move.so.times(N)[i];s.show(s.b.pose(m['P'][i]),.85 if x.get('cycle') else .3+.7*(1-k if x.get('starts_up') else k)**.7,m['P'][i]);balls.draw(s,m['gear'][i]);t=d/f'.{i:03d}.{os.getpid()}.png';s.shoot(t);t.rename(d/f'{i:03d}.png')
+                k=move.so.times(N)[i];s.show(s.b.pose(m['P'][i]),.85 if x.get('cycle') else .3+.7*(1-k if x.get('starts_up') else k)**.7,m['P'][i]);balls.draw(s,m['gear'][i]);t=d/f'.{i:03d}.{os.getpid()}.png';s.shoot(t)
+                if x.get('mark'):mistakes.rings(t,s.cam,[move.so.joints(b,m['P'][i:i+1])[0][0][b.id[j]]/100 for j in x['mark']])
+                t.rename(d/f'{i:03d}.png')
         if o.part[1]>1 or not all((d/f'{i:03d}.png').exists() for i in need):continue
         if o.still is not None:
             from PIL import Image
