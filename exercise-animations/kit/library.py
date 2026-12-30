@@ -120,7 +120,7 @@ UR=dict(main=['side_delts','upper_traps'],help=['biceps','front_delts','mid_trap
 def upright(x=.16):
     def fn(g,k):stand(g,.14);g.hand(x,.845+.44*k,.185-.03*k,IN,straight=.4);g.elbow(1,-.2+.7*k,.1,w=1.5)
     return fn
-like('upright-row','kettlebell_upright_row',small,upright(),**UR);like('ez-bar-upright-row','kettlebell_upright_row',ez,upright(.14),**UR);like('cable-upright-row','kettlebell_upright_row',cable((0,.12,.62)),upright(.15),**UR)
+like('upright-row','kettlebell_upright_row',small,upright(),**UR);like('ez-bar-upright-row','kettlebell_upright_row',ez,upright(.14),**UR);like('cable-upright-row','kettlebell_upright_row',cable((0,.12,.62)),upright(.15),view=55,**UR)
 like('smith-machine-upright-row','kettlebell_upright_row',lambda k,at:smith(at,.18),mod(upright(.18),hand=lambda g,k,x,y,z,t,**kw:g.hand(x,y,.18,t,**kw)),**UR);like('dumbbell-upright-row','kettlebell_upright_row',db,upright(.19),**UR)
 like('kettlebell-shrug','db_shrug',kbs);like('smith-machine-shrug','barbell_shrug',lambda k,at:smith(at,.14))
 def back_shrug(g,k):X.shrug(g,k,.25,-.20,IN)
@@ -151,7 +151,7 @@ like('neutral-grip-pull-ups','pull_up',par,mod(f('pull_up'),hand=hx(.24,FWD),elb
 SAME.update({'repdb-negative-pull-ups':'pull_up','repdb-captains-chair-leg-raise':'captain','repdb-pause-pull-up':'pull_up'})
 like('dead-hang','pull_up',None,fixed(f('pull_up'),.0),**HOLD);like('flexed-arm-hang','pull_up',None,fixed(f('chin_up'),.96),**HOLD)
 like('scapular-pull-ups','pull_up',None,lambda g,k:f('pull_up')(With(g,k,dict(hips=lambda g,_,y,z:g.hips(.975+.055*k,-.03))),.05*k),main=['lower_traps','lats'],help=['mid_traps','rotator_cuff'],ref=lambda k:{'clavicle_ry':.5*(1-k),'clavicle_rz':-.1*k})
-like('weighted-pull-up','pull_up',lambda k,at:pull_up_gear(k,at)+hung(at),view=118);like('weighted-dips','dip',lambda k,at:dip_gear(k,at)+hung(at))
+like('weighted-pull-up','pull_up',lambda k,at:pull_up_gear(k,at)+hung(at),view=140);like('weighted-dips','dip',lambda k,at:dip_gear(k,at)+hung(at))
 def hung(at):
     """A plate on a chain from the belt."""
     h=(at('l_upleg')+at('r_upleg'))/2;c=A_([0,float(h[1])-.40,max(float(at('l_lowleg')[2]),float(h[2]))+.125]);return[('rod',pt(c,(0,0,-.022)),pt(c,(0,0,.022)),.14,'plate')]+[('rod',pt(h,(s*.10,.05,.12)),pt(c,(0,.10,0)),.005,'steel') for s in(1,-1)]
