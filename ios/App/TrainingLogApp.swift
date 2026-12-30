@@ -64,7 +64,6 @@ struct RootView: View {
     @Binding var languageCode: String
     @State private var tab = 0
     @State private var showWorkout = false
-    @State private var offer = PlanOffer()
 
     var body: some View {
         TabView(selection: $tab) {
@@ -92,8 +91,7 @@ struct RootView: View {
         }
         // The bar comes back while the workout covers it. It would stay small when the page it shrank on is gone afterwards.
         .tabBarMinimizeBehavior(showWorkout ? .never : .onScrollDown)
-        .workoutBar(store.active, offer: offer, model: model, language: language) { showWorkout = true }
-        .environment(offer)
+        .workoutBar(store.active, model: model, language: language) { showWorkout = true }
         .environment(\.bodyFigure, store.data.trainingPreferences.figure)
         .onChange(of: model.request, initial: true) { _, request in
             guard let request else { return }
