@@ -1,6 +1,7 @@
 """python make.py                    every exercise: solve, check, draw, save out/<name>.mp4
 python make.py lat_pd              only this one
 python make.py --check             only solve and check (seconds per exercise, no drawing)
+python make.py --mistakes         the common mistakes of kit/mistakes.py (lat_pd--lean is one of them)
 python make.py --still 0 1         only pictures: 0 = start, 1 = end of the lift
   --size 480 --quality 10          quick preview
   --app                            also put one repetition of each into the app, ios/App/Clips (720 pixels and quality 12 unless --size and --quality say otherwise)
@@ -32,12 +33,13 @@ def for_app(d,name,x):
     import imageio_ffmpeg;APP.mkdir(parents=True,exist_ok=True);import library;(APP/'ExerciseClips.json').write_text(json.dumps(library.SAME,indent=1)+'\n');T=timeline(x);f=d/'app.txt';f.write_text(''.join(f"file '{i:03d}.png'\nduration {1/FPS:.6f}\n" for i in T)+f"file '{T[-1]:03d}.png'\n")
     subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(),'-y','-v','error','-f','concat','-safe','0','-i',str(f),'-r',str(FPS),'-frames:v',str(len(T)),'-c:v','libx264','-preset','slow','-crf','23','-pix_fmt','yuv420p','-movflags','+faststart',str(APP/f'{name}.mp4')],check=True);print(f'  ios/App/Clips/{name}.mp4')
 def main():
-    p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter);p.add_argument('names',nargs='*');p.add_argument('--check',action='store_true');p.add_argument('--app',action='store_true');p.add_argument('--still',nargs='*',type=float);p.add_argument('--size',type=int);p.add_argument('--quality',type=int);p.add_argument('--part',nargs=2,type=int,default=(0,1),help=argparse.SUPPRESS);o=p.parse_args()
-    import move,exercises,library,balls;look=json.load(open(R/'look.json'));look['size']=o.size or (720 if o.app else look['size']);look['quality']=o.quality or (12 if o.app else look['quality']);names=list(dict.fromkeys(library.SAME.get(n,n) for n in o.names)) or list(exercises.E);bad=[n for n in names if n not in exercises.E]
+    p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter);p.add_argument('names',nargs='*');p.add_argument('--check',action='store_true');p.add_argument('--app',action='store_true');p.add_argument('--mistakes',action='store_true');p.add_argument('--still',nargs='*',type=float);p.add_argument('--size',type=int);p.add_argument('--quality',type=int);p.add_argument('--part',nargs=2,type=int,default=(0,1),help=argparse.SUPPRESS);o=p.parse_args()
+    import move,exercises,library,balls,mistakes;right=[n for n in exercises.E if '--' not in n];look=json.load(open(R/'look.json'));look['size']=o.size or (720 if o.app else look['size']);look['quality']=o.quality or (12 if o.app else look['quality']);names=list(dict.fromkeys(library.SAME.get(n,n) for n in o.names)) or ([n for n in exercises.E if '--' in n] if o.mistakes else right);bad=[n for n in names if n not in exercises.E]
     if bad:sys.exit(f"unknown: {', '.join(bad)}. Known: {', '.join(exercises.E)}")
-    b=move.figure();code=lambda *f:b''.join((R/x).read_bytes() for x in f);problems=0;(R/'out').mkdir(exist_ok=True);(R/'out'/'ids.json').write_text(json.dumps({n:n+'.mp4' for n in exercises.E}|{i:n+'.mp4' for i,n in library.SAME.items()},indent=1))
+    b=move.figure();code=lambda *f:b''.join((R/x).read_bytes() for x in f);problems=0;(R/'out').mkdir(exist_ok=True);(R/'out'/'ids.json').write_text(json.dumps({n:n+'.mp4' for n in right}|{i:n+'.mp4' for i,n in library.SAME.items()},indent=1))
+    usual=look
     for name in names:
-        N=exercises.E[name].get('poses',61);m=move.movement(b,name,N)
+        look=usual|mistakes.LOOK if '--' in name else usual;N=exercises.E[name].get('poses',61);m=move.movement(b,name,N)
         if o.part[0]==0:pr=move.check(b,m);problems+=bool(pr);print(f'{name:26s}',' ; '.join(pr) or 'ok',flush=True)
         if o.check:continue
         import stage
