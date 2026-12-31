@@ -2,11 +2,41 @@ import SwiftUI
 import UIKit
 
 extension UIApplication {
-    /// Closes the keyboard, whichever field has it, and before that field is gone. A field that disappears first leaves it open over
-    /// the next page. The app's own focus does not always know the field: a menu gives the keyboard back to it when it closes.
+    /// Closes the keyboard, whichever field has it, and before that field is gone.
     func closeKeyboard() {
         sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         for case let scene as UIWindowScene in connectedScenes { for window in scene.windows { window.endEditing(true) } }
+        KeyboardRemains.shared.clear()
+    }
+}
+
+/// Clears a keyboard that belongs to no field. iOS can leave one after a menu that opened while typing, and over the next pages
+/// when a field disappears. No field can close it, so an invisible one without a keyboard takes it over for a moment.
+@MainActor
+final class KeyboardRemains: NSObject {
+    static let shared = KeyboardRemains()
+    /// Whether there was typing since the last time. Most sets are logged without any.
+    private var isPossible = false
+
+    override private init() {
+        super.init()
+        NotificationCenter.default.addObserver(self, selector: #selector(keyboardOpened), name: UIResponder.keyboardWillShowNotification, object: nil)
+    }
+
+    @objc private func keyboardOpened() { isPossible = true }
+
+    func clear() {
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        guard isPossible, let window = windows.first(where: \.isKeyWindow) else { return }
+        let field = UITextField(frame: .zero)
+        field.inputView = UIView()
+        field.alpha = 0
+        field.isAccessibilityElement = false
+        window.addSubview(field)
+        field.becomeFirstResponder()
+        field.resignFirstResponder()
+        field.removeFromSuperview()
+        isPossible = false
     }
 }
 
@@ -77,6 +107,8 @@ private struct TapOutside: UIViewRepresentable {
             var view = touch.view
             while let current = view {
                 if current is any UITextInput { return false }
+                // A menu lends the keyboard and returns it. Leaving the field meanwhile would return it to nobody.
+                if let button = current as? UIControl, button.showsMenuAsPrimaryAction { return false }
                 view = current.superview
             }
             return true

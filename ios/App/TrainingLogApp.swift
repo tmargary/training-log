@@ -7,6 +7,8 @@ struct TrainingLogApp: App {
         // Both must be ready before the system delivers an action to an app it started in the background.
         WorkoutIntentHandler.current = WorkoutSessionModel.shared
         RestNotifications.shared.register()
+        // Notices typing from the start.
+        _ = KeyboardRemains.shared
     }
 
     var body: some Scene {
