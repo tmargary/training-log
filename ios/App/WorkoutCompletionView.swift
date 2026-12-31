@@ -114,7 +114,7 @@ struct WorkoutCompletionView: View {
     private func exerciseSection(_ exercise: WorkoutExercise) -> some View {
         Section {
             ForEach(Array(exercise.sets.enumerated()), id: \.element.id) { index, set in
-                if set.isLogged { LoggedSetRow(set: set, unit: exercise.definition.unit, language: language, index: index + 1) }
+                if set.isLogged { LoggedSetRow(set: set, measure: store.measure(of: exercise.definition), language: language, index: index + 1) }
             }
         } header: { ExerciseHeader(store: store, exercise: exercise.definition, language: language) }
     }

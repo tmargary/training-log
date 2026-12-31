@@ -3,7 +3,9 @@ import TrainingCore
 
 struct SetEditor: View {
     let language: TrainingLanguage
-    let unit: ExerciseUnit
+    let measure: SetMeasure
+    /// The choice between minutes and seconds. Nil when the exercise is not counted in time.
+    let timeUnit: Binding<TimeUnit>?
     let index: Int
     /// How many sets the exercise has. Given only in a running workout, where the set's position is shown large.
     let total: Int?
@@ -23,28 +25,31 @@ struct SetEditor: View {
     /// Whether this set takes its turn right after another was logged.
     let isFresh: () -> Bool
     let draftChanged: ((SetDraft) -> Void)?
-    let save: (Double?, Double, Int?, SetStyle) -> Bool
+    let save: (Double?, Double, Int?, SetStyle, Double?) -> Bool
     @State private var chosenStyle: SetStyle?
     @State private var editedWeight: String?
     @State private var editedAmount: String?
+    @State private var editedLevel: String?
     @State private var rir: Int?
     /// Counts taps on the log button that could not be stored.
     @State private var rejections = 0
     @FocusState private var focused: Field?
-    private enum Field { case weight, amount }
+    private enum Field { case weight, amount, level }
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    init(language: TrainingLanguage, unit: ExerciseUnit, index: Int, total: Int? = nil, initial: WorkoutSet? = nil,
+    init(language: TrainingLanguage, measure: SetMeasure, timeUnit: Binding<TimeUnit>? = nil, index: Int, total: Int? = nil, initial: WorkoutSet? = nil,
          style: SetStyle = .standard, suggest: ((SetStyle) -> (entry: WorkoutLogging.Entry, previous: WorkoutSet?))? = nil, isNext: Bool = false, bar: Double? = nil, step: Double = 2.5,
-         hold: ((Int) -> Void)? = nil, round: Round? = nil, isFresh: @escaping () -> Bool = { false }, draft: SetDraft? = nil, draftChanged: ((SetDraft) -> Void)? = nil, save: @escaping (Double?, Double, Int?, SetStyle) -> Bool) {
-        self.language = language; self.unit = unit; self.index = index; self.total = total; self.initial = initial
+         hold: ((Int) -> Void)? = nil, round: Round? = nil, isFresh: @escaping () -> Bool = { false }, draft: SetDraft? = nil, draftChanged: ((SetDraft) -> Void)? = nil, save: @escaping (Double?, Double, Int?, SetStyle, Double?) -> Bool) {
+        self.language = language; self.measure = measure; self.timeUnit = timeUnit; self.index = index; self.total = total; self.initial = initial
         self.style = style; self.suggest = suggest; self.isNext = isNext; self.bar = bar; self.step = step; self.hold = hold; self.round = round; self.isFresh = isFresh; self.draftChanged = draftChanged; self.save = save
         _editedWeight = State(initialValue: draft?.weight)
-        _editedAmount = State(initialValue: draft?.amount)
+        _editedAmount = State(initialValue: draft?.amount.map { text in measure.unit == .s ? Double(userInput: text).map(measure.time.text) ?? text : text })
+        _editedLevel = State(initialValue: draft?.level)
         _rir = State(initialValue: draft?.rir ?? initial?.rir)
         _chosenStyle = State(initialValue: draft?.style)
     }
 
+    private var unit: ExerciseUnit { measure.unit }
     private var currentStyle: SetStyle { chosenStyle ?? style }
     private var suggestion: WorkoutLogging.Entry? { suggest?(currentStyle).entry }
 
@@ -52,13 +57,26 @@ struct SetEditor: View {
     private var suggestedAmount: Double? { initial?.amount ?? suggestion?.amount }
     /// What logging stores. Without any weight, that is zero.
     private var weightValue: Double? { unit.needsWeight ? SetDraft.value(editedWeight, otherwise: suggestedWeight ?? 0) : nil }
-    private var amountValue: Double? { SetDraft.value(editedAmount, otherwise: suggestedAmount) }
+    private var amountValue: Double? {
+        guard let editedAmount, !editedAmount.trimmingCharacters(in: .whitespaces).isEmpty else { return suggestedAmount }
+        return amountNumber(editedAmount)
+    }
+    private var suggestedLevel: Double? { initial?.level ?? suggestion?.level }
+    /// Zero stands for none. Nil when the text cannot be read.
+    private var levelValue: Double? { measure.level == nil ? initial?.level ?? 0 : SetDraft.value(editedLevel, otherwise: suggestedLevel ?? 0) }
+    private var level: Binding<String> {
+        Binding(get: { editedLevel ?? text(suggestedLevel) }, set: { editedLevel = $0 })
+    }
+
+    /// Time is a number of seconds, however it is typed.
+    private func amountNumber(_ text: String) -> Double? { unit == .s ? measure.time.seconds(from: text) : Double(userInput: text) }
+    private func amountText(_ value: Double) -> String { unit == .s ? measure.time.text(value) : value.inputText }
 
     private var weight: Binding<String> {
         Binding(get: { editedWeight ?? text(suggestedWeight) }, set: { editedWeight = $0 })
     }
     private var amount: Binding<String> {
-        Binding(get: { editedAmount ?? text(suggestedAmount) }, set: { editedAmount = $0 })
+        Binding(get: { editedAmount ?? suggestedAmount.map { amountText($0) } ?? "" }, set: { editedAmount = $0 })
     }
 
     var body: some View {
@@ -71,7 +89,7 @@ struct SetEditor: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(total == nil ? .headline : .title2.bold()).foregroundStyle(isNext ? Color.brand : .primary)
                         .accessibilityIdentifier("current-set")
-                    if let previous = suggest?(currentStyle).previous, let load = unit.load(weight: previous.weightKg, amount: previous.amount, language) {
+                    if let previous = suggest?(currentStyle).previous, let load = measure.load(weight: previous.weightKg, amount: previous.amount, level: previous.level, language) {
                         Text(language.text("Last time ", "Նախորդը՝ ") + load).font(.subheadline).foregroundStyle(Color.secondaryText)
                     }
                 }.lands(shift: 80, when: isFresh).frame(maxWidth: .infinity, alignment: .leading)
@@ -82,8 +100,13 @@ struct SetEditor: View {
                     StepperField(title: language.text("kg", "կգ"), name: language.text("Weight in kilograms", "Քաշը կիլոգրամներով"), text: weight, placeholder: text(suggestedWeight ?? 0), step: step,
                                  keyboard: .decimalPad, identifier: "set-weight", language: language).focused($focused, equals: .weight)
                 }
-                StepperField(title: unit.label(language), name: unit.label(language), text: amount, placeholder: suggestedAmount.map(\.inputText) ?? "—", step: unit == .s ? 5 : 1,
-                             keyboard: unit.wholeNumber ? .numberPad : .decimalPad, identifier: "set-amount", language: language).focused($focused, equals: .amount)
+                StepperField(title: measure.label(language), name: measure.label(language), text: amount, placeholder: suggestedAmount.map { amountText($0) } ?? "—",
+                             step: unit == .s ? measure.time.step : 1, read: { amountNumber($0) }, write: { amountText($0) }, timeUnit: timeUnit,
+                             keyboard: unit.wholeNumber && measure.time == .seconds ? .numberPad : .decimalPad, identifier: "set-amount", language: language).focused($focused, equals: .amount)
+                if let kind = measure.level {
+                    StepperField(title: kind.label(language), name: kind.label(language), text: level, placeholder: suggestedLevel.map(\.inputText) ?? "—", step: kind.step,
+                                 keyboard: .decimalPad, identifier: "set-level", language: language).focused($focused, equals: .level)
+                }
             }
             if isNext, let bar, let load = weightValue, let loading = PlateLoading(total: load, bar: bar) {
                 PlateLoadingRow(loading: loading, language: language)
@@ -102,8 +125,8 @@ struct SetEditor: View {
             if let hold {
                 Button {
                     if let seconds = amountValue, seconds >= 1, seconds <= 86400 { focused = nil; hold(Int(seconds)) }
-                } label: { Label(language.text("Start hold timer", "Սկսել պահման ժամանակաչափը"), systemImage: "timer") }
-                    .buttonStyle(.borderless).disabled(!validEntry)
+                } label: { Label(timerTitle, systemImage: "timer") }
+                    .buttonStyle(.borderless).disabled(!validEntry).accessibilityIdentifier("start-hold")
             }
             // Always available. When something is missing, a tap leads to that field.
             Button(action: log) { WideButtonLabel(title: logTitle, systemImage: "checkmark") }
@@ -111,7 +134,7 @@ struct SetEditor: View {
                 .ripples(when: isFresh)
                 .sensoryFeedback(.error, trigger: rejections)
             if rejections > 0, !validEntry {
-                Text(language.text("Enter a valid value: ", "Մուտքագրիր ճիշտ արժեք՝ ") + (hasValidWeight ? unit.label(language) : language.kilogramUnit))
+                Text(language.text("Enter a valid value: ", "Մուտքագրիր ճիշտ արժեք՝ ") + missingName)
                     .font(.subheadline).foregroundStyle(Color.caution).accessibilityIdentifier("missing-value")
             }
             if let round {
@@ -123,7 +146,20 @@ struct SetEditor: View {
         }
         .padding(.vertical, 8)
         .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
-        .onChange(of: SetDraft(weight: editedWeight, amount: editedAmount, rir: rir, style: chosenStyle)) { _, draft in draftChanged?(draft) }
+        .onChange(of: measure.time) { old, new in
+            // What was typed stays the same time.
+            editedAmount = editedAmount.map { text in old.seconds(from: text).map(new.text) ?? text }
+        }
+        .onChange(of: draft) { _, draft in draftChanged?(draft) }
+    }
+
+    private var draft: SetDraft {
+        let typed = unit == .s ? editedAmount.map { text in measure.time.seconds(from: text)?.inputText ?? text } : editedAmount
+        return SetDraft(weight: editedWeight, amount: typed, level: editedLevel, rir: rir, style: chosenStyle)
+    }
+
+    private var timerTitle: String {
+        measure.time == .minutes ? language.text("Start timer", "Սկսել ժամանակաչափը") : language.text("Start hold timer", "Սկսել պահման ժամանակաչափը")
     }
 
     private var styleMenu: some View {
@@ -162,17 +198,27 @@ struct SetEditor: View {
     private func log() {
         guard validEntry, let amountValue else {
             rejections += 1
-            let missing: Field = hasValidWeight ? .amount : .weight
+            let missing = missingField
             // The same tap also leaves the field that was being edited, so the keyboard opens after it.
             Task { try? await Task.sleep(for: .milliseconds(100)); focused = missing }
             return
         }
-        if save(weightValue, amountValue, rir, currentStyle) { focused = nil }
+        if save(weightValue, amountValue, rir, currentStyle, levelValue) { focused = nil }
     }
 
-    /// An amount of one is always fine, so this checks the weight alone.
-    private var hasValidWeight: Bool { unit.accepts(weight: weightValue, amount: 1) }
-    private var validEntry: Bool { unit.accepts(weight: weightValue, amount: amountValue) }
+    /// The first value to correct. An amount of one and a level of zero are always fine, so each check is about one value.
+    private var missingField: Field {
+        if !measure.accepts(weight: weightValue, amount: 1, level: 0) { return .weight }
+        return measure.accepts(weight: weightValue, amount: amountValue, level: 0) ? .level : .amount
+    }
+    private var missingName: String {
+        switch missingField {
+        case .weight: language.kilogramUnit
+        case .amount: measure.label(language)
+        case .level: (measure.level ?? .level).label(language)
+        }
+    }
+    private var validEntry: Bool { measure.accepts(weight: weightValue, amount: amountValue, level: levelValue) }
     private func text(_ value: Double?) -> String {
         value.map(\.inputText) ?? ""
     }
@@ -189,7 +235,7 @@ struct WaitingSetRow: View {
             Text(planned.set.isDrop ? "↓" : "\(planned.number)").foregroundStyle(Color.secondaryText)
             if let style = planned.style.label(language) { Text(style).font(.subheadline).foregroundStyle(Color.secondaryText) }
             Spacer()
-            Text(planned.exercise.definition.unit.load(weight: planned.weight, amount: planned.amount, language) ?? "—").foregroundStyle(Color.secondaryText)
+            Text(planned.load(language) ?? "—").foregroundStyle(Color.secondaryText)
                 // Follows the weight when it changes, else the amount.
                 .rollingNumber((planned.weight ?? 0) * 100_000 + (planned.amount ?? 0))
         }
@@ -201,7 +247,7 @@ struct WaitingSetRow: View {
 
 struct LoggedSetRow: View {
     let set: WorkoutSet
-    let unit: ExerciseUnit
+    let measure: SetMeasure
     let language: TrainingLanguage
     let index: Int
     /// Left out where the mark is a button of its own.
@@ -229,7 +275,7 @@ struct LoggedSetRow: View {
                     Text(language.text("Needs review", "Ստուգել")).font(.caption).foregroundStyle(Color.caution)
                 }
             } else {
-                Text(unit.load(weight: set.weightKg, amount: set.amount ?? 0, language) ?? "").fontWeight(.medium).monospacedDigit()
+                Text(measure.load(weight: set.weightKg, amount: set.amount ?? 0, level: set.level, language) ?? "").fontWeight(.medium).monospacedDigit()
             }
             if let rir = set.rir { Text("RIR \(rir)").font(.caption).foregroundStyle(Color.secondaryText) }
         }
@@ -370,7 +416,7 @@ struct ExerciseRow: View {
     /// Main muscles, plus the unit when it is not plain repetitions.
     private var detail: String {
         let muscles = store.profiles[exercise.id]?.primaryMuscles(order: MuscleNames.order).map { MuscleNames.name($0, language) } ?? []
-        let unit = exercise.unit == .reps && !muscles.isEmpty ? [] : [exercise.unit.label(language)]
+        let unit = exercise.unit == .reps && !muscles.isEmpty ? [] : [store.measure(of: exercise).label(language)]
         return ((muscles.isEmpty ? [] : [muscles.joined(separator: ", ")]) + unit).joined(separator: " · ")
     }
 
@@ -399,11 +445,11 @@ struct SetEditingView: View {
     let selection: SetSelection
     let language: TrainingLanguage
     var body: some View {
-        SetFormSheet(title: language.text("Edit set", "Խմբագրել մոտեցումը"), unit: selection.exercise.definition.unit,
-                     index: selection.index, initial: selection.set, language: language) { weight, amount, rir, style in
+        SetFormSheet(title: language.text("Edit set", "Խմբագրել մոտեցումը"), store: store, exercise: selection.exercise.definition,
+                     index: selection.index, initial: selection.set, language: language) { weight, amount, rir, style, level in
             store.capturingError {
                 store.edit(selection.workoutID) {
-                    try $0.editSet(exerciseID: selection.exercise.id, setID: selection.set.id, weightKg: weight, amount: amount, rir: rir, style: style)
+                    try $0.editSet(exerciseID: selection.exercise.id, setID: selection.set.id, weightKg: weight, amount: amount, rir: rir, style: style, level: level)
                 }
             }
         }

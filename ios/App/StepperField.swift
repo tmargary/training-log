@@ -10,10 +10,16 @@ struct StepperField: View {
     /// Shown in grey while the field is empty. A number also stands for its value.
     let placeholder: String
     let step: Double
+    /// Turns the text into the number the buttons change, and back. Time is a number of seconds here, however it is typed.
+    var read: (String) -> Double? = { Double(userInput: $0) }
+    var write: (Double) -> String = { $0.inputText }
+    /// Set where time can be typed in minutes or seconds. The title then opens the choice.
+    var timeUnit: Binding<TimeUnit>? = nil
     let keyboard: UIKeyboardType
     let identifier: String
     let language: TrainingLanguage
     @FocusState private var isFocused: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(spacing: 2) {
@@ -26,12 +32,12 @@ struct StepperField: View {
                     .accessibilityIdentifier(identifier).accessibilityLabel(name)
                     .overlay {
                         // A text field cannot roll its digits, so a copy on top does while nobody types.
-                        Text(text).font(.title.bold()).lineLimit(1).minimumScaleFactor(0.6).rollingNumber(Double(userInput: text) ?? 0)
+                        Text(text).font(.title.bold()).lineLimit(1).minimumScaleFactor(0.6).rollingNumber(read(text) ?? 0)
                             .opacity(rolls ? 1 : 0).allowsHitTesting(false).accessibilityHidden(true)
                     }
                 button("plus", by: step, label: language.text("Increase ", "Ավելացնել՝ ") + name)
             }
-            Text(title).font(.caption).foregroundStyle(Color.secondaryText).accessibilityHidden(true)
+            if let timeUnit { unitMenu(timeUnit) } else { caption(title).accessibilityHidden(true) }
         }
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
@@ -50,9 +56,28 @@ struct StepperField: View {
     /// The grey placeholder of an empty field belongs to the field itself.
     private var rolls: Bool { !isFocused && !text.isEmpty }
 
+    private func caption(_ text: String) -> some View { Text(text).font(.caption).foregroundStyle(Color.secondaryText) }
+
+    private func unitMenu(_ selection: Binding<TimeUnit>) -> some View {
+        Menu {
+            Picker(language.text("Count time in", "Ժամանակը հաշվել"), selection: selection) {
+                ForEach([TimeUnit.minutes, .seconds], id: \.self) { Text($0.label(language)).tag($0) }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                caption(title)
+                Image(systemName: "chevron.up.chevron.down").font(.caption2).foregroundStyle(Color.brand)
+            }
+            .frame(minWidth: 88, minHeight: 44).contentShape(Rectangle())
+        }
+        // Larger to touch than it looks, so the field stays as high as the one beside it.
+        .padding(.vertical, typeSize.isAccessibilitySize ? 0 : -14)
+        .accessibilityLabel(language.text("Count time in", "Ժամանակը հաշվել")).accessibilityValue(title).accessibilityIdentifier("time-unit")
+    }
+
     private func button(_ symbol: String, by change: Double, label: String) -> some View {
-        let value = Double(userInput: text) ?? Double(userInput: placeholder) ?? 0
-        return Button { text = max(0, value + change).inputText } label: {
+        let value = read(text) ?? read(placeholder) ?? 0
+        return Button { text = write(max(0, value + change)) } label: {
             Image(systemName: symbol).font(.headline).frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .buttonStyle(.borderless).buttonRepeatBehavior(.enabled).accessibilityLabel(label)

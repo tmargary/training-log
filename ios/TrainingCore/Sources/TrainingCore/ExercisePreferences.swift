@@ -1,17 +1,21 @@
 import Foundation
 
-/// Per-exercise planning preferences, stored in the settings fields the web app uses (`inc`, `bar`, `suggestLess`).
+/// Per-exercise planning preferences, stored in the settings fields the web app uses (`inc`, `bar`, `suggestLess`),
+/// and in `timeUnit`, which the web app keeps and ignores.
 public struct ExercisePreferences: Equatable, Sendable {
     public static let incrementRange = 0.0...20.0
     public static let barRange = 5.0...40.0
     public var increment: Double?
     public var bar: Double?
     public var suggestLess: Bool
+    /// Set when the user chose minutes or seconds.
+    public var timeUnit: TimeUnit?
 
-    public init(increment: Double? = nil, bar: Double? = nil, suggestLess: Bool = false) {
+    public init(increment: Double? = nil, bar: Double? = nil, suggestLess: Bool = false, timeUnit: TimeUnit? = nil) {
         self.increment = increment
         self.bar = bar
         self.suggestLess = suggestLess
+        self.timeUnit = timeUnit
     }
 }
 
@@ -45,7 +49,8 @@ public extension TrainingData {
         let settings = records("settings")
         return ExercisePreferences(increment: settings["inc"]?[id].number,
                                    bar: settings["bar"]?[id].number,
-                                   suggestLess: settings["suggestLess"]?.array?.contains(.string(id)) ?? false)
+                                   suggestLess: settings["suggestLess"]?.array?.contains(.string(id)) ?? false,
+                                   timeUnit: settings["timeUnit"]?[id].string.flatMap(TimeUnit.init(rawValue:)))
     }
 
     mutating func setExercisePreferences(_ preferences: ExercisePreferences, for id: String) throws {
@@ -61,6 +66,10 @@ public extension TrainingData {
             values[id] = value.map(JSONValue.numeric)
             setRecord(.object(values), id: key, collection: "settings")
         }
+        // Written only once something is chosen, so other backups stay as they are.
+        var units = settings["timeUnit"]?.object ?? [:]
+        units[id] = preferences.timeUnit.map { .string($0.rawValue) }
+        if settings["timeUnit"] != nil || !units.isEmpty { setRecord(.object(units), id: "timeUnit", collection: "settings") }
         var lessOften = settings["suggestLess"]?.array ?? []
         lessOften.removeAll { $0 == .string(id) }
         if preferences.suggestLess { lessOften.append(.string(id)) }

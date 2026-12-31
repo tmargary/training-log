@@ -30,6 +30,10 @@ public struct PlannedDay: Codable, Equatable, Identifiable, Sendable, FocusedWor
         /// An exercise the user adds: the ranges the planner uses for most.
         public init(added definition: ExerciseDefinition) {
             if Stretching.isStretch(definition.id), definition.unit == .s { self.init(Stretching.item(definition.id)); return }
+            if Cardio.contains(definition.id), definition.unit == .s {
+                self.init(id: definition.id, sets: 1, low: 600, high: 1200, rir: nil, rest: 90)
+                return
+            }
             let isTimed = definition.unit == .s
             self.init(id: definition.id, sets: 2, low: isTimed ? 20 : 8, high: isTimed ? 40 : 12, rir: isTimed ? nil : 2, rest: 90)
         }

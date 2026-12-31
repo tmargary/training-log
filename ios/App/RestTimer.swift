@@ -17,6 +17,8 @@ final class RestTimerController {
         /// Seconds held on the first side, once it is done.
         var firstSide: Int?
         var isSwitching = false
+        /// Nothing is held during cardio. Nil in a timer stored by an earlier version.
+        var isCardio: Bool?
     }
     private(set) var hold: Hold? {
         didSet { defaults.set(try? hold.map(JSONEncoder().encode), forKey: holdKey) }
@@ -63,7 +65,9 @@ final class RestTimerController {
         else if hold != nil, holding == nil { waitForHold() }
     }
 
-    func startHold(_ setID: UUID, seconds: Int, bothSides: Bool) { begin(Hold(setID: setID, seconds: seconds, bothSides: bothSides), for: seconds) }
+    func startHold(_ setID: UUID, seconds: Int, bothSides: Bool, isCardio: Bool = false) {
+        begin(Hold(setID: setID, seconds: seconds, bothSides: bothSides, isCardio: isCardio), for: seconds)
+    }
 
     /// Ends the current side early.
     func finishHold() { advanceHold(early: true) }
@@ -71,6 +75,7 @@ final class RestTimerController {
     private func begin(_ hold: Hold, for seconds: Int) {
         let language = TrainingLanguage.current
         let title = hold.isSwitching ? language.text("Start the second side", "Սկսիր երկրորդ կողմը")
+            : hold.isCardio == true ? language.text("Time is up", "Ժամանակն ավարտվեց")
             : hold.bothSides && hold.firstSide == nil ? language.text("Switch sides", "Փոխիր կողմը") : language.text("Hold finished", "Պահումն ավարտված է")
         start(seconds: seconds, title: title, hold: hold)
         waitForHold()
@@ -298,6 +303,7 @@ struct RestTimerView: View {
 
     private func holdTitle(_ hold: RestTimerController.Hold) -> String {
         if hold.isSwitching { return language.text("Switch sides", "Փոխիր կողմը") }
+        if hold.isCardio == true { return language.text("Time", "Ժամանակ") }
         guard hold.bothSides else { return language.text("Hold", "Պահում") }
         return hold.firstSide == nil ? language.text("First side", "Առաջին կողմ") : language.text("Second side", "Երկրորդ կողմ")
     }

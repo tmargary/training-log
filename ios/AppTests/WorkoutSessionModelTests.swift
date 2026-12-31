@@ -236,6 +236,34 @@ struct WorkoutSessionModelTests {
         #expect(model.timer.hold == nil)
     }
 
+    @Test func `cardio is logged in minutes with its level, also by the timer`() async throws {
+        let bike = "repdb-stationary-bike"
+        let set = try startHold(bike)
+        #expect(store.change { try $0.addSet(to: $0.exercises[0].id) })
+        let exercise = try #require(store.active?.exercises[0])
+        #expect(store.measure(of: exercise.definition) == SetMeasure(unit: .s, time: .minutes, level: .level))
+        model.keepDraft(SetDraft(amount: "1200", level: "x"), for: set)
+        #expect(model.nextSet?.canLog == false, "An unreadable level is not left out in silence")
+        model.keepDraft(SetDraft(amount: "1200", level: "8"), for: set)
+        #expect(model.nextSet?.detail(.en) == "Set 1 of 2 · 20 min · level 8")
+        model.timer.startHold(set, seconds: 1, bothSides: false, isCardio: true)
+        try await Task.sleep(for: .seconds(1.6))
+        #expect(store.active?.exercises[0].sets[0].amount == 1)
+        #expect(store.active?.exercises[0].sets[0].level == 8)
+        #expect(model.nextSet?.level == 8, "The next set starts from the same level")
+        store.timeUnit(of: exercise.definition)?.wrappedValue = .seconds
+        #expect(store.measure(of: exercise.definition).time == .seconds)
+        #expect(model.nextSet?.load(.en) == "1 Seconds · level 8")
+    }
+
+    @Test func `sets in minutes share a line at the same level`() {
+        let minutes = SetMeasure(unit: .s, time: .minutes, level: .incline)
+        #expect(minutes.load(weight: nil, amount: 371, level: 6, .en) == "6:11 min · 6% incline")
+        #expect(minutes.load(weight: nil, amount: 1200, .en) == "20 min")
+        #expect(TrainingLanguage.en.target(sets: 1, low: 600, high: 1200, measure: minutes, bothSides: false) == "1 × 10–20 min")
+        #expect(TrainingLanguage.en.target(sets: 3, low: 30, high: 45, measure: SetMeasure(unit: .s), bothSides: true) == "3 × 30–45 s, each side")
+    }
+
     @Test func `a hold for both sides pauses in between and logs the shorter side`() async throws {
         let set = try startHold("side_plank")
         #expect(store.profile(for: "side_plank")?.bothSides == true)
@@ -269,7 +297,7 @@ struct WorkoutSessionModelTests {
         let workout = try #require(store.active)
         let read = try BackupService().preview(ExportFile.workout(workout).contents(), existing: TrainingData(), catalog: store.catalog)
         #expect(read.after.workouts.first?.loggedSets == 1)
-        #expect(workout.shareText(.en).contains("40"))
+        #expect(workout.shareText(.en, store: store).contains("40"))
         #expect(try !ExportFile.exerciseList(store).contents().isEmpty)
     }
 
@@ -285,6 +313,6 @@ struct WorkoutSessionModelTests {
         #expect(model.nextSet?.weight == 50)
         let exercise = try #require(store.active?.exercises[0])
         #expect(model.suggestion(1, of: exercise, style: .single).entry.weight == nil)
-        #expect(ExerciseUnit.reps.lines(exercise.sets.filter(\.isLogged), .en) == ["Wide · 50 kg × 12"])
+        #expect(SetMeasure(unit: .reps).lines(exercise.sets.filter(\.isLogged), .en) == ["Wide · 50 kg × 12"])
     }
 }

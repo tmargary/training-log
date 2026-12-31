@@ -74,7 +74,7 @@ private extension SuggestionFrequency {
     }
 }
 
-/// Preferences for one exercise: how often to suggest it, its weight step and its bar.
+/// Preferences for one exercise: how often to suggest it, its weight step, its bar, and whether its time is counted in minutes.
 @MainActor
 struct ExercisePreferencesSection: View {
     let store: WorkoutStore
@@ -87,6 +87,11 @@ struct ExercisePreferencesSection: View {
             if exercise.unit.needsWeight {
                 weightStepper(language.text("Weight step", "Քաշի քայլ"), value: store.weightStep(for: exercise.id),
                               range: ExercisePreferences.incrementRange, step: 0.25) { $0.increment = $1 }
+            }
+            if let timeUnit = store.timeUnit(of: exercise) {
+                Picker(language.text("Count time in", "Ժամանակը հաշվել"), selection: timeUnit) {
+                    ForEach([TimeUnit.minutes, .seconds], id: \.self) { Text($0.label(language)).tag($0) }
+                }.accessibilityIdentifier("time-unit-preference")
             }
             if let bar = store.barWeight(for: exercise.id) {
                 weightStepper(language.text("Bar weight", "Ձողի քաշ"), value: bar,

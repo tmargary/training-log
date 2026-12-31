@@ -2,7 +2,7 @@ import Testing
 @testable import TrainingCore
 
 struct BilingualErrorTests {
-    @Test(arguments: [WorkoutError.finished, .missingExercise, .missingSet, .invalidWeight, .invalidAmount, .invalidRIR, .emptyWorkout,
+    @Test(arguments: [WorkoutError.finished, .missingExercise, .missingSet, .invalidWeight, .invalidAmount, .invalidRIR, .invalidLevel, .emptyWorkout,
                       .activeWorkoutExists, .duplicateRecord, .invalidGrouping, .invalidDrop, .notFinished, .futureDate])
     func workoutErrorsAreTranslated(_ error: WorkoutError) {
         #expect(error.message(.hy) != error.message(.en))

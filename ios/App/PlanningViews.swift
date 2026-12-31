@@ -339,7 +339,7 @@ struct PlannedExerciseRow: View {
                     ExerciseThumbnail(name: store.picture(of: item.id), side: 60)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(name).font(.body.weight(.semibold)).foregroundStyle(Color.primary)
-                        Text(language.target(sets: item.sets, low: item.low, high: item.high, unit: exercise?.unit, bothSides: store.profile(for: item.id)?.bothSides == true) + (item.load.map { " · " + language.kilograms($0) } ?? "")).foregroundStyle(Color.primary)
+                        Text(store.target(of: item.id, sets: item.sets, low: item.low, high: item.high, language) + (item.load.map { " · " + language.kilograms($0) } ?? "")).foregroundStyle(Color.primary)
                         Text(language.text("Rest", "Հանգիստ") + " " + language.seconds(item.rest) + (item.rir.map { " · RIR \($0)" } ?? "")).foregroundStyle(Color.secondaryText)
                     }.font(.subheadline).multilineTextAlignment(.leading)
                     Spacer(minLength: 0)

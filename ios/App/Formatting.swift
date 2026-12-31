@@ -21,7 +21,8 @@ extension TrainingLanguage {
     func percent(_ value: Double) -> String { number(value, digits: 1, signed: true) + "%" }
     /// Minutes and seconds, such as `1:30`.
     func clock(_ seconds: Int) -> String { String(format: "%d:%02d", seconds / 60, seconds % 60) }
-    func minutes(_ value: Int) -> String { "\(value) \(text("min", "րոպե"))" }
+    var minuteUnit: String { text("min", "րոպե") }
+    func minutes(_ value: Int) -> String { "\(value) \(minuteUnit)" }
     func seconds(_ value: Int) -> String { "\(value) \(text("s", "վ"))" }
     func sets(_ count: Int) -> String { "\(count) \(text(count == 1 ? "set" : "sets", "մոտեցում"))" }
     func exercises(_ count: Int) -> String { "\(count) \(text(count == 1 ? "exercise" : "exercises", "վարժություն"))" }
@@ -31,10 +32,12 @@ extension TrainingLanguage {
     /// Sets and target range, such as `3 × 8–12`.
     func target(sets: Int, low: Double, high: Double) -> String { "\(sets) × \(number(low))" + (low == high ? "" : "–\(number(high))") }
 
-    /// The same with the seconds of a hold, and whether it is done once on each side.
-    func target(sets: Int, low: Double, high: Double, unit: ExerciseUnit?, bothSides: Bool) -> String {
-        guard unit == .s else { return target(sets: sets, low: low, high: high) }
-        return target(sets: sets, low: low, high: high) + text(" s", " վ") + (bothSides ? text(", each side", ", ամեն կողմ") : "")
+    /// The same with the time of a hold or of cardio, and whether it is done once on each side.
+    func target(sets: Int, low: Double, high: Double, measure: SetMeasure?, bothSides: Bool) -> String {
+        guard let measure, measure.unit == .s else { return target(sets: sets, low: low, high: high) }
+        let time = measure.time == .seconds ? target(sets: sets, low: low, high: high) + text(" s", " վ")
+            : "\(sets) × \(measure.time.text(low))" + (low == high ? "" : "–" + measure.time.text(high)) + " " + minuteUnit
+        return time + (bothSides ? text(", each side", ", ամեն կողմ") : "")
     }
 
     /// Readable form of a stored `yyyy-MM-dd` day. The year appears only when it is not the current one.
@@ -50,40 +53,15 @@ extension SetStyle {
     func label(_ language: TrainingLanguage) -> String? { self == .standard ? nil : name(language) }
 }
 
-extension ExerciseUnit {
-    /// Weight and amount of one set, such as `60 kg × 8`, or nil without an amount.
-    func load(weight: Double?, amount: Double?, _ language: TrainingLanguage) -> String? {
-        amount.map { amount in
-            (needsWeight ? weight.map { language.kilograms($0) + " × " } ?? "" : "")
-                + language.number(amount) + (self == .reps ? "" : " " + label(language))
-        }
-    }
-
-    /// Sets as short lines. Neighbours with the same style and weight share one, such as `60 kg × 8, 8, 7` or `Wide · 50 kg × 12`.
-    func lines(_ sets: [WorkoutSet], _ language: TrainingLanguage) -> [String] {
-        var groups: [(style: SetStyle, weight: Double?, amounts: [Double])] = []
-        for set in sets {
-            guard let amount = set.amount else { continue }
-            if let last = groups.last, last.style == set.style, last.weight == set.weightKg { groups[groups.count - 1].amounts.append(amount) }
-            else { groups.append((set.style, set.weightKg, [amount])) }
-        }
-        return groups.map { group in
-            let amounts = group.amounts.map { language.number($0) }.joined(separator: ", ") + (self == .reps ? "" : " " + label(language))
-            let load = needsWeight ? group.weight.map { "\(language.kilograms($0)) × \(amounts)" } ?? amounts : amounts
-            return [group.style.label(language), load].compactMap { $0 }.joined(separator: " · ")
-        }
-    }
-}
-
 extension Error {
     /// Text to show the user, in the app language when the error comes from the app itself.
     var userMessage: String { (self as? any BilingualError)?.message(.current) ?? localizedDescription }
 }
 
 extension PlannedExercise {
-    /// Sets, repetitions or seconds, weight and effort on one line.
-    func target(_ language: TrainingLanguage, unit: ExerciseUnit? = nil, bothSides: Bool = false) -> String {
-        [language.target(sets: sets, low: low, high: high, unit: unit, bothSides: bothSides), load.map { language.kilograms($0) }, rir.map { "RIR \($0)" }].compactMap { $0 }.joined(separator: " · ")
+    /// Sets, repetitions or time, weight and effort on one line.
+    func target(_ language: TrainingLanguage, measure: SetMeasure? = nil, bothSides: Bool = false) -> String {
+        [language.target(sets: sets, low: low, high: high, measure: measure, bothSides: bothSides), load.map { language.kilograms($0) }, rir.map { "RIR \($0)" }].compactMap { $0 }.joined(separator: " · ")
     }
 
     /// Why this weight and these repetitions were suggested. Nil when there is nothing to add.

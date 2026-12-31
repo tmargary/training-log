@@ -97,7 +97,7 @@ struct WorkoutExercisePage<Banner: View>: View {
                 // An imported set without readable values is completed first, so its mark opens it like the rest of the row.
                 if !set.needsReview { undoButton(set, index: index) }
                 Button { editing = selection } label: {
-                    LoggedSetRow(set: set, unit: exercise.definition.unit, language: language, index: index + 1, showsMark: set.needsReview, isRecord: isRecord)
+                    LoggedSetRow(set: set, measure: store.measure(of: exercise.definition), language: language, index: index + 1, showsMark: set.needsReview, isRecord: isRecord)
                 }
                 .buttonStyle(.plain)
             }
@@ -132,16 +132,16 @@ struct WorkoutExercisePage<Banner: View>: View {
     private func editor(_ set: WorkoutSet, index: Int) -> some View {
         let id = exercise.definition.id
         let hold: ((Int) -> Void)? = exercise.definition.unit == .s ? { seconds in
-            model.timer.startHold(set.id, seconds: seconds, bothSides: store.profile(for: id)?.bothSides == true)
+            model.timer.startHold(set.id, seconds: seconds, bothSides: store.profile(for: id)?.bothSides == true, isCardio: Cardio.contains(id))
         } : nil
         let round = model.openRound(from: set.id)
         let logRound = round.isEmpty ? nil : SetEditor.Round(count: round.count) { if !model.isRepeatedTap() { model.logRound(from: set.id) } }
-        return SetEditor(language: language, unit: exercise.definition.unit, index: index + 1, total: exercise.sets.count, initial: set,
+        return SetEditor(language: language, measure: store.measure(of: exercise.definition), timeUnit: store.timeUnit(of: exercise.definition), index: index + 1, total: exercise.sets.count, initial: set,
                          style: model.planned(index, of: exercise)?.style ?? .standard, suggest: { model.suggestion(index, of: exercise, style: $0) }, isNext: true,
                          bar: store.barWeight(for: id), step: store.weightButtonStep(for: id), hold: hold, round: logRound, isFresh: { model.isRepeatedTap() },
-                         draft: model.draft(for: set.id), draftChanged: { model.keepDraft($0, for: set.id) }) { weight, amount, rir, style in
+                         draft: model.draft(for: set.id), draftChanged: { model.keepDraft($0, for: set.id) }) { weight, amount, rir, style, level in
             guard !model.isRepeatedTap() else { return false }
-            return model.log(set.id, in: exercise.id, weight: weight, amount: amount, rir: rir, style: style)
+            return model.log(set.id, in: exercise.id, weight: weight, amount: amount, rir: rir, style: style, level: level)
         }
     }
 

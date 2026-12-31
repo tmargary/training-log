@@ -18,6 +18,7 @@ extension WorkoutError: BilingualError {
         case .invalidWeight: language.text("Enter a nonnegative weight in kilograms (0 for bodyweight).", "Մուտքագրիր ոչ բացասական քաշ կիլոգրամներով (0՝ սեփական քաշի համար)։")
         case .invalidAmount: language.text("Enter a valid positive amount for the exercise.", "Մուտքագրիր վարժության համար ճիշտ դրական արժեք։")
         case .invalidRIR: language.text("Reps in reserve must be between 0 and 4.", "RIR-ը պետք է լինի 0-ից 4։")
+        case .invalidLevel: language.text("The level, incline or speed must be between 0 and 100.", "Մակարդակը, թեքությունը կամ արագությունը պետք է լինի 0-ից 100։")
         case .emptyWorkout: language.text("A workout needs at least one logged set.", "Մարզումը պետք է ունենա առնվազն մեկ գրանցված մոտեցում։")
         case .activeWorkoutExists: language.text("Finish or resume the existing workout first.", "Նախ ավարտիր կամ շարունակիր ընթացիկ մարզումը։")
         case .duplicateRecord: language.text("The stored workout conflicts with an existing record.", "Պահված մարզումը հակասում է առկա գրառմանը։")

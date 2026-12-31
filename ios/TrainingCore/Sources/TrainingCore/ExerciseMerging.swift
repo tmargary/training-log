@@ -93,7 +93,7 @@ extension TrainingData {
 
     private mutating func moveSettings(_ id: String, to target: String) {
         let settings = records("settings")
-        for key in ["inc", "bar", "swaps"] {
+        for key in ["inc", "bar", "timeUnit", "swaps"] {
             guard var values = settings[key]?.object else { continue }
             if let value = values.removeValue(forKey: id), values[target] == nil { values[target] = value }
             if key == "swaps" { values = values.mapValues { $0 == .string(id) ? .string(target) : $0 }.filter { $0.value != .string($0.key) } }

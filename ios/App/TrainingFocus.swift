@@ -65,7 +65,7 @@ extension WorkoutStore {
 
     /// What was planned for an exercise of a workout, on one line.
     func target(of exercise: WorkoutExercise, _ language: TrainingLanguage) -> String? {
-        exercise.prescription?.target(language, unit: exercise.definition.unit, bothSides: profile(for: exercise.definition.id)?.bothSides == true)
+        exercise.prescription?.target(language, measure: measure(of: exercise.definition), bothSides: profile(for: exercise.definition.id)?.bothSides == true)
     }
 
     func focus(of plan: WorkoutPlan) -> TrainingFocus {

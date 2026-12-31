@@ -54,7 +54,7 @@ struct ExerciseDetailView: View {
                     .listRowInsets(EdgeInsets())
                     if let source = store.data.pictureSource(of: exercise.id).flatMap(store.exercise) { BorrowedPicturesNote(exercise: source, language: language) }
                 }
-                if current.unit != .reps { LabeledContent(language.text("Counted in", "Չափվում է"), value: current.unit.label(language)) }
+                if current.unit != .reps { LabeledContent(language.text("Counted in", "Չափվում է"), value: store.measure(of: current).label(language)) }
                 if let profile = store.profile(for: exercise.id), !profile.roles.isEmpty { muscles(TrainingFocus([(profile, 1)]).roles) }
                 else if store.isOwn(exercise.id) {
                     Button(language.text("Choose the muscles it trains", "Ընտրել մարզվող մկանները"), systemImage: "figure.arms.open") { editing = true }

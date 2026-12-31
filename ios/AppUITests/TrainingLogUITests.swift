@@ -1889,6 +1889,46 @@ final class TrainingLogUITests: XCTestCase {
         capture("en-measurements")
     }
 
+    func testCardioIsLoggedInMinutesWithALevel() {
+        app.launch()
+        let start = app.buttons["start-workout"]
+        XCTAssertTrue(start.waitForExistence(timeout: 20))
+        start.tap()
+        app.buttons["add-exercise"].tap()
+        pickExercise("stationary bike", id: "repdb-stationary-bike")
+        let amount = app.textFields["set-amount"], level = app.textFields["set-level"]
+        XCTAssertTrue(level.waitForExistence(timeout: 5), "A machine has a level")
+        XCTAssertFalse(app.textFields["set-weight"].exists)
+        amount.tap()
+        amount.typeText("20")
+        level.tap()
+        level.typeText("8")
+        capture("en-cardio")
+        // The same time in the other unit, and back.
+        let unit = app.buttons["time-unit"].firstMatch
+        unit.tap()
+        app.buttons["Seconds"].firstMatch.tap()
+        XCTAssertTrue(waitUntil { amount.value as? String == "1200" })
+        unit.tap()
+        app.buttons["Minutes"].firstMatch.tap()
+        XCTAssertTrue(waitUntil { amount.value as? String == "20" })
+        XCTAssertTrue(app.buttons["start-hold"].label.contains("Start timer"))
+        let log = app.buttons["log-set"]
+        if !log.isHittable { app.swipeUp() }
+        log.tap()
+        let logged = app.descendants(matching: .any)["logged-set"].firstMatch
+        XCTAssertTrue(logged.waitForExistence(timeout: 5))
+        XCTAssertTrue(logged.label.contains("20 min") && logged.label.contains("level 8"), logged.label)
+        capture("en-cardio-logged")
+
+        // The running workout is on the Lock Screen, and Settings says so.
+        app.buttons["minimize-workout"].tap()
+        openTab(4)
+        XCTAssertTrue(app.staticTexts["live-activity-status"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["live-activity-status"].label.contains("It is on"), app.staticTexts["live-activity-status"].label)
+        capture("en-live-activity-status")
+    }
+
     private func addSetToFirstExercise(amount: String) {
         app.buttons["edit-workout"].tap()
         let add = app.buttons["amend-add-set"].firstMatch

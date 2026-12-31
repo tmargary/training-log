@@ -335,7 +335,7 @@ struct ActiveWorkoutView: View {
         let name = next.exercise.definition.name(language)
         // VoiceOver hears the name, without a page that comes and goes under the finger.
         if voiceOver { return AccessibilityNotification.Announcement(language.text("Next: ", "Հաջորդը՝ ") + name).post() }
-        let load = next.exercise.definition.unit.load(weight: next.weight, amount: next.amount, language)
+        let load = next.load(language)
         upNext = NextExerciseMoment.Content(finished: finished.definition.name(language), record: model.record(of: finished)?.now, name: name,
                                             target: store.target(of: next.exercise, language) ?? [language.sets(next.exercise.sets.count), load].compactMap { $0 }.joined(separator: " · "),
                                             clip: store.clip(for: next.exercise.definition.id), frames: store.profiles[next.exercise.definition.id]?.frames ?? [])

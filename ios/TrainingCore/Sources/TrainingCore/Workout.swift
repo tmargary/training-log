@@ -47,7 +47,7 @@ public struct ExerciseDefinition: Codable, Hashable, Identifiable, Sendable {
 }
 
 public enum WorkoutError: Error, LocalizedError, Equatable {
-    case finished, missingExercise, missingSet, invalidWeight, invalidAmount, invalidRIR, emptyWorkout, activeWorkoutExists, duplicateRecord, invalidGrouping, invalidDrop, notFinished, futureDate
+    case finished, missingExercise, missingSet, invalidWeight, invalidAmount, invalidRIR, invalidLevel, emptyWorkout, activeWorkoutExists, duplicateRecord, invalidGrouping, invalidDrop, notFinished, futureDate
 }
 
 public struct WorkoutSet: Codable, Equatable, Identifiable, Sendable {
@@ -84,6 +84,15 @@ public struct WorkoutSet: Codable, Equatable, Identifiable, Sendable {
             webRecord = record.isEmpty ? nil : .object(record)
         }
     }
+    /// What a cardio machine was set to. Kept like the style. Its exercise says whether it is a level, an incline or a speed.
+    public internal(set) var level: Double? {
+        get { webRecord?["level"].number }
+        set {
+            var record = webRecord?.object ?? [:]
+            record["level"] = newValue.map(JSONValue.numeric)
+            webRecord = record.isEmpty ? nil : .object(record)
+        }
+    }
     /// Counts for progress: finished and readable, not a warm-up or drop set.
     var isWorkingSet: Bool { isLogged && !needsReview && !isDrop && !isWarmup }
     public var isWarmup: Bool {
@@ -99,7 +108,8 @@ public struct WorkoutSet: Codable, Equatable, Identifiable, Sendable {
         if !isLogged, !isWarmup, self.style == style { weightKg = nil }
     }
 
-    mutating func log(weightKg: Double?, amount: Double, rir: Int?, style: SetStyle, unit: ExerciseUnit, at: Date) throws {
+    /// A level of zero stands for none, as machines count from one.
+    mutating func log(weightKg: Double?, amount: Double, rir: Int?, style: SetStyle, level: Double?, unit: ExerciseUnit, at: Date) throws {
         if unit.needsWeight {
             guard let weightKg, weightKg.isFinite, weightKg >= 0, weightKg <= 10_000 else {
                 throw WorkoutError.invalidWeight
@@ -108,10 +118,12 @@ public struct WorkoutSet: Codable, Equatable, Identifiable, Sendable {
         guard amount.isFinite, amount > 0, amount <= 86_400,
               !unit.wholeNumber || amount.rounded() == amount else { throw WorkoutError.invalidAmount }
         if let rir, !(0...4).contains(rir) { throw WorkoutError.invalidRIR }
+        if let level, !CardioLevel.range.contains(level) { throw WorkoutError.invalidLevel }
         self.weightKg = unit.needsWeight ? weightKg : nil
         self.amount = amount
         self.rir = rir
         self.style = style
+        self.level = level == 0 ? nil : level
         self.loggedAt = at
     }
 
@@ -294,13 +306,13 @@ public struct WorkoutSession: Codable, Equatable, Identifiable, Sendable {
         change(at: at)
     }
 
-    public mutating func logSet(exerciseID: UUID, setID: UUID, weightKg: Double?, amount: Double, rir: Int?, style: SetStyle = .standard, at: Date = Date()) throws {
+    public mutating func logSet(exerciseID: UUID, setID: UUID, weightKg: Double?, amount: Double, rir: Int?, style: SetStyle = .standard, level: Double? = nil, at: Date = Date()) throws {
         guard status == .active else { throw WorkoutError.finished }
         let index = try exerciseIndex(exerciseID)
         guard let setIndex = exercises[index].sets.firstIndex(where: { $0.id == setID }) else { throw WorkoutError.missingSet }
         let unit = exercises[index].definition.unit
         let before = exercises[index].sets[setIndex].weightKg
-        try exercises[index].sets[setIndex].log(weightKg: weightKg, amount: amount, rir: rir, style: style, unit: unit, at: at)
+        try exercises[index].sets[setIndex].log(weightKg: weightKg, amount: amount, rir: rir, style: style, level: level, unit: unit, at: at)
         if before != weightKg { followWeight(of: setIndex, in: index) }
         change(at: at)
     }
@@ -327,12 +339,12 @@ public struct WorkoutSession: Codable, Equatable, Identifiable, Sendable {
         change(at: at)
     }
 
-    /// Without a style, the set keeps the one it has.
-    public mutating func editSet(exerciseID: UUID, setID: UUID, weightKg: Double?, amount: Double, rir: Int?, style: SetStyle? = nil, at: Date = Date()) throws {
+    /// Without a style, the set keeps the one it has. Without a level, it has none.
+    public mutating func editSet(exerciseID: UUID, setID: UUID, weightKg: Double?, amount: Double, rir: Int?, style: SetStyle? = nil, level: Double? = nil, at: Date = Date()) throws {
         let e = try exerciseIndex(exerciseID)
         guard let s = exercises[e].sets.firstIndex(where: { $0.id == setID }) else { throw WorkoutError.missingSet }
         let loggedAt = exercises[e].sets[s].loggedAt ?? at, before = exercises[e].sets[s].weightKg
-        try exercises[e].sets[s].log(weightKg: weightKg, amount: amount, rir: rir, style: style ?? exercises[e].sets[s].style, unit: exercises[e].definition.unit, at: loggedAt)
+        try exercises[e].sets[s].log(weightKg: weightKg, amount: amount, rir: rir, style: style ?? exercises[e].sets[s].style, level: level, unit: exercises[e].definition.unit, at: loggedAt)
         if status == .active, before != weightKg { followWeight(of: s, in: e) }
         change(at: at)
     }
@@ -347,7 +359,7 @@ public struct WorkoutSession: Codable, Equatable, Identifiable, Sendable {
         guard let amount = original.amount, let loggedAt = original.loggedAt else { throw WorkoutError.missingSet }
         var copy = original.isDrop ? WorkoutSet.drop() : WorkoutSet()
         if original.isWarmup { copy.webRecord = .object(["warmup": .bool(true)]) }
-        try copy.log(weightKg: original.weightKg, amount: amount, rir: original.rir, style: original.style, unit: exercises[e].definition.unit, at: status == .active ? at : loggedAt)
+        try copy.log(weightKg: original.weightKg, amount: amount, rir: original.rir, style: original.style, level: original.level, unit: exercises[e].definition.unit, at: status == .active ? at : loggedAt)
         exercises[e].sets.insert(copy, at: s + 1)
         change(at: at)
         return copy.id

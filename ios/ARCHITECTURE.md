@@ -138,6 +138,7 @@ Not ported: the waist-to-height ratio. Cloud synchronization is a separate miles
 - `WorkoutSessionModel.shared` owns the store, the rest timer and unsaved set values for the whole process. The app, the Live Activity, alerts and Siri all log through it, so rules are not repeated.
 - The Live Activity (`Widgets/`, data in `Shared/`) receives finished text and holds no training rules. It is local to the phone and needs no push service. Its Log button carries the set's identifier, so a repeated tap cannot log a second set.
 - `LiveActivitySync` refreshes it when the workout, timer, language or settings change. The rest end is its stale date, which makes the system redraw it when the rest is over.
+- An activity that the system ended or refused starts again with the next change, or when the app is opened. One the user swiped away stays away for that workout. `LiveActivityController.status` tells Settings which of these happened, because a missing activity gives no other sign: off in iPhone Settings, removed, refused, or accepted by a system that may need a restart to draw it.
 - Rest alerts name the next set and can log it or add 30 seconds. `RestNotifications` calls UIKit's completion handler on the main thread; the `async` form of that delegate method crashes.
 - Siri, Shortcuts and the Action button can start or resume a workout, log the next set and start a rest. The screen stays on while a workout is open.
 - `RecoveryBundle` turns the web app's recovery file into a standard backup. Per workout: finished beats unfinished, then more logged sets, then later activity. A workout deleted in the cloud stays deleted unless a copy has later activity. Older unfinished workouts are closed at their last activity.
@@ -275,6 +276,13 @@ Reviewed on 2026-12-22 as inspiration, not copied code:
 - [wger](https://github.com/wger-project/wger): distinct workout, nutrition, measurement and exercise-library features; AGPL-3.0-or-later.
 
 The bundled images are reused from this repository's existing web media. Pictures of the other library exercises load on demand from the same pinned RepDB revision on raw.githubusercontent.com and stay in a 100 MB cache. This is the app's only network request, and it carries no user data. `MediaAttribution.json` records the pinned RepDB and Open Exercise Illustrations sources and license links. No code or assets were imported from the three reference apps.
+
+## Cardio
+
+- Records hold seconds. `TimeUnit` decides how they are typed and shown: minutes for the exercises in `Cardio`, seconds for holds, or what the user chose under the field or on the exercise's page. The choice is in the `timeUnit` setting. Minutes are read as `12`, `12.5` or `6:11`.
+- A set on a cardio machine can have a level, kept in its record as `level`. `Cardio` says what the number means: a level, an incline or a speed. Zero stands for none, and the next set starts from the last one.
+- `SetMeasure` is the one place that turns the values of a set into text. It knows the unit, the choice of minutes and the kind of level.
+- Unsaved values (`SetDraft`) hold seconds, so the Lock Screen logs the same time whichever unit was typed.
 
 ## Regeneration and validation
 

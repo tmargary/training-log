@@ -47,7 +47,7 @@ struct WorkoutDetailView: View {
         .toolbar {
             if let workout {
                 Menu {
-                    ShareLink(item: workout.shareText(language)) { Label(language.text("Share as text", "Կիսվել որպես տեքստ"), systemImage: "text.alignleft") }
+                    ShareLink(item: workout.shareText(language, store: store)) { Label(language.text("Share as text", "Կիսվել որպես տեքստ"), systemImage: "text.alignleft") }
                     ExportLink(title: language.text("Export file", "Արտահանել ֆայլը"), file: .workout(workout))
                 } label: { Label(language.text("Share", "Կիսվել"), systemImage: "square.and.arrow.up") }.accessibilityIdentifier("share-workout")
             }
@@ -118,7 +118,7 @@ struct WorkoutDetailView: View {
                 if set.isLogged {
                     let selection = SetSelection(workoutID: workout.id, exercise: exercise, set: set, index: index + 1)
                     Button { editing = selection } label: {
-                        LoggedSetRow(set: set, unit: exercise.definition.unit, language: language, index: index + 1)
+                        LoggedSetRow(set: set, measure: store.measure(of: exercise.definition), language: language, index: index + 1)
                     }.buttonStyle(.plain)
                     .rowActions(language, edit: { editing = selection },
                                 duplicate: set.needsReview ? nil : { store.edit(workout.id) { _ = try $0.duplicateSet(exerciseID: exercise.id, setID: set.id) } },

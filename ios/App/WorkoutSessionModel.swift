@@ -4,7 +4,10 @@ import TrainingCore
 /// Values typed for a set that is not logged yet.
 struct SetDraft: Codable, Equatable {
     var weight: String?
+    /// Repetitions, meters or seconds. Time typed in minutes is kept in seconds.
     var amount: String?
+    /// What the cardio machine is set to.
+    var level: String?
     var rir: Int?
     var style: SetStyle?
 
@@ -24,12 +27,19 @@ struct NextSet: Equatable {
     let amount: Double?
     let rir: Int?
     let style: SetStyle
+    let measure: SetMeasure
+    /// Zero stands for none. Nil when it was typed and cannot be read.
+    let level: Double?
 
-    var canLog: Bool { exercise.definition.unit.accepts(weight: weight, amount: amount) }
+    var canLog: Bool { measure.accepts(weight: weight, amount: amount, level: level) }
+
+    func load(_ language: TrainingLanguage) -> String? {
+        measure.load(weight: weight, amount: amount, level: level == 0 ? nil : level, language)
+    }
 
     func detail(_ language: TrainingLanguage) -> String {
         let position = language.text("Set \(number) of \(exercise.sets.count)", "Մոտեցում \(number)/\(exercise.sets.count)")
-        return [position, style.label(language), exercise.definition.unit.load(weight: weight, amount: amount, language)].compactMap { $0 }.joined(separator: " · ")
+        return [position, style.label(language), load(language)].compactMap { $0 }.joined(separator: " · ")
     }
 }
 
@@ -81,7 +91,7 @@ final class WorkoutSessionModel {
     private let defaults: UserDefaults
     @ObservationIgnored private var lastLog: Date?
     private let logging = WorkoutLogging()
-    private let activity = LiveActivityController()
+    let activity = LiveActivityController()
 
     init(store: WorkoutStore? = nil, timer: RestTimerController = RestTimerController(), defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -97,7 +107,8 @@ final class WorkoutSessionModel {
         // A finished hold is logged with the time held, and the rest begins.
         timer.holdFinished = { [weak self] setID, seconds in
             guard let self, let exercise = self.store?.active?.exercises.first(where: { $0.sets.contains { $0.id == setID } }) else { return }
-            self.log(setID, in: exercise.id, weight: nil, amount: Double(seconds), rir: nil)
+            let level = exercise.sets.firstIndex { $0.id == setID }.flatMap { self.planned($0, of: exercise)?.level }
+            self.log(setID, in: exercise.id, weight: nil, amount: Double(seconds), rir: nil, level: level)
         }
     }
 
@@ -133,9 +144,11 @@ final class WorkoutSessionModel {
         let earlier = logging.earlierSessions(of: exercise, in: session, history: store.completed, aliases: store.aliases)
         let style = draft?.style ?? logging.style(for: exercise, index: index, previous: earlier.first?.sets ?? [])
         let entry = suggestion(index, of: exercise, style: style, earlier: earlier, store: store).entry
+        let measure = store.measure(of: exercise.definition)
         return NextSet(exercise: exercise, set: exercise.sets[index], number: index + 1,
                        weight: exercise.definition.unit.needsWeight ? SetDraft.value(draft?.weight, otherwise: entry.weight ?? 0) : nil,
-                       amount: SetDraft.value(draft?.amount, otherwise: entry.amount), rir: draft?.rir ?? exercise.sets[index].rir, style: style)
+                       amount: SetDraft.value(draft?.amount, otherwise: entry.amount), rir: draft?.rir ?? exercise.sets[index].rir, style: style, measure: measure,
+                       level: measure.level == nil ? entry.level ?? 0 : SetDraft.value(draft?.level, otherwise: entry.level ?? 0))
     }
 
     /// What a set of this style begins with, and the same set of the last session in that style.
@@ -174,8 +187,8 @@ final class WorkoutSessionModel {
     }
 
     @discardableResult
-    func log(_ setID: UUID, in exerciseID: UUID, weight: Double?, amount: Double, rir: Int?, style: SetStyle = .standard) -> Bool {
-        guard let store, store.change({ try $0.logSet(exerciseID: exerciseID, setID: setID, weightKg: weight, amount: amount, rir: rir, style: style) }) else { return false }
+    func log(_ setID: UUID, in exerciseID: UUID, weight: Double?, amount: Double, rir: Int?, style: SetStyle = .standard, level: Double? = nil) -> Bool {
+        guard let store, store.change({ try $0.logSet(exerciseID: exerciseID, setID: setID, weightKg: weight, amount: amount, rir: rir, style: style, level: level) }) else { return false }
         drafts[setID] = nil
         lastLog = Date()
         startRest(after: setID)
@@ -213,7 +226,7 @@ final class WorkoutSessionModel {
         let round = openRound(from: setID).filter(\.canLog), now = Date()
         guard let store, let last = round.last, store.change({ session in
             for (order, next) in round.enumerated() {
-                try session.logSet(exerciseID: next.exercise.id, setID: next.set.id, weightKg: next.weight, amount: next.amount ?? 0, rir: next.rir, style: next.style,
+                try session.logSet(exerciseID: next.exercise.id, setID: next.set.id, weightKg: next.weight, amount: next.amount ?? 0, rir: next.rir, style: next.style, level: next.level,
                                    at: now.addingTimeInterval(Double(order) / 1000))
             }
         }) else { return }
@@ -244,7 +257,7 @@ final class WorkoutSessionModel {
         guard let next = nextSet else { throw ActionError.nothingToLog }
         if let expected, expected != next.set.id { return nil }
         guard next.canLog, let amount = next.amount else { throw ActionError.needsValues }
-        guard log(next.set.id, in: next.exercise.id, weight: next.weight, amount: amount, rir: next.rir, style: next.style) else {
+        guard log(next.set.id, in: next.exercise.id, weight: next.weight, amount: amount, rir: next.rir, style: next.style, level: next.level) else {
             defer { store.errorMessage = nil }
             throw DataError.invalid(store.errorMessage ?? "")
         }
@@ -296,10 +309,11 @@ extension WorkoutSessionModel: WorkoutIntentHandling {
     func skipRest() async { open(); timer.cancel(); await syncActivity() }
 }
 
-extension ExerciseUnit {
+extension SetMeasure {
     /// Whether these values can be stored for one set.
-    func accepts(weight: Double?, amount: Double?) -> Bool {
-        guard let amount, amount > 0, amount <= 86400, !wholeNumber || amount.rounded() == amount else { return false }
-        return !needsWeight || weight.map { (0...10000).contains($0) } ?? false
+    func accepts(weight: Double?, amount: Double?, level: Double?) -> Bool {
+        guard let amount, amount > 0, amount <= 86400, !unit.wholeNumber || amount.rounded() == amount else { return false }
+        guard let level, CardioLevel.range.contains(level) else { return false }
+        return !unit.needsWeight || weight.map { (0...10000).contains($0) } ?? false
     }
 }

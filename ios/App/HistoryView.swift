@@ -90,7 +90,7 @@ private struct WorkoutOverview: View {
         VStack(alignment: .leading, spacing: 12) {
             ForEach(workout.trainedExercises) { exercise in
                 ExerciseButton(store: store, exercise: exercise.definition, language: language, destination: $destination) {
-                    ForEach(Array(exercise.definition.unit.lines(exercise.sets.filter(\.isLogged), language).enumerated()), id: \.offset) { _, line in
+                    ForEach(Array(store.measure(of: exercise.definition).lines(exercise.sets.filter(\.isLogged), language).enumerated()), id: \.offset) { _, line in
                         Text(line).font(.subheadline).monospacedDigit().foregroundStyle(Color.secondaryText)
                     }
                 }

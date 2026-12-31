@@ -73,7 +73,7 @@ private struct LockScreenView: View {
                 Spacer()
                 if counting { Countdown(state: state).font(.title.bold()).frame(maxWidth: 110, alignment: .trailing) }
                 else if state.restEnd != nil {
-                    Label(state.isHold ? state.text("Hold finished", "Պահումն ավարտված է") : state.text("Rest finished", "Հանգիստն ավարտված է"), systemImage: "checkmark.circle.fill")
+                    Label(state.isHold ? state.text("Time is up", "Ժամանակն ավարտվեց") : state.text("Rest finished", "Հանգիստն ավարտված է"), systemImage: "checkmark.circle.fill")
                         .font(.subheadline.bold()).foregroundStyle(.mint)
                 }
             }

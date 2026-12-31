@@ -55,12 +55,13 @@ public enum AIWorkout {
         return days.isEmpty ? nil : days.joined(separator: "; ") + ". Today is \(today). Leave the muscles of those days fresh."
     }
 
-    /// The working and drop sets of an exercise, as `60x8@2`: kilograms, repetitions or seconds, reps left in reserve.
+    /// The working and drop sets of an exercise, as `60x8@2`: kilograms, repetitions or seconds, reps left in reserve. Cardio reads as `1200 level 8`.
     static func history(of exercise: WorkoutExercise) -> String {
         exercise.sets.filter { $0.isLogged && !$0.isWarmup }.map { set in
             let amount = set.amount.map(number) ?? "?"
             var text = (set.weightKg.map { "\(number($0))x\(amount)" } ?? amount) + (set.rir.map { "@\($0)" } ?? "")
             if set.isDrop { text += " drop" }
+            if let level = set.level { text += " " + (Cardio.level(of: exercise.definition.id) ?? .level).text(number(level), .en) }
             if set.style != .standard { text += " \(set.style.rawValue)" }
             return text
         }.joined(separator: ", ")

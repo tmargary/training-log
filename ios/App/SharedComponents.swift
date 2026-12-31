@@ -54,19 +54,21 @@ struct ExercisePickerSheet: View {
 /// Entry form for one set. `save` returns an error message, or nil after saving, which closes the sheet.
 struct SetFormSheet: View {
     let title: String
-    let unit: ExerciseUnit
+    let store: WorkoutStore
+    let exercise: ExerciseDefinition
     let index: Int
     var initial: WorkoutSet? = nil
     let language: TrainingLanguage
-    let save: (Double?, Double, Int?, SetStyle) -> String?
+    let save: (Double?, Double, Int?, SetStyle, Double?) -> String?
     @State private var error: String?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             Form {
-                SetEditor(language: language, unit: unit, index: index, initial: initial, style: initial?.style ?? .standard) { weight, amount, rir, style in
-                    error = save(weight, amount, rir, style)
+                SetEditor(language: language, measure: store.measure(of: exercise), timeUnit: store.timeUnit(of: exercise), index: index, initial: initial,
+                          style: initial?.style ?? .standard) { weight, amount, rir, style, level in
+                    error = save(weight, amount, rir, style, level)
                     if error == nil { dismiss() }
                     return error == nil
                 }

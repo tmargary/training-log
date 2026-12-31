@@ -64,8 +64,8 @@ struct WorkoutAmendmentView: View {
         .errorAlert(language.text("Could not save", "Չհաջողվեց պահպանել"), message: $error)
         .sheet(item: $setForm) { form in
             SetFormSheet(title: form.initial == nil ? language.text("Add set", "Ավելացնել մոտեցում") : language.text("Edit set", "Խմբագրել մոտեցումը"),
-                         unit: form.exercise.definition.unit, index: form.index, initial: form.initial, language: language) { weight, amount, rir, style in
-                errorMessage { try submit(form, weight: weight, amount: amount, rir: rir, style: style) }
+                         store: store, exercise: form.exercise.definition, index: form.index, initial: form.initial, language: language) { weight, amount, rir, style, level in
+                errorMessage { try submit(form, weight: weight, amount: amount, rir: rir, style: style, level: level) }
             }
         }
         .exerciseTargetPicker(Binding(get: { changing?.definition }, set: { if $0 == nil { changing = nil } }), store: store, language: language) { target, exercise in
@@ -88,7 +88,7 @@ struct WorkoutAmendmentView: View {
             ForEach(Array(exercise.sets.enumerated()), id: \.element.id) { index, set in
                 Button { setForm = SetForm(exercise: exercise, index: index + 1, mode: .edit(set)) } label: {
                     if set.isLogged {
-                        LoggedSetRow(set: set, unit: exercise.definition.unit, language: language, index: index + 1)
+                        LoggedSetRow(set: set, measure: store.measure(of: exercise.definition), language: language, index: index + 1)
                     } else {
                         Text(language.text("Set \(index + 1) · not logged", "Մոտեցում \(index + 1) · գրանցված չէ")).foregroundStyle(Color.secondaryText)
                     }
@@ -124,10 +124,10 @@ struct WorkoutAmendmentView: View {
         setForm = SetForm(exercise: exercise, index: exercise.sets.count + 1, mode: .add(isDrop: isDrop))
     }
 
-    private func submit(_ form: SetForm, weight: Double?, amount: Double, rir: Int?, style: SetStyle) throws {
+    private func submit(_ form: SetForm, weight: Double?, amount: Double, rir: Int?, style: SetStyle, level: Double?) throws {
         switch form.mode {
-        case .add(let isDrop): try amendment.addSet(to: form.exercise.id, weightKg: weight, amount: amount, rir: rir, style: style, isDrop: isDrop)
-        case .edit(let set): try amendment.editSet(set.id, in: form.exercise.id, weightKg: weight, amount: amount, rir: rir, style: style)
+        case .add(let isDrop): try amendment.addSet(to: form.exercise.id, weightKg: weight, amount: amount, rir: rir, style: style, level: level, isDrop: isDrop)
+        case .edit(let set): try amendment.editSet(set.id, in: form.exercise.id, weightKg: weight, amount: amount, rir: rir, style: style, level: level)
         }
     }
 

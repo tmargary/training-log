@@ -38,7 +38,7 @@ struct PlannedExercisesSection: View {
                         ExerciseButton(store: store, exercise: exercise, language: language, destination: $destination) { EmptyView() }
                     } else { Text(item.id) }
                     Stepper(value: sets(of: item), in: 1...PlannedDay.Exercise.mostSets) {
-                        Text(language.target(sets: item.sets, low: item.low, high: item.high, unit: store.exercise(item.id)?.unit, bothSides: store.profile(for: item.id)?.bothSides == true)).font(.subheadline).foregroundStyle(Color.secondaryText).monospacedDigit()
+                        Text(store.target(of: item.id, sets: item.sets, low: item.low, high: item.high, language)).font(.subheadline).foregroundStyle(Color.secondaryText).monospacedDigit()
                     }
                 }
                 .opacity(isBusy ? 0.5 : 1).accessibilityIdentifier("planned-exercise")

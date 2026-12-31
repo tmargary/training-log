@@ -56,10 +56,11 @@ struct ExportLink: View {
 
 extension WorkoutSession {
     /// The workout as text for messages and notes.
-    func shareText(_ language: TrainingLanguage) -> String {
+    @MainActor
+    func shareText(_ language: TrainingLanguage, store: WorkoutStore) -> String {
         let day = startedAt.formatted(Date.FormatStyle(date: .long, time: .shortened, locale: language.locale))
         let exercises = trainedExercises.map { exercise in
-            ([exercise.definition.name(language)] + exercise.definition.unit.lines(exercise.sets.filter(\.isLogged), language).map { "  " + $0 }
+            ([exercise.definition.name(language)] + store.measure(of: exercise.definition).lines(exercise.sets.filter(\.isLogged), language).map { "  " + $0 }
                 + [exercise.note].compactMap { $0 }.filter { !$0.isEmpty }.map { "  " + $0 }).joined(separator: "\n")
         }
         return ([day + "\n" + facts(language)] + exercises + [note].compactMap { $0 }.filter { !$0.isEmpty }).joined(separator: "\n\n")

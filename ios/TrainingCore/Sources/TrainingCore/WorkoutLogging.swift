@@ -5,10 +5,13 @@ public struct WorkoutLogging: Sendable {
     public struct Entry: Equatable, Sendable {
         public let weight: Double?
         public let amount: Double?
+        /// What a cardio machine was set to for the set before, today or last time.
+        public let level: Double?
 
-        public init(weight: Double?, amount: Double?) {
+        public init(weight: Double?, amount: Double?, level: Double? = nil) {
             self.weight = weight
             self.amount = amount
+            self.level = level
         }
     }
 
@@ -72,7 +75,8 @@ public struct WorkoutLogging: Sendable {
             }
             amount = max(6, (prescription?.low ?? preceding?.amount ?? amount ?? 8) - 2)
         }
-        return Entry(weight: exercise.definition.unit.needsWeight ? (typedWeight == nil ? set.weightKg : nil) ?? weight : nil, amount: set.amount ?? amount)
+        return Entry(weight: exercise.definition.unit.needsWeight ? (typedWeight == nil ? set.weightKg : nil) ?? weight : nil, amount: set.amount ?? amount,
+                     level: set.level ?? preceding?.level ?? historical?.level)
     }
 
     /// Groups are consecutive exercises; each round visits each member, followed by its final drop sets.

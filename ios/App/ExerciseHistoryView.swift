@@ -14,7 +14,7 @@ struct ExerciseHistorySection: View {
             if sessions.isEmpty {
                 Text(language.text("Finished sets of this exercise appear here.", "Այս վարժության ավարտված մոտեցումները կհայտնվեն այստեղ։")).foregroundStyle(Color.secondaryText)
             }
-            ForEach(sessions.prefix(Self.shown)) { ExerciseSessionRow(session: $0, unit: exercise.unit, language: language) }
+            ForEach(sessions.prefix(Self.shown)) { ExerciseSessionRow(session: $0, measure: store.measure(of: exercise), language: language) }
             if !sessions.isEmpty {
                 NavigationLink(language.text("All sessions (\(sessions.count))", "Բոլոր մարզումները (\(sessions.count))")) {
                     ExerciseHistoryView(store: store, exercise: exercise, language: language)
@@ -24,7 +24,7 @@ struct ExerciseHistorySection: View {
     }
 }
 
-/// One value of every session as a chart: the heaviest weight, or the most repetitions, seconds or meters. Empty until there are two sessions.
+/// One value of every session as a chart: the heaviest weight, or the most repetitions, time or meters. Empty until there are two sessions.
 struct ExerciseTrendSection: View {
     let store: WorkoutStore
     let exercise: ExerciseDefinition
@@ -39,10 +39,11 @@ struct ExerciseTrendSection: View {
         let styles = SetStyle.allCases.filter { style in all.contains { $0.sets.contains { $0.style == style } } }
         let style = chosenStyle ?? ExerciseHistory.trendStyle(of: all)
         let sessions = ExerciseHistory.sessions(all, of: style).reversed()
-        let weights = points(sessions) { $0.weightKg }, amounts = points(sessions) { $0.amount }
+        let sets = store.measure(of: exercise), inMinutes = sets.unit == .s && sets.time == .minutes
+        let weights = points(sessions) { $0.weightKg }, amounts = points(sessions) { set in set.amount.map { inMinutes ? $0 / 60 : $0 } }
         let hasWeights = exercise.unit.needsWeight && weights.contains { $0.value > 0 }
         let measure = hasWeights ? chosen ?? .weight : .amount
-        let title = measure == .weight ? language.text("Heaviest set · kg", "Ամենածանր մոտեցումը · կգ") : language.text("Best set", "Լավագույն մոտեցումը") + " · " + exercise.unit.label(language).lowercased()
+        let title = measure == .weight ? language.text("Heaviest set · kg", "Ամենածանր մոտեցումը · կգ") : language.text("Best set", "Լավագույն մոտեցումը") + " · " + sets.label(language).lowercased()
         if amounts.count > 1 || (styles.count > 1 && all.count > 1) {
             Section(title) {
                 if styles.count > 1 {
@@ -116,7 +117,7 @@ struct ExerciseHistoryView: View {
             Section {
                 ForEach(sessions) { session in
                     NavigationLink { WorkoutDetailView(store: store, workoutID: session.id, language: language) } label: {
-                        ExerciseSessionRow(session: session, unit: exercise.unit, language: language)
+                        ExerciseSessionRow(session: session, measure: store.measure(of: exercise), language: language)
                     }
                 }
             }
@@ -129,13 +130,13 @@ struct ExerciseHistoryView: View {
 /// Date and sets of one session.
 private struct ExerciseSessionRow: View {
     let session: ExerciseHistory.Session
-    let unit: ExerciseUnit
+    let measure: SetMeasure
     let language: TrainingLanguage
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(language.day(MetricService.day(session.startedAt))).font(.caption).foregroundStyle(Color.secondaryText)
-            ForEach(Array(unit.lines(session.sets, language).enumerated()), id: \.offset) { _, line in Text(line).font(.subheadline.weight(.medium)).monospacedDigit() }
+            ForEach(Array(measure.lines(session.sets, language).enumerated()), id: \.offset) { _, line in Text(line).font(.subheadline.weight(.medium)).monospacedDigit() }
         }
         .accessibilityElement(children: .combine)
     }
