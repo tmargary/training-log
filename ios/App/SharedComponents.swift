@@ -44,9 +44,12 @@ struct ExercisePickerSheet: View {
 
     var body: some View {
         NavigationStack {
-            CatalogView(store: store, language: language, includesLibrary: includesLibrary, replaced: replaced, suggestsNext: suggestsNext, choose: choose)
+            CatalogView(store: store, language: language, includesLibrary: includesLibrary, replaced: replaced, suggestsNext: suggestsNext) { exercise in
+                UIApplication.shared.closeKeyboard()
+                choose(exercise)
+            }
                 .toolbar { ToolbarItem(placement: .cancellationAction) {
-                    Button(language.text("Cancel", "Չեղարկել")) { dismiss() }
+                    Button(language.text("Cancel", "Չեղարկել")) { UIApplication.shared.closeKeyboard(); dismiss() }
                 } }
         }
     }

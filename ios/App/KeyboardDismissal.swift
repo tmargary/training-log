@@ -1,6 +1,11 @@
 import SwiftUI
 import UIKit
 
+extension UIApplication {
+    /// Closes the keyboard, whichever field has it. A search that disappears with its page would keep it, and open it again later.
+    func closeKeyboard() { sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+}
+
 extension View {
     /// Leaves a focused text field with a tap anywhere outside the text fields of the window.
     func closesKeyboardOnTapOutside(_ isFocused: FocusState<Bool>.Binding) -> some View {

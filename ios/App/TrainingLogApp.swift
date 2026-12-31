@@ -98,7 +98,7 @@ struct RootView: View {
             model.request = nil
             if store.active != nil || (request == .startOrResume && store.start()) { showWorkout = true }
         }
-        .sheet(isPresented: $showWorkout) {
+        .sheet(isPresented: $showWorkout, onDismiss: { UIApplication.shared.closeKeyboard() }) {
             NavigationStack { ActiveWorkoutView(store: store, model: model, language: language) { showWorkout = false } }
                 .environment(\.bodyFigure, store.data.trainingPreferences.figure)
         }

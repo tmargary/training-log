@@ -1838,8 +1838,9 @@ final class TrainingLogUITests: XCTestCase {
 
     private func scroll(to element: XCUIElement) {
         for _ in 0..<8 {
-            // A row that is still moving into the list has no place yet, and asking whether it can be tapped would fail the test.
-            if element.exists, app.frame.contains(CGPoint(x: element.frame.midX, y: element.frame.midY)), element.frame.maxY < app.frame.maxY - 100, element.isHittable { return }
+            // A row that is still moving in the list can have no place, or be gone the next moment. Only a snapshot asks for it without failing the test.
+            if let frame = try? element.snapshot().frame, app.frame.contains(CGPoint(x: frame.midX, y: frame.midY)), frame.maxY < app.frame.maxY - 100,
+               element.exists, element.isHittable { return }
             app.swipeUp(velocity: .slow)
         }
     }
@@ -1983,6 +1984,7 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(logged.waitForExistence(timeout: 5))
         XCTAssertTrue(logged.label.contains("20 min") && logged.label.contains("level 8"), logged.label)
         capture("en-cardio-logged")
+        XCTAssertTrue(waitUntil { !self.app.keyboards.firstMatch.exists }, "The search for the exercise does not open its keyboard again")
 
         // The running workout is on the Lock Screen, and Settings says so.
         app.buttons["minimize-workout"].tap()
@@ -2087,8 +2089,11 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(session.waitForExistence(timeout: 10))
         body.show()
         body.checkMuscle("History")
+        scroll(to: session)
         session.tap()
-        XCTAssertTrue(app.staticTexts["Muscles trained"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["edit-workout"].waitForExistence(timeout: 15), seen)
+        // The records arrive a moment later and push the muscles down.
+        scroll(to: app.staticTexts["Muscles trained"])
         body.show()
         body.checkMuscle("Workout")
         XCTAssertEqual(body.moved, [])
