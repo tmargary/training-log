@@ -211,7 +211,7 @@ struct RestTimerBar: View {
         ZStack(alignment: .trailing) {
             // Without a countdown there is nothing to follow while typing, and the bar would cover the set.
             if isTyping, timer.deadline == nil { EmptyView() } else if isCollapsed {
-                Button { isCollapsed = false } label: { RestTimerPill(timer: timer).padding(.horizontal, 14).frame(minWidth: 52, minHeight: 48).contentShape(Capsule()) }
+                Button { isCollapsed = false } label: { RestTimerPill(timer: timer, isLarge: true).padding(.horizontal, 14).frame(minWidth: 52, minHeight: 48).contentShape(Capsule()) }
                     .buttonStyle(.plain)
                     .glassEffect(.regular.interactive(), in: Capsule())
                     .accessibilityLabel(language.text("Show rest timer", "Ցուցադրել հանգստի ժամանակաչափը")).accessibilityIdentifier("show-rest-timer")
@@ -233,15 +233,19 @@ struct RestTimerBar: View {
 /// Timer icon, with the remaining time while a countdown runs.
 struct RestTimerPill: View {
     let timer: RestTimerController
+    /// Readable from where the phone lies during a set. The bar above the tabs has no room for it.
+    var isLarge = false
 
     var body: some View {
         if let deadline = timer.deadline {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let seconds = max(0, Int(ceil(deadline.timeIntervalSince(context.date))))
                 HStack(spacing: 8) {
-                    CountdownRing(seconds: seconds, duration: timer.duration)
-                    Text(String(format: "%d:%02d", seconds / 60, seconds % 60)).font(.headline).rollingNumber(Double(seconds))
+                    CountdownRing(seconds: seconds, duration: timer.duration, side: isLarge ? 38 : 30)
+                    Text(String(format: "%d:%02d", seconds / 60, seconds % 60)).font(isLarge ? .largeTitle.bold() : .headline)
+                        .foregroundStyle(isLarge ? Color.countdown(seconds) : .primary).lineLimit(1).rollingNumber(Double(seconds))
                 }
+                .padding(.vertical, isLarge ? 8 : 0)
                 .modifier(CountdownFeedback(timer: timer, seconds: seconds))
             }
         } else {
@@ -255,6 +259,9 @@ struct RestTimerView: View {
     let language: TrainingLanguage
     /// With the space around it, a button is 44 points high. It is pressed in passing, with tired hands.
     private static let labelHeight: CGFloat = 30
+    /// The phone often lies on the floor or a bench while the time runs, so it has to be read from there.
+    @ScaledMetric(relativeTo: .largeTitle) private var timeSize = 50.0
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// Counts taps, because a rest that starts by itself has the haptic of the logged set.
     @State private var taps = 0
 
@@ -263,22 +270,33 @@ struct RestTimerView: View {
             if let deadline = timer.deadline {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     let seconds = max(0, Int(ceil(deadline.timeIntervalSince(context.date))))
-                    HStack {
-                        CountdownRing(seconds: seconds, duration: timer.duration)
-                        Text(timer.hold.map(holdTitle) ?? (seconds == 0 ? language.text("Rest finished", "Հանգիստն ավարտված է") : language.text("Rest", "Հանգիստ")))
-                            .font(.headline).foregroundStyle(seconds == 0 ? Color.success : .primary)
-                        Spacer()
-                        Text(String(format: "%d:%02d", seconds / 60, seconds % 60)).font(.title3.bold()).rollingNumber(Double(seconds))
-                        if timer.holdSetID == nil {
-                            Button { timer.extend(); taps += 1 } label: { Text("+" + language.seconds(30)).frame(minHeight: Self.labelHeight) }.buttonStyle(.bordered)
-                        } else if timer.hold?.isSwitching == false {
-                            Button { timer.finishHold(); taps += 1 } label: { Text(language.text("Done", "Պատրաստ է")).frame(minHeight: Self.labelHeight) }.buttonStyle(.bordered).accessibilityIdentifier("finish-hold")
+                    countdownLayout {
+                        HStack(spacing: 12) {
+                            CountdownRing(seconds: seconds, duration: timer.duration, side: 50)
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(timer.hold.map(holdTitle) ?? (seconds == 0 ? language.text("Rest finished", "Հանգիստն ավարտված է") : language.text("Rest", "Հանգիստ")))
+                                    .font(.subheadline.weight(.semibold)).foregroundStyle(seconds == 0 ? Color.success : .secondaryText).lineLimit(1).minimumScaleFactor(0.7)
+                                Text(String(format: "%d:%02d", seconds / 60, seconds % 60)).font(.system(size: min(timeSize, 72), weight: .bold))
+                                    .foregroundStyle(Color.countdown(seconds)).lineLimit(1).minimumScaleFactor(0.5).rollingNumber(Double(seconds))
+                                    // Digits do not use the space a line keeps for letters.
+                                    .padding(.vertical, -6).accessibilityIdentifier("countdown")
+                            }
                         }
-                        Button { timer.cancel(); taps += 1 } label: {
-                            Label(language.text("Stop", "Կանգնեցնել"), systemImage: "xmark.circle").labelStyle(.iconOnly).font(.title3)
-                                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .layoutPriority(-1)
+                        HStack {
+                            if timer.holdSetID == nil {
+                                Button { timer.extend(); taps += 1 } label: { Text("+" + language.seconds(30)).frame(minHeight: Self.labelHeight) }.buttonStyle(.bordered)
+                            } else if timer.hold?.isSwitching == false {
+                                Button { timer.finishHold(); taps += 1 } label: { Text(language.text("Done", "Պատրաստ է")).frame(minHeight: Self.labelHeight) }.buttonStyle(.bordered).accessibilityIdentifier("finish-hold")
+                            }
+                            Button { timer.cancel(); taps += 1 } label: {
+                                Label(language.text("Stop", "Կանգնեցնել"), systemImage: "xmark.circle").labelStyle(.iconOnly).font(.title3)
+                                    .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                            }
                         }
                     }
+                    .padding(.vertical, 4)
                     .modifier(CountdownFeedback(timer: timer, seconds: seconds))
                 }
             } else {
@@ -299,6 +317,11 @@ struct RestTimerView: View {
         }
         .sensoryFeedback(.impact(weight: .light), trigger: taps)
         .task { await timer.refreshAlertStatus() }
+    }
+
+    /// The buttons go below the time when large text leaves no room beside it.
+    private var countdownLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
     }
 
     private func holdTitle(_ hold: RestTimerController.Hold) -> String {
@@ -333,20 +356,27 @@ private struct CountdownFeedback: ViewModifier {
 private struct CountdownRing: View {
     let seconds: Int
     let duration: TimeInterval
+    var side = 30.0
 
     var body: some View {
+        let line = side * 0.13
         ZStack {
-            Circle().stroke(colour.opacity(0.2), lineWidth: 4)
+            Circle().stroke(colour.opacity(0.2), lineWidth: line)
             Circle().trim(from: 0, to: duration > 0 ? min(1, Double(seconds) / duration) : 0)
-                .stroke(colour, style: StrokeStyle(lineWidth: 4, lineCap: .round)).rotationEffect(.degrees(-90))
+                .stroke(colour, style: StrokeStyle(lineWidth: line, lineCap: .round)).rotationEffect(.degrees(-90))
                 .opacity(seconds > 0 ? 1 : 0)
-            Image(systemName: seconds == 0 ? "checkmark" : "timer").font(.caption.bold()).foregroundStyle(colour)
+            Image(systemName: seconds == 0 ? "checkmark" : "timer").font(.system(size: side * 0.4, weight: .bold)).foregroundStyle(colour)
                 .contentTransition(.symbolEffect(.replace))
         }
-        .frame(width: 30, height: 30)
+        .frame(width: side, height: side)
         .motion(.linear(duration: 1), value: seconds)
         .accessibilityHidden(true)
     }
 
-    private var colour: Color { seconds == 0 ? .success : seconds <= 10 ? .caution : .brand }
+    private var colour: Color { seconds > 10 ? .brand : .countdown(seconds) }
+}
+
+private extension Color {
+    /// The time turns orange for the last ten seconds and green at the end, which is seen before the digits are read.
+    static func countdown(_ seconds: Int) -> Color { seconds == 0 ? .success : seconds <= 10 ? .caution : .primary }
 }

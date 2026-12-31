@@ -129,7 +129,7 @@ Not ported: the waist-to-height ratio. Cloud synchronization is a separate miles
 
 - The tab bar minimizes while scrolling down. Main screens use `compactLargeTitle()`, and search scrolls away with the title until pulled down.
 - Library is one list (`LibraryView`): the title, the search, the buttons and the Exercises/Routines switch belong to both, and only the sections below the switch change, so nothing moves. The switch is the first section, so it does not stay pinned. A routine is one row with the pictures of its exercises and a round start button; its page (`RoutineView`) has the body, the exercises and the main start button.
-- `RestTimerBar` shrinks to a small button, with the remaining time during a countdown, while scrolling down or typing. Scrolling up or tapping it restores the bar. `ScrollDirection` holds the tested rule: bouncing at either end and small movements change nothing.
+- `RestTimerBar` shrinks to a small button, with the remaining time during a countdown, while scrolling down or typing. The time is large in both, because the phone lies on the floor or a bench during a set, and it changes colour for the last ten seconds and at the end. Scrolling up or tapping it restores the bar. `ScrollDirection` holds the tested rule: bouncing at either end and small movements change nothing.
 - `List` does not report scroll phases, so `collapsesOnScroll` ignores movement for a moment after the app jumps to the next set.
 - The workout title shows elapsed time and sets while the totals card is scrolled away.
 

@@ -622,6 +622,10 @@ final class TrainingLogUITests: XCTestCase {
         capture("en-room-resting")
         app.swipeDown()
         XCTAssertTrue(app.buttons["+30 s"].waitForExistence(timeout: 5), "Scrolling back restores the timer")
+        let time = app.staticTexts["countdown"]
+        XCTAssertTrue(time.exists)
+        XCTAssertGreaterThan(time.frame.height, 40, "The time can be read from afar")
+        capture("en-room-large-timer")
         app.buttons["minimize-workout"].tap()
 
         app.tabBars.buttons["Library"].tap()
