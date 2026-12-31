@@ -1,0 +1,49 @@
+name: iPhone build
+# Makes an .ipa for installing from Windows. It has no Apple signature, so the installing tool must sign it.
+on:
+  # GitHub offers the manual start only when this file is on the default branch, so a push to this branch also starts it.
+  push:
+    branches: [claude/iphone-build]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: iphone-build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate native Xcode project
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          cd ios
+          xcodegen generate
+      - name: Build for iPhone
+        run: |
+          xcodebuild -version
+          xcodebuild build -project ios/TrainingLog.xcodeproj -scheme TrainingLog -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/build" CODE_SIGNING_ALLOWED=NO
+      # The ad-hoc signature carries the Apple Health entitlement, so that the installing tool can find it.
+      - name: Package
+        run: |
+          mkdir -p "$RUNNER_TEMP/package/Payload"
+          cp -R "$RUNNER_TEMP/build/Build/Products/Release-iphoneos/TrainingLog.app" "$RUNNER_TEMP/package/Payload/"
+          app="$RUNNER_TEMP/package/Payload/TrainingLog.app"
+          for extension in "$app"/PlugIns/*.appex; do
+            codesign --force --sign - "$extension"
+          done
+          codesign --force --sign - --entitlements ios/TrainingLog.entitlements "$app"
+          codesign --verify --deep --strict "$app"
+          codesign --display --entitlements - "$app"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = com.tigran.traininglog.dev
+          lipo -archs "$app/TrainingLog"
+          cd "$RUNNER_TEMP/package"
+          zip -qry "$RUNNER_TEMP/Amoor.ipa" Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Amoor-iphone
+          path: ${{ runner.temp }}/Amoor.ipa
+          if-no-files-found: error
