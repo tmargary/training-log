@@ -732,7 +732,7 @@ final class TrainingLogUITests: XCTestCase {
         toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.tap() : toggle.tap()
         XCTAssertTrue(status.waitForNonExistence(timeout: 10))
         toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.tap() : toggle.tap()
-        XCTAssertTrue(status.waitForExistence(timeout: 10))
+        XCTAssertTrue(waitUntil { status.exists && status.label.contains("It is on") }, "Turning it on again is enough")
         pullDownTheLockScreen()
         XCTAssertTrue(sets.waitForExistence(timeout: 10), "It is back on the Lock Screen")
     }
@@ -1821,7 +1821,7 @@ final class TrainingLogUITests: XCTestCase {
         for _ in 0..<4 where !app.tabBars.buttons.element(boundBy: 4).exists { app.swipeDown() }
         // A closing workout still covers the bar, and a tap on it is lost.
         let tab = app.tabBars.buttons.element(boundBy: index)
-        XCTAssertTrue(waitUntil { tab.isHittable })
+        XCTAssertTrue(waitUntil { tab.isHittable }, "Covered by: \(seen)")
         tab.tap()
     }
 
@@ -1853,6 +1853,12 @@ final class TrainingLogUITests: XCTestCase {
     private func tapChest(_ figure: XCUIElement) { figure.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.24)).tap() }
 
     /// Reading the page once can take several seconds on GitHub's machines.
+    /// What is on the screen, for the message of a failed test. Its pictures are not in the log.
+    private var seen: String {
+        let labels = app.descendants(matching: .any).allElementsBoundByIndex.prefix(300).filter { !$0.label.isEmpty }.map { "\($0.elementType.rawValue):\($0.label.prefix(60))" }
+        return labels.joined(separator: " | ")
+    }
+
     private func waitUntil(_ condition: @escaping () -> Bool) -> Bool {
         XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)], timeout: 20) == .completed
     }
@@ -1921,8 +1927,8 @@ final class TrainingLogUITests: XCTestCase {
         let mistake = app.buttons["mistake-bench--shoulders"]
         scroll(to: mistake)
         mistake.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["mistake-clip"].waitForExistence(timeout: 15), "The mistake plays next to the right movement")
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Do this instead'")).firstMatch.waitForExistence(timeout: 15), "The advice is seen without scrolling")
+        XCTAssertTrue(app.descendants(matching: .any)["mistake-clip"].waitForExistence(timeout: 15), "The mistake plays next to the right movement: \(seen)")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Do this instead'")).firstMatch.waitForExistence(timeout: 15), "The advice is seen without scrolling: \(seen)")
         capture("en-mistake")
         app.buttons["close-mistake"].tap()
         XCTAssertTrue(mistake.waitForExistence(timeout: 5))

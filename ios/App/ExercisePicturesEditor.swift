@@ -55,7 +55,7 @@ struct ExercisePicturesEditor: View {
             Text(language.text("Add them in the order of the movement, for example start and end. Tap a picture to move or remove it.",
                                "Ավելացրու շարժման հերթականությամբ, օրինակ՝ սկիզբը և ավարտը։ Հպիր նկարին՝ տեղափոխելու կամ հեռացնելու համար։"))
         }
-        .task(id: picked) { await add() }
+        .onChange(of: picked) { add() }
     }
 
     private func thumbnail(_ picture: String, at index: Int) -> some View {
@@ -72,16 +72,19 @@ struct ExercisePicturesEditor: View {
         .accessibilityLabel(language.text("Picture \(index + 1)", "Նկար \(index + 1)"))
     }
 
-    private func add() async {
+    /// Every row of the section calls this, so the first call takes the choice and leaves nothing for the others.
+    private func add() {
         guard !picked.isEmpty else { return }
-        failed = false
-        for item in picked {
-            guard room > 0 else { break }
-            if let data = try? await item.loadTransferable(type: Data.self), let picture = Self.stored(data) { pictures.append(picture) }
-            else { failed = true }
-            if Task.isCancelled { return }
-        }
+        let items = picked
         picked = []
+        failed = false
+        Task {
+            for item in items {
+                guard room > 0 else { break }
+                if let data = try? await item.loadTransferable(type: Data.self), let picture = Self.stored(data) { pictures.append(picture) }
+                else { failed = true }
+            }
+        }
     }
 
     /// A small upright JPEG, written as text.

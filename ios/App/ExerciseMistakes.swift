@@ -62,10 +62,12 @@ struct ExerciseMistakesSection: View {
                     .accessibilityHint(language.text("Shows the mistake next to the right movement", "Ցույց է տալիս սխալը ճիշտ շարժման կողքին"))
                     .accessibilityIdentifier("mistake-\(mistake.clip)")
                 }
-            }.padding(.vertical, 6)
+            }
+            .padding(.vertical, 6)
+            // On the section, every row of it would open the page, and they close each other's.
+            .sheet(item: $shown) { MistakeSheet(right: right, mistake: $0, language: language) }
             if !note.isEmpty { Text(note).font(.subheadline).foregroundStyle(Color.secondaryText) }
         }
-        .sheet(item: $shown) { MistakeSheet(right: right, mistake: $0, language: language) }
     }
 }
 

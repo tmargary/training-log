@@ -12,9 +12,9 @@ final class FakePhone: LiveActivitySystem {
     var isAppInFront = true
     private(set) var onScreen: [UUID: LiveActivityController.Snapshot] = [:]
     private(set) var starts = 0
-    private var removed: Set<UUID> = []
+    private var gone: Set<UUID> = []
 
-    func presence(of workoutID: UUID) -> LiveActivityPresence? { onScreen[workoutID] != nil ? .alive : removed.contains(workoutID) ? .removedByUser : nil }
+    func presence(of workoutID: UUID) -> LiveActivityPresence? { onScreen[workoutID] != nil ? .alive : gone.contains(workoutID) ? .gone : nil }
     func start(_ snapshot: LiveActivityController.Snapshot) throws {
         guard isAppInFront else { throw Refusal() }
         starts += 1
@@ -27,12 +27,18 @@ final class FakePhone: LiveActivitySystem {
         onScreen[snapshot.workoutID] = snapshot
         return true
     }
-    func endAll(except workoutID: UUID?) async { onScreen = onScreen.filter { $0.key == workoutID } }
-    func forgetRemoval() { removed = [] }
+    /// iOS says the same about an activity that the app ended as about one that the user swiped away.
+    func endAll(except workoutID: UUID?) async { takeAway { $0 != workoutID } }
 
-    /// iOS ends an activity by itself after hours, or when the app is installed again.
-    func endByItself() { onScreen = [:] }
-    func swipeAway() { removed.formUnion(onScreen.keys); onScreen = [:] }
+    /// iOS loses an activity when the phone restarts or the app is installed again.
+    func lose() { onScreen = [:] }
+    /// It takes one away by itself after hours.
+    func endByItself() { takeAway { _ in true } }
+    func swipeAway() { takeAway { _ in true } }
+    private func takeAway(_ which: (UUID) -> Bool) {
+        gone.formUnion(onScreen.keys.filter(which))
+        onScreen = onScreen.filter { !which($0.key) }
+    }
 }
 
 @MainActor
@@ -58,13 +64,30 @@ struct LiveActivityControllerTests {
         #expect(phone.onScreen.isEmpty && controller.status == .idle)
     }
 
-    @Test func `one that the system ended comes back when the app is opened`() async {
+    @Test func `one that the system lost comes back when the app is opened`() async {
         await controller.show(snapshot())
-        phone.endByItself()
+        phone.lose()
         // Opening the app shows the same workout again, although nothing about it changed.
         await controller.show(snapshot())
         #expect(phone.onScreen[workout] == snapshot())
         #expect(controller.status == .shown)
+    }
+
+    @Test func `one that the system took away after hours comes back, because the user did not do it`() async {
+        var time = Date.now
+        let controller = LiveActivityController(system: phone, now: { time })
+        await controller.show(snapshot())
+        time += 9 * 3600
+        phone.endByItself()
+        await controller.show(snapshot(1))
+        #expect(phone.onScreen[workout] == snapshot(1) && controller.status == .shown)
+    }
+
+    @Test func `turning it off and on again brings it back`() async {
+        await controller.show(snapshot())
+        await controller.show(nil)
+        await controller.show(snapshot())
+        #expect(phone.onScreen[workout] != nil && controller.status == .shown, "The app ended it, not the user")
     }
 
     @Test func `one refused in the background starts when the app is opened`() async {
@@ -80,6 +103,17 @@ struct LiveActivityControllerTests {
         phone.isAllowed = false
         await controller.show(snapshot())
         #expect(phone.onScreen.isEmpty && controller.status == .off)
+        phone.isAllowed = true
+        await controller.show(snapshot())
+        #expect(phone.onScreen[workout] != nil && controller.status == .shown)
+    }
+
+    @Test func `turning it off in the iPhone's settings is not taken for a swipe`() async {
+        await controller.show(snapshot())
+        phone.isAllowed = false
+        phone.endByItself()
+        await controller.show(snapshot())
+        #expect(controller.status == .off)
         phone.isAllowed = true
         await controller.show(snapshot())
         #expect(phone.onScreen[workout] != nil && controller.status == .shown)
@@ -105,7 +139,7 @@ struct LiveActivityControllerTests {
         #expect(Array(phone.onScreen.keys) == [next] && controller.status == .shown)
     }
 
-    @Test func `turning it off and on again brings it back, also after a swipe`() async {
+    @Test func `turning it off and on again brings it back after a swipe`() async {
         await controller.show(snapshot())
         phone.swipeAway()
         await controller.show(snapshot(1))

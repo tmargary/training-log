@@ -28,6 +28,19 @@ test('the Info.plist files in the repository match the project', () => {
   }
 });
 
+test('no page opens from a section', () => {
+  // SwiftUI puts such a modifier on every row, so the rows open the page several times and close each other's.
+  const folder = new URL('../ios/App/', import.meta.url);
+  for (const file of readdirSync(folder).filter(name => name.endsWith('.swift'))) {
+    const lines = read('App/' + file).split('\n'), indent = line => line.length - line.trimStart().length;
+    lines.forEach((line, index) => {
+      if (!/^\s*\.(sheet|fullScreenCover|popover|confirmationDialog|alert|task)\b/.test(line)) return;
+      const owner = lines.slice(0, index).findLast(other => other.trim() && indent(other) <= indent(line) && !/^\s*([.})]|\/\/)/.test(other));
+      assert.doesNotMatch(owner, /^\s*(return )?Section\b/, `${file}:${index + 1}`);
+    });
+  }
+});
+
 test('what the app gives the system is reported when it fails', () => {
   // A failure that only reaches the log looks like a feature that quietly stopped working.
   const files = readdirSync(new URL('../ios/App/', import.meta.url)).filter(name => name.endsWith('.swift'));

@@ -5,7 +5,7 @@ import Foundation
 @MainActor
 final class PhoneLiveActivities: LiveActivitySystem {
     private typealias WorkoutActivity = Activity<WorkoutActivityAttributes>
-    /// Kept to tell the user's swipe from an activity that the system lost.
+    /// Kept because the system soon leaves an activity that is gone out of its list.
     private var started: WorkoutActivity?
 
     var isAllowed: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
@@ -13,10 +13,13 @@ final class PhoneLiveActivities: LiveActivitySystem {
     func presence(of workoutID: UUID) -> LiveActivityPresence? {
         let id = workoutID.uuidString
         if WorkoutActivity.activities.contains(where: { $0.attributes.workoutID == id && Self.isAlive($0) }) { return .alive }
-        return started?.attributes.workoutID == id && started?.activityState == .dismissed ? .removedByUser : nil
+        return started?.attributes.workoutID == id && started?.activityState == .dismissed ? .gone : nil
     }
 
     func start(_ snapshot: LiveActivityController.Snapshot) throws {
+        // An ended one can stay on the Lock Screen for hours, next to the new one.
+        let ended = WorkoutActivity.activities.filter { !Self.isAlive($0) }.map(\.id)
+        if !ended.isEmpty { Task { await Self.remove(ended) } }
         started = try WorkoutActivity.request(attributes: WorkoutActivityAttributes(workoutID: snapshot.workoutID.uuidString, startedAt: snapshot.startedAt),
                                               content: Self.content(snapshot.state))
     }
@@ -30,7 +33,6 @@ final class PhoneLiveActivities: LiveActivitySystem {
     }
 
     func endAll(except workoutID: UUID?) async { await Self.end(except: workoutID?.uuidString) }
-    func forgetRemoval() { if started?.activityState == .dismissed { started = nil } }
 
     /// The system redraws the activity at the stale date, which is how it notices that the rest is over.
     private nonisolated static func content(_ state: WorkoutActivityAttributes.ContentState) -> ActivityContent<WorkoutActivityAttributes.ContentState> {
@@ -43,6 +45,10 @@ final class PhoneLiveActivities: LiveActivitySystem {
         for activity in Activity<WorkoutActivityAttributes>.activities where activity.attributes.workoutID != workoutID {
             await activity.end(nil, dismissalPolicy: .immediate)
         }
+    }
+
+    private nonisolated static func remove(_ ids: [String]) async {
+        for activity in Activity<WorkoutActivityAttributes>.activities where ids.contains(activity.id) { await activity.end(nil, dismissalPolicy: .immediate) }
     }
 
     private nonisolated static func update(_ workoutID: String, with state: WorkoutActivityAttributes.ContentState) async -> Bool {

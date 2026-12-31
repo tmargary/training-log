@@ -271,7 +271,7 @@ Not ported: the waist-to-height ratio. Cloud synchronization is a separate miles
 ## What only the system can show
 
 - iOS answers a mistake with silence: a Live Activity, an alert or a sound is simply missing. So whatever the app hands to the system is tested, and a failure is shown to the user instead of only being logged. `test/ios-project.test.js` refuses a `logger.error` that nobody sees.
-- `LiveActivityController` decides, and `PhoneLiveActivities` only passes it on to ActivityKit. Tests give the controller a phone that refuses in the background, ends activities by itself, is not allowed to show them, or whose user swiped them away.
+- `LiveActivityController` decides, and `PhoneLiveActivities` only passes it on to ActivityKit. Tests give the controller a phone that refuses in the background, ends activities by itself, is not allowed to show them, or whose user swiped them away. iOS says `dismissed` whoever took an activity away, so the controller remembers whether it ended it itself.
 - `SystemHandOffTests` run inside the built app. They check that the widget is in it and belongs to it, that alerts have their buttons and sounds, that the Lock Screen's buttons reach the running workout, and draw the Lock Screen in every state: the system cuts it off above 160 points.
 - One UI test pulls down the real Lock Screen, also after the app was closed. What no simulator can show is a real iPhone that has lost the widget after an update. Restarting it helps, and Settings says so.
 
