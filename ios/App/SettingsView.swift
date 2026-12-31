@@ -9,7 +9,9 @@ struct SettingsView: View {
     @AppStorage(WorkoutPreference.keepsScreenOn) private var keepsScreenOn = true
     @AppStorage(WorkoutPreference.showsLiveActivity) private var showsLiveActivity = true
     @AppStorage(WorkoutPreference.playsSound) private var playsSound = true
+    @Environment(\.scenePhase) private var phase
     private var timer: RestTimerController { WorkoutSessionModel.shared.timer }
+    private var liveActivity: LiveActivityController { WorkoutSessionModel.shared.activity }
 
     var body: some View {
         Form {
@@ -23,6 +25,7 @@ struct SettingsView: View {
             }
             Section {
                 Toggle(isOn: $showsLiveActivity) { IconLabel(language.text("Show on Lock Screen", "Ցուցադրել կողպէկրանին"), systemImage: "lock.iphone") }
+                if showsLiveActivity, liveActivity.status != .idle { LiveActivityStatusRow(model: .shared, language: language) }
                 Toggle(isOn: $keepsScreenOn) { IconLabel(language.text("Keep screen on", "Էկրանը միացված պահել"), systemImage: "sun.max.fill") }
                 Toggle(isOn: $playsSound) { IconLabel(language.text("Sounds", "Ձայներ"), systemImage: "speaker.wave.2.fill") }
                 Button(language.text("Test the alert", "Փորձարկել ծանուցումը")) { Task { await timer.testAlert() } }.accessibilityIdentifier("test-alert")
@@ -56,6 +59,9 @@ struct SettingsView: View {
             HealthSettingsSection(store: store, language: language)
         }
         .navigationTitle(language.text("Settings", "Կարգավորումներ")).compactLargeTitle()
+        .onAppear { liveActivity.checkPermission() }
+        // Coming back from the iPhone's settings.
+        .onChange(of: phase) { if phase == .active { liveActivity.checkPermission() } }
     }
 }
 
