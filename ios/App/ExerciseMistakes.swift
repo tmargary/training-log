@@ -110,7 +110,8 @@ private struct MistakeSheet: View {
                 Button(language.text("Close", "Փակել")) { dismiss() }.accessibilityIdentifier("close-mistake")
             } }
         }
-        .presentationDetents([.medium, .large])
+        // At half the screen, what to do instead was hidden below the edge.
+        .presentationDetents([.fraction(0.75), .large])
         .presentationDragIndicator(.visible)
         .onAppear { playing = !reduceMotion }
     }

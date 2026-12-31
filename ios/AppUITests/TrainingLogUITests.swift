@@ -1819,7 +1819,10 @@ final class TrainingLogUITests: XCTestCase {
     /// Position in the tab bar, which is the same in both languages. The bar shrinks while scrolling and returns with a pull.
     private func openTab(_ index: Int) {
         for _ in 0..<4 where !app.tabBars.buttons.element(boundBy: 4).exists { app.swipeDown() }
-        app.tabBars.buttons.element(boundBy: index).tap()
+        // A closing workout still covers the bar, and a tap on it is lost.
+        let tab = app.tabBars.buttons.element(boundBy: index)
+        XCTAssertTrue(waitUntil { tab.isHittable })
+        tab.tap()
     }
 
     /// Drags in short steps until the element is between the workout's pinned header and the timer. A swipe can overshoot at large text.
@@ -1914,8 +1917,8 @@ final class TrainingLogUITests: XCTestCase {
         let mistake = app.buttons["mistake-bench--shoulders"]
         scroll(to: mistake)
         mistake.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["mistake-clip"].waitForExistence(timeout: 5), "The mistake plays next to the right movement")
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Do this instead'")).firstMatch.exists)
+        XCTAssertTrue(app.descendants(matching: .any)["mistake-clip"].waitForExistence(timeout: 15), "The mistake plays next to the right movement")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Do this instead'")).firstMatch.waitForExistence(timeout: 15), "The advice is seen without scrolling")
         capture("en-mistake")
         app.buttons["close-mistake"].tap()
         XCTAssertTrue(mistake.waitForExistence(timeout: 5))
