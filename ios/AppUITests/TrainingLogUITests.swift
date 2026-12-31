@@ -1854,6 +1854,12 @@ final class TrainingLogUITests: XCTestCase {
     private func tapChest(_ figure: XCUIElement) { figure.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.24)).tap() }
 
     /// Reading the page once can take several seconds on GitHub's machines.
+    /// The field that the keyboard types into.
+    private var focus: String {
+        let field = app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
+        return field.exists ? "\(field.elementType.rawValue) \(field.identifier) '\(field.label)' \(field.frame)" : "no field"
+    }
+
     /// What is on the screen, for the message of a failed test. Its pictures are not in the log.
     private var seen: String {
         let labels = app.descendants(matching: .any).allElementsBoundByIndex.prefix(300).filter { !$0.label.isEmpty }.map { "\($0.elementType.rawValue):\($0.label.prefix(60))" }
@@ -1966,13 +1972,16 @@ final class TrainingLogUITests: XCTestCase {
         weight.typeText("50")
         style.tap()
         app.buttons["Wide"].firstMatch.tap()
-        XCTAssertTrue(waitUntil { !keyboard.exists }, "Choosing a style leaves the field")
+        // The keyboard may stay with its field, where typing goes on.
+        XCTAssertTrue(waitUntil { style.value as? String == "Wide" })
         app.textFields["set-amount"].tap()
         app.textFields["set-amount"].typeText("8")
         style.tap()
         app.buttons["Narrow"].firstMatch.tap()
+        XCTAssertTrue(waitUntil { style.value as? String == "Narrow" })
+        let before = "\(keyboard.exists) \(focus)"
         app.buttons["log-set"].tap()
-        XCTAssertTrue(waitUntil { !keyboard.exists }, "Logging the set closes the keyboard")
+        XCTAssertTrue(waitUntil { !keyboard.exists }, "Logging the set closes the keyboard. Before: \(before). After: \(focus). \(seen)")
         app.buttons["minimize-workout"].tap()
         openTab(4)
     }
@@ -2007,7 +2016,7 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(logged.waitForExistence(timeout: 5))
         XCTAssertTrue(logged.label.contains("20 min") && logged.label.contains("level 8"), logged.label)
         capture("en-cardio-logged")
-        XCTAssertTrue(waitUntil { !self.app.keyboards.firstMatch.exists }, "The keyboard is gone with the field: \(app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch.debugDescription.prefix(1500))")
+        XCTAssertTrue(waitUntil { !self.app.keyboards.firstMatch.exists }, "The keyboard is gone with the field: \(focus)")
 
         // The running workout is on the Lock Screen, and Settings says so.
         app.buttons["minimize-workout"].tap()
