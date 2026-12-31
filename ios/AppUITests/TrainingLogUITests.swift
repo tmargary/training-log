@@ -1976,6 +1976,7 @@ final class TrainingLogUITests: XCTestCase {
         unit.tap()
         app.buttons["Minutes"].firstMatch.tap()
         XCTAssertTrue(waitUntil { amount.value as? String == "20" })
+        XCTAssertTrue(waitUntil { !self.app.keyboards.firstMatch.exists }, "The menu does not give the keyboard back")
         XCTAssertTrue(app.buttons["start-hold"].label.contains("Start timer"))
         let log = app.buttons["log-set"]
         if !log.isHittable { app.swipeUp() }
@@ -1984,7 +1985,7 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(logged.waitForExistence(timeout: 5))
         XCTAssertTrue(logged.label.contains("20 min") && logged.label.contains("level 8"), logged.label)
         capture("en-cardio-logged")
-        XCTAssertTrue(waitUntil { !self.app.keyboards.firstMatch.exists }, "The search for the exercise does not open its keyboard again")
+        XCTAssertTrue(waitUntil { !self.app.keyboards.firstMatch.exists }, "The keyboard is gone with the field: \(app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch.debugDescription.prefix(1500))")
 
         // The running workout is on the Lock Screen, and Settings says so.
         app.buttons["minimize-workout"].tap()

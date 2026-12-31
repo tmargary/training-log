@@ -2,8 +2,12 @@ import SwiftUI
 import UIKit
 
 extension UIApplication {
-    /// Closes the keyboard, whichever field has it. A search that disappears with its page would keep it, and open it again later.
-    func closeKeyboard() { sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+    /// Closes the keyboard, whichever field has it, and before that field is gone. A field that disappears first leaves it open over
+    /// the next page. The app's own focus does not always know the field: a menu gives the keyboard back to it when it closes.
+    func closeKeyboard() {
+        sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        for case let scene as UIWindowScene in connectedScenes { for window in scene.windows { window.endEditing(true) } }
+    }
 }
 
 extension View {

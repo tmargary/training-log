@@ -124,7 +124,7 @@ struct SetEditor: View {
             }
             if let hold {
                 Button {
-                    if let seconds = amountValue, seconds >= 1, seconds <= 86400 { focused = nil; hold(Int(seconds)) }
+                    if let seconds = amountValue, seconds >= 1, seconds <= 86400 { closeKeyboard(); hold(Int(seconds)) }
                 } label: { Label(timerTitle, systemImage: "timer") }
                     .buttonStyle(.borderless).disabled(!validEntry).accessibilityIdentifier("start-hold")
             }
@@ -138,7 +138,7 @@ struct SetEditor: View {
                     .font(.subheadline).foregroundStyle(Color.caution).accessibilityIdentifier("missing-value")
             }
             if let round {
-                Button { focused = nil; round.log() } label: {
+                Button { closeKeyboard(); round.log() } label: {
                     Label(language.text("Log the round · \(round.count) sets", "Գրանցել շրջանը · \(round.count) մոտեցում"), systemImage: "checkmark.circle")
                         .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
                 }.buttonStyle(.borderless).accessibilityIdentifier("log-round")
@@ -147,6 +147,7 @@ struct SetEditor: View {
         .padding(.vertical, 8)
         .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         .onChange(of: measure.time) { old, new in
+            closeKeyboard()
             // What was typed stays the same time.
             editedAmount = editedAmount.map { text in old.seconds(from: text).map(new.text) ?? text }
         }
@@ -195,6 +196,11 @@ struct SetEditor: View {
         return language.text("Log set \(index)", "Գրանցել \(language.ordinal(index)) մոտեցումը")
     }
 
+    private func closeKeyboard() {
+        focused = nil
+        UIApplication.shared.closeKeyboard()
+    }
+
     private func log() {
         guard validEntry, let amountValue else {
             rejections += 1
@@ -203,7 +209,7 @@ struct SetEditor: View {
             Task { try? await Task.sleep(for: .milliseconds(100)); focused = missing }
             return
         }
-        if save(weightValue, amountValue, rir, currentStyle, levelValue) { focused = nil }
+        if save(weightValue, amountValue, rir, currentStyle, levelValue) { closeKeyboard() }
     }
 
     /// The first value to correct. An amount of one and a level of zero are always fine, so each check is about one value.
