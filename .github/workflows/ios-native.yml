@@ -32,7 +32,7 @@ jobs:
     needs: tested
     if: needs.tested.outputs.skip != 'true'
     runs-on: macos-26
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

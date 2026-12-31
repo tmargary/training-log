@@ -1837,7 +1837,11 @@ final class TrainingLogUITests: XCTestCase {
     }
 
     private func scroll(to element: XCUIElement) {
-        for _ in 0..<8 where !(element.exists && element.isHittable && element.frame.maxY < app.frame.maxY - 100) { app.swipeUp(velocity: .slow) }
+        for _ in 0..<8 {
+            // A row that is still moving into the list has no place yet, and asking whether it can be tapped would fail the test.
+            if element.exists, app.frame.contains(CGPoint(x: element.frame.midX, y: element.frame.midY)), element.frame.maxY < app.frame.maxY - 100, element.isHittable { return }
+            app.swipeUp(velocity: .slow)
+        }
     }
 
     /// A training day of the month on screen. Its neighbours are loaded as well.
