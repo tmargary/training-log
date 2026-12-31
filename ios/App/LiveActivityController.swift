@@ -1,6 +1,23 @@
-import ActivityKit
 import Foundation
+import Observation
 import os
+
+/// What the app needs from the system that draws Live Activities. Tests put a phone in its place that refuses, ends or loses them.
+@MainActor
+protocol LiveActivitySystem: AnyObject {
+    /// Whether the iPhone's settings let this app show any.
+    var isAllowed: Bool { get }
+    /// Nil when the system knows none for this workout.
+    func presence(of workoutID: UUID) -> LiveActivityPresence?
+    func start(_ snapshot: LiveActivityController.Snapshot) throws
+    /// Returns false when no activity shows this workout, for example after the phone restarted.
+    func update(_ snapshot: LiveActivityController.Snapshot) async -> Bool
+    func endAll(except workoutID: UUID?) async
+    /// Forgets that the user swiped one away.
+    func forgetRemoval()
+}
+
+enum LiveActivityPresence { case alive, removedByUser }
 
 /// Keeps one Live Activity in step with the current workout.
 @MainActor
@@ -25,15 +42,16 @@ final class LiveActivityController {
         case failed(String)
     }
 
-    private typealias WorkoutActivity = Activity<WorkoutActivityAttributes>
     private(set) var status = Status.idle
+    private let system: any LiveActivitySystem
     private let logger = Logger(subsystem: "com.tigran.traininglog", category: "LiveActivity")
     @ObservationIgnored private var pending: Task<Void, Never>?
     /// What the running activity shows. Nil when there is none, so the next change or opening the app starts one.
     @ObservationIgnored private var shown: Snapshot?
-    @ObservationIgnored private var started: WorkoutActivity?
     /// The workout whose activity the user swiped away. It does not come back by itself.
     @ObservationIgnored private var removedWorkoutID: UUID?
+
+    init(system: any LiveActivitySystem = PhoneLiveActivities()) { self.system = system }
 
     /// Shows the snapshot, or removes the activity when it is nil. Changes apply in the order they are requested.
     func show(_ snapshot: Snapshot?) async {
@@ -47,61 +65,37 @@ final class LiveActivityController {
     }
 
     /// Lets an activity that was swiped away come back with the next `show`.
-    func forgetRemoval() { removedWorkoutID = nil; started = nil }
+    func forgetRemoval() { removedWorkoutID = nil; system.forgetRemoval() }
 
     /// Looks at the iPhone's setting while no workout is running, when nothing else would notice it.
     func checkPermission() {
         guard status == .idle || status == .off else { return }
-        status = ActivityAuthorizationInfo().areActivitiesEnabled ? .idle : .off
+        status = system.isAllowed ? .idle : .off
     }
 
     private func apply(_ snapshot: Snapshot?) async {
         // The system can end an activity on its own, so an unchanged workout still needs one that is alive.
-        if let snapshot, snapshot == shown, Self.isAlive(snapshot.workoutID.uuidString) { return }
-        await Self.endAll(except: snapshot?.workoutID.uuidString)
+        if let snapshot, snapshot == shown, system.presence(of: snapshot.workoutID) == .alive { return }
+        await system.endAll(except: snapshot?.workoutID)
         guard let snapshot else {
-            shown = nil; started = nil; removedWorkoutID = nil; status = .idle
-            return
+            shown = nil; status = .idle
+            return forgetRemoval()
         }
-        let id = snapshot.workoutID.uuidString
-        // The system redraws the activity at the stale date, which is how it notices that the rest is over.
-        let content = ActivityContent(state: snapshot.state, staleDate: snapshot.state.restEnd)
-        if await Self.update(id, with: content) {
-            // After a restart of the app, the activity of the earlier process is taken over.
-            if started?.attributes.workoutID != id { started = WorkoutActivity.activities.first { $0.attributes.workoutID == id } }
+        if await system.update(snapshot) {
             shown = snapshot; status = .shown
             return
         }
         shown = nil
-        if let started, started.attributes.workoutID == id, started.activityState == .dismissed { removedWorkoutID = snapshot.workoutID }
+        if system.presence(of: snapshot.workoutID) == .removedByUser { removedWorkoutID = snapshot.workoutID }
         guard removedWorkoutID != snapshot.workoutID else { status = .removed; return }
-        guard ActivityAuthorizationInfo().areActivitiesEnabled else { status = .off; return }
+        guard system.isAllowed else { status = .off; return }
         do {
-            started = try WorkoutActivity.request(attributes: WorkoutActivityAttributes(workoutID: id, startedAt: snapshot.startedAt), content: content)
+            try system.start(snapshot)
             shown = snapshot; status = .shown
         } catch {
             // Starting is allowed only in the foreground. The next change or opening the app tries again.
             status = .failed(error.localizedDescription)
             logger.error("Could not start: \(error.localizedDescription, privacy: .public)")
         }
-    }
-
-    private static func isAlive(_ workoutID: String) -> Bool {
-        WorkoutActivity.activities.contains { $0.attributes.workoutID == workoutID && [.active, .stale].contains($0.activityState) }
-    }
-
-    private nonisolated static func endAll(except workoutID: String?) async {
-        for activity in Activity<WorkoutActivityAttributes>.activities where activity.attributes.workoutID != workoutID {
-            await activity.end(nil, dismissalPolicy: .immediate)
-        }
-    }
-
-    /// Returns false when no activity shows this workout, for example after the phone restarted.
-    private nonisolated static func update(_ workoutID: String, with content: ActivityContent<WorkoutActivityAttributes.ContentState>) async -> Bool {
-        for activity in Activity<WorkoutActivityAttributes>.activities where activity.attributes.workoutID == workoutID && [.active, .stale].contains(activity.activityState) {
-            await activity.update(content)
-            return true
-        }
-        return false
     }
 }

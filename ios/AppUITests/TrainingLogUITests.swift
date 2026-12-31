@@ -695,6 +695,44 @@ final class TrainingLogUITests: XCTestCase {
         capture("en-island-back-in-app")
     }
 
+    /// Uses the real Lock Screen, which slides over everything when pulled down from the top.
+    func testTheWorkoutIsOnTheLockScreenAlsoAfterClosingTheApp() throws {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let sets = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "/6 sets")).firstMatch
+        func pullDownTheLockScreen() {
+            XCUIDevice.shared.press(.home)
+            sleep(1)
+            let top = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.001))
+            top.press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.9)))
+        }
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        let start = app.buttons["start-workout"]
+        XCTAssertTrue(start.waitForExistence(timeout: 20))
+        start.tap()
+        XCTAssertTrue(app.buttons["minimize-workout"].waitForExistence(timeout: 10))
+        pullDownTheLockScreen()
+        XCTAssertTrue(sets.waitForExistence(timeout: 10), "The running workout is on the Lock Screen")
+        capture("en-lock-screen")
+
+        XCUIDevice.shared.press(.home)
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(start.waitForExistence(timeout: 20))
+        openTab(4)
+        let status = app.staticTexts["live-activity-status"]
+        XCTAssertTrue(status.waitForExistence(timeout: 10))
+        XCTAssertTrue(status.label.contains("It is on"), status.label)
+        // Off and on again.
+        let toggle = app.switches["Show on Lock Screen"].firstMatch
+        toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.tap() : toggle.tap()
+        XCTAssertTrue(status.waitForNonExistence(timeout: 10))
+        toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.tap() : toggle.tap()
+        XCTAssertTrue(status.waitForExistence(timeout: 10))
+        pullDownTheLockScreen()
+        XCTAssertTrue(sets.waitForExistence(timeout: 10), "It is back on the Lock Screen")
+    }
+
     func testUnclearImportedSetKeepsItsNoteUntilFilledIn() {
         app.launchEnvironment["UI_TEST_SEED"] = #"{"app":"w26","version":1,"sessions":{"n":{"id":"n","date":"2026-12-01","status":"done","startedAt":1796126400000,"finishedAt":1796130000000,"exercises":[{"ex":"bench","sets":[{"done":true,"w":"20","r":"","source":{"Original entry":"5–6x20kg"}}]}]}}}"#
         app.launch()

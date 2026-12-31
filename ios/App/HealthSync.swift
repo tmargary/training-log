@@ -10,6 +10,8 @@ enum HealthSync {
     static let sinceKey = "health.since"
     /// What the last look into Health brought, for Settings: when it was, how many days with a weight and with sleep it showed, and what went wrong.
     static let checkedKey = "health.checked", seenWeightsKey = "health.seenWeights", seenNightsKey = "health.seenNights", errorKey = "health.error"
+    /// Why finished workouts did not reach Health the last time.
+    static let sendErrorKey = "health.sendError"
     private static let sentKey = "health.sentWorkouts", takenKey = "health.takenWeights"
     private static let takenNightsKey = "health.takenNights", filledKey = "health.sleptWorkouts"
     private static let store = HKHealthStore()
@@ -160,7 +162,12 @@ enum HealthSync {
                 sent[id] = nil
                 UserDefaults.standard.set(sent, forKey: sentKey)
             }
-        } catch { logger.error("Workouts were not sent to Health: \(error.localizedDescription, privacy: .public)") }
+            UserDefaults.standard.removeObject(forKey: sendErrorKey)
+        } catch {
+            guard !Task.isCancelled, !(error is CancellationError) else { return }
+            logger.error("Workouts were not sent to Health: \(error.localizedDescription, privacy: .public)")
+            UserDefaults.standard.set(error.localizedDescription, forKey: sendErrorKey)
+        }
     }
 
     /// The stretches of sleep recorded in Health.
@@ -216,6 +223,7 @@ struct HealthSettingsSection: View {
     @AppStorage(HealthSync.seenWeightsKey) private var weights = 0
     @AppStorage(HealthSync.seenNightsKey) private var nights = 0
     @AppStorage(HealthSync.errorKey) private var problem: String?
+    @AppStorage(HealthSync.sendErrorKey) private var sendProblem: String?
     @State private var error: String?
 
     var body: some View {
@@ -235,6 +243,9 @@ struct HealthSettingsSection: View {
                     }
                 }
                 if let error = error ?? (since > 0 ? problem : nil) { Text(error).font(.footnote).foregroundStyle(.red) }
+                if since > 0, let sendProblem {
+                    Text(language.text("Workouts were not sent to Health: ", "Մարզումները չուղարկվեցին Health՝ ") + sendProblem).font(.footnote).foregroundStyle(.red)
+                }
             } header: {
                 Text("Apple Health")
             } footer: {

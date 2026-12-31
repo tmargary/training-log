@@ -268,6 +268,13 @@ Not ported: the waist-to-height ratio. Cloud synchronization is a separate miles
 - The credits of the body model (MHR) and the muscle map (BodyParts3D) are on the page of every exercise with a clip and must stay with the clips.
 - `Clips` also holds common mistakes, named `rdl--knees` after the exercise and the mistake and drawn by `make.py --app --mistakes`. `Resources/ExerciseMistakes.json` explains them in both languages; one without a clip is not shown. The exercise page has a picture of each under the muscles, and a tap plays it next to the right movement. Both clips have the same length and start together, so they stay in step (`LoopingClip`, `ClipLoop`).
 
+## What only the system can show
+
+- iOS answers a mistake with silence: a Live Activity, an alert or a sound is simply missing. So whatever the app hands to the system is tested, and a failure is shown to the user instead of only being logged. `test/ios-project.test.js` refuses a `logger.error` that nobody sees.
+- `LiveActivityController` decides, and `PhoneLiveActivities` only passes it on to ActivityKit. Tests give the controller a phone that refuses in the background, ends activities by itself, is not allowed to show them, or whose user swiped them away.
+- `SystemHandOffTests` run inside the built app. They check that the widget is in it and belongs to it, that alerts have their buttons and sounds, that the Lock Screen's buttons reach the running workout, and draw the Lock Screen in every state: the system cuts it off above 160 points.
+- One UI test pulls down the real Lock Screen, also after the app was closed. What no simulator can show is a real iPhone that has lost the widget after an update. Restarting it helps, and Settings says so.
+
 ## Design references
 
 Reviewed on 2026-12-22 as inspiration, not copied code:

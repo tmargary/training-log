@@ -9,6 +9,7 @@ struct SettingsView: View {
     @AppStorage(WorkoutPreference.keepsScreenOn) private var keepsScreenOn = true
     @AppStorage(WorkoutPreference.showsLiveActivity) private var showsLiveActivity = true
     @AppStorage(WorkoutPreference.playsSound) private var playsSound = true
+    @AppStorage(DailyBackupSaver.errorKey) private var backupProblem: String?
     @Environment(\.scenePhase) private var phase
     private var timer: RestTimerController { WorkoutSessionModel.shared.timer }
     private var liveActivity: LiveActivityController { WorkoutSessionModel.shared.activity }
@@ -41,7 +42,11 @@ struct SettingsView: View {
                     IconLabel(language.text("Data & backups", "Տվյալներ և պահուստներ"), systemImage: "externaldrive.fill")
                 }
             } footer: {
-                Text(language.text("Your data is on this iPhone and backed up daily.", "Տվյալներդ այս iPhone-ում են՝ ամենօրյա պահուստով։"))
+                if let backupProblem {
+                    Text(language.text("The last daily backup failed: ", "Վերջին ամենօրյա պահուստը չստացվեց՝ ") + backupProblem).foregroundStyle(.red).accessibilityIdentifier("backup-problem")
+                } else {
+                    Text(language.text("Your data is on this iPhone and backed up daily.", "Տվյալներդ այս iPhone-ում են՝ ամենօրյա պահուստով։"))
+                }
             }
             Section(language.text("Language", "Լեզու")) {
                 ForEach(TrainingLanguage.allCases, id: \.rawValue) { option in

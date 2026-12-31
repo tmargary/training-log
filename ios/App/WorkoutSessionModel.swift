@@ -91,10 +91,12 @@ final class WorkoutSessionModel {
     private let defaults: UserDefaults
     @ObservationIgnored private var lastLog: Date?
     private let logging = WorkoutLogging()
-    let activity = LiveActivityController()
+    let activity: LiveActivityController
 
-    init(store: WorkoutStore? = nil, timer: RestTimerController = RestTimerController(), defaults: UserDefaults = .standard) {
+    init(store: WorkoutStore? = nil, timer: RestTimerController = RestTimerController(), defaults: UserDefaults = .standard,
+         activity: LiveActivityController = LiveActivityController()) {
         self.defaults = defaults
+        self.activity = activity
         drafts = defaults.data(forKey: Self.draftsKey).flatMap { try? JSONDecoder().decode([UUID: SetDraft].self, from: $0) } ?? [:]
         self.store = store
         self.timer = timer
@@ -295,7 +297,7 @@ final class WorkoutSessionModel {
     func syncActivity() async {
         guard store != nil else { return }
         await timer.finishScheduling()
-        await activity.show(WorkoutPreference.isOn(WorkoutPreference.showsLiveActivity) ? snapshot : nil)
+        await activity.show(WorkoutPreference.isOn(WorkoutPreference.showsLiveActivity, in: defaults) ? snapshot : nil)
     }
 }
 

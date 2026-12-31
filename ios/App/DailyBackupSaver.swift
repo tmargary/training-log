@@ -7,6 +7,8 @@ struct DailyBackupSaver: ViewModifier {
     let store: WorkoutStore?
     @Environment(\.scenePhase) private var phase
     @State private var saved: TrainingData?
+    /// Why the last backup failed. Settings shows it, because nothing else would.
+    nonisolated static let errorKey = "backup.error"
     private static let logger = Logger(subsystem: "com.tigran.traininglog", category: "Backup")
 
     func body(content: Content) -> some View {
@@ -28,7 +30,11 @@ struct DailyBackupSaver: ViewModifier {
                 try folder?.save(data)
             }
             saved = data
-        } catch { Self.logger.error("Daily backup failed: \(error.localizedDescription, privacy: .public)") }
+            UserDefaults.standard.removeObject(forKey: Self.errorKey)
+        } catch {
+            UserDefaults.standard.set(error.userMessage, forKey: Self.errorKey)
+            Self.logger.error("Daily backup failed: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     /// Asks the system for the moment it takes to finish writing.
