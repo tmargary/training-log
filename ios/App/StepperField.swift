@@ -13,7 +13,7 @@ struct StepperField: View {
     /// Turns the text into the number the buttons change, and back. Time is a number of seconds here, however it is typed.
     var read: (String) -> Double? = { Double(userInput: $0) }
     var write: (Double) -> String = { $0.inputText }
-    /// Set where time can be typed in minutes or seconds. The title then opens the choice.
+    /// Set where time can be typed in minutes or seconds. The title then switches between them.
     var timeUnit: Binding<TimeUnit>? = nil
     let keyboard: UIKeyboardType
     let identifier: String
@@ -37,7 +37,7 @@ struct StepperField: View {
                     }
                 button("plus", by: step, label: language.text("Increase ", "Ավելացնել՝ ") + name)
             }
-            if let timeUnit { unitMenu(timeUnit) } else { caption(title).accessibilityHidden(true) }
+            if let timeUnit { unitButton(timeUnit) } else { caption(title).accessibilityHidden(true) }
         }
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
@@ -58,21 +58,19 @@ struct StepperField: View {
 
     private func caption(_ text: String) -> some View { Text(text).font(.caption).foregroundStyle(Color.secondaryText) }
 
-    private func unitMenu(_ selection: Binding<TimeUnit>) -> some View {
-        Menu {
-            Picker(language.text("Count time in", "Ժամանակը հաշվել"), selection: selection) {
-                ForEach([TimeUnit.minutes, .seconds], id: \.self) { Text($0.label(language)).tag($0) }
-            }
-        } label: {
+    /// Switches between the two units. A menu would give the keyboard back to the field when it closes, although it was left.
+    private func unitButton(_ selection: Binding<TimeUnit>) -> some View {
+        Button { selection.wrappedValue = selection.wrappedValue == .minutes ? .seconds : .minutes } label: {
             HStack(spacing: 4) {
                 caption(title)
-                Image(systemName: "chevron.up.chevron.down").font(.caption2).foregroundStyle(Color.brand)
+                Image(systemName: "arrow.left.arrow.right").font(.caption2).foregroundStyle(Color.brand)
             }
             .frame(minWidth: 88, minHeight: 44).contentShape(Rectangle())
         }
+        .buttonStyle(.borderless)
         // Larger to touch than it looks, so the field stays as high as the one beside it.
         .padding(.vertical, typeSize.isAccessibilitySize ? 0 : -14)
-        .accessibilityLabel(language.text("Count time in", "Ժամանակը հաշվել")).accessibilityValue(title).accessibilityIdentifier("time-unit")
+        .accessibilityLabel(language.text("Minutes or seconds", "Րոպե կամ վայրկյան")).accessibilityValue(title).accessibilityIdentifier("time-unit")
     }
 
     private func button(_ symbol: String, by change: Double, label: String) -> some View {

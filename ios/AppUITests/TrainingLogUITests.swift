@@ -1953,6 +1953,30 @@ final class TrainingLogUITests: XCTestCase {
         capture("en-measurements")
     }
 
+    /// A menu gives the keyboard back to the field that was left for it. When the set is logged, that field is gone.
+    func testTheKeyboardIsGoneAfterAMenuAndALoggedSet() throws {
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 20))
+        app.buttons["start-workout"].tap()
+        app.buttons["add-set"].firstMatch.tap()
+        let weight = app.textFields["set-weight"], style = app.buttons["set-style"], keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(weight.waitForExistence(timeout: 5))
+        weight.tap()
+        weight.typeText("50")
+        style.tap()
+        app.buttons["Wide"].firstMatch.tap()
+        XCTAssertTrue(waitUntil { !keyboard.exists }, "Choosing a style leaves the field")
+        app.textFields["set-amount"].tap()
+        app.textFields["set-amount"].typeText("8")
+        style.tap()
+        app.buttons["Narrow"].firstMatch.tap()
+        app.buttons["log-set"].tap()
+        XCTAssertTrue(waitUntil { !keyboard.exists }, "Logging the set closes the keyboard")
+        app.buttons["minimize-workout"].tap()
+        openTab(4)
+    }
+
     func testCardioIsLoggedInMinutesWithALevel() {
         app.launch()
         let start = app.buttons["start-workout"]
@@ -1971,12 +1995,10 @@ final class TrainingLogUITests: XCTestCase {
         // The same time in the other unit, and back.
         let unit = app.buttons["time-unit"].firstMatch
         unit.tap()
-        app.buttons["Seconds"].firstMatch.tap()
         XCTAssertTrue(waitUntil { amount.value as? String == "1200" })
         unit.tap()
-        app.buttons["Minutes"].firstMatch.tap()
         XCTAssertTrue(waitUntil { amount.value as? String == "20" })
-        XCTAssertTrue(waitUntil { !self.app.keyboards.firstMatch.exists }, "The menu does not give the keyboard back")
+        XCTAssertTrue(waitUntil { !self.app.keyboards.firstMatch.exists }, "Changing the unit leaves the field")
         XCTAssertTrue(app.buttons["start-hold"].label.contains("Start timer"))
         let log = app.buttons["log-set"]
         if !log.isHittable { app.swipeUp() }

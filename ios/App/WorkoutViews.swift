@@ -152,6 +152,11 @@ struct SetEditor: View {
             editedAmount = editedAmount.map { text in old.seconds(from: text).map(new.text) ?? text }
         }
         .onChange(of: draft) { _, draft in draftChanged?(draft) }
+        // The menu gives the keyboard back to the field that was left for it, but only after it has closed.
+        .task(id: chosenStyle) {
+            guard chosenStyle != nil, (try? await Task.sleep(for: .milliseconds(600))) != nil, focused == nil else { return }
+            closeKeyboard()
+        }
     }
 
     private var draft: SetDraft {
