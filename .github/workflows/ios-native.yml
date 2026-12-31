@@ -32,7 +32,12 @@ jobs:
     needs: tested
     if: needs.tested.outputs.skip != 'true'
     runs-on: macos-26
-    timeout-minutes: 120
+    timeout-minutes: 60
+    # Three Macs share the tests. A failure in one part does not stop the others, so one run shows every problem.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -44,6 +49,7 @@ jobs:
           node scripts/build-native-resources.mjs
           git diff --exit-code -- ios/App/Resources ios/TrainingCore/Sources/TrainingCore/Resources
       - name: Test platform-independent training core
+        if: matrix.part == 1
         run: swift test --package-path ios/TrainingCore
       - name: Generate native Xcode project
         run: |
@@ -72,11 +78,12 @@ jobs:
         run: |
           xcodebuild test -project ios/TrainingLog.xcodeproj -scheme TrainingLog \
             -destination "$DESTINATION" CODE_SIGNING_ALLOWED=NO \
+            $(bash .github/scripts/ios-test-part.sh ${{ matrix.part }} 3) \
             -parallel-testing-enabled NO -retry-tests-on-failure -test-iterations 2 -resultBundlePath "$RUNNER_TEMP/TrainingLogTests.xcresult"
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: native-ios-test-results
+          name: native-ios-test-results-${{ matrix.part }}
           path: ${{ runner.temp }}/TrainingLogTests.xcresult
           if-no-files-found: ignore

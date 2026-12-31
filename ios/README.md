@@ -34,7 +34,7 @@ xcodebuild test -project TrainingLog.xcodeproj -scheme TrainingLog \
 ```
 
 Choose a simulator listed by your Xcode if that particular model is unavailable.
-GitHub Actions runs core tests and native UI tests on macOS. Files that already passed are not tested again, and a run
+GitHub Actions runs core tests and native UI tests on macOS, dealt out to three Macs. Files that already passed are not tested again, and a run
 that found no free Mac starts again by itself (`.github/scripts`). Start the workflow by hand to test regardless. UI tests use isolated,
 persistent SwiftData stores. Real training records are never used in tests.
 

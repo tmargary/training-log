@@ -4,7 +4,7 @@ set -euo pipefail
 run="repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID"
 
 read -r conclusion attempt sha branch < <(gh api "$run" --jq '"\(.conclusion) \(.run_attempt) \(.head_sha) \(.head_branch)"')
-waited=$(gh api "$run/jobs" --jq '[.jobs[] | select(.name == "ios" and .conclusion == "cancelled" and (.runner_name // "") == "")] | length')
+waited=$(gh api "$run/jobs" --jq '[.jobs[] | select((.name | startswith("ios")) and .conclusion == "cancelled" and (.runner_name // "") == "")] | length')
 # A newer push cancels the whole run. Without a Mac the run counts as failed.
 if [ "$conclusion" != failure ] || [ "$waited" -eq 0 ]; then echo "It had a Mac, or was cancelled."; exit 0; fi
 if [ "$attempt" -ge 8 ]; then echo "Still no Mac after $attempt attempts."; exit 0; fi
