@@ -2121,9 +2121,11 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(session.waitForExistence(timeout: 10))
         body.show()
         body.checkMuscle("History")
-        scroll(to: session)
+        // Scrolling to the body can leave the row under the title, where a tap does not reach it.
+        for _ in 0..<4 where !session.exists || session.frame.minY < 150 { app.swipeDown(velocity: .slow) }
+        let place = session.frame
         session.tap()
-        XCTAssertTrue(app.buttons["edit-workout"].waitForExistence(timeout: 15), seen)
+        XCTAssertTrue(app.buttons["edit-workout"].waitForExistence(timeout: 15), "Tapped at \(place). \(seen)")
         // The records arrive a moment later and push the muscles down.
         scroll(to: app.staticTexts["Muscles trained"])
         body.show()
