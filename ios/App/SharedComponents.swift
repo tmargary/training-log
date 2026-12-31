@@ -12,11 +12,12 @@ extension TrainingLanguage {
 
 /// Lays items out in a row, or in a column at accessibility text sizes where a row would clip.
 struct AdaptiveRow<Content: View>: View {
+    var alignment = VerticalAlignment.center
     @ViewBuilder let content: Content
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: alignment, spacing: 12))
         layout { content }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }

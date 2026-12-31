@@ -1,0 +1,339 @@
+{
+ "rdl": [
+  {
+   "clip": "rdl--knees",
+   "titleEn": "Knees bend like a squat",
+   "titleHy": "Ծնկները ծալվում են ինչպես նստվածքում",
+   "effectEn": "The hips go down instead of back. The front of the thighs takes over and the hamstrings hardly stretch.",
+   "effectHy": "Կոնքն իջնում է հետ գնալու փոխարեն։ Աշխատանքն անցնում է ազդրի առջևի մասին, իսկ հետևի մասը գրեթե չի ձգվում։",
+   "fixEn": "Keep the knees slightly bent and push the hips straight back until the hamstrings feel stretched.",
+   "fixHy": "Ծնկները թեթև ծալված պահիր և կոնքը հրիր ուղիղ հետ, մինչև զգաս ազդրի հետևի մասի ձգումը։"
+  },
+  {
+   "clip": "rdl--back",
+   "titleEn": "Back rounds",
+   "titleHy": "Մեջքը կլորանում է",
+   "effectEn": "The hips stop early and the back bends to get the bar lower. The lower back carries the load instead of the glutes and hamstrings.",
+   "effectHy": "Կոնքը շուտ է կանգնում, և մեջքն է ծալվում, որ ձողն ավելի ցածր իջնի։ Բեռը կրում է գոտկատեղը, ոչ թե հետույքն ու ազդրի հետևի մասը։",
+   "fixEn": "Stop where your hips stop moving back. The bar does not have to reach the floor.",
+   "fixHy": "Կանգնիր այնտեղ, որտեղ կոնքն այլևս հետ չի գնում։ Ձողը պետք չէ հասցնել հատակին։"
+  }
+ ],
+ "conv_dl": [
+  {
+   "clip": "conv_dl--back",
+   "titleEn": "Back rounds",
+   "titleHy": "Մեջքը կլորանում է",
+   "effectEn": "The back bends before the bar leaves the floor, so it has to straighten under the full weight.",
+   "effectHy": "Մեջքը կլորացած է դեռ ձողը հատակից պոկելուց առաջ և ստիպված է ուղղվել ամբողջ քաշի տակ։",
+   "fixEn": "Lift the chest and tighten the back first, then push the floor away. Use less weight if the back still gives in.",
+   "fixHy": "Նախ բարձրացրու կուրծքն ու լարիր մեջքը, հետո ոտքերով հրիր հատակը։ Եթե մեջքը միևնույն է կլորանում է, քաշը նվազեցրու։"
+  }
+ ],
+ "squat": [
+  {
+   "clip": "squat--knees",
+   "titleEn": "Knees fall inwards",
+   "titleHy": "Ծնկները դեպի ներս են գնում",
+   "effectEn": "The knees move towards each other on the way up. The push gets weaker and the knees take more strain.",
+   "effectHy": "Բարձրանալիս ծնկները մոտենում են իրար։ Հրումը թուլանում է, իսկ ծնկների ծանրաբեռնվածությունն աճում է։",
+   "fixEn": "Point the knees the same way as the toes for the whole repetition.",
+   "fixHy": "Ամբողջ կրկնության ընթացքում ծնկներն ուղղիր ոտնաթաթերի ուղղությամբ։"
+  },
+  {
+   "clip": "squat--hips",
+   "titleEn": "Hips rise before the chest",
+   "titleHy": "Կոնքը կրծքից շուտ է բարձրանում",
+   "effectEn": "The legs straighten first and the chest stays down. The lower back has to lift the bar.",
+   "effectHy": "Նախ ուղղվում են ոտքերը, իսկ կուրծքը մնում է ցածր։ Ձողը ստիպված է բարձրացնել գոտկատեղը։",
+   "fixEn": "Raise the hips and the chest at the same speed.",
+   "fixHy": "Կոնքն ու կուրծքը բարձրացրու նույն արագությամբ։"
+  }
+ ],
+ "lat_pd": [
+  {
+   "clip": "lat_pd--lean",
+   "titleEn": "Leaning far back",
+   "titleHy": "Շատ հետ թեքվելը",
+   "effectEn": "The body falls back and pulls the bar along. It turns into a row, and momentum does part of the work.",
+   "effectHy": "Մարմինը հետ է ընկնում և իր հետ տանում ձողը։ Շարժումը դառնում է թիավարում, իսկ աշխատանքի մի մասն անում է իներցիան։",
+   "fixEn": "Lean back only slightly, stay there, and lead with the elbows.",
+   "fixHy": "Շատ թեթև հետ թեքվիր, մնա այդ դիրքում և շարժումն սկսիր արմունկներով։"
+  },
+  {
+   "clip": "lat_pd--shrug",
+   "titleEn": "Shoulders stay up",
+   "titleHy": "Ուսերը մնում են բարձր",
+   "effectEn": "The shoulders stay at the ears and the arms bend the bar down. The lats shorten very little.",
+   "effectHy": "Ուսերը մնում են ականջների մոտ, և ձողն իջեցնում են ձեռքերը։ Թիկնամկանները շատ քիչ են կծկվում։",
+   "fixEn": "Pull the shoulders down first, then bring the bar to the upper chest.",
+   "fixHy": "Նախ ուսերը ցած իջեցրու, հետո ձողը բեր կրծքավանդակի վերին մասին։"
+  }
+ ],
+ "seated_row": [
+  {
+   "clip": "seated_row--rock",
+   "titleEn": "Rocking the body",
+   "titleHy": "Մարմնով ճոճվելը",
+   "effectEn": "The body swings forwards and back, so momentum and the lower back move the weight.",
+   "effectHy": "Մարմինը ճոճվում է առաջ ու հետ, և քաշը շարժում են իներցիան ու գոտկատեղը։",
+   "fixEn": "Hold the body nearly still and pull the elbows back past the ribs.",
+   "fixHy": "Իրանը գրեթե անշարժ պահիր և արմունկները տար հետ՝ կողերից այն կողմ։"
+  }
+ ],
+ "bent_barbell_row": [
+  {
+   "clip": "bent_barbell_row--rise",
+   "titleEn": "Chest rises with the bar",
+   "titleHy": "Կուրծքը բարձրանում է ձողի հետ",
+   "effectEn": "The hips throw the bar up. The more upright you get, the less the lats and mid-back do.",
+   "effectHy": "Ձողը վեր է նետում կոնքը։ Որքան շատ ես ուղղվում, այնքան քիչ են աշխատում թիկնամկանները և մեջքի միջին մասը։",
+   "fixEn": "Keep the same body angle from the first repetition to the last. If it changes, use less weight.",
+   "fixHy": "Իրանի թեքությունը նույնը պահիր առաջինից մինչև վերջին կրկնությունը։ Եթե փոխվում է, քաշը նվազեցրու։"
+  },
+  {
+   "clip": "bent_barbell_row--back",
+   "titleEn": "Back rounds",
+   "titleHy": "Մեջքը կլորանում է",
+   "effectEn": "The back hangs in a curve, and the lower back is strained while the shoulder blades can hardly move.",
+   "effectHy": "Մեջքը կախվում է կլորացած, գոտկատեղը գերլարվում է, իսկ թիակները գրեթե չեն շարժվում։",
+   "fixEn": "Push the hips back, lift the chest and keep the back flat.",
+   "fixHy": "Կոնքը հետ հրիր, կուրծքը բարձրացրու և մեջքն ուղիղ պահիր։"
+  }
+ ],
+ "db_lat_raise": [
+  {
+   "clip": "db_lat_raise--swing",
+   "titleEn": "Swinging",
+   "titleHy": "Ճոճվելը",
+   "effectEn": "A push from the hips throws the weights up, and the side of the shoulder skips the hardest part.",
+   "effectHy": "Գանտելները վեր է նետում կոնքի հրումը, և ուսի կողային մասը բաց է թողնում ամենադժվար հատվածը։",
+   "fixEn": "Stand still and lift slowly with a weight you can control.",
+   "fixHy": "Անշարժ կանգնիր և դանդաղ բարձրացրու քաշ, որը կարող ես վերահսկել։"
+  },
+  {
+   "clip": "db_lat_raise--shrug",
+   "titleEn": "Shrugging, too high",
+   "titleHy": "Ուսերը բարձրացնելը, շատ վեր տանելը",
+   "effectEn": "The shoulders rise with the weights, so the muscles between neck and shoulder take over.",
+   "effectHy": "Ուսերը բարձրանում են գանտելների հետ, և աշխատանքն անցնում է պարանոցի ու ուսի միջև եղած մկաններին։",
+   "fixEn": "Keep the shoulders down, reach out to the sides and stop at shoulder height.",
+   "fixHy": "Ուսերը ցած պահիր, ձեռքերը տար դեպի կողքեր և կանգնիր ուսերի բարձրության վրա։"
+  }
+ ],
+ "face_pull": [
+  {
+   "clip": "face_pull--lean",
+   "titleEn": "Leaning back",
+   "titleHy": "Հետ թեքվելը",
+   "effectEn": "Body weight pulls the rope, and the back of the shoulders does less.",
+   "effectHy": "Պարանը քաշում է մարմնի քաշը, իսկ ուսի հետևի մասը քիչ է աշխատում։",
+   "fixEn": "Stand upright with firm legs. If you have to lean, use less weight.",
+   "fixHy": "Ուղիղ և ամուր կանգնիր։ Եթե ստիպված ես հետ թեքվել, քաշը նվազեցրու։"
+  },
+  {
+   "clip": "face_pull--elbows",
+   "titleEn": "Elbows drop",
+   "titleHy": "Արմունկներն իջնում են",
+   "effectEn": "The rope ends at the chest and it becomes a row for the lats and arms.",
+   "effectHy": "Պարանը հասնում է կրծքին, և շարժումը դառնում է թիավարում՝ թիկնամկանների ու ձեռքերի համար։",
+   "fixEn": "Pull towards the forehead with the elbows at shoulder height and the hands apart.",
+   "fixHy": "Պարանը քաշիր դեպի ճակատը՝ արմունկներն ուսերի բարձրության վրա, ձեռքերն իրարից հեռու։"
+  }
+ ],
+ "pec_deck": [
+  {
+   "clip": "pec_deck--shoulders",
+   "titleEn": "Shoulders roll forward",
+   "titleHy": "Ուսերն առաջ են գալիս",
+   "effectEn": "The shoulders come off the pad and squeeze the handles together. The front of the shoulders works instead of the chest.",
+   "effectHy": "Ուսերը պոկվում են հենակից և սեղմում բռնակները։ Կրծքի փոխարեն աշխատում է ուսի առջևի մասը։",
+   "fixEn": "Keep the shoulder blades back against the pad and the chest up.",
+   "fixHy": "Թիակները հետ տարած՝ հենակին սեղմած պահիր, կուրծքը՝ բարձր։"
+  }
+ ],
+ "bench": [
+  {
+   "clip": "bench--shoulders",
+   "titleEn": "Shoulders off the bench",
+   "titleHy": "Ուսերը պոկվում են նստարանից",
+   "effectEn": "Without the shoulder blades pulled back, the shoulders roll forward and the elbows point straight out. The shoulders carry the load instead of the chest.",
+   "effectHy": "Երբ թիակները հետ տարած չեն, ուսերն առաջ են գալիս, իսկ արմունկները բացվում են ուղիղ դեպի կողքեր։ Բեռը կրծքի փոխարեն կրում են ուսերը։",
+   "fixEn": "Pull the shoulder blades back and down before the first repetition and keep them there.",
+   "fixHy": "Առաջին կրկնությունից առաջ թիակները տար հետ ու ցած և այդպես պահիր։"
+  }
+ ],
+ "push_up": [
+  {
+   "clip": "push_up--hips",
+   "titleEn": "Hips sag",
+   "titleHy": "Կոնքը կախվում է",
+   "effectEn": "The belly lets go and the lower back hangs through.",
+   "effectHy": "Որովայնը թուլանում է, և գոտկատեղը ճկվում է դեպի ցած։",
+   "fixEn": "Tighten the belly and glutes so that the body stays one straight line.",
+   "fixHy": "Լարիր որովայնն ու հետույքը, որ մարմինը մնա մեկ ուղիղ գիծ։"
+  },
+  {
+   "clip": "push_up--elbows",
+   "titleEn": "Elbows straight out",
+   "titleHy": "Արմունկները՝ ուղիղ դեպի կողքեր",
+   "effectEn": "Arms and body form a T, which puts more load on the shoulder joints.",
+   "effectHy": "Ձեռքերն ու մարմինը «T» են կազմում, ինչն ավելի շատ է ծանրաբեռնում ուսահոդերը։",
+   "fixEn": "Let the elbows point back at an angle, about halfway between the body and straight out.",
+   "fixHy": "Արմունկները թեքությամբ հետ ուղղիր՝ մարմնի և կողքի ուղղության մոտավորապես մեջտեղում։"
+  }
+ ],
+ "hip_thrust": [
+  {
+   "clip": "hip_thrust--arch",
+   "titleEn": "Lower back arches",
+   "titleHy": "Գոտկատեղը կամարվում է",
+   "effectEn": "The bar rises because the back bends, not because the hips open. The glutes miss the top of the lift.",
+   "effectHy": "Ձողը բարձրանում է մեջքի ճկվելու, ոչ թե կոնքի բացվելու հաշվին։ Հետույքը բաց է թողնում վերին հատվածը։",
+   "fixEn": "Keep the chin and ribs down and finish by squeezing the glutes.",
+   "fixHy": "Կզակն ու կողերը ցած պահիր և վերևում սեղմիր հետույքը։"
+  },
+  {
+   "clip": "hip_thrust--feet",
+   "titleEn": "Feet too far away",
+   "titleHy": "Ոտքերը շատ հեռու են",
+   "effectEn": "The knees stay open at the top, so the hamstrings pull instead of the glutes.",
+   "effectHy": "Վերևում ծնկները բաց են մնում, և հետույքի փոխարեն քաշում է ազդրի հետևի մասը։",
+   "fixEn": "Place the feet so that the shins are upright at the top.",
+   "fixHy": "Ոտքերն այնպես դիր, որ վերևում սրունքներն ուղղահայաց լինեն։"
+  }
+ ],
+ "leg_press": [
+  {
+   "clip": "leg_press--hips",
+   "titleEn": "Hips roll off the pad",
+   "titleHy": "Կոնքը պոկվում է հենակից",
+   "effectEn": "The weight comes down further than the hips can bend, so the lower back rounds under load.",
+   "effectHy": "Քաշն իջնում է ավելի ցածր, քան կոնքը կարող է ծալվել, և գոտկատեղը կլորանում է բեռի տակ։",
+   "fixEn": "Lower only as far as the hips and lower back stay on the pad.",
+   "fixHy": "Իջեցրու միայն այնքան, որ կոնքն ու գոտկատեղը մնան հենակին։"
+  },
+  {
+   "clip": "leg_press--knees",
+   "titleEn": "Knees fall inwards",
+   "titleHy": "Ծնկները դեպի ներս են գնում",
+   "effectEn": "The knees move towards each other. The push gets weaker and the knees take more strain.",
+   "effectHy": "Ծնկները մոտենում են իրար։ Հրումը թուլանում է, իսկ ծնկների ծանրաբեռնվածությունն աճում է։",
+   "fixEn": "Push the knees out in line with the toes.",
+   "fixHy": "Ծնկները բաց պահիր՝ ոտնաթաթերի ուղղությամբ։"
+  }
+ ],
+ "bss": [
+  {
+   "clip": "bss--close",
+   "titleEn": "Front foot too close",
+   "titleHy": "Առջևի ոտքը շատ մոտ է",
+   "effectEn": "The knee travels far past the toes and the heel lifts. The glutes do less and it is hard to stay balanced.",
+   "effectHy": "Ծունկը շատ է անցնում մատներից առաջ, և կրունկը պոկվում է։ Հետույքը քիչ է աշխատում, և դժվար է հավասարակշռություն պահել։",
+   "fixEn": "Step further from the bench so that the whole front foot stays on the floor.",
+   "fixHy": "Նստարանից ավելի հեռու կանգնիր, որ առջևի ոտնաթաթն ամբողջությամբ մնա հատակին։"
+  },
+  {
+   "clip": "bss--knee",
+   "titleEn": "Front knee falls inwards",
+   "titleHy": "Առջևի ծունկը դեպի ներս է գնում",
+   "effectEn": "The hip gives way to the side and the knee is twisted under load.",
+   "effectHy": "Կոնքը թեքվում է կողքի, և ծունկը ոլորվում է բեռի տակ։",
+   "fixEn": "Keep the knee above the middle of the foot. Hold on to something if you lose your balance.",
+   "fixHy": "Ծունկը պահիր ոտնաթաթի մեջտեղի վրա։ Եթե հավասարակշռությունդ կորցնում ես, մի բանից բռնվիր։"
+  }
+ ],
+ "calf": [
+  {
+   "clip": "calf--bounce",
+   "titleEn": "Short, bouncing repetitions",
+   "titleHy": "Կարճ, ցատկոտող կրկնություններ",
+   "effectEn": "The heel never sinks below the step, so the calf misses its stretched position, where it seems to grow best.",
+   "effectHy": "Կրունկը հենարանից ցածր չի իջնում, և սրունքը բաց է թողնում ձգված դիրքը, որտեղ, ըստ երևույթին, ամենալավն է աճում։",
+   "fixEn": "Lower the heel fully, pause for a moment, then rise as high as you can.",
+   "fixHy": "Կրունկը մինչև վերջ իջեցրու, մի պահ կանգնիր, հետո բարձրացիր որքան կարող ես։"
+  }
+ ],
+ "back_ext": [
+  {
+   "clip": "back_ext--arch",
+   "titleEn": "Arching too far",
+   "titleHy": "Չափից շատ հետ ճկվելը",
+   "effectEn": "The body goes past a straight line, which squeezes the lower back and adds nothing for the muscles.",
+   "effectHy": "Մարմինն անցնում է ուղիղ գծից, ինչը սեղմում է գոտկատեղը և մկաններին ոչինչ չի տալիս։",
+   "fixEn": "Stop when the body forms a straight line and squeeze the glutes there.",
+   "fixHy": "Կանգնիր, երբ մարմինն ուղիղ գիծ է կազմում, և այնտեղ սեղմիր հետույքը։"
+  }
+ ],
+ "db_curl": [
+  {
+   "clip": "db_curl--swing",
+   "titleEn": "Swinging",
+   "titleHy": "Ճոճվելը",
+   "effectEn": "The body throws the weights up. You lift more, but the biceps gain nothing from the extra weight.",
+   "effectHy": "Գանտելները վեր է նետում մարմինը։ Ավելի շատ ես բարձրացնում, բայց երկգլուխը հավելյալ քաշից ոչինչ չի շահում։",
+   "fixEn": "Stand still. If the last repetitions need a swing, the set is over.",
+   "fixHy": "Անշարժ կանգնիր։ Եթե վերջին կրկնությունների համար ճոճվել է պետք, մոտեցումն ավարտված է։"
+  },
+  {
+   "clip": "db_curl--elbows",
+   "titleEn": "Elbows drift forward",
+   "titleHy": "Արմունկներն առաջ են գնում",
+   "effectEn": "The shoulders lift the arms, and at the top the weight rests on the joints instead of the biceps.",
+   "effectHy": "Ձեռքերը բարձրացնում են ուսերը, իսկ վերևում քաշը երկգլխի փոխարեն հենվում է հոդերին։",
+   "fixEn": "Keep the elbows beside the ribs and move only the forearms.",
+   "fixHy": "Արմունկները պահիր կողերի մոտ և շարժիր միայն նախաբազուկները։"
+  }
+ ],
+ "pushdown": [
+  {
+   "clip": "pushdown--elbows",
+   "titleEn": "Elbows flare out",
+   "titleHy": "Արմունկները բացվում են",
+   "effectEn": "The elbows move away from the body, so chest and shoulders help to push the bar down.",
+   "effectHy": "Արմունկները հեռանում են մարմնից, և ձողն իջեցնելուն օգնում են կուրծքն ու ուսերը։",
+   "fixEn": "Keep the elbows beside the ribs and in the same place.",
+   "fixHy": "Արմունկները պահիր կողերի մոտ, նույն տեղում։"
+  },
+  {
+   "clip": "pushdown--lean",
+   "titleEn": "Hanging over the bar",
+   "titleHy": "Ձողի վրա հենվելը",
+   "effectEn": "Body weight presses the bar down and the triceps does less.",
+   "effectHy": "Ձողն իջեցնում է մարմնի քաշը, իսկ եռագլուխը քիչ է աշխատում։",
+   "fixEn": "Stand upright with a slight lean. If you have to press with your body, use less weight.",
+   "fixHy": "Գրեթե ուղիղ կանգնիր։ Եթե ստիպված ես մարմնով սեղմել, քաշը նվազեցրու։"
+  }
+ ],
+ "kettlebell_upright_row": [
+  {
+   "clip": "kettlebell_upright_row--high",
+   "titleEn": "Elbows above the shoulders",
+   "titleHy": "Արմունկներն ուսերից վեր են",
+   "effectEn": "The upper arms turn inwards and high at once, which can pinch the shoulders.",
+   "effectHy": "Բազուկները միաժամանակ ներս են պտտվում և բարձրանում, ինչը կարող է սեղմել ուսահոդերը։",
+   "fixEn": "Stop when the elbows reach shoulder height.",
+   "fixHy": "Կանգնիր, երբ արմունկները հասնեն ուսերի բարձրությանը։"
+  }
+ ],
+ "knee_raise": [
+  {
+   "clip": "knee_raise--swing",
+   "titleEn": "Swinging",
+   "titleHy": "Ճոճվելը",
+   "effectEn": "Momentum carries the legs up, and the abs get only a short push.",
+   "effectHy": "Ոտքերը վեր է տանում իներցիան, և որովայնը միայն կարճ հրում է ստանում։",
+   "fixEn": "Stop the swing at the bottom before every repetition and lower slowly.",
+   "fixHy": "Ամեն կրկնությունից առաջ ներքևում կանգնեցրու ճոճումը և դանդաղ իջիր։"
+  },
+  {
+   "clip": "knee_raise--pelvis",
+   "titleEn": "Pelvis never tilts",
+   "titleHy": "Կոնքը չի թեքվում",
+   "effectEn": "Only the thighs move, so the hip flexors do the work and the abs just hold.",
+   "effectHy": "Շարժվում են միայն ազդրերը․ աշխատում են կոնքը ծալող մկանները, իսկ որովայնը միայն պահում է։",
+   "fixEn": "Lift the knees higher and curl the pelvis up towards the ribs.",
+   "fixHy": "Ծնկներն ավելի վեր բարձրացրու և կոնքը ոլորիր դեպի կողերը։"
+  }
+ ]
+}

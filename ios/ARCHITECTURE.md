@@ -266,6 +266,7 @@ Not ported: the waist-to-height ratio. Cloud synchronization is a separate miles
 - `WorkoutStore.clip(for:)` finds the clip. The exercise page and the page between two exercises play it with `LoopingClip`. Exercises without one, and the small pictures in lists, keep their pictures.
 - Before a clip plays, the audio session becomes ambient, because the default one would stop the user's music.
 - The credits of the body model (MHR) and the muscle map (BodyParts3D) are on the page of every exercise with a clip and must stay with the clips.
+- `Clips` also holds common mistakes, named `rdl--knees` after the exercise and the mistake and drawn by `make.py --app --mistakes`. `Resources/ExerciseMistakes.json` explains them in both languages; one without a clip is not shown. The exercise page has a picture of each under the muscles, and a tap plays it next to the right movement. Both clips have the same length and start together, so they stay in step (`LoopingClip`, `ClipLoop`).
 
 ## Design references
 

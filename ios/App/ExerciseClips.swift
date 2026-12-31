@@ -30,46 +30,80 @@ extension WorkoutStore {
     func picture(of id: String) -> String? { clip(for: id)?.lastPathComponent ?? profile(for: id)?.frames.first }
 }
 
-/// Repeats a clip without a gap. While it is paused, it shows the position it stopped in, at first the start of the exercise.
+/// Repeats a clip without a gap, or several of the same length next to each other in step. While it is paused, it shows the position it stopped in, at first the start of the exercise.
 struct LoopingClip: View {
-    let url: URL
+    let urls: [URL]
     let isPlaying: Bool
     @State private var loop: ClipLoop?
     @State private var isVisible = false
     @Environment(\.scenePhase) private var scenePhase
 
+    init(url: URL, isPlaying: Bool) { self.init(urls: [url], isPlaying: isPlaying) }
+
+    init(urls: [URL], isPlaying: Bool) {
+        self.urls = urls
+        self.isPlaying = isPlaying
+    }
+
     var body: some View {
-        ZStack {
-            Color.clipBackground
-            if let loop { ClipSurface(player: loop.player) }
+        HStack(spacing: 2) {
+            ForEach(urls.indices, id: \.self) { index in
+                ZStack {
+                    Color.clipBackground
+                    if let loop { ClipSurface(player: loop.players[index]) }
+                }
+                .aspectRatio(1, contentMode: .fit)
+            }
         }
-        .aspectRatio(1, contentMode: .fit)
         .onAppear { isVisible = true }
         .onDisappear { isVisible = false }
         .task {
             guard loop == nil else { return }
             await SoundEffect.keepMusicPlaying()
-            loop = ClipLoop(url: url)
+            let clips = ClipLoop(urls: urls)
+            await clips.prepare()
+            loop = clips
         }
         // The system pauses a clip when the app leaves the screen, and it does not go on by itself.
         .onChange(of: [loop != nil, isPlaying, isVisible, scenePhase == .active], initial: true) { _, conditions in
-            if conditions.allSatisfy({ $0 }) { loop?.player.play() } else { loop?.player.pause() }
+            if conditions.allSatisfy({ $0 }) { loop?.play() } else { loop?.pause() }
         }
     }
 }
 
 @MainActor
 private final class ClipLoop {
-    let player = AVQueuePlayer()
-    private let looper: AVPlayerLooper
+    let players: [AVQueuePlayer]
+    private let loopers: [AVPlayerLooper]
 
-    init(url: URL) {
-        player.isMuted = true
-        player.allowsExternalPlayback = false
-        // The screen may go dark on an exercise's page as on any other.
-        player.preventsDisplaySleepDuringVideoPlayback = false
-        looper = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: url))
+    init(urls: [URL]) {
+        players = urls.map { _ in AVQueuePlayer() }
+        loopers = zip(players, urls).map { AVPlayerLooper(player: $0, templateItem: AVPlayerItem(url: $1)) }
+        for player in players {
+            player.isMuted = true
+            player.allowsExternalPlayback = false
+            // The screen may go dark on an exercise's page as on any other.
+            player.preventsDisplaySleepDuringVideoPlayback = false
+            // Only a player that never waits by itself can be told when to start.
+            player.automaticallyWaitsToMinimizeStalling = players.count == 1
+        }
     }
+
+    /// Several clips start together only once all of them are loaded.
+    func prepare() async {
+        guard players.count > 1 else { return }
+        for _ in 0..<100 where players.contains(where: { $0.currentItem?.status != .readyToPlay }) {
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
+    func play() {
+        guard players.count > 1 else { players.first?.play(); return }
+        let start = CMClock.hostTimeClock.time + CMTime(value: 1, timescale: 10)
+        for player in players { player.setRate(1, time: .invalid, atHostTime: start) }
+    }
+
+    func pause() { for player in players { player.pause() } }
 }
 
 private struct ClipSurface: UIViewRepresentable {

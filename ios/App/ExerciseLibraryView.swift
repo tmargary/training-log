@@ -42,6 +42,7 @@ struct ExerciseDetailView: View {
         let current = store.exercise(exercise.id) ?? exercise
         let custom = store.data.records("exercises")[exercise.id] ?? .null
         let clip = store.clip(for: exercise.id)
+        let shownMistakes = store.mistakes(of: exercise.id)
         List {
             Section {
                 let frames = store.profiles[exercise.id]?.frames ?? []
@@ -61,13 +62,17 @@ struct ExerciseDetailView: View {
                         .accessibilityIdentifier("choose-muscles")
                 }
             }
+            if let clip, !shownMistakes.isEmpty {
+                let profile = store.profiles[exercise.id]
+                ExerciseMistakesSection(right: clip, mistakes: shownMistakes, note: profile.map { language.text($0.mistakesEn, $0.mistakesHy) } ?? "", language: language)
+            }
             ExerciseTrendSection(store: store, exercise: current, language: language)
             ExerciseHistorySection(store: store, exercise: current, language: language)
             if let profile = store.profiles[exercise.id] {
                 let form = language.text(profile.formEn, profile.formHy)
                 let mistakes = language.text(profile.mistakesEn, profile.mistakesHy)
                 if !form.isEmpty { Section(language.text("Technique", "Կատարման տեխնիկա")) { Text(form) } }
-                if !mistakes.isEmpty { Section(language.text("Common mistakes", "Տարածված սխալներ")) { Text(mistakes) } }
+                if !mistakes.isEmpty, shownMistakes.isEmpty { Section(language.text("Common mistakes", "Տարածված սխալներ")) { Text(mistakes) } }
                 ExercisePreferencesSection(store: store, exercise: current, language: language)
                 if let url = URL(string: profile.video), url.scheme == "https" { Link(language.text("Watch demonstration", "Դիտել կատարումը"), destination: url) }
                 if !profile.frames.isEmpty, !store.isOwn(exercise.id) || store.data.pictureSource(of: exercise.id) != nil {
