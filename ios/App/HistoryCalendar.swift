@@ -1,6 +1,63 @@
 import SwiftUI
 import TrainingCore
 
+/// The month on screen between buttons for its neighbours. Tapping its name lists all months by year.
+struct MonthHeader: View {
+    /// Oldest first and never empty.
+    let months: [Date]
+    let current: Date
+    let language: TrainingLanguage
+    let go: (Date) -> Void
+
+    var body: some View {
+        HStack {
+            move(-1, "chevron.left", language.text("Previous month", "Նախորդ ամիս")).disabled(months.first.map { current <= $0 } ?? true)
+            Spacer()
+            Menu {
+                let years = Dictionary(grouping: months) { Calendar.current.component(.year, from: $0) }
+                ForEach(years.keys.sorted(by: >), id: \.self) { year in
+                    Section(String(year)) {
+                        ForEach((years[year] ?? []).reversed(), id: \.self) { date in
+                            Button { go(date) } label: { Text(date, format: .dateTime.month(.wide)) }
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Text(current, format: .dateTime.month(.wide).year()).font(.headline).contentTransition(.opacity)
+                    Image(systemName: "chevron.down").font(.caption.bold()).accessibilityHidden(true)
+                }.foregroundStyle(Color.primary).frame(minHeight: 44).contentShape(Rectangle())
+            }.buttonStyle(.borderless).accessibilityIdentifier("choose-month")
+            Spacer()
+            move(1, "chevron.right", language.text("Next month", "Հաջորդ ամիս")).disabled(months.last.map { current >= $0 } ?? true)
+        }
+    }
+
+    private func move(_ step: Int, _ symbol: String, _ title: String) -> some View {
+        Button { if let date = Calendar.current.date(byAdding: .month, value: step, to: current) { go(date) } } label: {
+            Image(systemName: symbol).font(.headline).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+        }.buttonStyle(.borderless).accessibilityLabel(title)
+    }
+}
+
+/// The names above the columns of a month, Monday first as in `WorkoutHistory.grid`.
+struct WeekdayNames: View {
+    let language: TrainingLanguage
+
+    var body: some View {
+        LazyVGrid(columns: HistoryCalendar.columns, spacing: 2) {
+            ForEach(weekdays, id: \.short) { Text($0.short).font(.caption2).foregroundStyle(Color.secondaryText).accessibilityLabel($0.full) }
+        }
+    }
+
+    private var weekdays: [(short: String, full: String)] {
+        var localized = Calendar.current
+        localized.locale = language.locale
+        let names = Array(zip(localized.shortStandaloneWeekdaySymbols, localized.standaloneWeekdaySymbols)).map { (short: $0, full: $1) }
+        return Array(names.dropFirst()) + names.prefix(1)
+    }
+}
+
 /// Months to swipe through, with a dot for every workout. Choosing a training day shows its workouts.
 struct HistoryCalendar: View {
     let days: [Date: [WorkoutSession]]
@@ -9,16 +66,14 @@ struct HistoryCalendar: View {
     @Binding var selected: Date
     @ScaledMetric(relativeTo: .callout) private var rowHeight = 46.0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private static let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 7)
+    static let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 7)
     private let calendar = Calendar.current
 
     var body: some View {
         let months = months, current = start(of: month)
         VStack(spacing: 8) {
-            header(months, current)
-            LazyVGrid(columns: Self.columns, spacing: 2) {
-                ForEach(weekdays, id: \.short) { Text($0.short).font(.caption2).foregroundStyle(Color.secondaryText).accessibilityLabel($0.full) }
-            }
+            MonthHeader(months: months, current: current, language: language, go: go)
+            WeekdayNames(language: language)
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 0) {
                     ForEach(months, id: \.self) { grid($0).containerRelativeFrame(.horizontal) }
@@ -53,46 +108,8 @@ struct HistoryCalendar: View {
         return language.workouts(workouts.count) + " · " + language.sets(workouts.reduce(0) { $0 + $1.loggedSets })
     }
 
-    /// Monday first, as in the grid.
-    private var weekdays: [(short: String, full: String)] {
-        var localized = calendar
-        localized.locale = language.locale
-        let names = Array(zip(localized.shortStandaloneWeekdaySymbols, localized.standaloneWeekdaySymbols)).map { (short: $0, full: $1) }
-        return Array(names.dropFirst()) + names.prefix(1)
-    }
-
-    private func header(_ months: [Date], _ current: Date) -> some View {
-        HStack {
-            move(-1, "chevron.left", language.text("Previous month", "Նախորդ ամիս"), current).disabled(current <= months[0])
-            Spacer()
-            Menu {
-                let years = Dictionary(grouping: months) { calendar.component(.year, from: $0) }
-                ForEach(years.keys.sorted(by: >), id: \.self) { year in
-                    Section(String(year)) {
-                        ForEach((years[year] ?? []).reversed(), id: \.self) { date in
-                            Button { go(to: date) } label: { Text(date, format: .dateTime.month(.wide)) }
-                        }
-                    }
-                }
-            } label: {
-                HStack(spacing: 6) {
-                    Text(current, format: .dateTime.month(.wide).year()).font(.headline).contentTransition(.opacity)
-                    Image(systemName: "chevron.down").font(.caption.bold()).accessibilityHidden(true)
-                }.foregroundStyle(Color.primary).frame(minHeight: 44).contentShape(Rectangle())
-            }.buttonStyle(.borderless).accessibilityIdentifier("choose-month")
-            Spacer()
-            move(1, "chevron.right", language.text("Next month", "Հաջորդ ամիս"), current).disabled(current >= months[months.count - 1])
-        }
-    }
-
-    private func move(_ step: Int, _ symbol: String, _ title: String, _ current: Date) -> some View {
-        Button { if let date = calendar.date(byAdding: .month, value: step, to: current) { go(to: date) } } label: {
-            Image(systemName: symbol).font(.headline).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-        }.buttonStyle(.borderless).accessibilityLabel(title)
-    }
-
     /// Slides there, as a swipe would.
-    private func go(to date: Date) { withAnimation(reduceMotion ? nil : Motion.value) { month = date } }
+    private func go(_ date: Date) { withAnimation(reduceMotion ? nil : Motion.value) { month = date } }
 
     private func grid(_ month: Date) -> some View {
         LazyVGrid(columns: Self.columns, spacing: 2) {

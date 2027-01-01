@@ -1108,6 +1108,69 @@ final class TrainingLogUITests: XCTestCase {
         capture("hy-weekly-review")
     }
 
+    func testTheMonthlyReportIsReadAndShared() throws {
+        app.launchArguments = ["-ui-test-store-id", storeID, "-training.language", "en"]
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        openTab(3)
+        let link = app.buttons["monthly-report"]
+        XCTAssertTrue(link.waitForExistence(timeout: 20))
+        link.tap()
+        let total = app.descendants(matching: .any)["report-total"].firstMatch, month = app.buttons["choose-month"]
+        XCTAssertTrue(total.waitForExistence(timeout: 10), seen)
+        XCTAssertTrue(total.label.contains("Workouts"), total.label)
+        capture("en-report")
+        app.buttons["report-volume"].tap()
+        XCTAssertTrue(waitUntil { total.label.contains("kg") }, total.label)
+
+        // The sample lifts more every week, so the last month always has records.
+        let record = app.buttons["open-exercise"].firstMatch
+        scroll(to: record)
+        XCTAssertTrue(record.label.contains("Weight: "), record.label)
+        capture("en-report-records")
+        opensExercise(record, "the monthly report")
+        let days = app.descendants(matching: .any)["report-days"].firstMatch, radar = app.descendants(matching: .any)["report-radar"].firstMatch
+        scroll(to: days)
+        capture("en-report-days")
+        scroll(to: radar)
+        capture("en-report-muscles")
+        let more = app.buttons["report-more-muscles"], muscles = app.descendants(matching: .any).matching(identifier: "report-muscle")
+        scroll(to: more)
+        let before = muscles.count
+        more.tap()
+        XCTAssertTrue(waitUntil { muscles.count > before }, "The list opens")
+        for _ in 0..<6 { app.swipeUp() }
+        capture("en-report-end")
+
+        for _ in 0..<12 where !month.isHittable { app.swipeDown() }
+        let current = month.label
+        app.buttons["Previous month"].tap()
+        XCTAssertTrue(waitUntil { month.label != current }, "The month before opens")
+        capture("en-report-previous")
+        app.buttons["share-report"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["ActivityListView"].waitForExistence(timeout: 10), "The share sheet opens")
+        capture("en-report-share")
+    }
+
+    func testTheMonthlyReportInArmenianWithLargeText() throws {
+        app.launchArguments = ["-ui-test-store-id", storeID, "-training.language", "hy", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        openTab(3)
+        let link = app.buttons["monthly-report"]
+        XCTAssertTrue(link.waitForExistence(timeout: 20))
+        link.tap()
+        let total = app.descendants(matching: .any)["report-total"].firstMatch
+        XCTAssertTrue(total.waitForExistence(timeout: 10), seen)
+        capture("hy-report")
+        for (name, element) in [("records", app.buttons["open-exercise"].firstMatch), ("days", app.descendants(matching: .any)["report-days"].firstMatch),
+                                ("radar", app.descendants(matching: .any)["report-radar"].firstMatch), ("muscles", app.descendants(matching: .any)["report-muscle"].firstMatch)] {
+            for _ in 0..<2 { scroll(to: element) }
+            XCTAssertTrue(element.exists, name)
+            capture("hy-report-" + name)
+        }
+    }
+
     func testChoosingByMuscleInArmenianWithLargeText() throws {
         app.launchArguments = ["-ui-test-store-id", storeID, "-training.language", "hy", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
         app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()

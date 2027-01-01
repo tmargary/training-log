@@ -10,6 +10,12 @@ struct ProgressDashboard: View {
     @State private var error: String?
     var body: some View {
         List {
+            if let month = MonthlyReport.latest(in: store.completed) {
+                Section {
+                    NavigationLink { MonthlyReportView(store: store, language: language) } label: { MonthlyReportLabel(month: month, language: language) }
+                        .accessibilityIdentifier("monthly-report")
+                }
+            }
             Section {
                 // Sleep is mostly a watch's doing, so it appears once there is some.
                 ForEach(MetricKind.allCases.filter { $0 != .sleep || !store.data.records($0.rawValue).isEmpty }, id: \.rawValue) { kind in
