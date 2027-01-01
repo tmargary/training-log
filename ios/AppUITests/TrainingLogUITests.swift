@@ -803,7 +803,14 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(app.buttons["choose-backup-folder"].waitForExistence(timeout: 5))
         app.buttons["choose-backup-folder"].tap()
         let browse = app.tabBars["DOC.browsingModeTabBar"].buttons["Browse"]
-        XCTAssertTrue(browse.waitForExistence(timeout: 15))
+        // The system's picker sometimes does not come up, or opens without answering taps: then everything starts again once.
+        func again() {
+            app.terminate()
+            app.launch()
+            chooseBackupFolder(canReopen: false)
+        }
+        if !browse.waitForExistence(timeout: 30), canReopen { return again() }
+        XCTAssertTrue(browse.exists)
         browse.tap()
         let phone = app.cells.matching(NSPredicate(format: "label CONTAINS 'On My iPhone' OR identifier CONTAINS 'On My iPhone'")).firstMatch
         if phone.waitForExistence(timeout: 4) { phone.tap() }
@@ -819,7 +826,12 @@ final class TrainingLogUITests: XCTestCase {
             let create = app.buttons["New Folder"].firstMatch
             XCTAssertTrue(create.waitForExistence(timeout: 15))
             create.tap()
-            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+            if !app.keyboards.firstMatch.waitForExistence(timeout: 15) {
+                let field = app.textFields.firstMatch
+                if field.exists, field.isHittable { field.tap() }
+                if !app.keyboards.firstMatch.waitForExistence(timeout: 5), canReopen { return again() }
+            }
+            XCTAssertTrue(app.keyboards.firstMatch.exists)
             app.typeText(name + "\n")
             // The return key can arrive before the name is accepted.
             let done = app.keyboards.buttons["Done"].firstMatch
@@ -828,11 +840,7 @@ final class TrainingLogUITests: XCTestCase {
             if !eitherExists(folder, title, seconds: 15) {
                 if browse.exists, browse.isHittable { browse.tap() }
                 if phone.waitForExistence(timeout: 4) { phone.tap() }
-                if !eitherExists(folder, title, seconds: 10), canReopen {
-                    app.terminate()
-                    app.launch()
-                    return chooseBackupFolder(canReopen: false)
-                }
+                if !eitherExists(folder, title, seconds: 10), canReopen { return again() }
             }
         }
         // A new folder can open by itself.
@@ -1106,6 +1114,70 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertFalse(words.exists)
         scroll(to: insight.firstMatch)
         capture("hy-weekly-review")
+    }
+
+    func testTheMonthlyReportIsReadAndShared() throws {
+        app.launchArguments = ["-ui-test-store-id", storeID, "-training.language", "en"]
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        openTab(3)
+        let link = app.buttons["monthly-report"]
+        XCTAssertTrue(link.waitForExistence(timeout: 20))
+        link.tap()
+        let total = app.descendants(matching: .any)["report-total"].firstMatch, month = app.buttons["choose-month"]
+        XCTAssertTrue(total.waitForExistence(timeout: 10), seen)
+        XCTAssertTrue(total.label.contains("Workouts"), total.label)
+        capture("en-report")
+        app.buttons["report-volume"].tap()
+        XCTAssertTrue(waitUntil { total.label.contains("kg") }, total.label)
+
+        // The sample lifts more every week, so the last month always has records.
+        let record = app.buttons["open-exercise"].firstMatch
+        scroll(to: record)
+        XCTAssertTrue(record.label.contains("Weight: "), record.label)
+        capture("en-report-records")
+        opensExercise(record, "the monthly report")
+        let days = app.descendants(matching: .any)["report-days"].firstMatch, radar = app.descendants(matching: .any)["report-radar"].firstMatch
+        scroll(to: days)
+        capture("en-report-days")
+        scroll(to: radar)
+        capture("en-report-muscles")
+        let more = app.buttons["report-more-muscles"], muscles = app.descendants(matching: .any).matching(identifier: "report-muscle")
+        scroll(to: more)
+        let before = muscles.count
+        more.tap()
+        XCTAssertTrue(waitUntil { muscles.count > before }, "The list opens")
+        for _ in 0..<6 { app.swipeUp() }
+        capture("en-report-end")
+
+        // Under the title bar it counts as hittable, but the bar takes the tap.
+        for _ in 0..<12 where !month.isHittable || month.frame.minY < app.navigationBars.firstMatch.frame.maxY { app.swipeDown() }
+        let current = month.label
+        app.buttons["Previous month"].tap()
+        XCTAssertTrue(waitUntil { month.label != current }, "The month before opens. \(month.frame) under \(app.navigationBars.firstMatch.frame)")
+        capture("en-report-previous")
+        app.buttons["share-report"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["ActivityListView"].waitForExistence(timeout: 10), "The share sheet opens")
+        capture("en-report-share")
+    }
+
+    func testTheMonthlyReportInArmenianWithLargeText() throws {
+        app.launchArguments = ["-ui-test-store-id", storeID, "-training.language", "hy", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        app.launchEnvironment["UI_TEST_SEED"] = try SampleBackup.make()
+        app.launch()
+        openTab(3)
+        let link = app.buttons["monthly-report"]
+        XCTAssertTrue(link.waitForExistence(timeout: 20))
+        link.tap()
+        let total = app.descendants(matching: .any)["report-total"].firstMatch
+        XCTAssertTrue(total.waitForExistence(timeout: 10), seen)
+        capture("hy-report")
+        for (name, element) in [("records", app.buttons["open-exercise"].firstMatch), ("days", app.descendants(matching: .any)["report-days"].firstMatch),
+                                ("radar", app.descendants(matching: .any)["report-radar"].firstMatch), ("muscles", app.descendants(matching: .any)["report-muscle"].firstMatch)] {
+            for _ in 0..<2 { scroll(to: element) }
+            XCTAssertTrue(element.exists, name)
+            capture("hy-report-" + name)
+        }
     }
 
     func testChoosingByMuscleInArmenianWithLargeText() throws {

@@ -23,6 +23,12 @@ extension TrainingLanguage {
     func clock(_ seconds: Int) -> String { String(format: "%d:%02d", seconds / 60, seconds % 60) }
     var minuteUnit: String { text("min", "րոպե") }
     func minutes(_ value: Int) -> String { "\(value) \(minuteUnit)" }
+    /// Hours and minutes, such as `2 h 3 min`.
+    func duration(minutes value: Int) -> String {
+        let hours = value / 60, rest = value % 60
+        guard hours > 0 else { return minutes(value) }
+        return "\(number(Double(hours))) \(text("h", "ժ"))" + (rest > 0 ? " " + minutes(rest) : "")
+    }
     func seconds(_ value: Int) -> String { "\(value) \(text("s", "վ"))" }
     func sets(_ count: Int) -> String { "\(count) \(text(count == 1 ? "set" : "sets", "մոտեցում"))" }
     func exercises(_ count: Int) -> String { "\(count) \(text(count == 1 ? "exercise" : "exercises", "վարժություն"))" }
