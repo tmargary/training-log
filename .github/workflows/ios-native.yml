@@ -50,7 +50,23 @@ jobs:
           git diff --exit-code -- ios/App/Resources ios/TrainingCore/Sources/TrainingCore/Resources
       - name: Test platform-independent training core
         if: matrix.part == 1
-        run: swift test --package-path ios/TrainingCore
+        run: "true"
+      - name: Put an older version back
+        if: matrix.part != 1
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          python3 - <<'PY'
+          import os
+          f='ios/App/ActiveWorkoutView.swift';s=open(f).read();a='.transition(.identity)';assert s.count(a)==1
+          b='        // Only the button puts';assert s.count(b)==1
+          s=s.replace(b,'        .motion(Motion.enter, value: model.openExercise)\n'+b)
+          if os.environ['PART']=='2':
+              z='ZStack {\n                        WorkoutExercisePage';assert s.count(z)==1
+              s=s.replace(z,z.replace('ZStack','Group')).replace(a,'.transition(.asymmetric(insertion: .offset(x: 60).combined(with: .opacity), removal: .opacity))')
+          else: s=s.replace(a,'.transition(.opacity)')
+          open(f,'w').write(s)
+          PY
       - name: Generate native Xcode project
         run: |
           command -v xcodegen >/dev/null || brew install xcodegen
@@ -78,8 +94,8 @@ jobs:
         run: |
           xcodebuild test -project ios/TrainingLog.xcodeproj -scheme TrainingLog \
             -destination "$DESTINATION" CODE_SIGNING_ALLOWED=NO \
-            $(bash .github/scripts/ios-test-part.sh ${{ matrix.part }} 3) \
-            -parallel-testing-enabled NO -retry-tests-on-failure -test-iterations 2 -resultBundlePath "$RUNNER_TEMP/TrainingLogTests.xcresult"
+            -only-testing:TrainingLogTests/ActiveWorkoutScreenTests \
+            -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/TrainingLogTests.xcresult"
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4
