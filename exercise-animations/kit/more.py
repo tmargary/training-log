@@ -324,7 +324,7 @@ def rings(top=2.95,drop=1.):
             c,a=at('fist_'+q);u=A_([0.,1,0]);a=a-u*(a@u);a=a/max(np.linalg.norm(a),1e-6);m=c+u*.105*drop;P_=[m+.105*(cos(t)*u+sin(t)*a) for t in np.linspace(0,2*pi,15)];o+=[('rod',pt(p),pt(z),.013,'steel') for p,z in zip(P_,P_[1:])];o.append(strap(m+u*.105,(c[0],max(top,c[1]+.6),c[2]),.010))
         return o
     return h
-mu('ring-muscle-up',rings(),.25,(-.75,0,.66))
+mu('ring-muscle-up',rings(),.27,(-1,0,0))
 for n_ in('muscle-ups','ring-muscle-up'):X.E['repdb-'+n_]['near']=60
 X.E['repdb-muscle-ups']['hang']=(BARY,.10)
 P('ring-dead-hang',merge(HNG,dict(y=1.08,b=dict(fist=(.22,BARY,.08),N=(-.5,0,.9)))),gear=rings(),view=30,**air,room=1.15)

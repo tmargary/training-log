@@ -231,7 +231,13 @@ HG=dict(main=['hamstrings','glutes'],help=['erectors','adductors'],view=68)
 like('good-morning','squat',bb,gm,**HG);like('smith-machine-good-morning','squat',lambda k,at:smith(at),mod(gm,hips=lambda g,k,y,z:g.hips(.90-.05*k,-.05-.37*k),foot=lambda g,k,*a,**kw:g.foot(.14,-.05,turn=.1)),**HG)
 def bgm(g,k):gm(With(g,k,dict(add=0,elbow=0)),k);g.fistat(rel(g,.03,.02,.17),22);g.elbow(1,-.4,.2,w=1.);g.thumb(-.2,.6,-.4,w=.6,straight=.3)
 like('bodyweight-good-morning','squat',none,bgm,**HG)
-like('banded-good-morning','squat',lambda k,at:[strap(at('fist_'+q)[0],at(q+'_ball')*[1,0,1]+A_([0,.012,-.02])) for q in 'lr']+[strap(at('fist_l')[0],at('c_neck')+A_([0,.0,-.075])),strap(at('fist_r')[0],at('c_neck')+A_([0,.0,-.075]))],bgm,**HG)
+def neck_band(k,at):
+    """From under the feet to the hands in front of the shoulders, and round the back of the neck."""
+    n,s=at('c_neck'),at('c_spine3');u=(n-s)*[0,1,1];u=u/np.linalg.norm(u);f=np.array([0,-u[2],u[1]]);P=[at('fist_l')[0]]+[n*[0,1,1]+u*a+f*b+A_([x,0,0]) for x,a,b in [(x,a,b-(.045*k if b<0 else 0)) for x,a,b in NECK]]+[at('fist_r')[0]]
+    return [strap(at('fist_'+q)[0],at(q+'_ball')*[1,0,1]+A_([0,.012,.01])) for q in 'lr']+[strap(a,b) for a,b in zip(P,P[1:])]
+NECK=[(.115,.055,.045),(.085,.07,-.03),(.05,.08,-.09),(0,.085,-.112),(-.05,.08,-.09),(-.085,.07,-.03),(-.115,.055,.045)]
+def ngm(g,k):gm(With(g,k,dict(add=0,elbow=0)),k);g.fistat(rel(g,-.04,.12,.17),22);g.elbow(1,-.6,.1,w=1.);g.thumb(-.2,.8,-.2,w=.6,straight=.3)
+like('banded-good-morning','squat',neck_band,ngm,**HG)
 def pull_thr(p):
     def fn(g,k):
         q=k;g.hips(.80+.10*q,-.24*(1-q));g.trunk(-1.10*(1-q)+.02);g.head(-.6*(1-q));g.foot(.23,.0,turn=.25);g.knee(.15);a=-.24+.90*k;s=g.P('l_uparm');c=g.fist()[0];g.add((c-s)[...,1:]-(.555+.026*k)*A_([-cos(a),sin(a)]),20);g.handx(.055);g.thumb(-1,0,0,w=2)
