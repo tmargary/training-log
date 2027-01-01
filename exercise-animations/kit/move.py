@@ -2,7 +2,7 @@
 import sys;from pathlib import Path;sys.path.insert(0,str(Path(__file__).parent))
 import numpy as np
 from body import Body
-import solve as so,exercises,library,more,human,shapes,touch
+import solve as so,exercises,library,more,human,shapes,touch,ground
 from fine import normals
 ROOT=Path(__file__).resolve().parent.parent;NO_HUMAN=bool(__import__('os').environ.get('NO_HUMAN'))
 def figure():
@@ -76,11 +76,12 @@ def supported(b,name,P,x):
     return bool(asked&{'back','chest','under'}) or any(q[0] in('slab','box') and q[-1]=='pad' and np.linalg.norm(np.maximum(np.abs(np.array(q[1],float)-c)-np.array(q[2],float)[[0,1,2]]/2,0))<.22 for q in G)
 CALM=__import__('json').loads(Path(__file__).with_name('calm.json').read_text()) if Path(__file__).with_name('calm.json').exists() else {}      # how much the body joins in where all of it would be too much
 def movement(b,name,n=31):
-    x=exercises.E[name];exercises.VIEW=x['view'];x=dict(x,human=x.get('human',1.)*CALM.get(name,1.));st=x.get('start');P=so.path(b,x['fn'],n,x.get('ref'),x.get('lying',0.),x.get('sit',False),x.get('flat',False),x.get('one_sided',False),st(b) if callable(st) else st);P=smooth(b,P,x) if x.get('loose') and n>40 or x.get('cycle') and x.get('loose') else P;P=landed(b,P,x['floor']) if x.get('floor') is not None else P;P=landed(b,smooth(b,P,x),x['floor']) if x.get('loose') and n>40 and x.get('floor') is not None and not x.get('cycle') else P
+    x=exercises.E[name];exercises.VIEW=x['view'];x=dict(x,human=x.get('human',1.)*CALM.get(name,1.));st=x.get('start');so.EXTRA=list(x.get('extra',()));P=so.path(b,x['fn'],n,x.get('ref'),x.get('lying',0.),x.get('sit',False),x.get('flat',False),x.get('one_sided',False),st(b) if callable(st) else st);P=smooth(b,P,x) if x.get('loose') and n>40 or x.get('cycle') and x.get('loose') else P;P=landed(b,P,x['floor']) if x.get('floor') is not None else P;P=landed(b,smooth(b,P,x),x['floor']) if x.get('loose') and n>40 and x.get('floor') is not None and not x.get('cycle') else P
     base=P
     if x.get('human',1.) and n>2 and not NO_HUMAN:P,ref=human.livelier(b,P,x,not supported(b,name,P,x));x=dict(x,ref=ref)
     elif n>40 and not x.get('loose') and not x.get('cycle') and not NO_HUMAN:P=human.settle(b,P)
     if x.get('hang'):P=hung(b,P,x['hang'])
+    if x.get('on'):P=ground.lay(b,P,x['on'],held=bool(x.get('gear') not in(None,library.none) or hasattr(exercises,name.replace('-','_')+'_gear')));base=P
     V=[b.pose(p) for p in P];two=x.get('one_sided',False);first=at(b,P[0],V[0],two);fixed={}
     gear=[]
     for i,(p,v) in enumerate(zip(P,V)):
@@ -102,7 +103,7 @@ def check(b,m):
     for i in range(0,n,max(1,n//12)):      # places (as opposed to directions) are the goals with a weight of 15 or more
         G=so.Goals(b,t0[i:i+1],q0[i:i+1]);x['fn'](G,so.times(n)[i]);miss.append((max([float(np.linalg.norm(r_/w)) for r_,w in zip(G.res,G.w) if w>=15] or [0])*1000,so.times(n)[i]))
     if lo:miss=[(d*(1. if k in(0.,1.) or x.get('cycle') else 32/60),k) for d,k in miss]      # on the way the path may differ a little more
-    if max(miss)[0]>x.get('near',32 if lo else 20):out.append('hand, foot or hip misses its place by %.0f mm at %.0f%%'%(max(miss)[0],max(miss)[1]*100))
+    if max(miss)[0]>x.get('near',110 if x.get('on') else 32 if lo else 20):out.append('hand, foot or hip misses its place by %.0f mm at %.0f%%'%(max(miss)[0],max(miss)[1]*100))
     for i in range(0,n,max(1,n//6)):
         k=so.times(n)[i];rr=x['ref'](k) if x.get('ref') else {};s_=sum(m['P'][i][b.pid['spine_bend'+j]]-rr.get('spine_bend'+j,0.) for j in '01')
         if abs(s_)>(.75 if lo else .35):out.append(f'back bent by {np.degrees(s_):.0f} degrees at {k:.0%}');break

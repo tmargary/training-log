@@ -6,6 +6,7 @@ from body import qmul,qrot,euler
 unit=lambda v:v/np.maximum(np.linalg.norm(v,axis=-1,keepdims=True),1e-9);arr=lambda *a:np.array(a,float)
 MID='root_ty root_tz root_rx spine_bend0 spine_bend1 neck_bend head_bend'.split()
 MORE='root_tx root_ry root_rz spine_twist0 spine_lean0 spine_twist1 spine_lean1'.split()
+EXTRA=[]      # joints that only some exercises need, such as tilting the head; see extra= in move.py
 SIDE='clavicle_ry clavicle_rz uparm_twist uparm_ry uparm_rz elbow_bend lowarm_twist wrist_ry wrist_rz upleg_twist upleg_ry upleg_rz knee_bend foot_bend foot_lean0'.split()
 class Goals:
     def __init__(s,b,t,q,left=None):
@@ -18,6 +19,9 @@ class Goals:
         """Place of a joint. Seen from the right side (g.r) everything is mirrored, so 'l_foot' there is the right foot."""
         if s.left is None:return s.W(n)
         n={'l_':'r_','r_':'l_'}.get(n[:2],n[:2])+n[2:];return s.W(n)*np.array([-1.,1,1])
+    def spot(s,n):
+        """Like P, but also a place on the way along a limb: l_shin (just below the knee), l_thigh (its middle)."""
+        q=n[2:];a,b,c=dict(shin=('lowleg','foot',.28),thigh=('upleg','lowleg',.55)).get(q,(q,q,0.));return s.P(n[:2]+a)*(1-c)+s.P(n[:2]+b)*c
     def add(s,d,w):
         s.res.append(np.asarray(d,float)*w);s.w.append(w)
     def pelvis(s,x=0.,yaw=0.,roll=0.,w=15,wx=25):
@@ -64,7 +68,7 @@ def joints(b,p):
     return t,q
 def solve(b,goals,start,ref=None,steps=40,cost=False,two=False):
     ref=ref or {};names=MID+SIDE;I=[b.pid[n] for n in MID];L=[b.pid['l_'+n] for n in SIDE];R=[b.pid['r_'+n] for n in SIDE]
-    if two:I=I+[b.pid[n] for n in MORE]+L+R;L=R=[];names=MID+MORE+SIDE+SIDE
+    if two:I=I+[b.pid[n] for n in MORE+EXTRA]+L+R;L=R=[];names=MID+MORE+EXTRA+SIDE+SIDE
     J_=np.array(I+L,int);lo,hi=b.lo[J_].copy(),b.hi[J_].copy();n=len(lo)
     keep=np.array([.02 if 'root' in x else .5*6 if 'spine' in x else .9 if 'neck' in x or 'head' in x else 3. if 'clav' in x else .35 if x in('foot_lean0','wrist_ry') else .12 for x in names]);want=np.array([ref.get(x,0.) for x in names]) if not two else np.array([ref.get(b.params[j],ref.get(x,0.)) for j,x in zip(J_,names)])
     def full(x):
@@ -94,7 +98,8 @@ def path(b,goals,n,ref=None,lying=0.,sit=False,flat=False,two=False,start=None):
     ks=times(n);best=None;r=lambda k:ref(k) if ref else {}
     for S in STARTS:
         s=b.zero.copy();s[b.pid['root_rx']]=lying
-        if flat:s[[i for i in b.fingers if flat is True or b.params[i][:2]==flat+'_']]=0
+        if isinstance(flat,float):s[b.fingers]*=1-flat      # half open
+        elif flat:s[[i for i in b.fingers if flat is True or b.params[i][:2]==flat+'_']]=0
         for a,v in {**({'upleg_rz':-1.4,'knee_bend':1.4} if sit else {}),**S}.items():s[[b.pid['l_'+a],b.pid['r_'+a]]]=v
         for a,v in(start or {}).items():s[b.pid[a]]=v
         m=n//2;x,c=solve(b,lambda g:goals(g,ks[m]),s,r(ks[m]),60,True,two)

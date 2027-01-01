@@ -6,6 +6,7 @@ The first dict is the start, `to` holds what is different at the end. Without `t
     z, x   where the hips are; y as well if the figure is not standing or lying on the floor by itself
     bend   how round the back is (minus = arched), lean = curved to the left side
     l r b  left side, right side, both: T thigh, S shin, F foot (heel to ball), A upper arm, B forearm, H hand, N thumb side,
+           G=('l_foot',(x,y,z)) the hand holds that part of the body, K the same for the ankle; l_ = own side, r_ = the other one; the place is where the part is plus (x,y,z),
            (own=1: arms seen from the chest instead of the room), and places: foot ball knee elbow wrist fist. x points outwards on both sides.
 A figure without any places in it is put on the floor (or on floor=height) by itself."""
 import json,os;from pathlib import Path
@@ -46,12 +47,14 @@ def between(a,b,k):
     if a is True:return a
     if a is None or b is None:return a if k<.5 else b
     a,b=A_(a,float),A_(b,float);return a+(b-a)*k
+def grips(v):return [] if v is None else [(v[0],v[1] if len(v)>1 else (0,0,0),1.)] if isinstance(v[0],str) else v
 CHAINS=(('ABHN',('elbow','wrist','fist')),('TSF',('foot','ball','knee')))
 def blend(p,q,k):
     o={}
     for n in p.keys()|q.keys():
         a,b=p.get(n),q.get(n)
         if n in 'lr':o[n]=blend(a,b,k)
+        elif n in 'GK':o[n]=[(i,f,c*(1-k)) for i,f,c in grips(a)]+[(i,f,c*k) for i,f,c in grips(b)]
         elif n in ZERO:o[n]=between(a or 0.,b or 0.,k)
         elif n in PLACE or n=='fist':
             if a is not None and b is not None:
@@ -106,9 +109,14 @@ def goals(g,p):
     for s,q in((g,p['l']),(g.r,p['r'])):
         o=q.get('own',0.);mx=A_([1.,1,1]) if s is g else A_([-1.,1,1])
         q={n:(A_(v,float)*(1-o)+o*((v[0]*sx*mx[0]+v[1]*su+v[2]*sf)*mx) if o and v is not None and n in 'ABHN' else v) for n,v in q.items()}
+        held={n:min(1.,sum(c for *_,c in grips(q.get(n)))) for n in 'GK'};held['']=0.
         for n,v in q.items():
+            if n in 'GK':
+                for i,f,c in grips(v):
+                    d=(s.fist()[0] if n=='G' else s.P('l_foot'))-s.spot(i)-A_(f,float);s.add(d,26) if c>.98 else s.add(d*c*26/14,14)      # on the way there, the exact place does not matter
+                continue
             if v is None or n in ZERO or n=='_moving':continue
-            if n in SEG:a,b,w=SEG[n];d=unit(s.P(b)-s.P(a));s.add(d-unit(A_(v,float)),w)
+            if n in SEG:a,b,w=SEG[n];w*=1-.9*held['G' if n in 'AB' else 'K' if n in 'TS' else '']**2;d=unit(s.P(b)-s.P(a));s.add(d-unit(A_(v,float)),w)
             elif n=='N':
                 f=unit(s.P('l_middle1')-s.P('l_wrist'));a=s.P('l_index1')-s.P('l_pinky1');a=unit(a-f*(a*f).sum(-1,keepdims=True));s.add(a-unit(A_(v,float)),3)
             elif n=='fist':s.add(s.fist()[0]-A_(v,float),14 if q.get('_moving') else 32)
