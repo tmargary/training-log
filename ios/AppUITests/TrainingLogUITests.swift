@@ -803,7 +803,14 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(app.buttons["choose-backup-folder"].waitForExistence(timeout: 5))
         app.buttons["choose-backup-folder"].tap()
         let browse = app.tabBars["DOC.browsingModeTabBar"].buttons["Browse"]
-        XCTAssertTrue(browse.waitForExistence(timeout: 15))
+        // The system's picker sometimes does not come up, or opens without answering taps: then everything starts again once.
+        func again() {
+            app.terminate()
+            app.launch()
+            chooseBackupFolder(canReopen: false)
+        }
+        if !browse.waitForExistence(timeout: 30), canReopen { return again() }
+        XCTAssertTrue(browse.exists)
         browse.tap()
         let phone = app.cells.matching(NSPredicate(format: "label CONTAINS 'On My iPhone' OR identifier CONTAINS 'On My iPhone'")).firstMatch
         if phone.waitForExistence(timeout: 4) { phone.tap() }
@@ -819,7 +826,12 @@ final class TrainingLogUITests: XCTestCase {
             let create = app.buttons["New Folder"].firstMatch
             XCTAssertTrue(create.waitForExistence(timeout: 15))
             create.tap()
-            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+            if !app.keyboards.firstMatch.waitForExistence(timeout: 15) {
+                let field = app.textFields.firstMatch
+                if field.exists, field.isHittable { field.tap() }
+                if !app.keyboards.firstMatch.waitForExistence(timeout: 5), canReopen { return again() }
+            }
+            XCTAssertTrue(app.keyboards.firstMatch.exists)
             app.typeText(name + "\n")
             // The return key can arrive before the name is accepted.
             let done = app.keyboards.buttons["Done"].firstMatch
@@ -828,11 +840,7 @@ final class TrainingLogUITests: XCTestCase {
             if !eitherExists(folder, title, seconds: 15) {
                 if browse.exists, browse.isHittable { browse.tap() }
                 if phone.waitForExistence(timeout: 4) { phone.tap() }
-                if !eitherExists(folder, title, seconds: 10), canReopen {
-                    app.terminate()
-                    app.launch()
-                    return chooseBackupFolder(canReopen: false)
-                }
+                if !eitherExists(folder, title, seconds: 10), canReopen { return again() }
             }
         }
         // A new folder can open by itself.
