@@ -10,8 +10,6 @@ struct ActiveWorkoutView: View {
     let language: TrainingLanguage
     let close: () -> Void
     @State private var selected: UUID?
-    /// Whether the exercise opened last comes after the one before it. Its sets slide in from that side.
-    @State private var movesForward = true
     /// The exercise whose technique and history are open.
     @State private var info: WorkoutExercise?
     @Namespace private var zoom
@@ -96,16 +94,19 @@ struct ActiveWorkoutView: View {
         Group {
             if let session = shown {
                 if let exercise = session.exercises.first(where: { $0.id == selected }) ?? session.exercises.first {
-                    WorkoutExercisePage(store: store, model: model, session: session, exercise: exercise, language: language, isTimerCollapsed: $isTimerCollapsed,
-                                        replace: { replacesAlways = false; picker = .replace(exercise.id) }, arrange: { arranging = true }, removeExercise: { remove(exercise.id) }, advance: advance) { staleSection(session) }
-                        .id(exercise.id)
-                        .transition(.asymmetric(insertion: .offset(x: movesForward ? 60 : -60).combined(with: .opacity), removal: .opacity))
-                        .safeAreaBar(edge: .top) {
-                            ExerciseStrip(exercises: session.exercises, picture: store.picture(of:), selected: exercise.id, language: language,
-                                          select: { if $0 == exercise.id { info = exercise } else { open($0) } }, add: { picker = .add }, arrange: { arranging = true }, move: { id, target in
-                                store.change { try $0.moveExercise(id, to: target) }
-                            }, remove: { remove($0) }, zoom: zoom) { pictureOptions(of: $0, in: session) }
-                        }
+                    // Only the sets are exchanged. Whatever follows `id` is built anew with them, so the strip is attached outside.
+                    ZStack {
+                        WorkoutExercisePage(store: store, model: model, session: session, exercise: exercise, language: language, isTimerCollapsed: $isTimerCollapsed,
+                                            replace: { replacesAlways = false; picker = .replace(exercise.id) }, arrange: { arranging = true }, removeExercise: { remove(exercise.id) }, advance: advance) { staleSection(session) }
+                            .id(exercise.id)
+                            .transition(.opacity)
+                    }
+                    .safeAreaBar(edge: .top) {
+                        ExerciseStrip(exercises: session.exercises, picture: store.picture(of:), selected: exercise.id, language: language,
+                                      select: { if $0 == exercise.id { info = exercise } else { selected = $0 } }, add: { picker = .add }, arrange: { arranging = true }, move: { id, target in
+                            store.change { try $0.moveExercise(id, to: target) }
+                        }, remove: { remove($0) }, zoom: zoom) { pictureOptions(of: $0, in: session) }
+                    }
                 } else { emptyWorkout(session) }
             }
         }
@@ -152,7 +153,7 @@ struct ActiveWorkoutView: View {
         .onChange(of: turn, initial: true) { old, new in
             let finished = new.done.subtracting(old.done).first
             guard let id = new.next, old == new || old.next != id || finished != nil else { return }
-            open(id)
+            selected = id
             showNext(id, after: finished)
         }
         .overlay {
@@ -249,19 +250,12 @@ struct ActiveWorkoutView: View {
         ]
     }
 
-    /// Shows the sets of an exercise.
-    private func open(_ id: UUID?) {
-        let order = store.active?.exercises.map(\.id) ?? []
-        if let old = order.firstIndex(where: { $0 == selected }), let new = order.firstIndex(where: { $0 == id }) { movesForward = new >= old }
-        selected = id
-    }
-
     /// When the open exercise is removed, the next set opens, or else a neighbour.
     private func remove(_ id: UUID) {
         guard let exercises = store.active?.exercises, let index = exercises.firstIndex(where: { $0.id == id }) else { return }
         let wasOpen = selected == id
         guard store.change({ try $0.removeExercise(id) }), wasOpen, let left = store.active?.exercises, !left.isEmpty else { return }
-        open(model.nextSet?.exercise.id ?? left[min(index, left.count - 1)].id)
+        selected = model.nextSet?.exercise.id ?? left[min(index, left.count - 1)].id
     }
 
     private func emptyWorkout(_ session: WorkoutSession) -> some View {
@@ -295,7 +289,7 @@ struct ActiveWorkoutView: View {
 
     private func choose(_ exercise: ExerciseDefinition, for purpose: Picker) {
         guard let old = self.exercise(of: purpose) else {
-            if store.change({ try $0.addExercise(exercise) }) { open(store.active?.exercises.last?.id) }
+            if store.change({ try $0.addExercise(exercise) }) { selected = store.active?.exercises.last?.id }
             return
         }
         if old.sets.contains(where: \.isLogged) { change = Change(old: old, new: exercise) } else { replace(old, with: exercise) }
@@ -307,7 +301,7 @@ struct ActiveWorkoutView: View {
         var added: UUID?
         guard store.change({ added = try $0.replaceExercise(old.id, with: exercise) }) else { return }
         if replacesAlways, isPlanned { store.updateData { $0.replaceAlways(old.definition.id, with: exercise.id) } }
-        open(added)
+        selected = added
     }
 
     /// The exercise the picker replaces, or nil when it adds one.
@@ -342,7 +336,7 @@ struct ActiveWorkoutView: View {
     }
 
     private func advance() {
-        if let next = model.nextSet { open(next.exercise.id) } else { confirming = true }
+        if let next = model.nextSet { selected = next.exercise.id } else { confirming = true }
     }
 
     private func showSummary() { completedWorkoutID = finished?.id }
