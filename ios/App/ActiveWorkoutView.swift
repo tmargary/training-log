@@ -31,7 +31,6 @@ struct ActiveWorkoutView: View {
     /// The ring of the finished workout, while it is being shown.
     @State private var finishMoment: FinishMoment.Content?
     @State private var keepsOpen = false
-    @State private var isTimerCollapsed = false
     /// The exercise that follows the one just finished, while it is being shown.
     @State private var upNext: NextExerciseMoment.Content?
     @Environment(\.scenePhase) private var scenePhase
@@ -96,7 +95,7 @@ struct ActiveWorkoutView: View {
                 if let exercise = session.exercises.first(where: { $0.id == selected }) ?? session.exercises.first {
                     // Only the sets are exchanged. Whatever follows `id` is built anew with them, so the strip is attached outside.
                     ZStack {
-                        WorkoutExercisePage(store: store, model: model, session: session, exercise: exercise, language: language, isTimerCollapsed: $isTimerCollapsed,
+                        WorkoutExercisePage(store: store, model: model, session: session, exercise: exercise, language: language,
                                             replace: { replacesAlways = false; picker = .replace(exercise.id) }, arrange: { arranging = true }, removeExercise: { remove(exercise.id) }, advance: advance) { staleSection(session) }
                             .id(exercise.id)
                             .transition(.opacity)
@@ -113,7 +112,7 @@ struct ActiveWorkoutView: View {
         .motion(Motion.enter, value: selected)
         // Only the button puts the workout away. Scrolling back to the top often ended in a swipe that closed it.
         .interactiveDismissDisabled()
-        .safeAreaInset(edge: .bottom) { RestTimerBar(timer: timer, language: language, isCollapsed: $isTimerCollapsed) }
+        .safeAreaInset(edge: .bottom) { RestTimerBar(timer: timer, language: language) }
         .navigationTitle(language.text("Workout", "Մարզում"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
