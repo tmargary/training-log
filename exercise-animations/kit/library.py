@@ -355,19 +355,19 @@ def cross(g,k):a=.15+1.95*k;stand(g,.14,.02);g.upperarm(.34,-1,.14+.22*k);g.fore
 like('cross-body-hammer-curl','hammer_curl',lambda k,at:db1(k,at),one(cross),**L1)
 ohp1=f('standing_db_ohp');like('one-arm-dumbbell-shoulder-press','standing_db_ohp',db1,one(ohp1,on_hip),**L1);like('one-arm-dumbbell-push-press','standing_db_ohp',db1,one(dipped(ohp1),on_hip),work=1.1,**L1)
 KP=X.E['repdb-double-kettlebell-overhead-press']['fn'];like('one-arm-kettlebell-shoulder-press','standing_db_ohp',rk1,one(KP,on_hip),**L1);like('one-arm-kettlebell-push-press','standing_db_ohp',rk1,one(dipped(KP),on_hip),work=1.1,**L1)
-like('one-arm-kettlebell-bottoms-up-press','standing_db_ohp',lambda k,at:kettlebell(at,False,'l',down=(0,1,0)),one(lambda g,k:press(g,k,.23,.21,1.37,1.95,.20,.0,.02,(.15,-1,.35),(-1,0,-.8*(1-k))),on_hip),main=['front_delts','side_delts','forearm_flexors'],help=['triceps','rotator_cuff','upper_traps'],**L1)
+like('one-arm-kettlebell-bottoms-up-press','standing_db_ohp',lambda k,at:kettlebell(at,False,'l',down=(0,1,0)),one(lambda g,k:press(g,k,.23,.21,1.37,1.95,.20,.0,.02,(.15,-1,.35),(-1,0,-.8*(1-k))),on_hip),main=['front_delts','side_delts','forearm_flexors'],help=['triceps','rotator_cuff','upper_traps'],room=1.2,**L1)
 like('kettlebell-bottoms-up-hold','standing_db_ohp',lambda k,at:kettlebell(at,False,'l',down=(0,1,0)),one(fixed(lambda g,k:press(g,k,.23,.21,1.37,1.95,.20,.0,.02,(.15,-1,.35),(-1,0,-.8*(1-k))),.02),on_hip),main=['forearm_flexors','front_delts'],help=['biceps','rotator_cuff'],**dict(HOLD,**L1))
 like('kettlebell-rack-hold','standing_db_ohp',rack,fixed(KP,.0),main=['abs','forearm_flexors'],help=['front_delts','upper_traps','erectors'],**HOLD);like('kettlebell-overhead-hold','standing_db_ohp',lambda k,at:kettlebell(at,False,'l',down=(.35,-.9,-.35)),one(fixed(KP,.97),on_hip),**dict(HOLD,**L1))
 def pressing(fn,rest):
     def h(g,k):fn(g,k);fn(With(g.r,k,NOARM),k);g.pelvis();rest(g.r)
     return h
 on_belly=lambda s:(s.at('l_wrist',.13,.715,-.20,w=14),s.elbow(1,-.1,0,w=1.),s.add(s.fist()[1]-A_([0,.2,-1]),1))
-like('single-arm-dumbbell-bench-press','flat_db',lambda k,at:db1(k,at)+flat(k,at),pressing(f('flat_db'),on_belly),**L1);like('one-arm-kettlebell-floor-press','db_floor_press',rk1,pressing(f('db_floor_press'),lambda s:(s.palm(.42,-.12,y=.045,w=12),s.add(s.P('l_lowarm')[...,1:2]-.070,20),s.elbow(1,0,0,w=.5))),**L1)
+like('single-arm-dumbbell-bench-press','flat_db',lambda k,at:db1(k,at)+flat(k,at),pressing(f('flat_db'),on_belly),**L1);like('one-arm-kettlebell-floor-press','db_floor_press',rk1,pressing(f('db_floor_press'),lambda s:(s.palm(.42,-.12,y=.045,w=12),s.add(s.P('l_lowarm')[...,1:2]-.070,20),s.elbow(1,0,0,w=.5))),room=1.15,**L1)
 def fgb(g,k):
     y=.36;
     for s in(g,g.r):s.hips(y,0);s.trunk(pi/2+np.arcsin((y-.165)/.50));s.head(pi/2-.14,w=8);s.foot(.15,.36,y=.012,turn=.12);s.kneex(.15,6)
     g.hand(.24+.10*k,.70-.27*k,-.46+.05*k,IN);g.elbow(.75,-.2,.65,w=1.2);r=g.r;g.pelvis();r.palm(.38,-.12,y=.040,w=12);r.add(r.P('l_lowarm')[...,1:2]-.070,20)
-like('one-arm-kettlebell-floor-glute-bridge-press','db_floor_press',rk1,fgb,flat='r',main=['lower_chest','glutes'],help=['triceps','front_delts','hamstrings'],**L1)
+like('one-arm-kettlebell-floor-glute-bridge-press','db_floor_press',rk1,fgb,flat='r',main=['lower_chest','glutes'],help=['triceps','front_delts','hamstrings'],room=1.15,**L1)
 def supp(fn):
     """One hand rows, the other one rests on the thigh."""
     def h(g,k):fn(g,k);fn(With(g.r,k,NOARM),k);g.pelvis();r=g.r;r.add(r.P('l_wrist')-(r.P('l_lowleg')*.75+r.P('l_upleg')*.25)-A_([.02,.09,.02]),14);r.elbow(1,.2,-.3,w=1.)
@@ -387,7 +387,7 @@ def conc(g,k):
     for s in both(g):s.hips(.50,0);s.foot(.30,.30,turn=.45);s.kneex(.33,8)
     g.pelvis();g.trunk(-.62);g.head(-.75);b=.20+1.95*k;g.at('l_lowarm',.22,.53,.27,w=12);g.forearm(-.05-.25*k,-cos(b),sin(b)*.9);g.thumb(1,.3*k,.2,w=3);r=g.r;r.add(r.P('l_wrist')-(r.P('l_lowleg')*.8+r.P('l_upleg')*.2)-A_([0,.10,0]),14);r.elbow(1,.3,-.2,w=1.)
 CN=dict(view=28,sit=True,**L1)
-like('concentration-curl','db_curl',lambda k,at:db1(k,at)+flat_bench(at('seat'),-.45,.10),conc,**CN);like('kettlebell-concentration-curl','db_curl',lambda k,at:kb1(k,at)+flat_bench(at('seat'),-.45,.10),conc,**CN)
+like('concentration-curl','db_curl',lambda k,at:db1(k,at)+flat_bench(at('seat'),-.45,.10),conc,room=1.07,**CN);like('kettlebell-concentration-curl','db_curl',lambda k,at:kb1(k,at)+flat_bench(at('seat'),-.45,.10),conc,room=1.07,**CN)
 def ext1(g,k):OX(With(g,k,dict(handx=0,forearm=lambda g,_,x,y,z,w=6:g.forearm(-.30,y,z,w=w),thumb=lambda g,_,*a,**kw:g.thumb(-1,0,.3,w=1.5))),k)
 like('single-arm-dumbbell-overhead-tricep-extension','db_oh_ext',db1,one(ext1,on_hip),**L1)
 like('one-arm-kettlebell-tricep-kickback','bent_barbell_row',kb1,supp(kick),view=95,ref=lambda k:{'l_clavicle_rz':-.1},**TRI,**L1)

@@ -322,7 +322,7 @@ def rings(top=2.95,drop=1.):
 mu('ring-muscle-up',rings(),.22,(-.5,0,.9))
 for n_ in('muscle-ups','ring-muscle-up'):X.E['repdb-'+n_]['near']=60
 X.E['repdb-muscle-ups']['hang']=(BARY,.10)
-P('ring-dead-hang',merge(HNG,dict(y=1.08,b=dict(fist=(.22,BARY,.08),N=(-.5,0,.9)))),gear=rings(),view=30,**air)
+P('ring-dead-hang',merge(HNG,dict(y=1.08,b=dict(fist=(.22,BARY,.08),N=(-.5,0,.9)))),gear=rings(),view=30,**air,room=1.15)
 SUPP=dict(y=1.30,z=0,up=(0,1,.05),look=(0,1,.1),b=dict(fist=(.25,1.235,.03),A=(.10,-1,-.05),N=(0,0,1),T=(.04,-1,.06),S=(0,-1,.02),F=(.05,-.8,.6)))
 P('ring-support-hold',SUPP,gear=rings(2.6),view=36,**air)
 P('ring-dips',SUPP,dict(y=1.04,z=-.13,up=(0,.90,.43),b=dict(A=(.38,.30,-.87),T=(.04,-.92,.4),S=(0,-.85,-.5))),gear=rings(2.6),view=52,**air)
@@ -348,8 +348,8 @@ def inverted(id,g,x,N):
     A0,A1=leaning(1.25),leaning(.95);P(id,merge(A0,dict(y=.375,b=dict(fist=(x,.93,-.94),A=(.10,.72,.70),N=N,back=.1))),merge(A1,dict(y=.61,b=dict(A=(.60,-.50,-.62),back=-.25))),gear=g,view=60,floor=None,**SG)
 inverted('rings-inverted-row',rings(2.2),.24,(-.6,0,.8));X.E['repdb-rings-inverted-row'].update(floor=0.,near=45)
 inverted('inverted-row',lambda k,at:[bar((0,*at('fist_l')[0][1:]),.62,.016)]+[('box',(s_*.64,.62,at('fist_l')[0][2]),(.07,1.24,.07),'frame') for s_ in(1,-1)]+[('box',(s_*.64,.03,at('fist_l')[0][2]),(.07,.06,.8),'frame') for s_ in(1,-1)],.36,(-1,0,0))
-def pulling(id,g,A,B,N,a0=.70,a1=.52):P(id,merge(leaning(a0),dict(b=dict(A=(.10,.40,.91),B=(-.05,.40,.91),N=N,back=.1))),merge(leaning(a1),dict(b=dict(A=A,B=B,back=-.2))),gear=g,view=50,**SG)
-pulling('trx-face-pull',trx(.45),(.93,.10,-.10),(-.10,.72,.70),(-1,.3,0));pulling('ring-face-pull',rings(),(.93,.10,-.10),(-.10,.72,.70),(-1,.3,0))
+def pulling(id,g,A,B,N,a0=.70,a1=.52,**k):P(id,merge(leaning(a0),dict(b=dict(A=(.10,.40,.91),B=(-.05,.40,.91),N=N,back=.1))),merge(leaning(a1),dict(b=dict(A=A,B=B,back=-.2))),gear=g,view=50,**SG,**k)
+pulling('trx-face-pull',trx(.45),(.93,.10,-.10),(-.10,.72,.70),(-1,.3,0));pulling('ring-face-pull',rings(),(.93,.10,-.10),(-.10,.72,.70),(-1,.3,0),room=1.08)
 pulling('trx-y-fly',trx(.45),(.62,.78,.05),(.45,.89,.05),(-1,.3,0),.62,.45)
 P('trx-bicep-curl',merge(leaning(.75),dict(b=dict(A=(.02,.42,.9),B=(.0,.45,.9),N=(1,0,0)))),merge(leaning(.52),dict(b=dict(A=(.05,.42,.9),B=(-.12,.55,-.83)))),gear=trx(.45),view=62,**SG)
 P('trx-tricep-extension',merge(leaning(.42,False),dict(b=dict(A=(.02,-.10,1),B=(.0,-.12,1),N=(-1,0,0)))),merge(leaning(.72,False),dict(b=dict(A=(.05,.25,.97),B=(-.05,.72,-.69)))),gear=trx(-.1,apart=.34),view=62,**SG)
@@ -453,8 +453,8 @@ def hug(g,k):
 like('sandbag-carry','farmer',bag,hug,main=['quads','glutes'],help=['biceps','erectors','abs'],view=48)
 BENT=dict(z=-.24,up=(0,.42,.91),look=(0,.75,.66),b=dict(T=(.08,-.92,.40),S=(.02,-.98,-.20),F=(.2,-.36,.92)))
 LOWA=dict(A=(.08,-1,.02),B=(-.05,-1,.05),N=(0,0,1),back=.15)
-P('dumbbell-reverse-fly',merge(BENT,dict(b=LOWA)),dict(b=dict(A=(1,.10,-.05),B=(.98,.05,.2),N=(0,-.2,1),back=-.2)),gear=db,view=30,flat=False,hold=.4)
-P('rear-delt-fly',merge(BENT,dict(up=(0,.52,.85),b=LOWA)),dict(b=dict(A=(.94,.12,-.25),B=(.95,.06,.05),N=(0,-.2,1),back=-.2)),gear=db,view=38,flat=False,hold=.4,main=['rear_delts','mid_traps'],help=['rotator_cuff'])
+P('dumbbell-reverse-fly',merge(BENT,dict(b=LOWA)),dict(b=dict(A=(1,.10,-.05),B=(.98,.05,.2),N=(0,-.2,1),back=-.2)),gear=db,view=30,flat=False,hold=.4,room=1.08)
+P('rear-delt-fly',merge(BENT,dict(up=(0,.52,.85),b=LOWA)),dict(b=dict(A=(.94,.12,-.25),B=(.95,.06,.05),N=(0,-.2,1),back=-.2)),gear=db,view=38,flat=False,hold=.4,main=['rear_delts','mid_traps'],help=['rotator_cuff'],room=1.13)
 P('dumbbell-face-pull',merge(BENT,dict(b=dict(LOWA,N=(-1,0,0)))),dict(b=dict(A=(.96,.20,.02),B=(-.10,.10,.98),N=(-1,.2,0),back=-.2)),gear=db,view=36,flat=False,hold=.4)
 def on_bench(h):
     """High bench for a figure that lies on its front, from the chin to the shins. Its legs stand at both ends, so that a bar has room under it."""
@@ -617,7 +617,7 @@ def hip_belt(k,at):
     h=(at('l_upleg')+at('r_upleg'))/2+A_([0,.06,0]);o=[]
     for s_ in(1,-1):o+=[strap(h+A_([s_*.12,0,.135]),h+A_([s_*.20,0,.02]),.012),strap(h+A_([s_*.20,0,.02]),(s_*.03,.62,-1.22),.012)]
     return o+[strap(h+A_([.12,0,.135]),h+A_([-.12,0,.135]),.012)]+pole(0,-1.26,1.5)
-P('banded-kneeling-hip-thrust',merge(KNEEL,dict(up=(0,.80,.60),b=dict(PRAY,T=(.13,-.72,.69),S=(0,0,-1),F=(0,-.25,-1)))),dict(up=(0,1,-.05),b=dict(T=(.13,-1,-.06))),gear=hip_belt,view=62,hold=.4)
+P('banded-kneeling-hip-thrust',merge(KNEEL,dict(up=(0,.80,.60),b=dict(PRAY,T=(.13,-.72,.69),S=(0,0,-1),F=(0,-.25,-1)))),dict(up=(0,1,-.05),b=dict(T=(.13,-1,-.06))),gear=hip_belt,view=62,hold=.4,room=1.15)
 P('banded-lat-stretch',merge(STAND,dict(z=-.30,up=(0,.32,.95),look=(0,.35,.94),bend=-.1,b=dict(T=(.06,-.96,.27),S=(.02,-.99,-.14),A=(.10,.38,.92),B=(-.02,.42,.91),N=(-1,0,0),lift=.4))),gear=lambda k,at:pole(0,1.25,1.9)+[strap(grip(at,q),(s_*.03,1.72,1.22)) for q,s_ in(('l',1),('r',-1))],view=74,flat=False,**ST('lats'))
 WALK0=merge(STAND,dict(z=-.08,up=(0,.98,.20),look=(0,1,.05),b=dict(ON_HIPS,T=(.16,-.95,.30),S=(.03,-.97,-.20))))
 def sidestep(id,p,g,wide,narrow,view=20):P(id,merge(p,dict(b=narrow)),loop=[(0,{}),(.25,dict(l=wide)),(.5,dict(b=wide)),(.75,dict(b=wide,l=narrow))],gear=g,view=view,cycle=2.6,poses=61,flat='r' if False else True,**ST('side_glutes','glutes'))
@@ -627,7 +627,7 @@ like('banded-pallof-press','pallof',lambda k,at:pole(1.05,.20)+[strap(grip(at,q)
 def back_band(k,at):
     c=[at(q+'_uparm')*[.9,1,1]+A_([0,.095,-.05]) for q in 'lr'];return [strap(c[0],c[1],.013)]+[strap(c[i],at(q+'_uparm')+A_([.055*(1-2*i),.02,.075]),.013) for i,q in enumerate('lr')]+[strap(at(q+'_uparm')+A_([.055*(1-2*i),.02,.075]),at(q+'_wrist')+A_([.03*(1-2*i),-.03,.02]),.013) for i,q in enumerate('lr')]
 like('banded-push-up','push_up',back_band)
-like('banded-rear-delt-stretch','repdb-cross-body-shoulder-stretch',lambda k,at:[strap(grip(at),(1.0*0+float(grip(at)[0])-.0,float(grip(at)[1]),float(grip(at)[2])),.001)][:0]+[strap(grip(at),at('r_uparm')+A_([-.45,.05,.05]))]+pole(-.72,.05,1.8))
+like('banded-rear-delt-stretch','repdb-cross-body-shoulder-stretch',lambda k,at:[strap(grip(at),(-.69,1.36,.05))]+pole(-.72,.05,1.8),room=1.08)
 SITB=dict(firm=True,y=.545,z=0,up=UPR,b=dict(T=(.12,-.05,1),foot=(.13,.08,.40),F=(.12,-.36,.92),A=(.45,-.90,-.12),B=(.20,-1,.05),H=(.3,-.4,.85),N=(-1,0,.2)))
 P('banded-seated-hip-abduction',SITB,dict(b=dict(T=(.48,-.10,.87),foot=(.24,.095,.39),F=(.30,-.36,.88))),gear=lambda k,at:TB(k,at)+side_bench(.455,-.02),floor=None,view=22,hold=.4,**ST('side_glutes','glutes'))
 UPDN=merge(STAND,dict(bend=.15,l=CF['l'],r=CF['r'],b=dict(LEG_)));UPDN['l']={n:v for n,v in UPDN['l'].items() if n not in 'TSF'};UPDN['r']={n:v for n,v in UPDN['r'].items() if n not in 'TSF'};UPDN['l'].update(B=(-.18,-.70,-.60));UPDN['r'].update(A=(.26,-.84,-.48),B=(-.90,.10,-.06))
@@ -635,10 +635,10 @@ P('banded-shoulder-stretch',UPDN,gear=hands_band,view=150,flat=False,hidden=True
 P('banded-triceps-stretch',merge(UPDN,dict(l=dict(A=(.06,1,-.02),B=(-.10,-.85,-.52)),r=dict(A=(.26,-.86,-.46),B=(-.92,-.02,-.06)))),gear=hands_band,view=118,flat=False,hidden=True,**ST('triceps','lats'))
 P('banded-standing-curl',merge(STAND,dict(z=-.06,up=(0,.93,.36),look=(0,1,.15),b=ON_HIPS)),dict(l=dict(T=(.04,-1,-.10),S=(0,-.10,-1),F=(0,-.75,-.4))),gear=AB,view=74,hold=.3,**ST('hamstrings','calves'))
 P('banded-standing-hip-abduction',merge(STAND,dict(b=PRAY)),dict(up=(-.12,1,0),x=.02,l=dict(T=(.62,-.80,.0),S=(.60,-.80,0),F=(.3,-.4,.86)),r=dict(T=(.0,-1,0))),gear=AB,view=16,hold=.3,**ST('side_glutes','glutes'))
-P('banded-standing-hip-adduction',merge(STAND,dict(l=dict(T=(.50,-.86,.0),S=(.50,-.86,0),F=(.3,-.4,.86),A=(.45,-.9,.05)),r=dict(HOLDR(.44,.16,1.02),A=(.62,-.75,.30)))),dict(l=dict(T=(-.02,-1,.10),S=(-.02,-1,.06))),gear=lambda k,at:SUP(-.44,.16,1.0)(k,at)+[ankle_band(at)[0]]+[strap(at('l_foot')+A_([.05,.06,0]),(1.20,.14,.0))]+pole(1.23,0,.5),view=14,flat='l',hold=.3,**ST('adductors'))
+P('banded-standing-hip-adduction',merge(STAND,dict(l=dict(T=(.50,-.86,.0),S=(.50,-.86,0),F=(.3,-.4,.86),A=(.45,-.9,.05)),r=dict(HOLDR(.44,.16,1.02),A=(.62,-.75,.30)))),dict(l=dict(T=(-.02,-1,.10),S=(-.02,-1,.06))),gear=lambda k,at:SUP(-.44,.16,1.0)(k,at)+[ankle_band(at)[0]]+[strap(at('l_foot')+A_([.05,.06,0]),(1.20,.14,.0))]+pole(1.23,0,.5),view=14,flat='l',hold=.3,room=1.2,**ST('adductors'))
 P('banded-standing-row',merge(STAND,dict(z=-.03,up=(0,1,-.04),b=dict(A=(.05,-.28,.96),B=(-.05,-.12,1),N=(0,1,0),back=.15))),dict(b=dict(A=(.22,-.85,-.50),B=(-.05,-.05,1),back=-.25)),gear=lambda k,at:pole(0,1.30,1.5)+[strap(grip(at,q),(s_*.03,1.18,1.27)) for q,s_ in(('l',1),('r',-1))],view=118,flat=False,main=['lats','mid_traps'],help=['rear_delts','biceps'])
 TKE=dict(firm=True,y=.80,z=.02,up=(0,1,.04),l=dict(foot=(.10,.08,.16),F=(.06,-.36,.93)),r=dict(foot=(.12,.085,-.30),F=(.2,-.45,.87)),b=PRAY)
-P('banded-terminal-knee-extension',TKE,dict(y=.872,z=.0),gear=lambda k,at:(lambda n:[strap(n+A_([s_*.055,.01,.02]),(s_*.02,.50,1.17),.011) for s_ in(1,-1)]+[strap(n+A_([.055,.01,-.055]),n+A_([-.055,.01,-.055]),.012)]+[strap(n+A_([s_*.055,.01,.02]),n+A_([s_*.055,.01,-.055]),.012) for s_ in(1,-1)])(at('l_lowleg'))+pole(0,1.20,1.3),view=70,hold=.4,**ST('quads'))
+P('banded-terminal-knee-extension',TKE,dict(y=.872,z=.0),gear=lambda k,at:(lambda n:[strap(n+A_([s_*.055,.01,.02]),(s_*.02,.50,1.17),.011) for s_ in(1,-1)]+[strap(n+A_([.055,.01,-.055]),n+A_([-.055,.01,-.055]),.012)]+[strap(n+A_([s_*.055,.01,.02]),n+A_([s_*.055,.01,-.055]),.012) for s_ in(1,-1)])(at('l_lowleg'))+pole(0,1.20,1.3),view=70,hold=.4,room=1.12,**ST('quads'))
 part('j')
 # ---- benches
 shift=lambda G,x=0.,z=0.:[(o[0],pt(o[1],(x,0,z)),pt(o[2],(x,0,z)) if o[0]=='rod' else o[2],*o[3:]) for o in G]
@@ -673,7 +673,7 @@ part('k')
 # ---- balls, wall, floor
 under=lambda q='l_foot',dz=0.:lambda k,at:ball(float(at(q)[2])+dz)
 SIDEA_=dict(SIDEA)
-P('ball-leg-curl',dict(firm=True,y=.325,z=0,up=(0,-.42,-.91),look=(0,-.05,-1),b=dict(SIDEA,**leg_to(.325,0,dict(foot=(.09,.61,.74),F=(.05,.88,.45))),A=(.40,.0,1),B=(.28,.0,1))),dict(y=.485,z=-.09,up=(0,-.70,-.71),bend=.15,look=(0,.0,-1),b=dict(**leg_to(.485,-.09,dict(foot=(.09,.62,.33),F=(.05,.25,.96))),A=(.40,-.04,1))),gear=lambda k,at:ball(float(at('l_foot')[2])+.02+.05*k),floor=None,view=70)
+P('ball-leg-curl',dict(firm=True,y=.325,z=0,up=(0,-.42,-.91),look=(0,-.05,-1),b=dict(SIDEA,**leg_to(.325,0,dict(foot=(.09,.61,.74),F=(.05,.88,.45))),A=(.40,.0,1),B=(.28,.0,1))),dict(y=.485,z=-.09,up=(0,-.70,-.71),bend=.15,look=(0,.0,-1),b=dict(**leg_to(.485,-.09,dict(foot=(.09,.62,.33),F=(.05,.25,.96))),A=(.40,-.04,1))),gear=lambda k,at:ball(float(at('l_foot')[2])+.02+.05*k),floor=None,view=70,room=1.2)
 BPK=dict(firm=True,y=.645,z=.0,up=(0,-.04,1),look=(0,.15,1),b=dict(wrist=(.20,.075,.52),foot=(.09,.63,-.80),F=(0,-.25,-1),**PALM))
 P('ball-pike',BPK,dict(y=1.06,z=.26,up=(0,-.86,.50),look=(0,-1,.05),b=dict(foot=(.09,.66,-.44),F=(0,-.92,-.4),lift=.3)),gear=under('l_foot',.02),floor=None,view=72)
 P('stability-ball-knee-tuck',BPK,dict(y=.78,z=-.05,up=(0,-.24,.97),bend=.6,look=(0,-.2,1),b=dict(foot=(.09,.65,-.24),F=(0,-.45,-.9),T=(.06,-.75,.62))),gear=under('l_foot',.02),floor=None,view=70,near=70,touch=25)
@@ -882,12 +882,13 @@ def stairs(p,q):
 def steps_(k,at):
     o=[];f_=(2*k)%1.
     for i in range(-2,4):
-        y,z=.42-.095+RISE*(i+1-f_),-.02+.04+RUNS*(i+1-f_)
-        if y>.10 and y<1.0:o.append(('box',(0,y-.02,z),(.46,.04,.25),'plate'));o.append(('box',(0,y-RISE/2-.02,z+.12),(.46,RISE,.02),'frame'))
-    o+=[('slab',(s_*.27,.33,.24),(.05,.09,1.15),-.67,'frame') for s_ in(1,-1)]+[('box',(0,.04,.25),(.66,.08,1.35),'frame'),('box',(0,.55,.86),(.56,1.0,.12),'frame'),('box',(0,1.60,.74),(.34,.24,.05),'plate'),('rod',(0,1.0,.86),(0,1.55,.76),.04,'frame')]
+        # every moment has the same number of parts: a step comes out of the housing at the top and sinks into the base at the bottom
+        y,z=min(max(.42-.095+RISE*(i+1-f_),.06),1.),min(max(-.02+.04+RUNS*(i+1-f_),-.29),.93)
+        o+=[('box',(0,y-.02,z),(.46,.04,.25),'plate'),('box',(0,y-RISE/2-.02,z+.12),(.46,RISE,.02),'frame')]
+    o+=[('slab',(s_*.27,.33,.24),(.05,.09,1.15),-.67,'frame') for s_ in(1,-1)]+[('box',(0,.04,.33),(.66,.08,1.51),'frame'),('box',(0,.55,.935),(.56,1.0,.27),'frame'),('box',(0,1.60,.74),(.34,.24,.05),'plate'),('rod',(0,1.0,.86),(0,1.55,.76),.04,'frame')]
     for q,s_ in(('l',1),('r',-1)):o+=[('rod',(s_*.30,1.47,.62),(s_*.30,1.27,-.10),.018,'steel'),('rod',(s_*.30,1.27,-.10),(s_*.30,.45,.08),.018,'steel'),('rod',(s_*.30,1.47,.62),(s_*.27,1.0,.84),.018,'steel')]
     return o
-P('stair-climber',dict(firm=True,y=1.20,z=-.02,up=(0,.98,.20),look=(0,1,.1),b=dict(fist=(.30,1.385,.31),A=(.4,-.85,.2),N=(-1,.2,.2))),loop=[(j/16,{q:stairs(j/16,q) for q in 'lr'}) for j in range(16)],even=True,gear=steps_,floor=None,cycle=1.5,poses=49,view=66,flat=False,main=['quads','glutes'],help=['hamstrings','calves'],room=1.18)
+P('stair-climber',dict(firm=True,y=1.20,z=-.02,up=(0,.98,.20),look=(0,1,.1),b=dict(fist=(.30,1.385,.31),A=(.4,-.85,.2),N=(-1,.2,.2))),loop=[(j/16,{q:stairs(j/16,q) for q in 'lr'}) for j in range(16)],even=True,gear=steps_,floor=None,cycle=1.5,poses=49,view=66,flat=False,main=['quads','glutes'],help=['hamstrings','calves'],room=1.18,enters=True)
 RWF=dict(foot=(.11,.27,.42),F=(.03,.45,.89))
 def rower(k,at):
     h=(at('l_upleg')+at('r_upleg'))/2;c=grip(at);z=float(h[2]);o=[('box',(0,z*0+.27,z-.02),(.30,.05,.26),'pad'),('box',(0,.225,-.05),(.07,.05,1.70),'frame'),('box',(0,.11,-.84),(.08,.22,.08),'frame'),('box',(0,.02,-.84),(.40,.04,.10),'frame'),('box',(0,.02,1.07),(.50,.04,.10),'frame'),('box',(0,.14,.93),(.08,.24,.30),'frame'),('rod',(-.05,.42,1.05),(.05,.42,1.05),.25,'frame'),('rod',(-.06,.42,1.05),(.06,.42,1.05),.10,'plate'),strap((0,*c[1:]),(0,.60,.87),.005),('rod',(-.24,*c[1:]),(.24,*c[1:]),.016,'pad'),('rod',(0,.60,.87),(0,.98,.81),.018,'frame'),('box',(0,1.03,.80),(.20,.14,.03),'plate')]

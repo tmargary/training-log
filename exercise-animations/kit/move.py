@@ -136,5 +136,5 @@ def check(b,m):
         from scipy.spatial import cKDTree
         tr=np.nonzero(b.part('spine','root','head','neck')>.7)[0];h=np.nonzero(b.part('lowarm','wrist')>.8)[0];dd,ii=cKDTree(V[i][tr]).query(V[i][h]);dp=((V[i][h]-V[i][tr[ii]])*nv[tr[ii]]).sum(1);bad=(dp<(-.028 if lo else -.012))&(dd<.08)
         if bad.sum()>5 and not x.get('hidden'):out.append(f'forearm or hand {-dp[bad].min()*1000:.0f} mm inside the trunk at {so.times(n)[i]:.0%}')
-    j=[round(q*(n-1)) for q in np.linspace(0,1,13)];out+=touch.clashes([m['gear'][i] for i in j],[so.times(n)[i] for i in j])      # equipment against equipment
+    j=[round(q*(n-1)) for q in np.linspace(0,1,13)];out+=[] if x.get('enters') else touch.clashes([m['gear'][i] for i in j],[so.times(n)[i] for i in j])      # equipment against equipment; enters: steps of a stair climber go into its housing
     return sorted(set(out))
