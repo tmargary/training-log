@@ -1142,10 +1142,11 @@ final class TrainingLogUITests: XCTestCase {
         for _ in 0..<6 { app.swipeUp() }
         capture("en-report-end")
 
-        for _ in 0..<12 where !month.isHittable { app.swipeDown() }
+        // Under the title bar it counts as hittable, but the bar takes the tap.
+        for _ in 0..<12 where !month.isHittable || month.frame.minY < app.navigationBars.firstMatch.frame.maxY { app.swipeDown() }
         let current = month.label
         app.buttons["Previous month"].tap()
-        XCTAssertTrue(waitUntil { month.label != current }, "The month before opens")
+        XCTAssertTrue(waitUntil { month.label != current }, "The month before opens. \(month.frame) under \(app.navigationBars.firstMatch.frame)")
         capture("en-report-previous")
         app.buttons["share-report"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["ActivityListView"].waitForExistence(timeout: 10), "The share sheet opens")
