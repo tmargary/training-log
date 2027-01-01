@@ -8,7 +8,6 @@ struct WorkoutExercisePage<Banner: View>: View {
     let session: WorkoutSession
     let exercise: WorkoutExercise
     let language: TrainingLanguage
-    @Binding var isTimerCollapsed: Bool
     let replace: () -> Void
     let arrange: () -> Void
     let removeExercise: () -> Void
@@ -67,7 +66,6 @@ struct WorkoutExercisePage<Banner: View>: View {
             .motion(Motion.enter, value: current)
             // The keyboard covers the log button, so any scrolling puts it away.
             .scrollDismissesKeyboard(.immediately)
-            .collapsesOnScroll($isTimerCollapsed, automaticTarget: current)
             .onChange(of: current, initial: true) { old, id in
                 // A page that just opened starts at its set. Moving there would disturb the way it comes in.
                 if let id { withAnimation(old == id ? nil : Motion.enter) { scroll.scrollTo(id, anchor: .center) } }

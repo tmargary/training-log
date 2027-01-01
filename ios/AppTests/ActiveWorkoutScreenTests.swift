@@ -28,7 +28,7 @@ struct ActiveWorkoutScreenTests {
         // Far enough into the workout that the strip has moved on from its start.
         for _ in 0..<5 { try finishNext() }
         try await Task.sleep(for: .seconds(2))
-        let strip = try #require(Self.strip(in: window))
+        let strip = try #require(Self.strip(in: window), "\(Self.scrollViews(in: window).map { "\($0.bounds) \($0.contentSize)" })")
         let place = strip.convert(strip.bounds, to: window), offset = strip.contentOffset.x
         #expect(offset > 20)
 
@@ -49,9 +49,12 @@ struct ActiveWorkoutScreenTests {
         for set in exercise.sets { try #require(model.log(set.id, in: exercise.id, weight: 20, amount: 10, rir: 2)) }
     }
 
-    /// The only low view that scrolls sideways over the whole width.
-    private static func strip(in view: UIView) -> UIScrollView? {
-        if let scroll = view as? UIScrollView, scroll.bounds.width > 300, scroll.bounds.height < 160, scroll.contentSize.width > scroll.bounds.width + 50 { return scroll }
-        return view.subviews.lazy.compactMap { strip(in: $0) }.first
+    /// The only view that scrolls sideways over the whole width.
+    private static func strip(in window: UIWindow) -> UIScrollView? {
+        scrollViews(in: window).first { $0.bounds.width > 300 && $0.contentSize.height < 200 && $0.contentSize.width > $0.bounds.width + 50 }
+    }
+
+    private static func scrollViews(in view: UIView) -> [UIScrollView] {
+        ((view as? UIScrollView).map { [$0] } ?? []) + view.subviews.flatMap(scrollViews)
     }
 }

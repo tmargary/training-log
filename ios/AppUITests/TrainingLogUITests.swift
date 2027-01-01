@@ -325,7 +325,7 @@ final class TrainingLogUITests: XCTestCase {
         app.buttons["add-set"].firstMatch.tap()
         let plates = app.descendants(matching: .any)["plate-loading"].firstMatch
         XCTAssertTrue(plates.waitForExistence(timeout: 5), "Bench press shows its plates")
-        let timer = app.buttons["60 s"]
+        let timer = app.buttons["rest-timer"]
         XCTAssertTrue(timer.exists)
         let visible = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in plates.frame.maxY < timer.frame.minY }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [visible], timeout: 5), .completed, "The rest timer must not cover the next set")
@@ -606,26 +606,26 @@ final class TrainingLogUITests: XCTestCase {
         XCTAssertTrue(start.waitForExistence(timeout: 20))
         capture("en-room-today")
         start.tap()
-        let quickRest = app.buttons["60 s"]
-        XCTAssertTrue(quickRest.waitForExistence(timeout: 5))
-        app.swipeUp()
-        let pill = app.buttons["show-rest-timer"]
-        XCTAssertTrue(pill.waitForExistence(timeout: 5), "The timer shrinks while scrolling down")
-        XCTAssertFalse(quickRest.exists)
+        let quickRest = app.buttons["60 s"], timer = app.buttons["rest-timer"], more = app.buttons["+30 s"]
+        XCTAssertTrue(timer.waitForExistence(timeout: 5))
+        XCTAssertFalse(quickRest.exists, "Only the small timer floats over the sets")
         capture("en-room-workout")
-        pill.tap()
-        XCTAssertTrue(quickRest.waitForExistence(timeout: 5), "Tapping the small timer restores it")
+        timer.tap()
+        XCTAssertTrue(quickRest.waitForExistence(timeout: 5), "A tap opens the quick rests")
+        capture("en-room-quick-rests")
         quickRest.tap()
-        app.swipeDown()
-        app.swipeUp()
-        XCTAssertTrue(pill.waitForExistence(timeout: 5))
+        XCTAssertTrue(quickRest.waitForNonExistence(timeout: 5), "It closes with the choice")
+        XCTAssertTrue(waitUntil { timer.label.contains("0:5") }, "The rest runs: \(timer.label)")
+        XCTAssertGreaterThan(timer.frame.height, 48, "The time can be read from afar")
+        XCTAssertLessThan(timer.frame.width, app.frame.width / 2, "Resting leaves the sets free")
+        XCTAssertGreaterThan(timer.frame.midX, app.frame.midX, "It is in the right corner")
         capture("en-room-resting")
-        app.swipeDown()
-        XCTAssertTrue(app.buttons["+30 s"].waitForExistence(timeout: 5), "Scrolling back restores the timer")
-        let time = app.staticTexts["countdown"]
-        XCTAssertTrue(time.exists)
-        XCTAssertGreaterThan(time.frame.height, 40, "The time can be read from afar")
-        capture("en-room-large-timer")
+        timer.tap()
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        more.tap()
+        XCTAssertTrue(waitUntil { timer.label.contains("1:") }, "30 seconds more: \(timer.label)")
+        capture("en-room-timer-open")
+        XCTAssertTrue(more.waitForNonExistence(timeout: 45), "It closes by itself")
         app.buttons["minimize-workout"].tap()
 
         app.tabBars.buttons["Library"].tap()
@@ -655,6 +655,7 @@ final class TrainingLogUITests: XCTestCase {
         let start = app.buttons["start-workout"]
         XCTAssertTrue(start.waitForExistence(timeout: 20))
         start.tap()
+        app.buttons["rest-timer"].tap()
         let enable = app.buttons["Enable rest alerts"]
         if enable.waitForExistence(timeout: 5) {
             enable.tap()
@@ -664,7 +665,7 @@ final class TrainingLogUITests: XCTestCase {
         let addSet = app.buttons["add-set"].firstMatch
         addSet.tap()
         addSet.tap()
-        app.buttons["60 s"].tap()
+        startRest("60 s")
 
         XCUIDevice.shared.press(.home)
         sleep(1)
@@ -868,8 +869,7 @@ final class TrainingLogUITests: XCTestCase {
         let start = app.buttons["start-workout"]
         XCTAssertTrue(start.waitForExistence(timeout: 20))
         start.tap()
-        XCTAssertTrue(app.buttons["120 s"].waitForExistence(timeout: 5))
-        app.buttons["120 s"].tap()
+        startRest("120 s")
         app.buttons["add-set"].firstMatch.tap()
         let amount = app.textFields["set-amount"].firstMatch
         XCTAssertTrue(amount.waitForExistence(timeout: 5))
@@ -884,7 +884,7 @@ final class TrainingLogUITests: XCTestCase {
         start.tap()
         XCTAssertTrue(amount.waitForExistence(timeout: 5))
         XCTAssertEqual(amount.value as? String, typed, "The typed value is still there")
-        XCTAssertTrue(app.buttons["+30 s"].waitForExistence(timeout: 5) || app.buttons["show-rest-timer"].exists, "The rest is still running")
+        XCTAssertTrue(waitUntil { let timer = self.app.buttons["rest-timer"]; return timer.exists && timer.label.contains(":") }, "The rest is still running")
         capture("en-reopened")
     }
 
@@ -1639,14 +1639,14 @@ final class TrainingLogUITests: XCTestCase {
         amount.tap()
         amount.typeText("9")
         XCTAssertEqual(amount.value as? String, "9", "The keyboard stays for the other field")
-        XCTAssertFalse(app.buttons["60 s"].exists, "The rest bar does not cover the set while typing")
+        XCTAssertFalse(app.buttons["rest-timer"].exists, "The rest timer does not cover the set while typing")
         capture("en-session-typing")
         app.staticTexts["current-set"].tap()
         XCTAssertTrue(keyboard.waitForNonExistence(timeout: 10), "A tap outside the fields closes the keyboard")
         XCTAssertEqual(weight.value as? String, "65")
         XCTAssertEqual(amount.value as? String, "9")
 
-        XCTAssertTrue(waitUntil { self.app.buttons["60 s"].exists || self.app.buttons["show-rest-timer"].exists }, "The rest bar returns")
+        XCTAssertTrue(app.buttons["rest-timer"].waitForExistence(timeout: 10), "The rest timer returns")
 
         // The bar at the top is outside as well, and a button does its work with the same tap.
         amount.tap()
@@ -1908,6 +1908,15 @@ final class TrainingLogUITests: XCTestCase {
         }
     }
 
+    /// Opens the small timer in the corner and starts one of its rests.
+    private func startRest(_ length: String) {
+        let timer = app.buttons["rest-timer"], rest = app.buttons[length]
+        XCTAssertTrue(timer.waitForExistence(timeout: 5))
+        if !rest.exists { timer.tap() }
+        XCTAssertTrue(rest.waitForExistence(timeout: 5))
+        rest.tap()
+    }
+
     private func scroll(to element: XCUIElement) {
         for _ in 0..<8 {
             // A row that is still moving in the list can have no place, or be gone the next moment. Only a snapshot asks for it without failing the test.
@@ -1984,12 +1993,14 @@ final class TrainingLogUITests: XCTestCase {
         let start = app.buttons["start-workout"]
         XCTAssertTrue(start.waitForExistence(timeout: 20))
         start.tap()
-        XCTAssertTrue(app.buttons["60 s"].waitForExistence(timeout: 5))
-        app.buttons["60 s"].tap()
-        XCTAssertTrue(app.buttons["+30 s"].waitForExistence(timeout: 5))
+        startRest("60 s")
+        let timer = app.buttons["rest-timer"]
+        XCTAssertTrue(waitUntil { timer.exists && timer.label.contains(":") })
+        timer.tap()
+        XCTAssertTrue(app.buttons["Stop"].waitForExistence(timeout: 5))
         capture("en-rest")
         app.buttons["Stop"].tap()
-        XCTAssertTrue(app.buttons["60 s"].waitForExistence(timeout: 5))
+        XCTAssertTrue(waitUntil { timer.exists && !timer.label.contains(":") }, "The rest is over")
         app.buttons["minimize-workout"].tap()
 
         app.tabBars.buttons["Library"].tap()

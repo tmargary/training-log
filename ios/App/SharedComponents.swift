@@ -232,3 +232,8 @@ struct ExerciseMenuLabel: View {
             .accessibilityLabel(language.text("Options for ", "Ընտրանքներ՝ ") + name)
     }
 }
+
+extension View {
+    /// Large title on the same line as the toolbar buttons, without the empty band above it.
+    func compactLargeTitle() -> some View { toolbarTitleDisplayMode(.inlineLarge) }
+}
