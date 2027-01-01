@@ -45,12 +45,14 @@ def lay(b,P,on,floor=0.,held=False):
     P0=P.copy();still=np.ptp(P0[:,I],axis=0).max()<.2;hold=[(b.id[s+'wrist'],b.id[q]) for s in('l_','r_') for q in('l_foot','r_foot','l_ball','r_ball')]
     tie_start=.3 if len(P)<40 else .9
     low={n:np.nonzero(k)[0] for n,k in K.items()}
-    for h in range(len(P)):
+    def settle(h,start=None):
+        """Puts one pose on the floor, from the correction of the pose before or from `start`."""
         V=b.pose(P0[h]);far={n:1-so_smooth((V[k,1].min()-floor-NEAR)/(FAR-NEAR)) for n,k in K.items()}      # what the movement itself lifts stays lifted
         g0=so.joints(b,P0[h][None])[0][0]/100;G=[(i,j,g0[i]-g0[j]) for i,j in hold if np.linalg.norm(g0[i]-g0[j])<.19]      # a hand that holds a foot goes on holding it
         home=P0[h,I]+(P[0,I]-P0[0,I] if still and h else 0.)      # a held pose keeps the same correction all the time
         if h:P[h,I]=np.clip(home if still else P0[h,I]+tie_start*(P[h-1,I]-P0[h-1,I]),lo,hi)
         near=P0[h,I]+(P[h-1,I]-P0[h-1,I]) if h else home;tie=.8*min(1,len(P)/60) if h and not still else 0.      # one moment follows from the one before, without changing its mind
+        if start is not None:P[h,I]=np.clip(P0[h,I]+start,lo,hi);near=P0[h,I]+start;tie=5.
         e0=g0[ends][:,[0,2]].reshape(-1)
         def touch(p):
             """What is too low or too high in this pose, and how bad the pose is as a whole."""
@@ -85,10 +87,20 @@ def lay(b,P,on,floor=0.,held=False):
                 if new[3]<bad*.9995:slow=slow+1 if new[3]>bad*.97 else 0;p=q;V,I_,d,bad=new;damp=max(damp/2.5,.3);break
                 damp*=3
         P[h]=p
+    for h in range(len(P)):settle(h)
+    below=lambda:np.array([max(0.,floor-.004-b.pose(p)[:,1].min()) for p in P])
     if len(P)>40:
         from scipy.ndimage import gaussian_filter1d,maximum_filter1d
-        P=P0+gaussian_filter1d(P-P0,1.3,axis=0,mode='nearest')      # no trembling where a part just touches or leaves the floor
-    sink=np.array([max(0.,floor-.004-b.pose(p)[:,1].min()) for p in P])
+        calm=lambda P,w=1.3:P0+gaussian_filter1d(P-P0,w,axis=0,mode='nearest')      # no trembling where a part just touches or leaves the floor
+        P[:]=calm(P);sink=below()
+        for r in range(5):      # where two neighbours found different ways to reach the floor, the smooth middle between them is the new start
+            bad=np.nonzero(maximum_filter1d(sink,5)>.005)[0]
+            if not len(bad):break
+            old,was=P.copy(),sink;C=(P-P0)[:,I].copy()
+            for h in bad:settle(h,C[h])
+            P[:]=calm(P,.9);sink=below()
+            if sink.max()>=was.max():P[:]=old;sink=was;break
+    else:sink=below()
     if sink.max()>.003:P[:,b.pid['root_ty']]+=10*(gaussian_filter1d(maximum_filter1d(sink,5),1.2,mode='nearest') if len(P)>40 else sink)      # the little that is left below the floor for a moment in between
     return P
 so_smooth=lambda t:np.clip(t,0,1)**2*(3-2*np.clip(t,0,1))
