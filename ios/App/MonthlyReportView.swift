@@ -363,10 +363,9 @@ private struct ReportRecordLine: View {
     let language: TrainingLanguage
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(record.text(measure, language)).foregroundStyle(Color.secondaryText)
-            if let gain = record.gain(measure, language) { Text(gain).fontWeight(.semibold).foregroundStyle(Color.brand) }
-        }.font(.subheadline).monospacedDigit()
+        // One text, so that large letters use the whole width and words stay whole.
+        let gain = Text(record.gain(measure, language) ?? "").fontWeight(.semibold).foregroundStyle(Color.brand)
+        Text("\(Text(record.text(measure, language)).foregroundStyle(Color.secondaryText)) \(gain)").font(.subheadline).monospacedDigit()
     }
 }
 
