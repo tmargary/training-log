@@ -76,6 +76,8 @@ final class WorkoutSessionModel {
     /// What something outside the app asked for. The root view shows it and clears it.
     enum Request { case show, startOrResume }
     var request: Request?
+    /// The exercise whose sets the workout page shows.
+    var openExercise: UUID?
     /// Not observed, so typing does not redraw the whole workout.
     @ObservationIgnored private var drafts: [UUID: SetDraft] {
         didSet {
