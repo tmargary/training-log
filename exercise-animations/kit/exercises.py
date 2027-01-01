@@ -3,6 +3,7 @@ x = to the side, y = up, z = forward. Only the left side is described; the right
     g.hips g.trunk g.head g.foot g.hand g.elbow   where the body should be
     gear(k,at)                                    what stands around it, placed with at('l_wrist') and friends"""
 import numpy as np
+from solve import unit
 from levers import ARMS
 from math import sin,cos,pi
 IN,OUT,FWD,UP=(-1,0,0),(1,0,0),(0,0,1),(0,1,0)      # where the thumb points: overhand, underhand, neutral
@@ -339,7 +340,7 @@ def smith(at,z=None):
     y,z_=at('fist_l')[0][1:];z=z_ if z is None else z;return[bar((0,y,z_),.74)]+[('rod',(s*q,y,z_),(s*(q+.045),y,z_),.20,'plate') for s in(1,-1) for q in(.72,)]+[('rod',(s*.62,.05,z),(s*.62,2.1,z),.018,'steel') for s in(1,-1)]+[('box',(s*.62,1.06,z-.16),(.07,2.12,.07),'frame') for s in(1,-1)]+[('box',(s*.62,.03,z),(.07,.06,1.0),'frame') for s in(1,-1)]+[('box',(0,2.09,z-.16),(1.3,.07,.07),'frame')]
 def incline_bench(at,a=.95):
     s=at('seat');return[('box',(0,s-.035,.13),(.32,.07,.36),'pad'),at('back:-.02:.68:.30'),('box',(0,(s-.07)/2,.12),(.07,s-.07,.07),'frame'),('box',(0,.22,-.36),(.07,.44,.07),'frame'),('box',(0,.02,-.12),(.08,.04,.86),'frame'),('box',(0,.02,.25),(.42,.04,.07),'frame'),('box',(0,.02,-.52),(.42,.04,.07),'frame')]
-def floor_lying(g,y=.145,feet=.40,x=.16):g.hips(y,0);g.trunk(pi/2);g.head(pi/2-.12);g.foot(x,feet,y=.014,turn=.15);g.kneex(x+.03,6)
+def floor_lying(g,y=.118,feet=.40,x=.16):g.hips(y,0);g.trunk(pi/2);g.head(pi/2-.12);g.foot(x,feet,y=.014,turn=.15);g.kneex(x+.03,6)
 def flat_arms(g,x=.30,z=-.05):g.palm(x,z,w=20)
 
 @exercise(['abs'],['obliques'],view=70,sit=True,ref=lambda k:{'spine_bend0':.24*k,'spine_bend1':.24*k})
@@ -379,13 +380,13 @@ chair_squat_gear=lambda k,at:box_seat(.42,-.36)+[('box',(0,.72,-.545),(.40,.34,.
 def chin_up(g,k):
     y=1.0+.46*k;g.hips(y,-.05-.05*k);g.trunk(.04+.14*k);g.foot(.08,-.24,y=y-.90+.13,pitch=-.7,turn=.05,w=12);g.hand(.19,2.08,.12,OUT);g.elbow(.25,-1,.25,w=.7)
 chin_up_gear=lambda k,at:pull_up_gear(k,at)
-def pulled(g,k,x,z,thumb,hy=.57,hz=-.27,y0=.235,y1=.815,feet=.13,turn=.12,a=1.0):
+def pulled(g,k,x,z,thumb,hy=.625,hz=-.30,y0=.235,y1=.815,feet=.13,turn=.12,a=1.0):
     q=k;g.hips(hy+(.90-hy)*q,hz*(1-q)-.01);y=y0+(y1-y0)*q;t=np.arccos(np.clip((y+.560-(hy+(.90-hy)*q))/.505,0,1))*(1-q**5);g.trunk(-t,w=8);g.head(-t*.55);g.foot(feet,.0,y=.008,turn=turn);g.kneex(feet+.01+.05*(1-q),3);g.hand(x,y,z,thumb);g.elbow(1,0,-.3,w=.4)
 @exercise(['glutes','hamstrings','erectors'],['quads','lats','upper_traps','forearm_flexors'],view=62,work=1.3)
 def conv_dl(g,k):pulled(g,k,.26,.150,IN,y1=.845)
 conv_dl_gear=lambda k,at:barbell((0,*at('fist_l')[0][1:]))
 @exercise(['glutes','quads'],['hamstrings','erectors','upper_traps','forearm_flexors'],view=55,work=1.3)
-def trap_dl(g,k):pulled(g,k,.32,.03,FWD,hy=.52,hz=-.20,y0=.30,y1=.835,feet=.14,a=.75)
+def trap_dl(g,k):pulled(g,k,.32,.03,FWD,hy=.575,hz=-.24,y0=.30,y1=.835,feet=.14,a=.75)
 def trap_dl_gear(k,at):
     y,z=at('fist_l')[0][1:];y,z=float(y),float(z);h=y-.075;o=[]
     for s in(1,-1):
@@ -450,14 +451,16 @@ def db_pullover_gear(k,at):
 def db_reverse_curl(g,k):
     a=.20+1.85*k;stand(g,.14,.02);g.upperarm(.30,-1,.02+.10*k);g.forearm(.22,-cos(a),sin(a));t=min(1,k*2.4);g.thumb(-.1-.9*t,0,1-t,w=4)
 db_reverse_curl_gear=lambda k,at:dumbbells(at)
-def wrists(g,k,x=.15):
-    b=-.75+1.45*k;g.hips(.52,0);g.trunk(-.42);g.head(-.45);g.foot(.17,.42);g.at('l_lowarm',.21,.71,.16,w=8);g.at('l_wrist',x,.685,.40,w=15);fists(g,(0,sin(b),cos(b)),8);g.add(g.fist()[1]-A_([1,0,0]),4)
+def wrists(g,k,far=0.,b=None,thumb=1,turn=8):
+    """The forearms lie on the thighs the whole time, the wrists just past the knees: only the hands move."""
+    b=-.75+1.45*k if b is None else b;g.hips(.52,0);g.trunk(-.76);g.head(-.58);g.foot(.17,.42);g.kneex(.17,40);n=g.P('l_lowleg');d=unit(n-g.P('l_upleg'));u=np.cross(d,A_([1.,0,0]));u=unit(u);e,r=g.P('l_lowarm'),g.P('l_wrist');g.add(r-(n+d*(.085+far)+u*REST[1]),25);g.add(e-(n+d*(far-.165)+u*REST[0]),12);fists(g,(0,sin(b),cos(b)),turn);g.add(g.fist()[1]-A_([thumb,0,0]),4)
+REST=(.100,.062)      # height of the elbow and the wrist above the thigh bone
 WR=dict(main=['forearm_flexors'],help=[],view=48,sit=True,tilt=.3)
 @exercise(**WR)
-def db_wrist_curl(g,k):wrists(g,k,.17)
+def db_wrist_curl(g,k):wrists(g,k)
 db_wrist_curl_gear=lambda k,at:dumbbells(at)+flat_bench(at('seat'),-.45,.22)
 @exercise(**WR)
-def repdb_barbell_wrist_curl(g,k):wrists(g,k,.17)
+def repdb_barbell_wrist_curl(g,k):wrists(g,k)
 repdb_barbell_wrist_curl_gear=lambda k,at:barbell((0,*at('fist_l')[0][1:]),.11,.62)[:3]+flat_bench(at('seat'),-.45,.22)
 @exercise(['triceps','lower_chest'],['front_delts','upper_chest'],view=48,ref=lambda k:{'clavicle_ry':-.10},starts_up=True)
 def dip(g,k):g.hips(1.11-.29*k,-.04-.04*k);g.trunk(-.12-.30*k);g.head(-.05-.1*k);g.hand(.27,1.10,.0,FWD);g.elbow(.35,.2,-1,w=1.);g.thigh(.06,-1,.0);g.shin(0,-.55,-.85);g.toes(0,-.8,-.5,w=2)
@@ -473,7 +476,7 @@ def ez_skullcrusher(g,k):
     b=3.75-2.0*k;g.hips(.52,0);g.trunk(pi/2);g.head(pi/2-.05);g.foot(.24,.36,turn=.3);g.upperarm(.04,1,-.22);g.forearm(-.10,sin(b),cos(b),w=8);g.handx(.13);g.thumb(-1,.3*cos(b),-.3,w=2)
 def ez_skullcrusher_gear(k,at):return ez_curl_gear(k,at)+flat_bench(at('under'),.10,-.86)
 def bridge(g,k,feet,pitch=0.):
-    y=.145+.215*k;g.hips(y,0);g.trunk(pi/2+np.arcsin(min(.9,(y-.165)/.50)));g.head(pi/2-.14,w=8);g.foot(.15,feet,y=.012,turn=.12,pitch=pitch);g.kneex(.15,6);g.palm(.32,-.05,y=.040,w=20);g.add(g.P('l_lowarm')[...,1:2]-.060,15)
+    y=.118+.242*k;g.hips(y,0);g.trunk(pi/2+np.arcsin(min(.9,(y-.140)/.50)));g.head(pi/2-.14,w=8);g.foot(.15,feet,y=.012,turn=.12,pitch=pitch);g.kneex(.15,6);g.palm(.32,-.05,y=.040,w=20);g.add(g.P('l_lowarm')[...,1:2]-.060,15)
 BR=dict(view=72,lying=-pi/2,sit=True,flat=True,hold=.6)
 @exercise(['glutes'],['hamstrings','erectors'],**BR)
 def glute_bridge(g,k):bridge(g,k,.36)
@@ -485,13 +488,14 @@ def goblet(g,k):
 def goblet_gear(k,at):m=(at('fist_l')[0]+at('fist_r')[0])/2;return one_db(m+A_([0,-.02,.0]),(0,1,0),.065,.055)
 @exercise(['abs'],['obliques','hip_flexors','quads'],view=70,lying=-pi/2,flat=True,work=1.6,back=1.6,ref=lambda k:{'spine_bend0':.14,'spine_bend1':.14,'clavicle_ry':.5})
 def hollow_hold(g,k):g.hips(.135,0);g.trunk(pi/2-.24-.02*k);g.head(pi/2-.45,w=4);a=.22+.03*k;g.thigh(.04,sin(a),cos(a),w=14);g.shin(.0,sin(a),cos(a),w=14);g.toes(0,.25,1,w=2);g.upperarm(.12,.42+.03*k,-1,w=8);g.forearm(.02,.36+.03*k,-1,w=8)
-def crunch(g,k,base,hy,hz=0.,lift=.62):
-    g.hips(hy,hz);g.trunk(base-lift*k);g.head(base-.15-(lift+.15)*k,w=5);h=g.P('c_head');s=g.P('c_neck');u=(h-s)/np.linalg.norm(h-s,axis=-1,keepdims=True);g.fistat(h*[0,1,1]+u*.05+A_([.125,0,0]),18);g.elbow(1,.2,.1,w=.9)
-CR=dict(main=['abs'],help=['obliques'],lying=-pi/2,sit=True,ref=lambda k:{'spine_bend0':.27*k,'spine_bend1':.27*k})
+def crunch(g,k,base,hy,hz=0.,lift=.34):
+    """Only the shoulder blades come up: the back rolls in and the lower back stays down (a sit-up goes all the way)."""
+    g.hips(hy,hz);g.trunk(base-lift*k);g.head(base-.15-(lift+.42)*k,w=5);h=g.P('c_head');s=g.P('c_neck');u=(h-s)/np.linalg.norm(h-s,axis=-1,keepdims=True);g.fistat(h*[0,1,1]+u*.05+A_([.125,0,0]),18);g.elbow(1,.2,.1,w=.9)
+CR=dict(main=['abs'],help=['obliques'],lying=-pi/2,sit=True,ref=lambda k:{'spine_bend0':.36*k,'spine_bend1':.50*k})
 @exercise(view=62,**CR)
-def repdb_crunches(g,k):crunch(g,k,pi/2,.140);g.foot(.15,.40,y=.014,turn=.1);g.kneex(.15,6)
+def repdb_crunches(g,k):crunch(g,k,pi/2,.118);g.foot(.15,.40,y=.014,turn=.1);g.kneex(.15,6)
 @exercise(view=66,**CR)
-def repdb_decline_crunch(g,k):crunch(g,k,pi/2+.28,.66,lift=.85);g.kneex(.14,6);g.foot(.14,.55,y=.24,turn=.05,pitch=-.3)
+def repdb_decline_crunch(g,k):crunch(g,k,pi/2+.28,.618,-.03,lift=.45);g.kneex(.14,6);g.foot(.14,.55,y=.24,turn=.05,pitch=-.3)
 repdb_decline_crunch_gear=lambda k,at:decline_bench_gear(k,at)[5:-3]
 @exercise(['glutes','hamstrings'],['erectors','quads','front_delts'],view=75,work=.55,back=.75,hold=.1,rest=.1)
 def kettlebell_swing(g,k):

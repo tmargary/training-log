@@ -60,6 +60,8 @@ Movements that go round, such as walking, use `cycle=` (seconds) and `even(k)` a
 
 The start comes first, `to` says what is different at the end, `via` adds positions on the way and `loop` makes a movement that goes round.
 Without `to` the figure holds the position and breathes. All words are explained at the top of `kit/pose.py`.
+`G=('l_foot',(x,y,z))` lets a hand hold a foot, shin, thigh or the head, and `K=` puts a foot against the other leg.
+`on='hands knees toes'` names what lies on the floor: `kit/ground.py` then bends the joints a little until all of it really touches and nothing goes through the floor. The lists `ON` and `REST` at the end of `kit/more.py` hold it for most floor work.
 A few movements have wider limits because they were checked by eye: `near` (mm a hand, foot or hip may be from its place), `touch` (mm something may press into the body).
 `quick=100` allows faster movement before the kit smooths it (62 mm from one pose to the next is normal).
 `kit/pace.json` gives long ways more time than short ones. After changing the positions of an exercise a lot, measure it again: `.venv/bin/python prepare/pace.py some-id`.

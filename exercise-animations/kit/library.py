@@ -92,7 +92,7 @@ def press(g,k,x0=.27,x1=.27,y0=1.42,y1=1.955,z0=.17,z1=.01,lean=.04,elb=(.5,-1,.
 like('ohp','standing_db_ohp',bb,press);like('paused-ohp','standing_db_ohp',bb,press,rest=.9)
 like('banded-overhead-press','standing_db_ohp',under_feet,lambda g,k:press(g,k,.25,.22))
 like('behind-the-neck-press','standing_db_ohp',bb,lambda g,k:press(g,k,.42,.38,1.50,1.90,-.13,-.03,-.06,(.9,-.8,-.1)))
-like('double-kettlebell-overhead-press','standing_db_ohp',rack,lambda g,k:press(g,k,.21,.20,1.36,1.97,.14,.0,.02,(.15,-1,.35),(-1,0,-.8*(1-k))))
+like('double-kettlebell-overhead-press','standing_db_ohp',rack,lambda g,k:press(g,k,.165,.20,1.40,2.02,.125,.0,.02,(.15,-1,.45),(-1,0,-.8*(1-k))))
 def sit_press(g,k,x=.30):g.hips(.52,0);g.trunk(.08);g.foot(.20,.42);g.hand(x,1.07+.51*k,.19-.15*k,IN);g.elbow(.6,-1,.3,w=1.)
 like('seated-barbell-overhead-press','db_ohp',plus(bb,lambda k,at:seat(at)+[at('back:.02:.60:.32')]),sit_press)
 like('seated-smith-machine-shoulder-press','db_ohp',plus(lambda k,at:smith(at,.12),lambda k,at:seat(at)+[at('back:.02:.60:.32')]),mod(sit_press,hand=lambda g,k,x,y,z,t:g.hand(.33,y,.12,t)))
@@ -187,7 +187,7 @@ def front_rack(g,k,x=.235):
 def fsq(g,k):
     q=k*k*(3-2*k)*.3+k*.7;g.hips(.90-.45*q,-.02-.17*q);g.trunk(-.03-.30*q);g.head(-.05*q);g.foot(.20,.02,turn=.45);g.knee(.4);front_rack(g,k)
 like('front-squat','squat',bb,fsq,view=48);like('smith-machine-front-squat','squat',lambda k,at:smith(at,.10),lambda g,k:(fsq(With(g,k,dict(foot=lambda g,k,x,z,**kw:g.foot(x,.12,**kw),hips=lambda g,k,y,z:g.hips(y,-.02-.06*(.90-y)/.45),trunk=lambda g,k,a:g.trunk(-.03-.22*k))),k)),view=48)
-def dfs(g,k):fsq(With(g,k,dict(fistat=0,thumb=0,elbow=0)),k);g.fistat(rel(g,-.05,.20,.275),25);g.thumb(-.2,.1,1,w=3,straight=.4);g.elbow(.4,-.5,1,w=.8)
+def dfs(g,k):fsq(With(g,k,dict(fistat=0,thumb=0,elbow=0)),k);g.fistat(rel(g,-.02,.165,.250),25);g.thumb(-.25,.1,1,w=3,straight=.5);g.elbow(.35,-.9,.9,w=1.)
 like('dumbbell-front-squat','squat',db,dfs)
 def boxed(fn,top,d):return lambda k,at:fn(k,at)+box_seat(top,-.40)
 def bsq(g,k):free_squat(.37)(With(g,k,dict(hips=lambda g,_,y,z:g.hips(y,-.02-.30*k),trunk=lambda g,_,a:g.trunk(-.05-.55*k))),k)
@@ -219,10 +219,10 @@ def sumo(x=.18):
     return fn
 like('sumo-deadlift','conv_dl',bb,sumo(),main=['glutes','quads','adductors'],help=['hamstrings','erectors','upper_traps','forearm_flexors'],view=48)
 like('kettlebell-sumo-deadlift','conv_dl',lambda k,at:kettlebell(at),lambda g,k:X.pulled(With(g,k,dict(kneex=lambda g,_,x,w=3:g.kneex(.42-.12*k,4),hips=lambda g,_,y,z:g.hips(y-.045*k,z),hand=lambda g,_,x,y,z,t:g.hand(x,y+.03*k,z+.27*smo(k*1.4),t,straight=.3))),k,.05,.02,IN,hy=.53,hz=-.24,y0=.30,y1=.83,feet=.36,turn=.7),main=['glutes','quads','adductors'],help=['hamstrings','erectors'],view=48)
-like('kettlebell-deadlift','conv_dl',lambda k,at:kettlebell(at),lambda g,k:X.pulled(With(g,k,dict(foot=lambda g,_,x,z,y=0.,**kw:g.foot(x,z,y=.016,**kw),hand=lambda g,_,x,y,z,t:g.hand(x,y,z+.17*k*k,t,straight=.3),trunk=lambda g,_,a,**kw:g.trunk(a-.16*sin(pi*k*.93),**kw))),k,.06,.10,IN,y0=.29,y1=.865,feet=.15),view=62)
-like('dumbbell-deadlift','conv_dl',db,lambda g,k:X.pulled(g,k,.29,.06,(-.25,0,1),hy=.55,y0=.27,y1=.835,feet=.13),view=62)
+like('kettlebell-deadlift','conv_dl',lambda k,at:kettlebell(at),lambda g,k:X.pulled(With(g,k,dict(foot=lambda g,_,x,z,y=0.,**kw:g.foot(x,z,y=.016,**kw),hand=lambda g,_,x,y,z,t:g.hand(x,y,z+.17*k*k,t,straight=.3),trunk=lambda g,_,a,**kw:g.trunk(a-.16*sin(pi*k*.93),**kw))),k,.06,.10,IN,hy=.655,hz=-.28,y0=.29,y1=.865,feet=.15),view=62)
+like('dumbbell-deadlift','conv_dl',db,lambda g,k:X.pulled(g,k,.29,.06,(-.25,0,1),hy=.63,y0=.27,y1=.835,feet=.13),view=62)
 like('pause-deadlift','conv_dl');like('rack-pull','conv_dl',lambda k,at:barbell(yz(at))+[('box',(s*.55,.235,.15),(.10,.47,.30),'frame') for s in(1,-1)],lambda g,k:DL(g,.42+.58*k),main=['glutes','erectors','upper_traps'],help=['hamstrings','lats','forearm_flexors'])
-like('deficit-deadlift','conv_dl',lambda k,at:barbell(yz(at))+[('box',(0,.024,.04),(.52,.048,.42),'frame')],lambda g,k:X.pulled(With(g,k,dict(foot=lambda g,_,x,z,y=0.,**kw:g.foot(x,z,y=.06,**kw))),k,.26,.15,IN,hy=.60,hz=-.28,y0=.235,y1=.84))
+like('deficit-deadlift','conv_dl',lambda k,at:barbell(yz(at))+[('box',(0,.024,.04),(.52,.048,.42),'frame')],lambda g,k:X.pulled(With(g,k,dict(foot=lambda g,_,x,z,y=0.,**kw:g.foot(x,z,y=.06,**kw))),k,.26,.15,IN,hy=.665,hz=-.30,y0=.235,y1=.84))
 RD=f('rdl');like('stiff-leg-deadlift','rdl',None,mod(RD,hips=lambda g,k,y,z:g.hips(.90-.025*k,-.02-.17*k),trunk=lambda g,k,a:g.trunk(a*1.05)))
 like('ez-bar-romanian-deadlift','rdl',ezbig);like('banded-romanian-deadlift','rdl',under_feet)
 like('smith-machine-rdl','rdl',lambda k,at:smith(at,.13),lambda g,k:g.add(g.fist()[0][...,2:]-.13,30) or RD(With(g,k,dict(hips=lambda g,_,y,z:g.hips(y,z-.02*k))),k))
@@ -248,12 +248,12 @@ like('dumbbell-hip-thrust','hip_thrust',lambda k,at:one_db((at('fist_l')[0]+at('
 like('smith-machine-hip-thrust','hip_thrust',lambda k,at:smith(at,.03)+shoulder_bench);knees=lambda k,at:[('rod',pt(at(q+'_lowleg'),(0,0,-.10)),pt(at(q+'_lowleg'),(0,.0,-.055)),.090,'pad') for q in 'lr']+[strap(pt(at('l_lowleg'),(0,.08,-.08)),pt(at('r_lowleg'),(0,.08,-.08)),.012)]
 like('banded-hip-thrust','hip_thrust',plus(knees,lambda k,at:shoulder_bench),lambda g,k:(HT(With(g,k,dict(hand=0,elbow=0)),k),g.at('l_wrist',.42,.475,-.40,w=12),g.elbow(1,.35,-.1,w=1.5)),main=['glutes','side_glutes'],help=['hamstrings','quads'])
 like('banded-glute-bridge','glute_bridge',knees,main=['glutes','side_glutes'],help=['hamstrings']);like('glute-bridge-hold','glute_bridge',None,fixed(GB,.97),**HOLD)
-like('barbell-glute-bridge','glute_bridge',bb,lambda g,k:(GB(With(g,k,dict(palm=0,add=0)),k),g.hand(.34,.145+.215*k+.165,.0,IN,w=22,straight=.4),g.elbow(1,-.3,-.2,w=.6)))
+like('barbell-glute-bridge','glute_bridge',bb,lambda g,k:(GB(With(g,k,dict(palm=0,add=0)),k),g.hand(.34,.118+.242*k+.165,.0,IN,w=22,straight=.4),g.elbow(1,-.3,-.2,w=.6)))
 like('balance-dome-glute-bridge','glute_bridge',lambda k,at:dome(at,.17,.42),lambda g,k:GB(With(g,k,dict(foot=lambda g,_,x,z,y=0.,**kw:g.foot(x,.38,y=.175,**kw))),k))
 def ball(z,y=.275,r=.275,x=0.):
     """An exercise ball."""
     return balls.ball((x,y,z),r,'frame')
-like('stability-ball-hip-bridge','glute_bridge',lambda k,at:ball(.54),lambda g,k:(g.hips(.150+.18*k,0),g.trunk(pi/2+.0+.33*k),g.head(pi/2-.14,w=8),g.at('l_foot',.10,.635,.52),g.toes(0,.5,1,w=2),g.kneex(.11,4),g.palm(.32,-.05,y=.040,w=20),g.add(g.P('l_lowarm')[...,1:2]-.060,15)))
+like('stability-ball-hip-bridge','glute_bridge',lambda k,at:ball(-.42,.25,.25),lambda g,k:(g.hips(.375+.21*k,.0),g.trunk(pi/2-.50+.47*k),g.head(pi/2-.60+.42*k,w=8),g.foot(.15,.42-.0*k,y=.012,turn=.12),g.kneex(.15,6),g.fistat(rel(g,-.16,.185,.13),20),g.elbow(1,-.2,-.1,w=1.)))
 
 # ---------------- curls
 BC=f('barbell_curl');DC=f('db_curl');HC=f('hammer_curl');RC=dict(main=['brachioradialis','forearm_extensors'],help=['biceps','brachialis'])
@@ -321,10 +321,9 @@ like('machine-calf-raise','calf',mcalf_gear,mcalf)
 # ---------------- wrists
 SAME['repdb-wrist-curl']='db_wrist_curl'
 KW=lambda k,at:[q for s in 'lr' for q in kettlebell(at,False,s,down=(0,-.75,.75))]
-far=lambda fn:mod(fn,at=lambda g,k,n,x,y,z,w=25:g.at(n,x+.01,y,z+.10,w))
-like('kettlebell-wrist-curl','db_wrist_curl',lambda k,at:KW(k,at)+flat_bench(at('seat'),-.45,.22),far(f('db_wrist_curl')));like('ez-bar-wrist-curl','repdb-barbell-wrist-curl',lambda k,at:ez(k,at)+flat_bench(at('seat'),-.45,.22))
-def rwrist(g,k):X.wrists(With(g,k,dict(add=lambda g,_,d,w:None)),k,.17);g.add(g.fist()[1]-A_([-1,0,0]),4);b=-.85+1.05*k;fists(g,(0,sin(b),cos(b)),4)
-like('db-reverse-wrist-curl','db_wrist_curl',None,rwrist,main=['forearm_extensors']);like('kettlebell-reverse-wrist-curl','db_wrist_curl',gear_of('repdb-kettlebell-wrist-curl'),far(rwrist),main=['forearm_extensors'])
+like('kettlebell-wrist-curl','db_wrist_curl',lambda k,at:KW(k,at)+flat_bench(at('seat'),-.45,.22),lambda g,k:X.wrists(g,k,far=.03));like('ez-bar-wrist-curl','repdb-barbell-wrist-curl',lambda k,at:ez(k,at)+flat_bench(at('seat'),-.45,.22))
+def rwrist(g,k,far=0.):X.wrists(g,k,far,-.85+1.05*k,-1,4)
+like('db-reverse-wrist-curl','db_wrist_curl',None,rwrist,main=['forearm_extensors']);like('kettlebell-reverse-wrist-curl','db_wrist_curl',gear_of('repdb-kettlebell-wrist-curl'),lambda g,k:rwrist(g,k,.03),main=['forearm_extensors'])
 like('cable-wrist-curl','repdb-barbell-wrist-curl',lambda k,at:cable((0,.10,1.05))(k,at)+flat_bench(at('seat'),-.45,.22))
 # ---------------- push-ups and planks
 PU=f('push_up');PL=f('plank');pal=lambda x,e=(.75,.5,-.65),z=.04,y=.048:dict(palm=lambda g,k,_,z0,**kw:g.palm(x,z,y=y),elbow=el(*e))
@@ -391,7 +390,7 @@ like('concentration-curl','db_curl',lambda k,at:db1(k,at)+flat_bench(at('seat'),
 def ext1(g,k):OX(With(g,k,dict(handx=0,forearm=lambda g,_,x,y,z,w=6:g.forearm(-.30,y,z,w=w),thumb=lambda g,_,*a,**kw:g.thumb(-1,0,.3,w=1.5))),k)
 like('single-arm-dumbbell-overhead-tricep-extension','db_oh_ext',db1,one(ext1,on_hip),**L1)
 like('one-arm-kettlebell-tricep-kickback','bent_barbell_row',kb1,supp(kick),view=95,ref=lambda k:{'l_clavicle_rz':-.1},**TRI,**L1)
-like('one-arm-kettlebell-front-squat','goblet',rk1,lambda g,k:([f('goblet')(With(s,k,dict(NOARM,foot=lambda g,_,x,z,y=0.,**kw:g.foot(x,z,y=.020,**kw))),k) for s in both(g)],g.pelvis(),g.fistat(rel(g,-.05,.22,.235),25),g.thumb(-.5,0,-1,w=2,straight=.6),g.elbow(.4,-1,.2),g.r.upperarm(.7,-.3,.5),g.r.forearm(.5,-.1,1)),main=['quads','glutes'],help=['adductors','abs','front_delts'],**L1)
+like('one-arm-kettlebell-front-squat','goblet',rk1,lambda g,k:([f('goblet')(With(s,k,dict(NOARM,foot=lambda g,_,x,z,y=0.,**kw:g.foot(x,z,y=.020,**kw))),k) for s in both(g)],g.pelvis(),g.fistat(rel(g,-.03,.115,.165),25),g.thumb(-.6,0,-.8,w=2,straight=.8),g.elbow(.2,-1,.45),g.r.upperarm(.7,-.3,.5),g.r.forearm(.5,-.1,1)),main=['quads','glutes'],help=['adductors','abs','front_delts'],**L1)
 def sw1(fn):
     def h(g,k):fn(g,k);fn(With(g.r,k,dict(NOARM,add=0)),k);g.pelvis();g.r.upperarm(.55,-1,-.35+.5*k);g.r.forearm(.40,-1,-.1+.4*k)
     return h
