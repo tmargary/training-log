@@ -735,14 +735,14 @@ def waves(amp,far,both_):
     return g
 ROPE=merge(STAND,dict(z=-.18,up=(0,.88,.47),look=(0,1,.1),b=dict(T=(.24,-.70,.66),S=(.05,-.93,-.36),F=(.3,-.36,.88),N=(0,1,.2))))
 RH=dict(A=(.18,-.55,.82),B=(-.05,.25,.97));RL=dict(A=(.18,-.98,.18),B=(-.05,-.42,.91))
-P('battle-ropes',ROPE,loop=[(0,dict(l=RH,r=RL)),(.5,dict(l=RL,r=RH))],gear=waves(.22,1.9,False),cycle=.62,poses=25,view=48,flat=False,main=['front_delts','abs'],help=['lats','biceps','quads','forearm_flexors'],room=1.25)
-P('battle-rope-double-slam',ROPE,loop=[(0,dict(y=None,z=-.10,up=(0,.98,.2),b=dict(A=(.20,.10,.98),B=(-.05,.75,.66),T=(.20,-.90,.40),S=(.05,-.97,-.24)))),(.5,dict(z=-.26,up=(0,.76,.65),b=dict(A=(.18,-.95,.25),B=(-.05,-.70,.70),T=(.26,-.45,.85),S=(.05,-.91,-.42))))],gear=waves(.34,1.9,True),cycle=1.0,poses=37,view=48,flat=False,main=['front_delts','abs'],help=['lats','biceps','quads','forearm_flexors'],room=1.25)
+P('battle-ropes',ROPE,loop=[(0,dict(l=RH,r=RL)),(.5,dict(l=RL,r=RH))],gear=waves(.22,1.9,False),cycle=.62,poses=20,view=48,flat=False,main=['front_delts','abs'],help=['lats','biceps','quads','forearm_flexors'],room=1.25)
+P('battle-rope-double-slam',ROPE,loop=[(0,dict(y=None,z=-.10,up=(0,.98,.2),b=dict(A=(.20,.10,.98),B=(-.05,.75,.66),T=(.20,-.90,.40),S=(.05,-.97,-.24)))),(.5,dict(z=-.26,up=(0,.76,.65),b=dict(A=(.18,-.95,.25),B=(-.05,-.70,.70),T=(.26,-.45,.85),S=(.05,-.91,-.42))))],gear=waves(.34,1.9,True),cycle=1.0,poses=31,view=48,flat=False,main=['front_delts','abs'],help=['lats','biceps','quads','forearm_flexors'],room=1.25)
 def jrope(k,at):
     l,r=grip(at,'l'),grip(at,'r');c=(l+r)/2;q=2*pi*k;d=A_([0,-cos(q),-sin(q)]);n=30;h=abs(float(l[0]-r[0]))/2;P_=[]
     for i in range(n+1):t=pi*i/n;e=sin(t)**.75;P_.append(c+A_([h*cos(t)*(1+.12*sin(t)),0,0])+d*e*(float(c[1])-.012 if cos(q)>0 else .92+.0*k))
     return[('rod',pt(a),pt(b_),.006,'cable') for a,b_ in zip(P_,P_[1:])]+[('rod',pt(p),pt(p,(s_*-.10,0,0)),.013,'pad') for p,s_ in((l,1),(r,-1))]
 JR=merge(STAND,dict(b=dict(T=(.05,-1,.05),S=(.0,-1,-.10),F=(.05,-.72,.7),A=(.30,-.95,-.05),B=(.55,-.62,.56),N=(.3,.1,.9))))
-P('jump-rope',JR,loop=[(0,{}),(.5,dict(b=dict(T=(.05,-.99,.14),S=(0,-.97,-.24),F=(.05,-.60,.8),B=(.62,-.66,.42))))],gear=jrope,floor=lambda p:.075*max(0.,cos(2*pi*p))**.8,cycle=.62,poses=25,view=26,flat=False,main=['calves'],help=['quads','front_delts','forearm_flexors'],room=1.15)
+P('jump-rope',JR,loop=[(0,{}),(.5,dict(b=dict(T=(.05,-.99,.14),S=(0,-.97,-.24),F=(.05,-.60,.8),B=(.62,-.66,.42))))],gear=jrope,floor=lambda p:.075*max(0.,cos(2*pi*p))**.8,cycle=.62,poses=20,view=26,flat=False,main=['calves'],help=['quads','front_delts','forearm_flexors'],room=1.15)
 KRT=lambda a:dict(sh=(cos(a),0,-sin(a)),look=(.4*sin(a),1,.2))
 P('kettlebell-russian-twist',merge(RT,dict(b=dict(own=1,A=(.30,-.90,.42),B=(-.36,.12,.93),N=(-.2,.95,.1)))),loop=[(0,KRT(.85)),(.5,KRT(-.85))],gear=lambda k,at:kettlebell(at),cycle=2.6,poses=61,view=30,flat=False)
 part('l')
@@ -844,7 +844,7 @@ def cycling(C,R,hy,hz,up,hand,**k):
 def on_bike(id,C,R,hy,hz,up,hand,g,cyc=.85,arms=None,look=(0,1,.2),view=68,room=1.):
     a,L=cycling(C,R,hy,hz,up,hand,look=look)
     if arms:L=[(p,{q:{**d[q],**arms(p,q)} for q in 'lr'}) for p,d in L]
-    P(id,a,loop=L,even=True,gear=lambda k,at:crank(C,R,k)+g(k,at),floor=None,cycle=cyc,poses=37,view=view,flat=False,room=room,main=['quads','glutes'],help=['hamstrings','calves'])
+    P(id,a,loop=L,even=True,gear=lambda k,at:crank(C,R,k)+g(k,at),floor=None,cycle=cyc,poses=round(cyc*30)+1,view=view,flat=False,room=room,pedals=lambda k,q:pedal_at(C,R,even(k),q),main=['quads','glutes'],help=['hamstrings','calves'])      # one pose for each frame, or the wheels turn in uneven steps
 def saddle(y,z,post_=None):return [('box',(0,y-.03,z-.03),(.17,.06,.17),'pad'),('box',(0,y-.03,z+.10),(.07,.05,.14),'pad')]+([('rod',(0,y-.06,z),post_,.022,'frame')] if post_ else [])
 def road(k,at):
     y,z=grip(at)[1:];rb,cb=(0,.35,-.42),(0,.30,.06);h=(0,.86,.50);fw=(0,.35,.66);o=ring(.35,-.42,.33,.016,'plate')+ring(.35,.66,.33,.016,'plate')+saddle(.875,-.20,cb)
@@ -854,7 +854,8 @@ def road(k,at):
     return o
 on_bike('cycling',(.30,.06),.165,.945,-.20,(0,.70,.71),dict(fist=(.17,1.00,.56),A=(.25,-.75,.6),N=(-.2,1,.2)),road,look=(0,.75,.66),room=1.22)
 def spin(k,at):
-    y,z=grip(at)[1:];return saddle(.875,-.20,(0,.12,-.06))+ring(.36,.42,.21,.03,'plate')+[('rod',(-.025,.36,.42),(.025,.36,.42),.19,'steel'),('box',(0,.03,.12),(.12,.06,1.0),'frame'),('box',(0,.03,-.36),(.50,.06,.07),'frame'),('box',(0,.03,.60),(.50,.06,.07),'frame'),('rod',(0,.05,.10),(0,.34,.08),.045,'frame'),('rod',(0,.30,.08),(0,1.06,.48),.03,'frame'),('box',(0,1.22,.56),(.20,.14,.03),'plate'),('rod',(0,1.06,.48),(0,1.18,.55),.02,'frame'),('rod',(-.20,1.06,.48),(.20,1.06,.48),.014,'steel')]+[('rod',(s_*.20,1.06,.48),pt(grip(at,q),(0,.02,.03)),.016,'pad') for q,s_ in(('l',1),('r',-1))]
+    y,z=grip(at)[1:];turn=[('rod',(s_*.030,.36+.05*cos(a),.42+.05*sin(a)),(s_*.030,.36+.175*cos(a),.42+.175*sin(a)),.011,'plate') for s_ in(1,-1) for a in(2*pi*(i/5+k) for i in range(5))]      # shows that the flywheel turns
+    return turn+saddle(.875,-.20,(0,.12,-.06))+ring(.36,.42,.21,.03,'plate')+[('rod',(-.025,.36,.42),(.025,.36,.42),.19,'steel'),('box',(0,.03,.12),(.12,.06,1.0),'frame'),('box',(0,.03,-.36),(.50,.06,.07),'frame'),('box',(0,.03,.60),(.50,.06,.07),'frame'),('rod',(0,.05,.10),(0,.34,.08),.045,'frame'),('rod',(0,.30,.08),(0,1.06,.48),.03,'frame'),('box',(0,1.22,.56),(.20,.14,.03),'plate'),('rod',(0,1.06,.48),(0,1.18,.55),.02,'frame'),('rod',(-.20,1.06,.48),(.20,1.06,.48),.014,'steel')]+[('rod',(s_*.20,1.06,.48),pt(grip(at,q),(0,.02,.03)),.016,'pad') for q,s_ in(('l',1),('r',-1))]
 on_bike('stationary-bike',(.30,.06),.165,.945,-.20,(0,.95,.31),dict(fist=(.20,1.09,.40),A=(.25,-.85,.5),N=(-.2,1,.1)),spin,room=1.12)
 AIR=lambda p,q:dict(fist=(lambda z:(.24,.34+(.85**2-(z-.22)**2)**.5,z))(.345-.12*cos(2*pi*(p+(0 if q=='l' else .5)))),A=(.35,-.9,.05))
 def fan(k,at):
@@ -894,7 +895,7 @@ def steps_(k,at):
     o+=[('slab',(s_*.27,.33,.24),(.05,.09,1.15),-.67,'frame') for s_ in(1,-1)]+[('box',(0,.04,.33),(.66,.08,1.51),'frame'),('box',(0,.55,.935),(.56,1.0,.27),'frame'),('box',(0,1.60,.74),(.34,.24,.05),'plate'),('rod',(0,1.0,.86),(0,1.55,.76),.04,'frame')]
     for q,s_ in(('l',1),('r',-1)):o+=[('rod',(s_*.30,1.47,.62),(s_*.30,1.27,-.10),.018,'steel'),('rod',(s_*.30,1.27,-.10),(s_*.30,.45,.08),.018,'steel'),('rod',(s_*.30,1.47,.62),(s_*.27,1.0,.84),.018,'steel')]
     return o
-P('stair-climber',dict(firm=True,y=1.20,z=-.02,up=(0,.98,.20),look=(0,1,.1),b=dict(fist=(.30,1.385,.31),A=(.4,-.85,.2),N=(-1,.2,.2))),loop=[(j/16,{q:stairs(j/16,q) for q in 'lr'}) for j in range(16)],even=True,gear=steps_,floor=None,cycle=1.5,poses=49,view=66,flat=False,main=['quads','glutes'],help=['hamstrings','calves'],room=1.18,enters=True)
+P('stair-climber',dict(firm=True,y=1.20,z=-.02,up=(0,.98,.20),look=(0,1,.1),b=dict(fist=(.30,1.385,.31),A=(.4,-.85,.2),N=(-1,.2,.2))),loop=[(j/16,{q:stairs(j/16,q) for q in 'lr'}) for j in range(16)],even=True,gear=steps_,floor=None,cycle=1.5,poses=46,view=66,flat=False,main=['quads','glutes'],help=['hamstrings','calves'],room=1.18,enters=True)
 RWF=dict(foot=(.11,.27,.42),F=(.03,.45,.89))
 def rower(k,at):
     h=(at('l_upleg')+at('r_upleg'))/2;c=grip(at);z=float(h[2]);o=[('box',(0,z*0+.27,z-.02),(.30,.05,.26),'pad'),('box',(0,.225,-.05),(.07,.05,1.70),'frame'),('box',(0,.11,-.84),(.08,.22,.08),'frame'),('box',(0,.02,-.84),(.40,.04,.10),'frame'),('box',(0,.02,1.07),(.50,.04,.10),'frame'),('box',(0,.14,.93),(.08,.24,.30),'frame'),('rod',(-.05,.42,1.05),(.05,.42,1.05),.25,'frame'),('rod',(-.06,.42,1.05),(.06,.42,1.05),.10,'plate'),strap((0,*c[1:]),(0,.60,.87),.005),('rod',(-.24,*c[1:]),(.24,*c[1:]),.016,'pad'),('rod',(0,.60,.87),(0,.98,.81),.018,'frame'),('box',(0,1.03,.80),(.20,.14,.03),'plate')]

@@ -111,6 +111,9 @@ def check(b,m):
     for i in(0,n//2,n-1):
         k=so.times(n)[i];up=max((m['P'][i][b.pid[q+'clavicle_ry']]-r(k).get(q+'clavicle_ry',r(k).get('clavicle_ry',0.)) for q in('l_','r_')),key=abs)
         if abs(up)>(.42 if lo else .16):out.append(f'shoulders shrugged ({up:+.2f}) at {k:.0%}')
+    if x.get('pedals'):
+        off=max(float(np.hypot(*(t[i,b.id[q+'_ball'],1:]/100-[.045,0]-x['pedals'](so.times(n)[i],q)))) for i in range(0,n,2) for q in 'lr')*1000
+        if off>30:out.append(f'a foot is {off:.0f} mm off its pedal')
     slip=max(np.linalg.norm(t[:,b.id[j]]-t0[:,b.id[j]],axis=1).max()*10 for j in('l_foot','r_foot') if np.ptp(t0[:,b.id[j]],axis=0).max()<3)if any(np.ptp(t0[:,b.id[j]],axis=0).max()<3 for j in('l_foot','r_foot')) else 0
     if slip>8:out.append(f'a standing foot slips by {slip:.0f} mm')
     c=g.fist()[0];step=np.linalg.norm(np.diff(V,axis=0),axis=2).max(1)*1000;j=np.abs(np.diff(step)).max() if n>2 else 0

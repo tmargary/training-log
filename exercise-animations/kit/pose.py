@@ -135,6 +135,7 @@ def pose(id,a,to=None,gear=None,main=None,help=None,view=60,via=(),loop=None,**k
     tm,th=trained(id);start=lambda b:turned(b,a.get('line',(1,0,0)),a.get('up',(0,1,0)));done=[]
     if loop:K=[(k,d if d.get('full') else sides(merge(a,d))) for k,d in loop];K=K+[(1+K[0][0],K[0][1])]
     else:K=[(0.,sides(a))]+[(k,sides(merge(a,d))) for k,d in via]+([(1.,to if to.get('full') else sides(merge(a,to)))] if to else [(1.,sides(a))])
+    if loop and gear:round_=gear;gear=lambda k,at:round_(X.even(k),at)      # wheels, steps and ropes follow the same even clock as the body
     t_floor=kw.get('floor',0.);ease=(lambda t:t*t*(3-2*t)) if loop and not kw.pop('even',False) else (lambda t:t)
     def at_(k):
         if loop:
