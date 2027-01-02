@@ -72,9 +72,9 @@ struct LoopingClip: View {
 }
 
 @MainActor
-private final class ClipLoop {
+final class ClipLoop {
     let players: [AVQueuePlayer]
-    private let loopers: [AVPlayerLooper]
+    let loopers: [AVPlayerLooper]
 
     init(urls: [URL]) {
         players = urls.map { _ in AVQueuePlayer() }

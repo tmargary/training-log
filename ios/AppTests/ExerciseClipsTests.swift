@@ -62,6 +62,27 @@ struct ExerciseClipsTests {
         #expect(await ExerciseImages.image(named: name) != nil)
     }
 
+    /// Lists showed no picture of an exercise whose clip was over too soon.
+    @Test func `the shortest clips have a small picture and go round`() async throws {
+        var clips: [(seconds: Double, url: URL)] = []
+        for url in try #require(Bundle.main.urls(forResourcesWithExtension: "mp4", subdirectory: nil)) {
+            clips.append((try await AVURLAsset(url: url).load(.duration).seconds, url))
+        }
+        for (seconds, url) in clips.sorted(by: { $0.seconds < $1.seconds }).prefix(20) {
+            let name = url.lastPathComponent
+            #expect(seconds > 1.9, "\(name)")
+            #expect(await ExerciseImages.image(named: name) != nil, "\(name)")
+        }
+        for id in ["repdb-cycling", "repdb-air-bike", "repdb-jump-rope"] {
+            let loop = ClipLoop(urls: [try #require(store.clip(for: id))])
+            loop.play()
+            var waits = 0
+            while loop.loopers[0].loopCount < 2, waits < 200 { try await Task.sleep(for: .milliseconds(100)); waits += 1 }
+            #expect(loop.loopers[0].loopCount >= 2, "\(id)")
+            loop.pause()
+        }
+    }
+
     @Test func `the user's own picture comes before the clip`() {
         let own = ExerciseLibraryService.picturePrefix + "AA=="
         #expect(store.updateData { $0.setRecord(.object(["name": .string("My bench"), "frames": .array([.string(own)])]), id: "custom-bench", collection: "exercises") })

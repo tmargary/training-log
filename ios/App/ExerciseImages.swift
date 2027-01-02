@@ -31,10 +31,14 @@ enum ExerciseImages {
 
     /// A moment of a clip in the middle of the movement, which tells similar exercises apart better than the start.
     private static func still(of clip: URL) async -> UIImage? {
-        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: clip))
+        let asset = AVURLAsset(url: clip)
+        guard let duration = try? await asset.load(.duration) else { return nil }
+        // A quick movement, such as one turn of the pedals, can be over before the usual moment comes.
+        let moment = min(CMTime(value: 12, timescale: 10), CMTimeMultiplyByRatio(duration, multiplier: 1, divisor: 2))
+        let generator = AVAssetImageGenerator(asset: asset)
         generator.requestedTimeToleranceBefore = .zero
         generator.requestedTimeToleranceAfter = CMTime(value: 1, timescale: 10)
-        return (try? await generator.image(at: CMTime(value: 12, timescale: 10)).image).map { UIImage(cgImage: $0) }
+        return (try? await generator.image(at: moment).image).map { UIImage(cgImage: $0) }
     }
 
     /// The part of a picture that an address asks for in pixels, as in `picture.webp#xywh=10,20,300,300`.

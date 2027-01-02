@@ -29,8 +29,8 @@ def timeline(x):
     return np.round(np.r_[down,top,n-1-up,zero] if x.get('starts_up') else np.r_[up,top,n-1-down,zero]).astype(int)
 APP=R.parent/'ios'/'App'/'Clips'
 def for_app(d,name,x):
-    """One repetition without a pause at the seam, because the app repeats it, and small enough to ship hundreds."""
-    import imageio_ffmpeg;APP.mkdir(parents=True,exist_ok=True);import library;(APP/'ExerciseClips.json').write_text(json.dumps(library.SAME,indent=1)+'\n');T=timeline(x);f=d/'app.txt';f.write_text(''.join(f"file '{i:03d}.png'\nduration {1/FPS:.6f}\n" for i in T)+f"file '{T[-1]:03d}.png'\n")
+    """One repetition without a pause at the seam, because the app repeats it, and small enough to ship hundreds. Quick ones come several times, so that the app never has to repeat a file that is over at once: at least 2 seconds."""
+    import imageio_ffmpeg;APP.mkdir(parents=True,exist_ok=True);import library;(APP/'ExerciseClips.json').write_text(json.dumps(library.SAME,indent=1)+'\n');T=timeline(x);T=np.tile(T,-(-2*FPS//len(T)));f=d/'app.txt';f.write_text(''.join(f"file '{i:03d}.png'\nduration {1/FPS:.6f}\n" for i in T)+f"file '{T[-1]:03d}.png'\n")
     subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(),'-y','-v','error','-f','concat','-safe','0','-i',str(f),'-r',str(FPS),'-frames:v',str(len(T)),'-c:v','libx264','-preset','slow','-crf','23','-pix_fmt','yuv420p','-movflags','+faststart',str(APP/f'{name}.mp4')],check=True);print(f'  ios/App/Clips/{name}.mp4')
 def main():
     p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter);p.add_argument('names',nargs='*');p.add_argument('--check',action='store_true');p.add_argument('--app',action='store_true');p.add_argument('--mistakes',action='store_true');p.add_argument('--still',nargs='*',type=float);p.add_argument('--size',type=int);p.add_argument('--quality',type=int);p.add_argument('--part',nargs=2,type=int,default=(0,1),help=argparse.SUPPRESS);o=p.parse_args()
